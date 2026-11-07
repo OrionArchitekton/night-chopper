@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#08121e" />
+  <meta name="description" content="A ten-map 3D rescue adventure for Niko and Kyrie. Fly through snow, rain, fire and ash, save 75 survivors, and defeat every boss before the final campaign rescue." />
+  <title>Night Chopper · Afterlight</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preload" href="/fonts/flight-display.ttf" as="font" type="font/ttf" crossorigin />
+  <script type="module" crossorigin src="/assets/index-kUT3LAxy.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-Yzv8N6b7.css">
+</head>
+<body>
+  <canvas id="game-canvas" tabindex="0" aria-label="Night Chopper 3D flight area. WASD to fly, mouse to aim, click to fire. Press Escape to pause."></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="damage-vignette" aria-hidden="true"></div>
+  <div id="loading"><span class="loading-mark">✳</span><span>PREPARING THE FLIGHT DECK</span><i></i></div>
+  <main id="menu" hidden>
+    <header class="masthead"><a href="#" class="wordmark" aria-label="Night Chopper home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3v34M3 20h34M8 8l24 24M8 32L32 8"/><circle cx="20" cy="20" r="6"/></svg><span>NIGHT FLIGHT<br><b>DIVISION</b></span></a><div class="edition">THE AFTERLIGHT COLLECTION <span id="edition-version"></span></div><div class="global-actions"><button id="menu-sound" class="icon-button" aria-label="Turn sound on" title="Sound">♫</button><button id="fullscreen" class="icon-button" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div></header>
+    <section class="hero">
+      <div class="eyebrow"><i class="live-dot"></i> A SMALL CREW. A WIDER SKY.</div>
+      <h1>NIGHT<br><span>CHOPPER</span></h1>
+      <div class="subtitle"><span></span> AFTERLIGHT <span></span></div>
+      <p class="intro">When the world goes dark,<br>you bring them home.</p>
+      <div class="pilot-select" role="group" aria-label="Choose your pilot"><span class="field-label">YOUR CALLSIGN</span><div class="pilot-options"><button data-pilot="niko" aria-pressed="true"><span class="pilot-number">01</span><span>NIKO<small>SUNBIRD</small></span><i></i></button><button data-pilot="kyrie" aria-pressed="false"><span class="pilot-number">02</span><span>KYRIE<small>BLUEJAY</small></span><i></i></button></div></div>
+      <div class="aircraft-select" role="group" aria-label="Choose aircraft mode"><span class="field-label">YOUR AIRCRAFT</span><div class="aircraft-options"><button data-aircraft="helicopter" aria-pressed="true"><svg viewBox="0 0 48 24" aria-hidden="true"><path d="M13 3h29M27 3v5M15 10h17l7 6v3H16l-4-7-9-2v-4l12 4Zm5 12h17M21 18v4m12-4v4"/></svg><span>Helicopter<small>HOVER + WINCH</small></span></button><button data-aircraft="airplane" aria-pressed="false"><svg viewBox="0 0 48 24" aria-hidden="true"><path d="m25 2 3 8 17 5v3l-17-2-1 4 6 2H17l6-2-1-4-18 2v-3l18-5 3-8Z"/></svg><span>Airplane<small>BANK + SKYHOOK</small></span></button></div><p id="aircraft-help">WASD fly · Let go over green rings to match moving rescues</p></div>
+      <div class="level-row"><span class="field-label">DIFFICULTY</span><div class="level-options" role="group" aria-label="Choose difficulty"><button data-difficulty="rookie" aria-pressed="true">Rookie</button><button data-difficulty="pilot" aria-pressed="false">Pilot</button><button data-difficulty="ace" aria-pressed="false">Ace</button></div></div>
+      <button id="launch" class="launch-button"><span><small id="launch-kicker">HELICOPTER / ROOKIE</small><b id="launch-title">FLY LEVEL 1</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M5 5h14v14"/></svg></button>
+      <button id="campaign-continue" hidden><span><small id="continue-kicker">CONTINUE YOUR CAMPAIGN</small><b id="continue-title"></b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></button>
+      <div class="hero-links"><button id="manual">Flight school <span>↗</span></button><button id="settings">Settings <span>↗</span></button><span id="best-flight">BEST 000000</span></div>
+      <p id="storage-note" hidden role="status"></p>
+    </section>
+    <div class="aircraft-caption"><div class="caption-rule"></div><span><span id="craft-model">NC–07</span> <b id="craft-callsign">SUNBIRD</b></span><small id="craft-type">HOVER + WINCH</small></div>
+    <aside class="flight-note"><span class="live-dot"></span><span id="campaign-summary">10 MAPS<span class="note-divider">/</span>75 LIVES TO SAVE<span class="note-divider">/</span>2 WAYS TO FLY</span></aside>
+    <div class="map-preview-caption"><span>YOUR NEXT FLIGHT</span><strong id="selected-map-title">Harbor Lights</strong><small id="selected-map-detail">DOCKS + RESCUE BOAT · 3 RESCUES · LIGHT THREAT</small><p id="selected-map-warning">WATCH FOR SWINGING CARGO</p><p id="selected-map-boss">FINAL RESCUE / DEFEAT HARBOR WARDEN</p><small id="selected-map-record"></small></div>
+    <footer class="menu-footer"><div class="campaign-label"><span>THE RESCUE ROUTE</span><span id="campaign-map-count">10 MAPS · 75 RESCUES</span></div><div id="mission-list" class="missions" role="group" aria-label="Choose a map"></div><div class="footer-baseline"><span>BUILT FOR NIKO & KYRIE</span><span class="desktop-label">MOVING RESCUES <i>·</i> TEN BOSSES <i>·</i> EVERYONE HOME</span><span>FLY WITH A LITTLE COURAGE.</span></div></footer>
+  </main>
+  <section id="hud" hidden aria-label="Flight instruments">
+    <header class="hud-top"><div class="hud-brand"><b id="hud-model">NC / 07</b><small id="hud-callsign">SUNBIRD</small></div><div class="mission-readout"><span id="district-label">01 / HARBOR LIGHTS</span><strong id="objective">Follow the rescue beacon</strong></div><div class="score-readout"><span>FLIGHT SCORE</span><b id="score">000000</b></div><button id="game-sound" class="icon-button" aria-label="Mute sound">♫</button><button id="pause" class="icon-button" aria-label="Pause game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button></header>
+    <div id="rescue-strip"><div class="rescue-counter"><span id="crew-count">0 / 3</span> SURVIVORS SECURED</div><span id="flight-timer">00:00</span><span id="aircraft-status">HELICOPTER · HOVER RESCUE</span><span id="perfect-count" hidden title="Perfect rescues this run · +250 points each">✦ <b id="perfect-value">0</b> PERFECT</span></div>
+    <aside id="flight-objective" hidden aria-label="Flight guidance"><span id="guide-icon" aria-hidden="true">◇</span><div><small id="guide-title"></small><strong id="guide-text"></strong></div></aside>
+    <aside id="flight-warning" hidden role="status" aria-live="polite" aria-atomic="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 21H2Z"/><path d="M12 9v5m0 3v1"/></svg><div class="warning-copy"><span id="warning-label">FLIGHT WARNING</span><p id="warning-text"></p></div><b id="warning-time" aria-hidden="true"></b></aside>
+    <div id="boss-hud" hidden aria-label="Required boss"><div><span id="boss-name">HARBOR WARDEN</span><small id="boss-instruction">DEFEAT TO UNLOCK THE LAST RESCUE</small><strong id="boss-phase">PHASE 01</strong></div><div id="boss-meter" class="meter"><i id="boss-fill"></i></div></div>
+    <div id="world-labels" aria-hidden="true"></div>
+    <div id="target-pointer" aria-hidden="true"><span>↑</span><small>RESCUE · 90 M</small></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="combo" hidden>×2 <span>STREAK</span></div>
+    <div id="rescue-progress" hidden><span id="winch-text">HOLD STEADY · WINCH LOWERING</span><div id="winch-meter" class="meter" role="progressbar" aria-label="Rescue and resupply progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div></div>
+    <div class="hud-bottom"><div class="hull-panel"><span class="field-label">AIRCRAFT INTEGRITY <b id="lives">◆ ◆ ◆</b></span><div class="hull-value"><strong id="health">100</strong><small>%<span>HULL</span></small></div><div class="meter"><i id="hull-fill"></i></div><div class="boost-meter"><span>BOOST</span><div class="meter"><i id="boost-fill"></i></div><kbd>SHIFT</kbd></div></div><div class="flight-shortcuts"><span id="movement-hint"><kbd>W A S D</kbd> FLY</span><span><kbd>MOUSE</kbd> AIM</span><span><kbd>CLICK</kbd> FIRE</span><span><kbd>SPACE</kbd> ASSISTED FIRE</span></div><div class="weapon-readouts"><div><span class="field-label">ROCKETS <kbd>E / RMB</kbd></span><b id="rockets">06</b></div><div><span class="field-label">SHIELD <kbd>Q</kbd></span><b id="shield-status">READY</b></div></div><div class="minimap-wrap"><canvas id="minimap" width="220" height="174" aria-label="Radar: mint markers are rescues, an amber lock marks the final survivor, orange markers are enemies, blue square is home base."></canvas><span><i class="live-dot"></i> SECTOR RADAR <b>N ↑</b></span></div></div>
+    <div id="touch-controls"><div id="touch-stick" aria-label="Movement joystick"><div></div><span>FLY</span></div><div class="touch-buttons"><button id="touch-shield" aria-label="Shield">SHIELD</button><button id="touch-boost" aria-label="Hold boost">BOOST</button><button id="touch-rocket" aria-label="Rocket">ROCKET</button><button id="touch-fire" aria-label="Hold to fire">FIRE</button></div></div>
+    <div id="crosshair" aria-hidden="true"><i></i><span></span></div>
+  </section>
+  <div id="overlay" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><span class="dialog-kicker" id="dialog-kicker"></span><h2 id="dialog-title"></h2><p id="dialog-description"></p><div id="dialog-content"></div><div id="dialog-actions"></div></section></div>
+  <div id="fatal" hidden role="alert"><h2 id="fatal-title">Let’s get you airborne.</h2><p id="fatal-message"></p><button id="fatal-reload" onclick="location.reload()">Try again</button></div>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a56fdb7a0fd9a36b',t:'MTc5NDA5MTQxMQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a56fdb7a0fd9a36b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "retrieved_at": "2026-11-07T22:43:36.804632+00:00",
+  "files": [
+    {
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/",
+      "path": "index.html",
+      "sha256": "ffc09aaac99eb89a17d472788ecf6f11b615bec0b1616616bb34f6b807727514",
+      "bytes": 11255,
+      "content_type": "text/html"
+    },
+    {
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/assets/index-Yzv8N6b7.css",
+      "path": "assets/index-Yzv8N6b7.css",
+      "sha256": "54a98dd41bf2fa4c6573ae3b3bb1bd56fc979f4d193c6b3b21237967284a111c",
+      "bytes": 67541,
+      "content_type": "text/css"
+    },
+    {
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/assets/index-kUT3LAxy.js",
+      "path": "assets/index-kUT3LAxy.js",
+      "sha256": "5e83f1037fe7c8a38228ed2dcd8566bd6d00d171fef882c9fbd885167dea37a2",
+      "bytes": 720968,
+      "content_type": "text/javascript"
+    },
+    {
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/icon.svg",
+      "path": "icon.svg",
+      "sha256": "5ec389da07c9b716258879f427e107cddd49ad63f110e3537bd0da3260e129c9",
+      "bytes": 289,
+      "content_type": "image/svg+xml"
+    },
+    {
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/manifest.webmanifest",
+      "path": "manifest.webmanifest",
+      "sha256": "9fa4f08b5c9aeb0e33f73a1fdc8ca3e722f64dac7aa47803b8957645bc57c042",
+      "bytes": 528,
+      "content_type": "application/manifest+json"
+    }
+  ]
+}
