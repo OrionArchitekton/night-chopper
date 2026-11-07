@@ -1,0 +1,267 @@
+Built self-contained offline preview: 73085 bytes
+TAP version 13
+# Subtest: mesh geometry box
+ok 1 - mesh geometry box
+  ---
+  duration_ms: 0.896048
+  type: 'test'
+  ...
+# Subtest: mesh geometry cylinder
+ok 2 - mesh geometry cylinder
+  ---
+  duration_ms: 0.179979
+  type: 'test'
+  ...
+# Subtest: mesh geometry cone
+ok 3 - mesh geometry cone
+  ---
+  duration_ms: 0.149099
+  type: 'test'
+  ...
+# Subtest: mesh geometry frustum
+ok 4 - mesh geometry frustum
+  ---
+  duration_ms: 0.082659
+  type: 'test'
+  ...
+# Subtest: mesh geometry sphere
+ok 5 - mesh geometry sphere
+  ---
+  duration_ms: 0.198025
+  type: 'test'
+  ...
+# Subtest: mesh geometry rock
+ok 6 - mesh geometry rock
+  ---
+  duration_ms: 0.060153
+  type: 'test'
+  ...
+# Subtest: mesh geometry ring
+ok 7 - mesh geometry ring
+  ---
+  duration_ms: 2.677892
+  type: 'test'
+  ...
+# Subtest: mesh geometry wing
+ok 8 - mesh geometry wing
+  ---
+  duration_ms: 0.0784
+  type: 'test'
+  ...
+# Subtest: mesh geometry roof
+ok 9 - mesh geometry roof
+  ---
+  duration_ms: 0.841276
+  type: 'test'
+  ...
+# Subtest: aircraft helicopter Niko
+ok 10 - aircraft helicopter Niko
+  ---
+  duration_ms: 2.654605
+  type: 'test'
+  ...
+# Subtest: aircraft helicopter Kyrie
+ok 11 - aircraft helicopter Kyrie
+  ---
+  duration_ms: 0.325078
+  type: 'test'
+  ...
+# Subtest: aircraft airplane Niko
+ok 12 - aircraft airplane Niko
+  ---
+  duration_ms: 0.156792
+  type: 'test'
+  ...
+# Subtest: aircraft airplane Kyrie
+ok 13 - aircraft airplane Kyrie
+  ---
+  duration_ms: 0.144609
+  type: 'test'
+  ...
+# Subtest: boss gunship
+ok 14 - boss gunship
+  ---
+  duration_ms: 0.461344
+  type: 'test'
+  ...
+# Subtest: boss storm
+ok 15 - boss storm
+  ---
+  duration_ms: 0.139435
+  type: 'test'
+  ...
+# Subtest: boss interceptor
+ok 16 - boss interceptor
+  ---
+  duration_ms: 0.131985
+  type: 'test'
+  ...
+# Subtest: scene harbor deterministic and finite
+ok 17 - scene harbor deterministic and finite
+  ---
+  duration_ms: 47.606619
+  type: 'test'
+  ...
+# Subtest: scene snow deterministic and finite
+ok 18 - scene snow deterministic and finite
+  ---
+  duration_ms: 17.928115
+  type: 'test'
+  ...
+# Subtest: scene rain deterministic and finite
+ok 19 - scene rain deterministic and finite
+  ---
+  duration_ms: 41.812177
+  type: 'test'
+  ...
+# Subtest: scene fire deterministic and finite
+ok 20 - scene fire deterministic and finite
+  ---
+  duration_ms: 5.89071
+  type: 'test'
+  ...
+# Subtest: world scenes differ, not palette-only swaps
+ok 21 - world scenes differ, not palette-only swaps
+  ---
+  duration_ms: 8.476198
+  type: 'test'
+  ...
+# Subtest: matrix inverse roundtrip
+ok 22 - matrix inverse roundtrip
+  ---
+  duration_ms: 0.385618
+  type: 'test'
+  ...
+# Subtest: beam endpoints preserved
+ok 23 - beam endpoints preserved
+  ---
+  duration_ms: 0.096451
+  type: 'test'
+  ...
+# Subtest: rotor animation changes transforms only, finite
+ok 24 - rotor animation changes transforms only, finite
+  ---
+  duration_ms: 0.667753
+  type: 'test'
+  ...
+# Subtest: GLB structure airplane-kyrie.glb
+ok 25 - GLB structure airplane-kyrie.glb
+  ---
+  duration_ms: 331.158517
+  type: 'test'
+  ...
+# Subtest: GLB structure airplane-niko.glb
+ok 26 - GLB structure airplane-niko.glb
+  ---
+  duration_ms: 304.915859
+  type: 'test'
+  ...
+# Subtest: GLB structure boss-gunship.glb
+ok 27 - GLB structure boss-gunship.glb
+  ---
+  duration_ms: 274.747156
+  type: 'test'
+  ...
+# Subtest: GLB structure boss-interceptor.glb
+ok 28 - GLB structure boss-interceptor.glb
+  ---
+  duration_ms: 306.565367
+  type: 'test'
+  ...
+# Subtest: GLB structure boss-storm.glb
+ok 29 - GLB structure boss-storm.glb
+  ---
+  duration_ms: 261.79857
+  type: 'test'
+  ...
+# Subtest: GLB structure helicopter-kyrie.glb
+ok 30 - GLB structure helicopter-kyrie.glb
+  ---
+  duration_ms: 342.788624
+  type: 'test'
+  ...
+# Subtest: GLB structure helicopter-niko.glb
+ok 31 - GLB structure helicopter-niko.glb
+  ---
+  duration_ms: 275.245098
+  type: 'test'
+  ...
+# Subtest: preview has no save writes, external fetches, or telemetry upload
+ok 32 - preview has no save writes, external fetches, or telemetry upload
+  ---
+  duration_ms: 2944.667132
+  type: 'test'
+  ...
+# Subtest: offline single-file build has no external script/style requirements
+ok 33 - offline single-file build has no external script/style requirements
+  ---
+  duration_ms: 495.337618
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 33
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9365.312607
+TAP version 13
+# Subtest: all five recovered public runtime files match retrieval hashes
+ok 1 - all five recovered public runtime files match retrieval hashes
+  ---
+  duration_ms: 2766.41277
+  type: 'test'
+  ...
+# Subtest: published bundle declares version 6.0.0
+ok 2 - published bundle declares version 6.0.0
+  ---
+  duration_ms: 0.192837
+  type: 'test'
+  ...
+# Subtest: runtime archive records exactly ten ordered named maps
+ok 3 - runtime archive records exactly ten ordered named maps
+  ---
+  duration_ms: 1.253606
+  type: 'test'
+  ...
+# Subtest: archive is not mislabeled original source or gameplay validation
+ok 4 - archive is not mislabeled original source or gameplay validation
+  ---
+  duration_ms: 0.113465
+  type: 'test'
+  ...
+# Subtest: all 22 GP01 source/build/assets match their original export hashes
+ok 5 - all 22 GP01 source/build/assets match their original export hashes
+  ---
+  duration_ms: 11381.726048
+  type: 'test'
+  ...
+# Subtest: exactly seven self-contained GLB assets are included
+ok 6 - exactly seven self-contained GLB assets are included
+  ---
+  duration_ms: 288.034454
+  type: 'test'
+  ...
+# Subtest: font binaries are omitted and omission is disclosed
+ok 7 - font binaries are omitted and omission is disclosed
+  ---
+  duration_ms: 3922.768011
+  type: 'test'
+  ...
+# Subtest: no root game or deployment workflow replaces the campaign
+ok 8 - no root game or deployment workflow replaces the campaign
+  ---
+  duration_ms: 839.542893
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21918.319332

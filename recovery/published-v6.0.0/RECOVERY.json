@@ -1,0 +1,91 @@
+{
+  "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/",
+  "retrieved_at": "2026-11-07T21:58:10.113292+00:00",
+  "files": [
+    {
+      "path": "index.html",
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/",
+      "sha256": "86e7600c766f09f79e23b1820b084379a682889ffe33c79bdc674e2e03ac5c71",
+      "bytes": 11255
+    },
+    {
+      "path": "icon.svg",
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/icon.svg",
+      "sha256": "5ec389da07c9b716258879f427e107cddd49ad63f110e3537bd0da3260e129c9",
+      "bytes": 289,
+      "sourceMap": null
+    },
+    {
+      "path": "manifest.webmanifest",
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/manifest.webmanifest",
+      "sha256": "9fa4f08b5c9aeb0e33f73a1fdc8ca3e722f64dac7aa47803b8957645bc57c042",
+      "bytes": 528,
+      "sourceMap": null
+    },
+    {
+      "path": "assets/index-kUT3LAxy.js",
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/assets/index-kUT3LAxy.js",
+      "sha256": "5e83f1037fe7c8a38228ed2dcd8566bd6d00d171fef882c9fbd885167dea37a2",
+      "bytes": 720968,
+      "sourceMap": null
+    },
+    {
+      "path": "assets/index-Yzv8N6b7.css",
+      "url": "https://night-chopper-afterlight-3d.orionapex.chatgpt.site/assets/index-Yzv8N6b7.css",
+      "sha256": "54a98dd41bf2fa4c6573ae3b3bb1bd56fc979f4d193c6b3b21237967284a111c",
+      "bytes": 67541,
+      "sourceMap": null
+    }
+  ],
+  "declaredVersion": "6.0.0",
+  "classification": "published-runtime-snapshot-not-original-source",
+  "sourceMapsDeclared": false,
+  "originalSourceRecovered": false,
+  "gameplayRevalidated": false,
+  "fontFilesIncluded": false,
+  "omissions": [
+    "Font binaries referenced by HTML/CSS were intentionally not fetched or copied; system fallbacks may render differently."
+  ],
+  "levelsObserved": [
+    {
+      "index": 0,
+      "name": "Harbor Lights"
+    },
+    {
+      "index": 1,
+      "name": "Neon Crossing"
+    },
+    {
+      "index": 2,
+      "name": "Afterlight"
+    },
+    {
+      "index": 3,
+      "name": "Ember Ridge"
+    },
+    {
+      "index": 4,
+      "name": "Frostline"
+    },
+    {
+      "index": 5,
+      "name": "Dawn Citadel"
+    },
+    {
+      "index": 6,
+      "name": "Rainfall Basin"
+    },
+    {
+      "index": 7,
+      "name": "Wildfire Reach"
+    },
+    {
+      "index": 8,
+      "name": "Polar Crown"
+    },
+    {
+      "index": 9,
+      "name": "Stormbreak Caldera"
+    }
+  ]
+}

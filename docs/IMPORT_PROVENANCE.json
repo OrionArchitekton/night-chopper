@@ -1,0 +1,18 @@
+{
+  "graphicsSourceArchive": "Night_Chopper_Graphics_GP01_Source_Assets.zip",
+  "graphicsSourceArchiveSha256": "b0c728dfc2e2a798bae6e9eded3c1494ac835504325eb654a9239d740e3e6e66",
+  "preparedImportArchiveSha256": "a0676b500bf45c4aa5f51ee026bda0948af27a9ba869bab506c60ae432dd4cab",
+  "transferredCoreJsonSha256": "41e9dd5781b7ebce9bd45579e6901385e7323800ac22fff11597ffbc4e46363c",
+  "originalFilesVerified": 22,
+  "originalSourceFilesTransferred": 13,
+  "generatedAssets": 7,
+  "assetGenerationNode": "22.16.0",
+  "excludedFromFocusedImport": [
+    "Historical screenshot PNGs",
+    "Historical browser/shader/import reports",
+    "Optional Python browser/offscreen-render helper scripts",
+    "Optional scene-export helper"
+  ],
+  "liveCampaignEdited": false,
+  "fontBinariesIncluded": false
+}

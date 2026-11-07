@@ -1,0 +1,22 @@
+{
+  "verified_at": "2026-11-07T22:13:09.149500+00:00",
+  "baseCommit": "1b031612f8db84674b36a89bac7f2c45b507071f",
+  "branch": "chore/recover-v6-and-import-gp01",
+  "graphicsTests": {
+    "passed": 33,
+    "failed": 0
+  },
+  "recoveryTests": {
+    "passed": 8,
+    "failed": 0
+  },
+  "nodeVersion": "22.16.0",
+  "sourceSyntaxChecked": true,
+  "offlinePreviewRebuilt": true,
+  "originalGraphicsHashesMatched": 22,
+  "recoveredRuntimeFilesHashed": 5,
+  "gameplayBrowserTestsRerun": false,
+  "physicalGpuTestsRun": false,
+  "merged": false,
+  "deployed": false
+}
