@@ -1,0 +1,13 @@
+{
+  "name": "night-chopper",
+  "version": "6.0.0-recovered",
+  "private": true,
+  "type": "module",
+  "description": "Verified recovery of the live ten-level Three.js game. Original authored source and tests are not included.",
+  "engines": {"node": ">=20"},
+  "scripts": {
+    "build": "node tools/build-recovered.mjs",
+    "test": "node --test tests/recovery.test.mjs",
+    "start": "python3 -m http.server 4173 --bind 127.0.0.1 --directory dist"
+  }
+}
