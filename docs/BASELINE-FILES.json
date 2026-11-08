@@ -189,7 +189,7 @@
     "path": "src/main.js",
     "sha256": "c770afa02ba0c85596d07df2524cc21b56a6a90a74537e114a870210d67b385e",
     "git_blob": "a63100c0b3e9f9a96e058008e304a9504b9867df",
-    "unchanged_in_candidate": true
+    "unchanged_in_candidate": false
   },
   {
     "path": "src/map-layouts.js",
@@ -327,7 +327,7 @@
     "path": "tests/view-state.test.mjs",
     "sha256": "a24dde23f44fedf3aa2e061749be9bb3329045fbaa29a640c56aa76bac8de63d",
     "git_blob": "b6f3d6b0004bdff7ed7fc7890eaaaecc1c16080e",
-    "unchanged_in_candidate": true
+    "unchanged_in_candidate": false
   },
   {
     "path": "tests/world.test.mjs",

@@ -399,6 +399,7 @@ function init(){
     $('overlay').addEventListener('keydown',e=>{if(e.key!=='Tab')return;const focusable=[...$('overlay').querySelectorAll('button:not(:disabled),input:not([hidden]),select')],first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}});
     $('game-canvas').addEventListener('webglcontextlost',e=>{
       e.preventDefault();contextLost=true;pause();suspendTransition();input.reset();audio.setPaused(true);persist();
+      view.prepareGraphicsRecovery();
       $('fatal-title').textContent='Graphics paused.';
       $('fatal-message').textContent='Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved.';
       $('fatal-reload').textContent='Reload this mission';$('fatal').hidden=false;

@@ -239,16 +239,35 @@ export class FlightView {
     for(const e of g.enemies){if(e.dead)continue;c.fillStyle=e.type==='boss'?'#ffb782':e.type==='shield'?'#96c9ff':e.type==='bomber'?'#f0c579':'#f68f72';c.beginPath();c.arc(X(e.x),Z(e.z),e.type==='boss'?4:1.8,0,Math.PI*2);c.fill();if(e===g.target){c.strokeStyle='#ffb782';c.beginPath();c.arc(X(e.x),Z(e.z),7,0,Math.PI*2);c.stroke();}}
     const p=g.player;c.save();c.translate(X(p.x),Z(p.z));c.rotate(p.angle);c.fillStyle='#ffffff';c.beginPath();c.moveTo(0,-5);c.lineTo(-3.5,4);c.lineTo(0,2);c.lineTo(3.5,4);c.closePath();c.fill();c.restore();
   }
-  // Call after webglcontextrestored. Three restores its renderer state first;
-  // rebuild mission-owned meshes while preserving the live simulation and pause.
+  // Release old-generation GPU handles while WebGL is still lost. Keep CPU
+  // geometry/material data and scene identity for Three's normal re-upload.
+  // Disposing after restoration asks the new context to delete stale handles.
+  prepareGraphicsRecovery(){
+    if(this.disposed||!this.renderer.getContext?.()?.isContextLost?.())return false;
+    if(this.graphicsSuspended)return true;
+    const geometries=new Set(),materials=new Set(),textures=new Set();
+    this.scene.traverse(o=>{
+      if(o.isInstancedMesh)o.dispose();
+      if(o.geometry)geometries.add(o.geometry);
+      for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){
+        materials.add(m);
+        for(const value of Object.values(m))if(value?.isTexture)textures.add(value);
+        for(const uniform of Object.values(m.uniforms||{}))if(uniform?.value?.isTexture)textures.add(uniform.value);
+      }
+    });
+    geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());
+    this.sun.shadow.map?.dispose();this.sun.shadow.map=null;
+    this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;
+    this.renderer.renderLists?.dispose();
+    this.graphicsSuspended=true;return true;
+  }
+  // Three's context-restored listener runs first and replaces renderer caches.
+  // The next frame re-uploads the retained scene; never rebuild/dispose it here.
   restoreGraphics(){
     if(this.disposed||this.renderer.getContext?.()?.isContextLost?.())return false;
-    const game=this.game,menu=this.menu,mission=this.mission||MISSIONS[this.currentMission||0];
     this.renderer.resetState?.();
-    this.sun.shadow.map?.dispose();this.sun.shadow.map=null;this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;
-    this.loadWorld(mission);this.setQuality(this.qualityLevel);
-    if(game&&!menu)this.setGame(game);else this.setMenu(this.selectedPilot,mission.index,this.selectedAircraft);
-    return true;
+    this.setQuality(this.qualityLevel);
+    this.graphicsSuspended=false;return true;
   }
   dispose(){
     if(this.disposed)return;this.disposed=true;window.removeEventListener('resize',this.onResize);
