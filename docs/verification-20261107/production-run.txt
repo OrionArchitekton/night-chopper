@@ -1,0 +1,59 @@
+{
+  "complete": true,
+  "failure": null,
+  "checks": [
+    "production WebGL, keyboard movement/fire, mouse fire, Q shield and E rocket",
+    "pause freezes flight and audio; resume advances flight",
+    "actual WebGL context loss pauses; restore rebuilds scene and resumes",
+    "pilot and aircraft preferences survive production reload",
+    "390x844 emulated multitouch steering plus fire, release reset, shield and rocket"
+  ],
+  "audio": {
+    "beforeGesture": {
+      "states": [],
+      "maxRms": 0
+    },
+    "playing": {
+      "states": [
+        "running"
+      ],
+      "maxRms": 0.12922873755521894,
+      "sampleRate": 44100
+    },
+    "muted": {
+      "states": [
+        "running"
+      ],
+      "maxRms": 0,
+      "sampleRate": 44100
+    },
+    "unmuted": {
+      "states": [
+        "running"
+      ],
+      "maxRms": 0.1274797780449838,
+      "sampleRate": 44100
+    },
+    "paused": {
+      "states": [
+        "running"
+      ],
+      "maxRms": 0,
+      "sampleRate": 44100
+    }
+  },
+  "eventSummary": [
+    {
+      "text": "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+      "count": 171
+    },
+    {
+      "text": "WebGL: INVALID_OPERATION: deleteVertexArray: object does not belong to this context",
+      "count": 85
+    },
+    {
+      "text": "WebGL: too many errors, no more errors will be reported to the console for this context.",
+      "count": 1
+    }
+  ]
+}
