@@ -3,3 +3,5 @@ dist/
 .openai/*.local.*
 *.tar.gz
 .DS_Store
+
+node_modules

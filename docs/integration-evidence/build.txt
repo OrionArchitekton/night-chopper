@@ -1,0 +1,13 @@
+
+> night-chopper-afterlight-3d@6.0.0 build
+> vite build
+
+vite v7.3.7 building client environment for production...
+transforming...
+✓ 31 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  10.14 kB │ gzip:   3.74 kB
+dist/assets/index-Yzv8N6b7.css   67.54 kB │ gzip:  14.15 kB
+dist/assets/index-DJKwu_sb.js   818.62 kB │ gzip: 232.85 kB
+✓ built in 1.69s
