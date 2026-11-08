@@ -1,0 +1,45 @@
+name: V6 graphics validation
+on:
+  push:
+    branches: [graphics/v6-integration]
+    paths:
+      - .github/workflows/graphics-validation.yml
+      - package.json
+      - package-lock.json
+      - validation-ready.txt
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install exact recovered toolchain
+        shell: bash
+        run: |
+          if test -f package-lock.json; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            mkdir -p /tmp/nc-toolchain
+            cd /tmp/nc-toolchain
+            printf '%s\n' '{"private":true,"type":"module","dependencies":{"three":"0.180.0","vite":"7.3.7"}}' > package.json
+            npm install --ignore-scripts --no-audit --no-fund
+            cp -a node_modules "$GITHUB_WORKSPACE/node_modules"
+          fi
+      - name: Test and build recovered campaign when imported
+        if: hashFiles('src/game.js') != ''
+        run: |
+          npm test
+          npm run build
+      - name: Preserve pinned dependencies for the offline review runner
+        run: tar --exclude='*.ttf' --exclude='*.otf' --exclude='*.woff' --exclude='*.woff2' -czf night-chopper-toolchain.tar.gz node_modules
+      - uses: actions/upload-artifact@v4
+        with:
+          name: night-chopper-toolchain
+          path: night-chopper-toolchain.tar.gz
+          retention-days: 1
+          if-no-files-found: error
