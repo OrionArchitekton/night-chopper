@@ -1,0 +1,100 @@
+import { AIRCRAFT, DIFFICULTIES, MISSIONS, clamp } from './config.js';
+
+const integer = (value, min, max) => {
+  const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(number) ? clamp(Math.floor(number), min, max) : min;
+};
+const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+const validTime = value => Number.isFinite(value) && value > 0;
+const validPerfect = value => Number.isInteger(value) && value >= 0;
+
+export function cleanLoadout(value) {
+  const source = object(value);
+  return Object.fromEntries(['armor', 'guns', 'rotor', 'rockets'].map(key => [key, integer(source[key], 0, 2)]));
+}
+
+function cleanCampaign(value) {
+  const source = object(value), records = {}, loadouts = {};
+  for (let i = 0; i < MISSIONS.length; i++) {
+    const record = object(source.records)[i];
+    // Only an actual completed mission may extend an older campaign. Empty or
+    // malformed records must not become a one-star completion during cleanup.
+    if (record && !Array.isArray(record) && Number.isInteger(record.medal) && record.medal >= 1 && record.medal <= 3 && Number.isFinite(record.score) && record.score >= 0 && record.score <= 1e9) {
+      records[i] = { medal: record.medal, score: Math.floor(record.score) };
+      if (validTime(record.bestTime)) records[i].bestTime = record.bestTime;
+      if (validPerfect(record.bestPerfect)) records[i].bestPerfect = record.bestPerfect;
+    }
+    const loadout = object(source.loadouts)[i];
+    if (loadout && typeof loadout === 'object' && !Array.isArray(loadout)) loadouts[i] = cleanLoadout(loadout);
+  }
+  let unlocked = Number.isInteger(source.unlocked) && source.unlocked >= 0 && source.unlocked < MISSIONS.length ? source.unlocked : 0;
+  const previousFrontier = unlocked;
+  // Completing a former final map opens the next added map in this mode only
+  // (v3: 2 -> 3, v4: 5 -> 6). A stray later record cannot skip the frontier.
+  while (unlocked < MISSIONS.length - 1 && records[unlocked]) unlocked++;
+  const started = source.started === true || unlocked > 0 || Object.keys(records).length > 0;
+  const finished = MISSIONS.every((_,stage) => records[stage]);
+  const expanded = unlocked > previousFrontier;
+  const replay = source.inProgress === true && Number.isInteger(source.resumeStage) && source.resumeStage >= 0 && source.resumeStage <= unlocked;
+  const inProgress = started && (replay || (!finished && (expanded || (typeof source.inProgress === 'boolean' ? source.inProgress : true))));
+  const resumeStage = expanded && source.inProgress !== true && source.resumeStage === previousFrontier ? unlocked : resumeStageFor({unlocked,resumeStage:source.resumeStage});
+  return { unlocked, records, loadouts, started, inProgress, resumeStage };
+}
+
+/** A malformed or legacy resume point falls back to the unlocked frontier. */
+export function resumeStageFor(campaign) {
+  const unlocked = Number.isInteger(campaign?.unlocked) && campaign.unlocked >= 0 && campaign.unlocked < MISSIONS.length ? campaign.unlocked : 0;
+  const stage = campaign?.resumeStage;
+  return Number.isInteger(stage) && stage >= 0 && stage <= unlocked ? stage : unlocked;
+}
+
+export function markMissionStarted(progress, aircraft, difficulty, stage) {
+  if (typeof aircraft !== 'string' || typeof difficulty !== 'string' || !Object.hasOwn(AIRCRAFT,aircraft) || !Object.hasOwn(DIFFICULTIES,difficulty) || !Number.isInteger(stage) || stage < 0 || stage >= MISSIONS.length) return false;
+  const campaign = progress?.campaigns?.[`${aircraft}:${difficulty}`];
+  if (!campaign || !Number.isInteger(campaign.unlocked) || campaign.unlocked < 0 || campaign.unlocked >= MISSIONS.length || stage > campaign.unlocked) return false;
+  campaign.started = true; campaign.inProgress = true; campaign.resumeStage = stage;
+  return true;
+}
+
+/** Each aircraft and difficulty has its own campaign. Keep existing helicopter progress. */
+export function readProgress(saved = {}) {
+  const source = object(saved), campaigns = {};
+  for (const aircraft of Object.keys(AIRCRAFT)) for (const difficulty of Object.keys(DIFFICULTIES)) {
+    const key = `${aircraft}:${difficulty}`;
+    campaigns[key] = cleanCampaign(object(source.campaigns)[key]);
+  }
+  if (!source.campaigns) {
+    const difficulty = typeof source.difficulty === 'string' && Object.hasOwn(DIFFICULTIES, source.difficulty) ? source.difficulty : 'rookie';
+    campaigns[`helicopter:${difficulty}`] = cleanCampaign(source);
+  }
+  return { best: integer(source.best, 0, 1e9), campaigns };
+}
+
+export function campaignFor(progress, aircraft, difficulty) {
+  return progress.campaigns[`${aircraft}:${difficulty}`];
+}
+
+/** New maps inherit the nearest earlier saved loadout; an explicit one wins. */
+export function loadoutForStage(campaign, stage) {
+  const loadouts = object(campaign?.loadouts);
+  for (let i = integer(stage, 0, MISSIONS.length - 1); i >= 0; i--) {
+    if (Object.hasOwn(loadouts, i)) return cleanLoadout(loadouts[i]);
+  }
+  return cleanLoadout();
+}
+
+export function recordMission(progress, game) {
+  if (!['complete', 'victory'].includes(game?.state) || !Number.isInteger(game.stage) || game.stage < 0 || game.stage >= MISSIONS.length) return;
+  const campaign = campaignFor(progress, game.aircraft, game.difficulty), stats = game.stats, old = campaign.records[game.stage];
+  const record = { medal: Math.max(stats.medal, old?.medal || 0), score: Math.max(stats.score, old?.score || 0) };
+  if (validTime(old?.bestTime)) record.bestTime = old.bestTime;
+  if (validTime(stats.time)) record.bestTime = Math.min(stats.time,record.bestTime??Infinity);
+  if (validPerfect(old?.bestPerfect)) record.bestPerfect = old.bestPerfect;
+  if (validPerfect(stats.perfectRescues)) record.bestPerfect = Math.max(stats.perfectRescues,record.bestPerfect??0);
+  campaign.records[game.stage] = record;
+  campaign.unlocked = Math.max(campaign.unlocked, Math.min(MISSIONS.length - 1, game.stage + 1));
+  campaign.started = true; campaign.resumeStage = Math.min(game.stage + 1,MISSIONS.length - 1);
+  campaign.inProgress = !(game.state === 'victory' && game.stage === MISSIONS.length - 1);
+  campaign.loadouts[game.stage] = cleanLoadout(game.upgrades);
+  progress.best = Math.max(progress.best, game.score);
+}

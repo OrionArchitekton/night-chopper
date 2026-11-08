@@ -1,0 +1,132 @@
+import * as THREE from 'three';
+import { clamp } from './config.js';
+import { getMapLayout } from './map-layouts.js';
+import { getRenderQuality } from './render-quality.js';
+
+const POINTS=24,TAU=Math.PI*2;
+const Z_AXIS=new THREE.Vector3(0,0,1);
+const TRAIL_COLOR=new THREE.Color('#d6f1ee');
+const SURFACE_COLORS={water:new THREE.Color('#9fcbd1'),snow:new THREE.Color('#a7c8d8'),dust:new THREE.Color('#c5b99f'),ash:new THREE.Color('#bcb7b1'),roof:new THREE.Color('#b8cccb')};
+const SNOW_COLOR=new THREE.Color('#d8edf1'),ASH_COLOR=new THREE.Color('#bfb6aa'),DUST_COLOR=new THREE.Color('#cbbfa6');
+const contains=(r,x,z)=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2;
+const clearance=(r,x,z)=>Math.min(r.w/2-Math.abs(x-r.x),r.d/2-Math.abs(z-r.z));
+
+/** One fixed pool for each effect; only instance matrices change during flight.
+ * These are cosmetic meshes and never participate in collisions or rescue logic. */
+export function createFlightEffects(){
+  const group=new THREE.Group();group.name='aircraft-airflow';
+  const ribbonGeometry=new THREE.PlaneGeometry(1,1);ribbonGeometry.rotateX(-Math.PI/2);
+  const arcGeometry=new THREE.RingGeometry(.94,1,5,1,0,Math.PI*.26);arcGeometry.rotateX(-Math.PI/2);
+  const makeMaterial=opacity=>new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide});
+  const trails=new THREE.InstancedMesh(ribbonGeometry,makeMaterial(.24),2*(POINTS-1));
+  const wash=new THREE.InstancedMesh(arcGeometry,makeMaterial(.17),12);
+  const drift=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),makeMaterial(.3),20);
+  trails.name='wingtip-ribbons';wash.name='rotor-surface-arcs';drift.name='rotor-surface-drift';
+  for(const mesh of [trails,wash,drift]){mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);}
+  const points=new Float32Array(POINTS*6),times=new Float64Array(POINTS);
+  const transform=new THREE.Object3D(),delta=new THREE.Vector3(),left=new THREE.Vector3(),right=new THREE.Vector3(),tint=new THREE.Color();
+  const surface={kind:'dust',y:1.17,maxRadius:12};
+  let world=null,mission=null,layout=null,head=-1,count=0,lastSample=-Infinity,lastTime=NaN,lastX=NaN,lastZ=NaN,disposed=false;
+  function reset(){head=-1;count=0;lastSample=-Infinity;lastTime=NaN;lastX=NaN;lastZ=NaN;trails.count=wash.count=drift.count=0;}
+  function setWorld(nextMission,nextWorld){mission=nextMission;world=nextWorld;layout=getMapLayout(mission.mapKind,mission.base);reset();}
+  function sampleSurface(x,z){
+    surface.kind=mission.weather?.kind==='snow'?'snow':(mission.weather?.kind==='ash'||mission.weather?.kind==='embers')?'ash':'dust';surface.y=1.17;surface.maxRadius=0;
+    let land=false;
+    for(const r of layout.land)if(contains(r,x,z)){land=true;surface.maxRadius=Math.max(surface.maxRadius,clearance(r,x,z));if(r.style==='carrier')surface.y=mission.base.y+.08;}
+    if(!land){
+      surface.maxRadius=12;
+      if(layout.terrain==='lava'){surface.maxRadius=0;return;}
+      if(layout.terrain==='dry'){surface.y=mission.mapKind==='canyon'?-5.94:-4.02;return;}
+      surface.kind='water';surface.y=(layout.waterY??-.75)+.08;
+      if(layout.frozenLagoon&&contains(layout.frozenLagoon,x,z)){surface.kind='snow';surface.y=layout.frozenLagoon.y+.13;surface.maxRadius=clearance(layout.frozenLagoon,x,z);}
+    }
+    const base=mission.base,homeDistance=Math.hypot(x-base.x,z-base.z);
+    if(homeDistance<8){surface.kind='roof';surface.y=base.y+.1;surface.maxRadius=8-homeDistance;}
+    for(const o of world.obstacles){
+      if(o.h>15||o.h<surface.y||!contains(o,x,z))continue;
+      // Tall masts, thin bridges and the hollow caldera have no broad flat roof.
+      if(o.w<8||o.d<8||(o.w>40&&o.d>40)){surface.maxRadius=0;continue;}
+      surface.y=o.h+.12;surface.kind=mission.weather?.kind==='snow'?'snow':'roof';surface.maxRadius=Math.max(0,clearance(o,x,z)-.25);
+    }
+  }
+  function updateTrails(game,model,time,dt,budget){
+    const p=game.player,plane=game.aircraft==='airplane',speed=Math.hypot(p.vx,p.vz),emitting=plane||p.boosting;
+    const ratio=speed/Math.max(1,game.speed||31),strength=clamp(.15+(ratio-.7)*.55+Math.abs(p.bank||0)*.25+(p.boosting?.25:0),.1,1);
+    model.updateWorldMatrix(true,false);
+    const span=plane?4.95:.65,y=plane?.93:.3,z=plane?.58:1.7;
+    left.set(-span,y,z).applyMatrix4(model.matrixWorld);right.set(span,y,z).applyMatrix4(model.matrixWorld);
+    const period=budget.trailSegments>10?.035:.065;
+    if(emitting&&dt>0&&(time-lastSample>=period||!count)&&speed>3){
+      head=(head+1)%POINTS;const at=head*6;points[at]=left.x;points[at+1]=left.y;points[at+2]=left.z;points[at+3]=right.x;points[at+4]=right.y;points[at+5]=right.z;times[head]=time;count=Math.min(POINTS,count+1);lastSample=time;
+    }
+    const maxLength=plane?clamp(8+speed*.12+(p.boosting?6:0),8,22):9;
+    const lifetime=Math.min(plane?.9:.42,maxLength/Math.max(speed,12)+.12);
+    trails.material.opacity=plane?.13+strength*.2:.19;
+    let rendered=0;
+    for(let side=0;side<2;side++){
+      const tip=side?right:left;let ax=tip.x,ay=tip.y,az=tip.z,distance=0,segments=0;
+      for(let j=0;j<count&&segments<budget.trailSegments;j++){
+        const index=(head-j+POINTS)%POINTS,at=index*6+side*3,age=time-times[index];
+        if(age>=lifetime)break;
+        const bx=points[at],by=points[at+1],bz=points[at+2];delta.set(bx-ax,by-ay,bz-az);const length=delta.length();
+        if(length>.025){
+          const visibleLength=Math.min(length,maxLength-distance);if(visibleLength<=.025)break;
+          const fraction=visibleLength/length,fade=Math.max(0,1-age/lifetime)*(1-(distance+visibleLength*.5)/maxLength);
+          transform.position.set(ax+(bx-ax)*fraction*.5,ay+(by-ay)*fraction*.5,az+(bz-az)*fraction*.5);
+          transform.quaternion.setFromUnitVectors(Z_AXIS,delta.multiplyScalar(1/length));transform.scale.set((plane?.18+strength*.14:.19)*fade,1,visibleLength+.035);transform.updateMatrix();
+          trails.setMatrixAt(rendered,transform.matrix);trails.setColorAt(rendered,tint.copy(TRAIL_COLOR).multiplyScalar(.6+.4*fade));rendered++;segments++;distance+=visibleLength;
+          if(distance>=maxLength)break;
+        }
+        ax=bx;ay=by;az=bz;
+      }
+    }
+    trails.count=rendered;if(rendered){trails.instanceMatrix.needsUpdate=true;trails.instanceColor.needsUpdate=true;}
+  }
+  function updateWash(game,model,time,budget){
+    const p=game.player;
+    if(game.aircraft==='airplane'){wash.count=drift.count=0;return;}
+    sampleSurface(p.x,p.z);
+    const height=Math.max(0,model.position.y-surface.y),speed=Math.hypot(p.vx,p.vz);
+    const strength=clamp(1-speed/37,0,1)*clamp(1-(height-5)/25,0,1);
+    if(strength<.055||surface.maxRadius<1.8){wash.count=drift.count=0;return;}
+    const water=surface.kind==='water',snow=surface.kind==='snow';
+    const radius=Math.min(3.2+height*.12,surface.maxRadius-.2),arcCount=budget.washArcs;
+    const phase=time*.68,spin=time*.22,baseColor=SURFACE_COLORS[surface.kind];
+    wash.material.opacity=(water?.25:snow?.16:.12)*strength;
+    let rendered=0;
+    for(let i=0;i<arcCount;i++){
+      const ring=i<6?0:1,age=(phase+ring*.5)%1,r=radius*(.6+age*.4),angle=(i%6)*TAU/6+spin+ring*.3;
+      transform.position.set(p.x-p.vx*.018*age,surface.y,p.z-p.vz*.018*age);transform.rotation.set(0,angle,0);transform.scale.set(r,1,r);transform.updateMatrix();
+      wash.setMatrixAt(rendered,transform.matrix);wash.setColorAt(rendered,tint.copy(baseColor).multiplyScalar(.65+.35*(1-age)));rendered++;
+    }
+    wash.count=rendered;wash.instanceMatrix.needsUpdate=true;wash.instanceColor.needsUpdate=true;
+    const driftCount=water?0:budget.driftCount;drift.material.color.copy(snow?SNOW_COLOR:surface.kind==='ash'?ASH_COLOR:DUST_COLOR);drift.material.opacity=(snow?.5:.24)*strength;
+    for(let i=0;i<driftCount;i++){
+      const age=(time*.8+i/driftCount)%1,angle=i*2.399+time*.16,r=radius*(.48+age*.48),lift=Math.sin(age*Math.PI)*(.4+height*.035),fade=Math.sin(age*Math.PI);
+      transform.position.set(p.x+Math.cos(angle)*r-p.vx*.025*age,surface.y+lift,p.z+Math.sin(angle)*r-p.vz*.025*age);transform.rotation.set(age*.2,angle,0);
+      const size=(snow?.13:.22)*fade;transform.scale.set(size*1.5,size*.45,size);transform.updateMatrix();drift.setMatrixAt(i,transform.matrix);
+    }
+    drift.count=driftCount;if(driftCount)drift.instanceMatrix.needsUpdate=true;
+  }
+  let lastQuality=null;
+  function update(game,model,time,dt,options={}){
+    if(disposed)return;
+    const p=game?.player;
+    if(!p||!model||!world||options.reduceMotion){group.visible=false;reset();return;}
+    group.visible=true;
+    time=Number.isFinite(time)?time:0;dt=Number.isFinite(dt)?Math.max(0,dt):0;
+    const quality=options.quality==='low'?'low':'high';
+    if(time===lastTime&&dt===0&&quality===lastQuality&&p.x===lastX&&p.z===lastZ)return;
+    if(time<lastTime||Math.hypot(p.x-lastX,p.z-lastZ)>24)reset();
+    const budget=getRenderQuality(quality);
+    updateTrails(game,model,time,dt,budget);updateWash(game,model,time,budget);
+    lastTime=time;lastX=p.x;lastZ=p.z;lastQuality=quality;
+  }
+  function dispose(){
+    if(disposed)return;disposed=true;
+    for(const mesh of [trails,wash,drift]){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
+    group.removeFromParent();world=mission=layout=null;
+  }
+  group.userData={setWorld,reset,update,dispose,trails,wash,drift};
+  return group;
+}

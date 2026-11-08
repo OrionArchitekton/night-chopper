@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Afterlight · Scene review</title>
+  <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/flight-update.css">
+  <style>
+    #review-tools{position:fixed;top:16px;left:18px;right:18px;z-index:20;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;background:#081b2eed;border:1px solid #668d9b55;border-radius:10px;color:#dcebf0;font:12px system-ui}
+    #review-tools strong{margin-right:8px;color:#aaf1d0}#review-tools button{color:#dcebf0;border:1px solid #718a9b66;border-radius:5px;padding:8px 11px;background:#20384b;cursor:pointer}#review-tools button[aria-pressed=true]{background:#a8edcf;color:#102c36}#review-status{position:fixed;bottom:20px;left:22px;z-index:15;color:#dcebf0;background:#0c2336e8;padding:10px 14px;border-radius:6px;font:12px system-ui}#review-radar{position:fixed;bottom:18px;right:18px;padding:8px;background:#092235de;border:1px solid #83acc344;z-index:12}#review-radar canvas{display:block}#world-labels{position:fixed;inset:0;pointer-events:none}
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Development scene review"></canvas>
+  <div id="vignette"></div>
+  <div id="world-labels"></div>
+  <div id="target-pointer" aria-hidden="true"><span>↑</span><small></small></div>
+  <div id="review-tools"><strong>SCENE REVIEW · DEVELOPMENT ONLY</strong><button data-scene="boat" aria-pressed="true">Rescue boat</button><button data-scene="cargo" aria-pressed="false">Cargo swing</button><button data-scene="train" aria-pressed="false">Train + air traffic</button><button data-scene="convoy" aria-pressed="false">Truck convoy</button><button data-scene="storm" aria-pressed="false">Storm cell</button><button data-scene="squad" aria-pressed="false">Enemy squadron</button><button data-scene="canyon" aria-pressed="false">Ember Ridge</button><button data-scene="snow" aria-pressed="false">Frostline</button><button data-scene="citadel" aria-pressed="false">Dawn Citadel</button><button data-scene="rain" aria-pressed="false">Rainfall Basin</button><button data-scene="wildfire" aria-pressed="false">Wildfire Reach</button><button data-scene="glacier" aria-pressed="false">Polar Crown</button><button data-scene="volcano" aria-pressed="false">Stormbreak Caldera</button><button data-scene="boss" aria-pressed="false">Final rescue lock</button><button id="review-boss" hidden>Defeat boss (review)</button><button id="review-aircraft">Switch to airplane</button><button id="review-motion">Reduce motion: off</button><button id="review-clean">Hide review controls</button></div>
+  <div id="review-status" role="status"></div>
+  <div id="review-radar"><canvas id="minimap" width="220" height="174" aria-label="Review radar"></canvas></div>
+  <script type="module" src="/dev/scene-review.js"></script>
+</body>
+</html>
