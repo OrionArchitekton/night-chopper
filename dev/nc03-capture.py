@@ -17,7 +17,7 @@ from playwright.sync_api import sync_playwright
 
 # Fixed world poses use the game's normal flight camera. No manual play involved.
 SHOTS = [
-    (0, 'harbor', 71, 28, 435),
+    (0, 'harbor', 71, 28, 330),
     (4, 'frostline', -10, 34, 435),
     (6, 'rainfall', -34, 10, 435),
     (7, 'wildfire', -40, -18, 435),

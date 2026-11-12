@@ -17,6 +17,10 @@ window.captureEnvironment = async ({stage, quality, reduced, x, z, ticks}) => {
   // Omit GPU submissions during fast-forward; restore the real draw below.
   // Stabilize only stochastic camera kick for pixel-aligned image pairs.
   const renderer = view.renderer;
+  // Art allocation consumes Three's random UUIDs. Reseed after world/GLB
+  // setup so impact particles match across revisions with different scenery.
+  let noise = 171103;
+  Math.random = () => ((noise = (Math.imul(noise, 1664525) + 1013904223) >>> 0) / 4294967296);
   const renderFrame = renderer.render;
   renderer.render = () => {};
   try {
@@ -35,7 +39,7 @@ window.captureEnvironment = async ({stage, quality, reduced, x, z, ticks}) => {
   $('toast').classList.remove('visible');
   $('damage-vignette').style.opacity = String(Math.min(1, flight.player.hitFlash * 1.4));
   updateHUD();
-  // Present exactly the settled state at tick 435; keep the HUD and UI fonts.
+  // Present the settled state at the requested tick with the HUD and UI fonts.
   await document.fonts.ready;
   const gl = renderer.getContext();
   const info = renderer.info;
