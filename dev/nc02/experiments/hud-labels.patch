@@ -1,0 +1,11 @@
+--- a/src/main.js
++++ b/src/main.js
+@@ -281,7 +281,7 @@
+ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss=game.boss;
+   const plane=game.aircraft==='airplane',finished=game.rescuedCount===game.totalRescues,remaining=game.totalRescues-game.rescuedCount,locked=!!game.finalRescueLocked,bossName=game.bossName||missionBoss(game.mission);
+   const moving=platformName(target),objective=plane?(moving?`Fly through the ${moving} skyhook`:'Fly through the green ring'):(moving?`Match the ${moving} rescue`:'Hover over a green beacon');
+-  $('hud-model').textContent=AIRCRAFT[game.aircraft].model.replace('–',' / ');$('hud-callsign').textContent=`${PILOTS[game.pilot].callsign} / ${plane?'PLANE':'HELO'}`;$('district-label').textContent=`LEVEL ${game.stage+1} / ${game.mission.name.toUpperCase()}`;
++  setText('hud-model',AIRCRAFT[game.aircraft].model.replace('–',' / '));setText('hud-callsign',`${PILOTS[game.pilot].callsign} / ${plane?'PLANE':'HELO'}`);setText('district-label',`LEVEL ${game.stage+1} / ${game.mission.name.toUpperCase()}`);
+   const bossCountdown=Math.max(0,Math.ceil(game.bossWarning||0));
+   const missionObjective=finished?'Everyone secured · level complete!':locked?(boss?`FINAL RESCUE LOCKED · Defeat ${bossName} · ${Math.round(dist(p,boss))} m`:`FINAL RESCUE LOCKED · ${bossName} inbound${bossCountdown?` ${bossCountdown}s`:''}`):`${remaining===1?(game.mission.boss&&game.bossDefeated?'FINAL RESCUE UNLOCKED':'LAST SURVIVOR'):`${remaining} survivors left`} · ${objective} · ${Math.round(dist(p,target))} m`;
+   setText('objective',missionObjective);$('objective').classList.toggle('rescue-locked',locked);

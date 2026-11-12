@@ -1,0 +1,15 @@
+test_gates (test_review.ProtocolTests.test_gates) ... ok
+test_matrix_and_server (test_review.ProtocolTests.test_matrix_and_server) ... ok
+test_measured_pairs_and_blockers (test_review.ProtocolTests.test_measured_pairs_and_blockers) ... ok
+test_receipt_order_and_retry (test_review.ProtocolTests.test_receipt_order_and_retry) ... v6: 10 files verified | 4f3a23d36ea6e3bd2e3dc27bf8022ac237554eeb
+gp01: 18 files verified | 5908f3d64ff9845830af61f3ca8f4adf2386d603
+v6: 10 files verified | 4f3a23d36ea6e3bd2e3dc27bf8022ac237554eeb
+pr3: 18 files verified | 0f9253a4ef1f9e6263fbaa52572ddb8ada1bdcb4
+Saved 01-harbor-high-v6.json | OPEN — incomplete, rejected or unmatched hardware series
+Saved 01-harbor-high-v6.json | OPEN — incomplete, rejected or unmatched hardware series
+ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 1.967s
+
+OK

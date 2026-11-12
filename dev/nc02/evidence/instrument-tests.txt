@@ -1,0 +1,15 @@
+✔ reports game callback wall time, render workload and attributed available timer values (7.731643ms)
+✔ drops disjoint queries and releases all pending queries without waiting (4.367132ms)
+✔ drops lostOrUnready queries and releases all pending queries without waiting (3.955672ms)
+✔ unsupported or externally busy timer yields no fabricated GPU samples (5.251635ms)
+✔ rejects hidden or unfocused start (2.956125ms)
+✔ blur during capture immediately invalidates the run (2.980412ms)
+✔ physical path rejects a software renderer (1.802177ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 150.086774

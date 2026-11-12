@@ -1,0 +1,1310 @@
+{
+  "scope": "Headless Canvas compatibility, active GP01 Harbor flight. Counts only.",
+  "units": "childList mutation records on three actual HUD elements per update of flight-timer",
+  "runs": [
+    {
+      "ids": [
+        "hud-model",
+        "hud-callsign",
+        "district-label"
+      ],
+      "rows": [
+        {
+          "tick": 1,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 2,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 3,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 4,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 5,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 6,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 7,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 8,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 9,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 10,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 11,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 12,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 13,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 14,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 15,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 16,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 17,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 18,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 19,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 20,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 21,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 22,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 23,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 24,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        }
+      ],
+      "canvasCompatibility": true,
+      "active": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "variant": "stock",
+      "bundleSha256": "4629b87063afe13488cb793aab6364559a91665747675ed1880442d967f635b4"
+    },
+    {
+      "ids": [
+        "hud-model",
+        "hud-callsign",
+        "district-label"
+      ],
+      "rows": [
+        {
+          "tick": 1,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 2,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 3,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 4,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 5,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 6,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 7,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 8,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 9,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 10,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 11,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 12,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 13,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 14,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 15,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 16,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 17,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 18,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 19,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 20,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 21,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 22,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 23,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 24,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        }
+      ],
+      "canvasCompatibility": true,
+      "active": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "variant": "guard",
+      "bundleSha256": "091311c2d3225fe49a93a03363efc820c5a477b39cca3a4e52fd581b4bfc00d9"
+    },
+    {
+      "ids": [
+        "hud-model",
+        "hud-callsign",
+        "district-label"
+      ],
+      "rows": [
+        {
+          "tick": 1,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 2,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 3,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 4,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 5,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 6,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 7,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 8,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 9,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 10,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 11,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 12,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 13,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 14,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 15,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 16,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 17,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 18,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 19,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 20,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 21,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 22,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 23,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 24,
+          "count": [
+            0,
+            0,
+            0
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        }
+      ],
+      "canvasCompatibility": true,
+      "active": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "variant": "guard",
+      "bundleSha256": "091311c2d3225fe49a93a03363efc820c5a477b39cca3a4e52fd581b4bfc00d9"
+    },
+    {
+      "ids": [
+        "hud-model",
+        "hud-callsign",
+        "district-label"
+      ],
+      "rows": [
+        {
+          "tick": 1,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 2,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 3,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 4,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 5,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 6,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 7,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 8,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 9,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 10,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 11,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 12,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 13,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 14,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 15,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 16,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 17,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 18,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 19,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 20,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 21,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 22,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 23,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        },
+        {
+          "tick": 24,
+          "count": [
+            1,
+            1,
+            1
+          ],
+          "text": [
+            "NC / 07",
+            "SUNBIRD / HELO",
+            "LEVEL 1 / HARBOR LIGHTS"
+          ]
+        }
+      ],
+      "canvasCompatibility": true,
+      "active": true,
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "variant": "stock",
+      "bundleSha256": "4629b87063afe13488cb793aab6364559a91665747675ed1880442d967f635b4"
+    }
+  ]
+}
