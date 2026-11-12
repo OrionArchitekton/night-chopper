@@ -128,6 +128,22 @@ function harbor(art, world) {
       reflection(art,x+side*1.2,z+i*8,7+i%2,1.15,'#695c45',-side*Math.PI/2);
     }
   }
+  // Continuous filled quay under both rows of skyline. Its coping, pilasters
+  // and damp tidal face follow the same shoreline; the nearest face is at
+  // z=-100, beyond the north flight limit of -91. The central harbor is open.
+  const shore = [[-250,-115],[-159,-110],[-101,-102],[-61,-103],[-19,-107],
+    [32,-105],[77,-100],[127,-105],[208,-113],[226,-116]];
+  for (let i=1;i<shore.length;i++) {
+    const [ax,az]=shore[i-1], [bx,bz]=shore[i];
+    art.quad('#384a57',[ax,.83,az],[bx,.83,bz],[bx,.83,-209],[ax,.83,-209]);
+    art.quad('#4a5d62',[ax,-1.5,az],[bx,-1.5,bz],[bx,.86,bz],[ax,.86,az]);
+    art.beam('#738181',[ax,.99,az],[bx,.99,bz],.35);
+    const span=Math.hypot(bx-ax,bz-az), piles=Math.ceil(span/13);
+    for (let j=0;j<piles;j++) {
+      const t=j/piles, px=ax+(bx-ax)*t, pz=az+(bz-az)*t;
+      art.box('#343f4a',px,.02,pz+.22,.72,1.75,.68);
+    }
+  }
   // Stacked setbacks and lit cornices break up the old row
   // of rectangular blocks behind the north end of town.
   for (const [x,z,w,h] of [[-91,-111,12,19],[-45,-122,16,27],[-23,-118,12,32],[34,-117,17,20],[61,-122,11,29]]) {
