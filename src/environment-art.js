@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyEnvironmentSurfaces } from './environment-surfaces.js';
 import { buildWaterfrontArt } from './nc03-waterfront.js';
 import { buildHighlandsArt } from './nc03-highlands.js';
 
@@ -75,6 +76,7 @@ export function createEnvironmentArt(world, mission) {
     transformedBox(color, style, tier);
   }
   build({ tri, quad, box, beam }, world, mission);
+  applyEnvironmentSurfaces(world, mission.mapKind);
 
   const group = new THREE.Group();
   group.name = 'Environment art / ' + mission.mapKind;

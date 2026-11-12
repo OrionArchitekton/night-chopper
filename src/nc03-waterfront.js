@@ -76,9 +76,48 @@ function feederShip(art, x, z) {
   art.box(INK,x+2,6.73,z+14,1.65,.4,1.95);
 }
 
+// This terminal faces the existing southeast boat inlet. The west apron is
+// a clear rectangle of the original city slab (top 1.05); the east pier's
+// existing deck is slightly higher (1.15). Nothing spans the boat channel.
+function loadingApron(art) {
+  const deckY = 1.075;
+  const apron = (x,z,w,d,color) => art.box(color,x,deckY,z,w,.035,d);
+  apron(41,30,14.6,29,'#4d595d');
+  for (const x of [34.35,44.9]) art.box('#baaa79',x,1.108,30,.16,.03,27.5);
+  for (const z of [16.5,26.6,37]) art.box('#aa9d74',39.6,1.109,z,10.6,.03,.17);
+  for (let z=16.5;z<44;z+=2.6) {
+    art.box('#b2a77c',47,1.109,z,.22,.03,2.1,'solid','all',.58);
+  }
+  // Container twist locks, door seals and corrugations stay subordinate to
+  // rescue markings. The tallest stack tops out under six metres.
+  for (const [x,z,levels,color] of [[36.2,21,2,'#9c6d54'],[40.1,21,1,'#467174'],[36.2,31.6,1,'#697f7d']]) {
+    for (let j=0;j<levels;j++) {
+      const bottom=1.105+j*2.35;
+      art.box(j?'#5a707b':color,x,bottom+1.16,z,3.18,2.32,7.3);
+      art.box('#455962',x,bottom+2.345,z,3.2,.07,7.32);
+      art.box('#313f49',x,bottom+1.1,z+3.67,.07,2.05,.06);
+      for (const dx of [-.86,.86]) art.box('#a99c85',x+dx,bottom+1.08,z+3.71,.11,1.83,.07);
+      for (let dz=-2.8;dz<=2.8;dz+=1.1) {
+        art.box('#88918a',x,bottom+2.4,z+dz,2.76,.04,.08,'solid','high');
+      }
+    }
+  }
+  for (const x of [49.8,99]) {
+    const landSide = x<60?-1:1, quayTop=x<60?1.05:1.15;
+    const face=x-landSide*.28;
+    for (const z of [17.8,29.5,41.2]) {
+      art.box('#344149',face,.34,z+.7,.46,1.5,.8);
+      art.box('#44525a',face,.34,z-.7,.46,1.5,.8);
+      art.box('#40515a',x+landSide*.54,quayTop+.20,z,1.02,.38,.60);
+      art.box('#9a927b',x+landSide*.54,quayTop+.47,z,1.37,.19,.43);
+    }
+  }
+}
+
 function harbor(art, world) {
   // Terminal rails and ship frames flank the existing boat inlet. Neither
   // the playable gantry hazard nor its anchored cargo appears in these meshes.
+  loadingApron(art);
   portCrane(art,116,14,1);
   portCrane(art,-121,9,-1);
   feederShip(art,129,23);
@@ -185,10 +224,13 @@ function wetStreets(art,world) {
 function rainBasin(art,world) {
   // The paired clarifiers occupy the open strip between the west floodbank's
   // road and its channel wall, outside rescue roofs and boat waypoints.
-  settlingTank(art,-51,-24,7.1);
-  settlingTank(art,-51,-5.4,6.3);
-  art.box('#7f918c',-51,1.64,-14.5,3.2,.55,5);
-  art.beam(STEEL,[-49.6,2.2,-17],[-49.6,2.2,-12],.16);
+  settlingTank(art,-68,-29,7.1);
+  settlingTank(art,-51,-14,6.3);
+  art.box('#7f918c',-59.2,1.64,-21.15,2,.55,10.2,'solid','all',Math.atan2(17,15));
+  art.beam(STEEL,[-62.1,2.2,-24.9],[-54.55,2.2,-18.24],.16);
+  // Outlet pipes return to the floodwall, independent of either road lane.
+  art.beam('#7d958c',[-61,1.46,-28.4],[-44,1.46,-24],.49);
+  art.beam('#7d958c',[-45.1,1.44,-11.7],[-43.3,1.44,-5],.43);
   outfall(art,-42,-24,1);
   outfall(art,-42,-5,1);
   outfall(art,48,-46,-1);
