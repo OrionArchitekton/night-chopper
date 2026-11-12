@@ -255,19 +255,33 @@ export class FlightView {
         for(const uniform of Object.values(m.uniforms||{}))if(uniform?.value?.isTexture)textures.add(uniform.value);
       }
     });
+    // GP01 keeps shared geometry after its last visible instance is removed.
+    // Its old renderer listeners must also be released before restoration.
+    this.assets?.templates.forEach(template => {
+      template.traverse(node => {
+        if (node.geometry) geometries.add(node.geometry);
+      });
+    });
     geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());
     this.sun.shadow.map?.dispose();this.sun.shadow.map=null;
     this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;
     this.renderer.renderLists?.dispose();
     this.graphicsSuspended=true;return true;
   }
-  // Three's context-restored listener runs first and replaces renderer caches.
-  // The next frame re-uploads the retained scene; never rebuild/dispose it here.
+  // Three has installed this generation’s caches. The app stays suspended
+  // until the retained scene actually submits a draw with those caches.
   restoreGraphics(){
-    if(this.disposed||this.renderer.getContext?.()?.isContextLost?.())return false;
-    this.renderer.resetState?.();
+    const gl=this.renderer.getContext?.();
+    if(this.disposed||!gl||gl.isContextLost())return false;
+    // Even a failed draw can allocate new handles that the next loss must release.
+    this.graphicsSuspended=false;
+    this.renderer.resetState();
     this.setQuality(this.qualityLevel);
-    this.graphicsSuspended=false;return true;
+    const stats=this.renderer.info.render,previousFrame=stats.frame;
+    this.renderer.render(this.scene,this.camera);
+    const error=gl.getError();
+    if(error!==gl.NO_ERROR)throw new Error(`First restored draw reported WebGL error 0x${error.toString(16)}`);
+    return !gl.isContextLost()&&stats.frame>previousFrame&&stats.calls>0;
   }
   dispose(){
     if(this.disposed)return;this.disposed=true;window.removeEventListener('resize',this.onResize);

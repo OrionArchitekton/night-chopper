@@ -38,14 +38,23 @@ test('quality tiers preserve Auto preference and release disabled shadow buffers
   assert.equal(view.helicopter.userData.light.visible,true);
 });
 
+// Minimal renderer contract for the first real draw after a context reset.
+function recoveryRenderer(isContextLost, draw=()=>{}){
+  const gl={isContextLost,NO_ERROR:0,getError:()=>0},stats={frame:0,calls:0};
+  return {getContext:()=>gl,resetState(){},info:{render:stats},
+    render(scene,camera){draw(scene,camera);stats.frame++;stats.calls=1;}};
+}
+
 test('graphics recovery waits for the context and retains the same paused game and scene',()=>{
   const game={state:'paused',player:{hp:71},rescuedCount:3},calls=[],mission={index:4};let lost=true;
-  const view={game,menu:false,mission,qualityLevel:'low',settings:{quality:'auto'},sun:{shadow:{}},
-    renderer:{getContext:()=>({isContextLost:()=>lost}),resetState:()=>calls.push('reset')},
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+  const renderer=recoveryRenderer(()=>lost,(s,c)=>{assert.equal(s,scene);assert.equal(c,camera);calls.push('draw');});
+  renderer.resetState=()=>calls.push('reset');
+  const view={game,scene,camera,renderer,menu:false,mission,qualityLevel:'low',settings:{quality:'auto'},sun:{shadow:{}},
     loadWorld(){throw Error('restoration must not dispose old-generation handles or rebuild the scene');},setQuality:q=>{assert.equal(q,'low');calls.push('quality');},
     setGame(){throw Error('recovery must retain the live game');},setMenu(){throw Error('recovery must keep the active mission');}};
   assert.equal(FlightView.prototype.restoreGraphics.call(view),false);assert.deepEqual(calls,[]);
-  lost=false;assert.equal(FlightView.prototype.restoreGraphics.call(view),true);assert.deepEqual(calls,['reset','quality']);assert.equal(view.game,game);assert.equal(view.mission,mission);
+  lost=false;assert.equal(FlightView.prototype.restoreGraphics.call(view),true);assert.deepEqual(calls,['reset','quality','draw']);assert.equal(view.game,game);assert.equal(view.mission,mission);
   assert.equal(game.state,'paused');assert.equal(game.player.hp,71);assert.equal(game.rescuedCount,3);assert.equal(view.settings.quality,'auto');
 });
 
@@ -58,7 +67,7 @@ test('lost-context cleanup releases each shared GPU allocation before restoratio
   const game={state:'paused',player:{hp:62},rescuedCount:2};let lost=false,generation=1;
   const releases=[],shadow={map:{dispose(){assert.ok(lost);releases.push('shadow');}},mapPass:null};
   const view={scene,game,sun:{shadow},qualityLevel:'high',
-    renderer:{getContext:()=>({isContextLost:()=>lost}),renderLists:{dispose(){assert.ok(lost);releases.push('lists');}},resetState(){}},
+    renderer:{...recoveryRenderer(()=>lost),renderLists:{dispose(){assert.ok(lost);releases.push('lists');}}},
     setQuality(){assert.equal(shadow.map,null);},loadWorld(){throw Error('must retain scene');}};
   function allocate(object,name){const allocated=generation;function release(){
     assert.ok(lost||generation===allocated,'deleting a handle from a previous context is invalid');

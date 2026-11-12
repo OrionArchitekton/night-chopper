@@ -16,7 +16,7 @@ const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSav
 let progress=readProgress(stored),saveStatus=initialSave.status,qualityController;
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),selectedMission=0,game=null,view,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
-let contextLost=false,transition=null,entrySnapshot=null;
+let graphicsRecovery='ready',recoveryAudioHold=false,transition=null,entrySnapshot=null;
 const handledResults=new WeakSet();
 const CAMPAIGN_RESCUES=MISSIONS.reduce((total,mission)=>total+mission.sites.length,0);
 const PLATFORM_NAMES={boat:'boat',train:'train',convoy:'convoy'};
@@ -106,21 +106,25 @@ function suspendTransition(){
   if(transition&&transition.deadline!==null){transition.remaining=Math.max(0,transition.deadline-performance.now());transition.deadline=null;transition.suspended=true;}
 }
 function resumeTransition(){
-  if(document.hidden||!document.hasFocus()||contextLost)return;
+  if(document.hidden||!document.hasFocus()||graphicsRecovery!=='ready')return;
   if(transition?.suspended){transition.suspended=false;if(!transition.held)transition.deadline=performance.now()+transition.remaining;}
 }
 function formatTime(seconds){const s=Math.floor(seconds);return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
 function scoreText(score){return String(Math.floor(score)).padStart(6,'0');}
 function saveScore(){if(game){progress.best=Math.max(progress.best,game.score);persist();}}
 function clearInputs(){input?.setEnabled(false);document.body.classList.remove('playing');if($('flight-objective'))$('flight-objective').hidden=true;}
-function audioUnlock(){audioStarted=true;const result=audio.unlock();result?.catch?.(()=>{});audio.setMuted(settings.muted);audio.setMusicEnabled(settings.music);return result;}
-function toggleSound(){if(!audioStarted){settings.muted=false;audioUnlock();}else{settings.muted=!settings.muted;audio.setMuted(settings.muted);if(!settings.muted)audioUnlock();}persist();updateSoundButtons();}
+function audioUnlock(){if(graphicsRecovery!=='ready')return;audioStarted=true;const result=audio.unlock();result?.catch?.(()=>{});audio.setMuted(settings.muted);audio.setMusicEnabled(settings.music);return result;}
+function toggleSound(){if(graphicsRecovery!=='ready')return;if(!audioStarted){settings.muted=false;audioUnlock();}else{settings.muted=!settings.muted;audio.setMuted(settings.muted);if(!settings.muted)audioUnlock();}persist();updateSoundButtons();}
 function updateSoundButtons(){for(const id of ['menu-sound','game-sound']){$(id).textContent=settings.muted?'♪̸':'♫';$(id).setAttribute('aria-label',settings.muted?'Unmute sound':'Mute sound');$(id).setAttribute('aria-pressed',String(!settings.muted));$(id).title=settings.muted?'Sound off · M':'Sound on · M';}}
 function toast(text,duration=3500,tone='neutral'){$('toast').textContent=text;$('toast').dataset.tone=tone;toastUntil=performance.now()+duration;$('toast').classList.add('visible');}
 function closeDialog(){$('overlay').hidden=true;}
 function dialog(kicker,title,description){clearInputs();$('overlay').dataset.screen=screen;$('dialog-kicker').textContent=kicker;$('dialog-title').textContent=title;$('dialog-description').textContent=description;$('dialog-content').replaceChildren();$('dialog-actions').replaceChildren();$('overlay').hidden=false;$('overlay').querySelector('.dialog').scrollTop=0;}
-function action(label,handler,primary=false){const b=document.createElement('button');b.className=primary?'primary':'secondary';b.textContent=label;b.addEventListener('click',()=>{audioUnlock();audio.play('ui');handler();});$('dialog-actions').appendChild(b);return b;}
-function focusDialog(){requestAnimationFrame(()=>($('dialog-actions').querySelector('button')||$('dialog-content').querySelector('button'))?.focus());}
+function action(label,handler,primary=false){const b=document.createElement('button');b.className=primary?'primary':'secondary';b.textContent=label;b.addEventListener('click',()=>{if(graphicsRecovery!=='ready')return;audioUnlock();audio.play('ui');handler();});$('dialog-actions').appendChild(b);return b;}
+function focusDialog(){
+  requestAnimationFrame(()=>{
+    if(graphicsRecovery==='ready'&&!$('overlay').hidden)($('dialog-actions').querySelector('button')||$('dialog-content').querySelector('button'))?.focus();
+  });
+}
 function buildMissionMenu(){
   $('mission-list').innerHTML=MISSIONS.map((mission,index)=>`<button data-mission="${index}" class="mission-card${index===0?' selected':''}" aria-pressed="${index===0}"><span class="mission-number">${String(index+1).padStart(2,'0')}</span><span class="mission-copy"><small>${weatherName(mission.weather)?`${weatherName(mission.weather)} / `:''}${mission.sites.length} RESCUES</small><b>${mission.name}</b></span><i class="mission-state">${index===0?'READY ↗':'PREVIEW ◇'}</i></button>`).join('');
   $('campaign-summary').innerHTML=`${MISSIONS.length} MAPS<span class="note-divider">/</span>${CAMPAIGN_RESCUES} LIVES TO SAVE<span class="note-divider">/</span>${Object.keys(AIRCRAFT).length} WAYS TO FLY`;
@@ -157,16 +161,19 @@ function syncMenu(){
   $('best-flight').textContent='BEST '+scoreText(progress.best);$('craft-callsign').textContent=PILOTS[pilot].callsign;
   syncControlHints();updateSoundButtons();syncStorageNote();
 }
+function resumeAudio(){recoveryAudioHold=false;audio.setPaused(false);}
 function beginFlying(){
-  closeDialog();screen='playing';game.start();input.reset();input.setEnabled(true);accumulator=0;lastFrame=performance.now();$('game-canvas').focus({preventScroll:true});document.body.classList.add('playing');audio.setPaused(false);audio.setWeather(game.mission.weather,true);audio.play('boost');
+  if(graphicsRecovery!=='ready'||game?.state!=='briefing')return;
+  closeDialog();screen='playing';game.start();input.reset();input.setEnabled(true);accumulator=0;lastFrame=performance.now();$('game-canvas').focus({preventScroll:true});document.body.classList.add('playing');resumeAudio();audio.setWeather(game.mission.weather,true);audio.play('boost');
   const hint=`${missionBoss(game.mission).toUpperCase()} GUARDS THE FINAL RESCUE`;
   toast(`LEVEL ${game.stage+1} · ${game.mission.name.toUpperCase()} — ${hint}`,4800);
 }
 function enterMission(next,autoStart=false){
+  if(graphicsRecovery!=='ready')return;
   transition=null;game=next;selectedMission=next.stage;
   markMissionStarted(progress,next.aircraft,next.difficulty,next.stage);persist();
   entrySnapshot={score:next.score,totalRescued:next.totalRescued,totalKills:next.totalKills,perfectRescues:next.perfectRescues||0};
-  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setGame(game);audio.setAircraft(game.aircraft);audio.setPaused(false);audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false});
+  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setGame(game);audio.setAircraft(game.aircraft);resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false});
   document.body.classList.toggle('airplane-mode',game.aircraft==='airplane');syncControlHints();
   const m=game.mission,plane=game.aircraft==='airplane',guide=fieldGuide(m),record=campaign().records[m.index];
   if(autoStart){beginFlying();updateHUD();return;}
@@ -174,9 +181,9 @@ function enterMission(next,autoStart=false){
   $('dialog-content').innerHTML='<div class="briefing-grid"><div><strong>01</strong><span>'+(plane?'Keep flying. Bank into green rings, including the ones on moving vehicles.':'Fly above green rescue rings. Let go to match a moving vehicle and winch.')+'</span><small>'+pairedHint(plane?'A / D BANK · W / S THROTTLE':'WASD FLY · RELEASE TO WINCH',plane?'LEFT STICK BANKS + CHANGES SPEED':'LEFT STICK FLIES · LET GO TO WINCH')+'</small></div><div class="boss-brief"><strong>02</strong><span>Defeat '+missionBoss(m)+' to unlock the last survivor.</span><small>EVERY MAP HAS A REQUIRED BOSS</small></div><div><strong>03</strong><span>Pick up the final survivor to finish. Secure all '+game.totalRescues+' here.</span><small>'+(m.index<MISSIONS.length-1?'NEXT LEVEL STARTS AUTOMATICALLY':'FINAL MAP · COMPLETE THE CAMPAIGN')+'</small></div></div><div class="briefing-intel"><span>WATCH THE MAP</span><strong>'+guide.label+'</strong><p>'+guide.hint+'</p></div><p class="caption-note">'+pairedHint((plane?'Cannons face forward.':'Point and hold click to fire.')+' Space assists your aim. E fires a rocket; Q shields you.','Hold FIRE for assisted aim. Tap ROCKET for a guided shot; tap SHIELD for protection.')+' The blue base repairs and reloads.</p><div class="flight-record"><span>'+(record?'YOUR PERSONAL BEST':'EARN YOUR GOLD WINGS')+'</span><strong>'+(record?'★'.repeat(record.medal)+' · '+scoreText(record.score)+(record.bestTime?' · '+formatTime(record.bestTime):''):'Finish under 3:10. Take less than 45 damage.')+'</strong><small>Completed maps and upgrades are saved. A continued mission starts fresh.</small></div>';
   action('LET’S FLY ↗',beginFlying,true);action('BACK TO HANGAR',goMenu);focusDialog();updateHUD();
 }
-function startMission(){if(selectedMission>campaign().unlocked)return;audioUnlock();enterMission(new FlightGame({pilot,difficulty,aircraft,stage:selectedMission,upgrades:loadoutForStage(campaign(),selectedMission)}));}
-function goMenu(){transition=null;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);audio.setPaused(false);audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();$('launch').focus({preventScroll:true});}
-function resume(){if(!game||game.state!=='paused')return;closeDialog();screen='playing';game.resume();input.reset();input.setEnabled(true);audioUnlock();audio.setPaused(false);audio.setWeather(game.mission.weather,true);document.body.classList.add('playing');$('game-canvas').focus({preventScroll:true});}
+function startMission(){if(graphicsRecovery!=='ready'||selectedMission>campaign().unlocked)return;audioUnlock();enterMission(new FlightGame({pilot,difficulty,aircraft,stage:selectedMission,upgrades:loadoutForStage(campaign(),selectedMission)}));}
+function goMenu(){transition=null;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();$('launch').focus({preventScroll:true});}
+function resume(){if(graphicsRecovery!=='ready'||!game||game.state!=='paused')return;closeDialog();screen='playing';game.resume();input.reset();input.setEnabled(true);audioUnlock();resumeAudio();audio.setWeather(game.mission.weather,true);document.body.classList.add('playing');$('game-canvas').focus({preventScroll:true});}
 function pause(){if(!game||game.state!=='playing')return;game.pause();screen='paused';audio.setPaused(true);showPause();}
 function showPause(){
   dialog('FLIGHT ON HOLD','Take a breath.',`${PILOTS[game.pilot].name}, your aircraft is holding position. The city can wait a moment.`);
@@ -237,7 +244,7 @@ function prepareNextFlight(upgrade){
   campaignFor(progress,next.aircraft,next.difficulty).loadouts[next.stage]={...next.upgrades};persist();return true;
 }
 function beginNextMission(){
-  if(!transition||game!==transition.source)return;
+  if(graphicsRecovery!=='ready'||!transition||game!==transition.source)return;
   const next=transition.next;if(!next)return;
   selectedMission=next.stage;persist();audio.play('levelUp');enterMission(next,true);
 }
@@ -334,7 +341,7 @@ function handleEvents(){for(const e of game.drainEvents()){
   if(e.type==='bossIncoming'||e.type==='bossTell')audio.play('warning');if(e.type==='bossDown')audio.play('win');if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
 function frame(now){
-  requestAnimationFrame(frame);if(contextLost)return;const frameStarted=performance.now(),rawFrameMs=now-lastFrame;const dt=Math.min(rawFrameMs/1000||.016,.06);lastFrame=now;if(document.hidden)return;
+  requestAnimationFrame(frame);if(graphicsRecovery!=='ready')return;const frameStarted=performance.now(),rawFrameMs=now-lastFrame;const dt=Math.min(rawFrameMs/1000||.016,.06);lastFrame=now;if(document.hidden)return;
   if(game?.state==='playing'){
     accumulator=Math.min(accumulator+dt,.12);const aim=view.aimAt(input.mouse.x,input.mouse.y),controls=accumulator>=1/60?input.sample(aim):{};
     while(accumulator>=1/60&&game.state==='playing'){game.tick(1/60,controls);accumulator-=1/60;}handleEvents();
@@ -355,6 +362,70 @@ function frame(now){
     $('crosshair').classList.toggle('out-of-arc',outside);
   }
 }
+function installGraphicsRecovery(){
+  const canvas=$('game-canvas'),recoveryDialog=$('fatal'),reload=$('fatal-reload');
+  const controls=[canvas,$('menu'),$('hud'),$('overlay')];
+  const activationKeys=['Enter','NumpadEnter','Space'];
+  const heldKeys=new Set();
+  function guardActivation(event){
+    if(!activationKeys.includes(event.code))return;
+    if(event.type==='keydown'&&!event.repeat){
+      if(graphicsRecovery==='ready'||event.target===reload)heldKeys.delete(event.code);
+      else heldKeys.add(event.code);
+    }
+    if(!heldKeys.has(event.code))return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(event.type==='keyup')heldKeys.delete(event.code);
+  }
+  window.addEventListener('keydown',guardActivation,true);
+  window.addEventListener('keyup',guardActivation,true);
+
+  function failRecovery(error){
+    graphicsRecovery='failed';
+    $('fatal-message').textContent='Graphics could not recover. Reload to restart your saved mission.';
+    console.error('Graphics recovery failed',error);
+  }
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    graphicsRecovery='lost';
+    recoveryAudioHold=true;
+    for(const key of activationKeys)heldKeys.add(key);
+    pause();clearInputs();audio.setPaused(true);suspendTransition();persist();
+    if(transition){
+      transition.held=true;
+      $('hold-countdown').textContent='RESUME COUNTDOWN';
+    }
+    for(const control of controls)control.inert=true;
+    $('fatal-title').textContent='Graphics paused.';
+    $('fatal-message').textContent='Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved.';
+    reload.textContent='Reload this mission';
+    recoveryDialog.hidden=false;
+    recoveryDialog.focus({preventScroll:true});
+    try{
+      if(!view.prepareGraphicsRecovery())throw new Error('Could not prepare the lost graphics context');
+    }catch(error){failRecovery(error);}
+  });
+  canvas.addEventListener('webglcontextrestored',()=>{
+    if(graphicsRecovery!=='lost')return;
+    graphicsRecovery='drawing';
+    try{
+      if(!view.restoreGraphics())throw new Error('The retained scene did not draw');
+    }catch(error){failRecovery(error);return;}
+    // A key held on the reload control must also be released before it can
+    // activate whichever game action receives focus next.
+    for(const key of activationKeys)heldKeys.add(key);
+    graphicsRecovery='ready';
+    lastFrame=performance.now();accumulator=0;
+    for(const control of controls)control.inert=false;
+    recoveryDialog.hidden=true;
+    if(!$('overlay').hidden)focusDialog();
+    else{
+      const launch=$('launch');
+      (launch.disabled?$('mission-list').querySelector('.selected'):launch)?.focus({preventScroll:true});
+    }
+  });
+}
 function init(){
   try{
     buildMissionMenu();selectedMission=resumeStageFor(campaign());
@@ -364,7 +435,7 @@ function init(){
     view.setQuality(qualityController.level);
     input=new FlightInput($('game-canvas'),{
       onPause:()=>{
-        if(contextLost)return;
+        if(graphicsRecovery!=='ready')return;
         if(game?.state==='playing')pause();
         else if(game?.state==='paused')resume();
         else if(transition)$('hold-countdown')?.click();
@@ -372,6 +443,7 @@ function init(){
       },
       onSound:toggleSound,onInteraction:audioUnlock,
       onModeChange:touch=>{
+        if(graphicsRecovery!=='ready')return;
         syncControlHints();
         if(touch&&settings.quality==='auto'&&qualityController.level==='high'){
           qualityController.touch=true;view.setQuality(qualityController.reset('auto'));
@@ -390,33 +462,21 @@ function init(){
     $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{$('fullscreen').title='Use the browser fullscreen or landscape mode on this device.';}};
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){pause();suspendTransition();input.reset();audio.setPaused(true);persist();}
-      else{lastFrame=performance.now();accumulator=0;resumeTransition();audio.setPaused(contextLost||game?.state==='paused');}
+      else{lastFrame=performance.now();accumulator=0;resumeTransition();audio.setPaused(graphicsRecovery!=='ready'||recoveryAudioHold||game?.state==='paused');}
     });
     window.addEventListener('blur',()=>{if(game?.state==='playing')pause();suspendTransition();});
     window.addEventListener('focus',()=>{if(!document.hidden)resumeTransition();});
     window.addEventListener('pagehide',()=>{pause();suspendTransition();input.reset();audio.setPaused(true);persist();});
     window.addEventListener('pageshow',()=>{lastFrame=performance.now();accumulator=0;});
     $('overlay').addEventListener('keydown',e=>{if(e.key!=='Tab')return;const focusable=[...$('overlay').querySelectorAll('button:not(:disabled),input:not([hidden]),select')],first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}});
-    $('game-canvas').addEventListener('webglcontextlost',e=>{
-      e.preventDefault();contextLost=true;pause();suspendTransition();input.reset();audio.setPaused(true);persist();
-      view.prepareGraphicsRecovery();
-      $('fatal-title').textContent='Graphics paused.';
-      $('fatal-message').textContent='Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved.';
-      $('fatal-reload').textContent='Reload this mission';$('fatal').hidden=false;
-    });
-    $('game-canvas').addEventListener('webglcontextrestored',()=>{
-      try{
-        if(view.restoreGraphics()===false)throw new Error('Graphics are still unavailable');contextLost=false;lastFrame=performance.now();accumulator=0;$('fatal').hidden=true;
-        if(game?.state==='paused')showPause();
-        else{resumeTransition();audio.setPaused(false);}
-      }catch{ $('fatal-message').textContent='Graphics could not recover. Reload to restart your saved mission.'; }
-    });
+    installGraphicsRecovery();
     $('edition-version').textContent='V'+VERSION;
     syncMenu();view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);
     $('loading').hidden=true;$('menu').hidden=false;requestAnimationFrame(frame);
   }catch(error){
     console.error('Flight deck initialization failed',error);$('loading').hidden=true;
     $('fatal-message').textContent='The flight deck could not start. Reload to try again. Your saved campaign is kept on this browser.';$('fatal').hidden=false;
+    $('fatal').focus({preventScroll:true});
   }
 }
 init();
