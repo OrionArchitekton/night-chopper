@@ -20,12 +20,13 @@ function flightDeck(){
   let now=1000,active,deviceLost=false;
   function element(id,tagName='DIV'){
     const events=new Map();
-    return {id,tagName,dataset:{},style:{},classList:{add(){},remove(){},toggle(){}},
+    return {id,tagName,dataset:{},style:{setProperty(name,value){this[name]=value;}},classList:{add(){},remove(){},toggle(){}},
       children:[],hidden:id==='fatal'||id==='overlay',inert:false,
       setAttribute(){},addEventListener:(type,handler)=>events.set(type,handler),
       emit:(type,event)=>events.get(type)?.(event),
       click(){this.onclick?.();this.emit('click');},focus(){active=this;},
       replaceChildren(){this.children=[];},appendChild(child){this.children.push(child);},
+      querySelectorAll(){return [];},
       querySelector(selector){return ['button','.selected'].includes(selector)?this.children[0]:{};},
     };
   }
@@ -130,6 +131,25 @@ test('active flight remains paused through loss, Enter, blocked starts, first dr
   assert.equal(game.state,'playing');assert.equal(app.input.enabled,true);assert.equal(app.audio.paused,false);
 });
 
+test('sortie dialog and recovery dialog keep separate keyboard focus during a Harbor loss',()=>{
+  const deck=flightDeck(),{node}=deck;
+  node('launch').click();deck.primary().click();
+  deck.lose();deck.frame();
+  assert.equal(node('sortie-strip').hidden,false);
+  assert.match(node('sortie-pilot').textContent,/Niko.*Sunbird/i);
+  assert.equal(deck.active,node('fatal'));
+  for(const shiftKey of [false,false,true]){
+    let prevented=false;
+    node('fatal').emit('keydown',{key:'Tab',shiftKey,preventDefault(){prevented=true;}});
+    assert.equal(prevented,true);
+    assert.equal(deck.active,node('fatal-reload'));
+  }
+  deck.restore();deck.frame();
+  assert.equal(deck.active,deck.primary());
+  assert.match(deck.active.textContent,/BACK TO THE SKY/);
+  assert.equal(deck.app.game.state,'paused');
+});
+
 for(const failure of ['draw exception','empty draw','new context loss','GL error']){
   test(`first restored draw failure (${failure}) keeps reload available and blocks subsequent frames`,()=>{
     const deck=flightDeck(),{app,renderer,node}=deck;
@@ -175,6 +195,7 @@ test('loss holds an existing level countdown until the player chooses the next f
   assert.equal(app.game,game);assert.equal(app.transition.held,true);
   assert.equal(app.transition.deadline,null);
   assert.equal(node('hold-countdown').textContent,'RESUME COUNTDOWN');
+  assert.equal(node('takeoff-label').textContent,'TAKEOFF ON HOLD · LEVEL 2');
   deck.restore();deck.visibility(true);deck.visibility(false);deck.frame(9000);
   assert.equal(app.game,game);assert.equal(app.transition.remaining,remaining);
   assert.equal(app.audio.paused,true);assert.equal(app.input.enabled,false);

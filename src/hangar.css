@@ -1,0 +1,145 @@
+/* The hangar shares the in-game camera. Leave the center of the scene open. */
+#menu {
+  --deck-cream: #fff2df;
+  --deck-amber: #ffbb85;
+  --deck-blue: #9edeea;
+  --deck-line: #68839180;
+  --deck-glass: #0a1b2beb;
+  --pilot-accent: var(--deck-amber);
+  --page-pad: clamp(18px, 3.5vw, 66px);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: max(14px, env(safe-area-inset-top)) max(var(--page-pad), env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(var(--page-pad), env(safe-area-inset-left));
+  color: var(--deck-cream);
+  background: linear-gradient(90deg,#06111ee8, #0715238c 34%, transparent 65%), linear-gradient(0deg,#071321e0,transparent 35%);
+}
+#menu[data-crew=kyrie] { --pilot-accent: var(--deck-blue); }
+#menu .deck-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--deck-line); }
+#menu .deck-mark { display: flex; gap: 10px; align-items: center; color: var(--deck-cream); }
+#menu .deck-mark svg { width: 61px; height: 36px; color: var(--deck-amber); stroke: none; }
+#menu .deck-mark span { font: bold 13px/1 var(--display); letter-spacing: 1.9px; }
+#menu .deck-mark b { display: block; margin-top: 5px; color: #bed1dc; font: 9px/1 var(--mono); letter-spacing: 1px; }
+#menu .deck-tools { display: flex; gap: 8px; align-items: center; }
+#menu .deck-tools button { min-height: 38px; padding: 4px 10px; color: #f1f1e9; font: 13px var(--ui); }
+#menu .deck-tools button:hover { background: #172b3d; }
+#menu .deck-tools .icon-button { font: 18px var(--mono); border: 1px solid var(--deck-line); background: #102438d9; }
+#menu .deck-main { display: grid; flex: 1 0 auto; grid-template-columns: minmax(290px, 374px) minmax(0,1fr); gap: clamp(20px,6vw,120px); align-items: center; padding: clamp(16px,2.5vh,44px) 0; }
+#menu .game-edition { display: flex; align-items: center; gap: 12px; color: #ffe1b8; font: bold 13px var(--mono); letter-spacing: .32em; }
+#menu .game-edition i { width: 43px; height: 2px; background: currentColor; }
+#menu h1 { margin: 5px 0 18px; color: var(--deck-cream); font: bold clamp(66px,8.4vh,106px)/.85 var(--display); letter-spacing: -.055em; text-shadow: 0 2px 20px #09131a80; }
+#menu h1 span { display: block; color: var(--deck-amber); }
+#menu .deck-label { display: block; color: #b5cbd7; font: 10px/1.4 var(--mono); letter-spacing: .11em; }
+#menu #flight-loadout { background: var(--deck-glass); border: 1px solid var(--deck-line); border-top: 2px solid var(--pilot-accent); }
+#menu summary { cursor: pointer; list-style: none; }
+#menu summary::-webkit-details-marker { display: none; }
+#menu summary::after { content: '+'; margin-left: auto; color: var(--deck-amber); font: 18px/1 var(--mono); }
+#menu details[open] > summary::after { content: '−'; }
+#menu #flight-loadout > summary { min-height: 42px; display: flex; align-items: center; gap: 10px; padding: 9px 14px; }
+#menu #flight-loadout > summary span, #menu .route-heading h2 { font: bold 22px/1.1 var(--display); }
+#menu #crew-brief { margin-left: auto; font: 10px/1.3 var(--mono); color: #d0dfe6; }
+#menu #flight-loadout > summary::after { margin: 0; }
+#menu #flight-loadout[open] > summary { border-bottom: 1px solid var(--deck-line); }
+#menu .deck-fields { padding: 10px 14px; display: grid; gap: 9px; }
+#menu .deck-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; margin-top: 4px; }
+#menu .deck-pair button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 47px; padding: 6px 10px; text-align: left; border: 1px solid #627f914f; border-radius: 2px; background: #13283a; }
+#menu .deck-pair button[aria-pressed=true] { border-color: var(--pilot-accent); box-shadow: inset 3px 0 var(--pilot-accent); background: #263a47; }
+#menu .deck-pair button:hover { border-color: #e0e9e7; }
+#menu .deck-pair button span { font: bold 19px/1 var(--display); }
+#menu .deck-pair small { display: block; margin-top: 4px; color: #c6d7e1; font: 10px/1.15 var(--mono); }
+#menu .deck-pair svg { width: 32px; height: 27px; min-width: 22px; fill: none; stroke: #c4d7df; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6px; }
+#menu .deck-pair .pilot-patch { width: 32px; height: 32px; color: var(--deck-amber); }
+#menu [data-pilot=kyrie] .pilot-patch { color: var(--deck-blue); }
+#menu .pilot-patch circle { stroke: currentColor; fill: #091827; stroke-width: 1.2px; }
+#menu .pilot-patch path { fill: currentColor; stroke: none; }
+#menu #aircraft-help { margin: 6px 0 0; color: #bdd2de; min-height: 0; font: 11px/1.45 var(--ui); }
+#menu .deck-difficulty { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+#menu .level-options { display: flex; gap: 2px; }
+#menu .level-options button { min-height: 30px; min-width: 43px; padding: 4px 7px; color: #b7cad6; font: 12px var(--ui); }
+#menu .level-options [aria-pressed=true] { background: #d3e1df; color: #112434; font-weight: bold; }
+#menu .dispatch-area { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; align-items: end; gap: 12px; }
+#menu .airframe-tag { display: grid; grid-template-columns: auto auto; border-left: 2px solid var(--pilot-accent); padding: 6px 12px; background: #0b1c2bd9; column-gap: 8px; color: #d8e5ea; font: 11px var(--mono); }
+#menu .airframe-tag b { color: var(--pilot-accent); letter-spacing: .1em; }
+#menu .airframe-tag small { grid-column: span 2; margin-top: 5px; font-size: 9px; }
+#menu .dispatch-card { width: min(100%, 335px); background: var(--deck-glass); border: 1px solid var(--deck-line); border-top: 2px solid var(--deck-amber); padding: 13px 15px; }
+#menu .dispatch-body { display: grid; grid-template-columns: 1fr 60px; align-items: start; gap: 6px; }
+#menu .dispatch-mission .deck-label { color: var(--deck-amber); }
+#menu #selected-map-title { margin: 5px 0; color: var(--deck-cream); font: bold clamp(28px,2.8vw,40px)/1 var(--display); letter-spacing: -.025em; }
+#menu #selected-map-detail { margin: 0; color: #c6d7df; font: 11px/1.45 var(--ui); }
+#menu #dispatch-chart { width: 100%; height: auto; background: #0b2632; border: 1px solid #7ba29d6b; }
+#menu .dispatch-intel { margin: 6px 0; }
+#menu .dispatch-intel summary { display: flex; align-items: center; gap: 10px; min-height: 28px; color: #cedde4; font: 12px var(--ui); }
+#menu .dispatch-intel summary::after { margin-left: 0; font-size: 15px; }
+#menu #selected-map-warning, #menu #selected-map-boss, #menu #selected-map-record { display: block; margin: 4px 0; padding: 0; border: none; letter-spacing: 0; font: 11px/1.45 var(--ui); }
+#menu #selected-map-warning::before { content: none; }
+#menu #launch, #menu #campaign-continue { width: 100%; max-width: none; border-radius: 2px; }
+#menu #launch { min-height: 55px; padding: 9px 13px; background: var(--deck-amber); border-color: #ffd2ab; color: #152430; box-shadow: none; }
+#menu #launch:hover:enabled { background: #ffd0a3; transform: none; }
+#menu #launch:disabled { opacity: 1; color: #aec3d0; background: #233444; border-color: #577082; }
+#menu #launch small { margin: 0 0 4px; font: 10px/1.3 var(--mono); letter-spacing: .035em; }
+#menu #launch b { font: bold 23px/1 var(--display); }
+#menu #campaign-continue small { font-size: 10px; }
+#menu .route-footer { flex: none; min-width: 0; width: 100%; padding-bottom: 2px; }
+#menu .route-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 7px; margin-bottom: 8px; }
+#menu .route-heading h2 { margin: 0; }
+#menu #campaign-map-count { color: #d2e1e6; font: 10px/1.35 var(--mono); }
+#menu .missions { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+#menu .missions .mission-card { min-height: 56px; display: grid; grid-template-columns: 26px 1fr; gap: 2px 7px; padding: 6px 9px; background: #0b1d2eeb; border: 1px solid #718a9a68; border-radius: 2px; opacity: 1; }
+#menu .mission-card:hover { background: #1a3548; }
+#menu .mission-card.selected { border-color: var(--deck-amber); background: #233442; }
+#menu .mission-number { grid-column: 1; grid-row: 1/3; font: bold 22px/1 var(--display); color: #a4bac7; }
+#menu .mission-card.selected .mission-number { color: var(--deck-amber); }
+#menu .mission-copy { grid-column: 2; grid-row: 1; min-width: 0; align-self: end; }
+#menu .mission-copy b { font: bold 16px/1.1 var(--display); color: #f2eee3; }
+#menu .mission-state { grid-column: 2; grid-row: 2; color: #b8d0da; font: 10px/1.2 var(--mono); align-self: start; }
+#menu .mission-card:not(.locked) .mission-state { color: var(--mint); }
+#menu .deck-baseline { display: flex; align-items: center; gap: 12px; margin-top: 8px; color: #a9c0cc; font: 9px var(--mono); }
+#menu #campaign-summary { margin-right: auto; }
+#menu #edition-version { border: 0; padding: 0; color: #b7c9d3; }
+#menu :is(button,summary):focus-visible { outline: 3px solid #fcf7dc; outline-offset: 2px; }
+@media (pointer: coarse) {
+  #menu :is(button,summary), #menu .level-options button, #menu .dispatch-intel summary, #menu #flight-loadout > summary { min-height: 44px; }
+  #menu .deck-tools button { min-width: 44px; }
+}
+@media (max-width: 760px) {
+  #menu { --page-pad: 15px; background: linear-gradient(180deg,#07172699,transparent 35%,#071421a8 67%,#071421eb); }
+  #menu .deck-header { padding-bottom: 5px; }
+  #menu .deck-mark { gap: 5px; }
+  #menu .deck-mark svg { width: 36px; }
+  #menu .deck-mark span { font-size: 11px; letter-spacing: 1px; }
+  #menu .deck-mark b { font-size: 8px; letter-spacing: .2px; }
+  #menu .deck-tools { gap: 3px; }
+  #menu .deck-tools button { padding: 4px 6px; font-size: 12px; }
+  #menu .deck-tools .icon-button { font-size: 18px; }
+  #menu .deck-main { display: flex; flex-direction: column; gap: 9px; align-items: stretch; justify-content: end; padding: 12px 0; }
+  #menu .flight-setup { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 13px; }
+  #menu .game-title { flex: 1; min-height: clamp(120px,25dvh,250px); }
+  #menu .game-edition { font-size: 11px; }
+  #menu h1 { font-size: clamp(54px,13vw,82px); margin: 9px 0 0; }
+  #menu .dispatch-area { display: block; }
+  #menu .airframe-tag { display: none; }
+  #menu .dispatch-card { width: 100%; padding: 11px 13px; }
+  #menu #selected-map-title { font-size: 32px; }
+  #menu .dispatch-intel { margin: 0; }
+  #menu .deck-baseline { flex-wrap: wrap; gap: 4px 8px; font-size: 8px; }
+  #menu .route-heading { margin: 2px 0 5px; align-items: center; }
+  #menu .route-heading h2 { font-size: 20px; }
+  #menu #campaign-map-count { font-size: 9px; }
+  #menu .missions { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(140px,42%); gap: 5px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; padding: 4px 3px 7px; margin: 0 -3px; }
+  #menu .mission-card { scroll-snap-align: start; }
+  #menu #mission-list .mission-card { min-height: 58px; padding: 7px; }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  #menu .deck-main { grid-template-columns: 310px minmax(0,1fr); }
+  #menu .missions { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  #menu .missions .mission-card { grid-template-columns: 20px minmax(0,1fr); padding: 6px; gap: 3px; }
+}
+@media (min-width: 761px) and (max-height: 710px) {
+  #menu .deck-main { padding: 11px 0; }
+  #menu h1 { font-size: 48px; margin: 8px 0 12px; }
+  #menu h1 span { display: inline; }
+  #menu .deck-fields { padding: 8px 11px; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #menu button { transition: none; }
+}

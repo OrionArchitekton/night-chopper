@@ -1,0 +1,1761 @@
+{
+  "matchedBaseline": false,
+  "evidence": "Simulation fixture / full game / software WebGL / no manual play",
+  "chromium": "156.0.8078.79",
+  "buildInputsSha256": {
+    "src/adaptive-quality.js": "960aebfd4e15d4d24d9737d27585f4287615d1fbf16a01bcb517e1e5cd10e310",
+    "src/airplane.js": "d4eacac647c857319b54a50ef9eb630f6f645342b1bea1d714221a27cf2e9d27",
+    "src/atmosphere.js": "4b164e6b3752497757aee6a2eb968602ec1bec344b1c4bfacffe296b2d2309a5",
+    "src/audio.js": "5a58bf41b010be7b8b4bb3a44445e02920c36026457420f6ae860e66a54f892b",
+    "src/config.js": "daa73c32d005e46024cf8b643a0b7d09773b99726506c6abbf22955b63e2b48a",
+    "src/dynamic-models.js": "531acacfe0c875194f7961fab2c526c00b96038437659c7c3d7db1a4eea91520",
+    "src/flight-effects.js": "89338854c893b8bbd26a94821ecce1f186ebd1b88579fc8279c0095a602b95de",
+    "src/flight-guide.js": "2f1dc30acd55f0fade3bac3b953755289f6050d2bac5e83036c69a743d2191d9",
+    "src/flight-update.css": "1639472c25ae1c83ceeaae5706697453a9c1a50726d74615ef55cfc699c596e2",
+    "src/game.js": "386d2fd87ff14c02e3fa50c7846d3ca2152a34bcb9bce990f9f83e848276c28d",
+    "src/gp01-assets.js": "0414d228856453de397f1e5b854c2c091185749fb79c9b304b18270d9bed1e4b",
+    "src/input.js": "b0bf479139cc42536656943f53a2b66af74f62091a132be33eace196b5d7aa48",
+    "src/main.js": "c770afa02ba0c85596d07df2524cc21b56a6a90a74537e114a870210d67b385e",
+    "src/map-layouts.js": "20dc06a3a21d912f07bdee4fe415de1d162c0d2099ff65fad8b83ef6e0ce2ed6",
+    "src/mission-dynamics.js": "f515f0d24f66dcfc7bda15570bb1de68ba499dc23c5a751391d4a5eab023d28e",
+    "src/mobile-polish.css": "ea9dfd27564130d597f665a028b718da9466879fbec6d6d39825b5de15d68d4b",
+    "src/progress.js": "af79af1a16b3bc13fa96af6ab16a9d2befaf704e299d221ee8fed5fd5ab092c5",
+    "src/render-quality.js": "5497602da9fbd58f0c8bdef5f9821740b186117b5a64a62fb4a41c1faa9599d8",
+    "src/save-store.js": "acb2e21f6d9375e34593fdc8a697ac9ac26371985a2fa25b544575eb8cadce43",
+    "src/software-renderer.js": "0628527af86b46c8ad859eeebbc1cd2e7725fbc9dab2c5c83b57a9ee46a738aa",
+    "src/style.css": "051316e20f63ff8e01457bd4002f7e6baf21cba78283dbfe936bf07adfec76bc",
+    "src/surface-polish.js": "4a664b4cc6a9640b6869522fc4e3864059ab540f49c0e3d8a0a18cac76c4b162",
+    "src/view.js": "fcc48399bbb9e58ce9ef0780c7b138186c382718d2001566cc301088717d6c73",
+    "src/world-themes.js": "4a8f07b09756855b897ad60d9db6e6c68640c0d816d1e60493feddb0183f6093",
+    "src/world.js": "8876e86773f00060919f822b3f542e1cd3c8870a38209f9e7961e60184240fc1",
+    "index.html": "946e429009eff06c6d1d95658759e8feaf9874fe556b8d96bb70e7e78dd9c184",
+    "package-lock.json": "6e966f485ebb9741fcb8135cde8ed96a0e5df247fd88c0396e4d72206bb9a25c",
+    "public/fonts/flight-display.ttf": "a859a438018739aee16c306586d91a453c208ee500c827d9e9aa063155c8a6e8",
+    "public/fonts/flight-ui.ttf": "e64e508b2aa2880f907e470c4550980ec4c0694d103a43f36150ac3f93189bee",
+    "public/gp01/airplane-kyrie.glb": "278b9d89d1524b36e5d08bac76e374d720b7f9488aef6c90df55254c3df517f6",
+    "public/gp01/airplane-niko.glb": "fcf866122f6c03969c339dea071e3e5bd0e3c6e1c7de3427d6bad2074ee4986f",
+    "public/gp01/boss-gunship.glb": "b27adcd9e7900f3949d1ebf92d32df15ea1ee98e610097e6885dbcd139d01a6b",
+    "public/gp01/boss-interceptor.glb": "510b8b25ee5255092d64e45501a7903fb6ebe1aaae177a27fe15da00ce4c137f",
+    "public/gp01/boss-storm.glb": "790b742e9d3eebb3d3d773380226226be3f6f831a94c1af42447dfaa5371dc61",
+    "public/gp01/helicopter-kyrie.glb": "6d15a23b3aa803995122fb15274e35440ce6b8965a7c4c97d529baf6e01a9d74",
+    "public/gp01/helicopter-niko.glb": "106d1437da48a499144b8848db79b8a752f1ebbbda1ada115310c514769df835",
+    "public/gp01/manifest.json": "d53ac3e02edbf5cc3aeb268aa18ee3dbe3a6319d4070584c976dacb15aa90baa",
+    "public/icon.svg": "5ec389da07c9b716258879f427e107cddd49ad63f110e3537bd0da3260e129c9",
+    "public/licenses/Apache-2.0.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "public/licenses/Open-Sans.txt": "94d4b78643f99d7cfa872145b38da578299f401405ca5cba66a5c95bf13933b0",
+    "public/licenses/THREE.txt": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+    "public/manifest.webmanifest": "9fa4f08b5c9aeb0e33f73a1fdc8ca3e722f64dac7aa47803b8957645bc57c042"
+  },
+  "capturedRevision": "before",
+  "rows": [
+    {
+      "scene": "Harbor Lights",
+      "mapKind": "harbor",
+      "stage": 0,
+      "ticks": 330,
+      "simTime": 5.499999999999986,
+      "quality": "high",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1360,
+        820
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        74.33365497537478,
+        83.00000000000112,
+        92.14843339815415
+      ],
+      "lookAt": [
+        74.33365497616775,
+        5.0000000000000036,
+        23.148433402649555
+      ],
+      "player": {
+        "x": 74.33365497615914,
+        "y": 18,
+        "z": 31.148433402651623,
+        "hp": 100
+      },
+      "playerInFrame": true,
+      "target": "rescue-1",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -44,
+          "y": 7,
+          "z": 8,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": 36,
+          "y": 10,
+          "z": -28,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": 81.92245511255717,
+          "y": 2.3,
+          "z": 41.98196103426541,
+          "status": "aboard"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "drone",
+          "x": 1.196430921320602,
+          "z": -12.054399592999552,
+          "hp": 35.2
+        },
+        {
+          "id": 2,
+          "type": "chaser",
+          "x": 61.49944340029046,
+          "z": -59.553249501913754,
+          "hp": 32
+        },
+        {
+          "id": 3,
+          "type": "drone",
+          "x": 61.51037525573028,
+          "z": 57.09695320356589,
+          "hp": 35.2
+        },
+        {
+          "id": 4,
+          "type": "shield",
+          "x": 58.16992658879,
+          "z": 57.226758982202256,
+          "hp": 60.800000000000004
+        }
+      ],
+      "shots": [],
+      "enemyShotsInFrame": 0,
+      "hazardsInFrame": [
+        {
+          "id": "cargo-0",
+          "phase": "warning",
+          "x": 63.46676944596027,
+          "z": -13.94575949233063
+        }
+      ],
+      "hudWarning": null,
+      "labels": [],
+      "shadowMap": true,
+      "colorPass": {
+        "calls": 221,
+        "triangles": 39738
+      },
+      "withShadowPass": {
+        "calls": 414,
+        "triangles": 65566
+      },
+      "geometries": 94,
+      "textures": 1,
+      "file": "harbor-high.png",
+      "sha256": "4f2ad00f68e58af04b0f7388223eb15779352878b74bd3deb320919f83cf6a82",
+      "errors": []
+    },
+    {
+      "scene": "Harbor Lights",
+      "mapKind": "harbor",
+      "stage": 0,
+      "ticks": 330,
+      "simTime": 5.499999999999986,
+      "quality": "low",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1224,
+        738
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        74.33365497537478,
+        83.00000000000112,
+        92.14843339815415
+      ],
+      "lookAt": [
+        74.33365497616775,
+        5.0000000000000036,
+        23.148433402649555
+      ],
+      "player": {
+        "x": 74.33365497615914,
+        "y": 18,
+        "z": 31.148433402651623,
+        "hp": 100
+      },
+      "playerInFrame": true,
+      "target": "rescue-1",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -44,
+          "y": 7,
+          "z": 8,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": 36,
+          "y": 10,
+          "z": -28,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": 81.92245511255717,
+          "y": 2.3,
+          "z": 41.98196103426541,
+          "status": "aboard"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "drone",
+          "x": 1.196430921320602,
+          "z": -12.054399592999552,
+          "hp": 35.2
+        },
+        {
+          "id": 2,
+          "type": "chaser",
+          "x": 61.49944340029046,
+          "z": -59.553249501913754,
+          "hp": 32
+        },
+        {
+          "id": 3,
+          "type": "drone",
+          "x": 61.51037525573028,
+          "z": 57.09695320356589,
+          "hp": 35.2
+        },
+        {
+          "id": 4,
+          "type": "shield",
+          "x": 58.16992658879,
+          "z": 57.226758982202256,
+          "hp": 60.800000000000004
+        }
+      ],
+      "shots": [],
+      "enemyShotsInFrame": 0,
+      "hazardsInFrame": [
+        {
+          "id": "cargo-0",
+          "phase": "warning",
+          "x": 63.46676944596027,
+          "z": -13.94575949233063
+        }
+      ],
+      "hudWarning": null,
+      "labels": [],
+      "shadowMap": false,
+      "colorPass": {
+        "calls": 221,
+        "triangles": 39534
+      },
+      "withShadowPass": {
+        "calls": 221,
+        "triangles": 39534
+      },
+      "geometries": 78,
+      "textures": 0,
+      "file": "harbor-low.png",
+      "sha256": "9b739190a65486ecd4aa3274849598fb64f9086cfb12b5c8b74fad151d18687f",
+      "errors": []
+    },
+    {
+      "scene": "Frostline",
+      "mapKind": "snow",
+      "stage": 4,
+      "ticks": 435,
+      "simTime": 7.24999999999998,
+      "quality": "high",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1360,
+        820
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        -10,
+        83.00000000000009,
+        94.99999999999991
+      ],
+      "lookAt": [
+        -10,
+        5.0000000000000036,
+        25.999999999999986
+      ],
+      "player": {
+        "x": -10,
+        "y": 18,
+        "z": 34,
+        "hp": 69.144
+      },
+      "playerInFrame": true,
+      "target": "rescue-1",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -69,
+          "y": 9,
+          "z": -49,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": 6,
+          "y": 11.2,
+          "z": 13.050000000000125,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": -54,
+          "y": 8,
+          "z": 8,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-3",
+          "x": 48,
+          "y": 11,
+          "z": -62,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-4",
+          "x": 85,
+          "y": 9,
+          "z": -15,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-5",
+          "x": 72,
+          "y": 10,
+          "z": 42,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-6",
+          "x": 38,
+          "y": 8,
+          "z": 62,
+          "status": "waiting"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "chaser",
+          "x": -4.32569178347808,
+          "z": 18.060222093123688,
+          "hp": 47.36
+        },
+        {
+          "id": 2,
+          "type": "shield",
+          "x": -5.166329459796536,
+          "z": 7.56493489476354,
+          "hp": 89.984
+        },
+        {
+          "id": 3,
+          "type": "bomber",
+          "x": 30.348516195433874,
+          "z": 45.50729351058718,
+          "hp": 99.45599999999999
+        },
+        {
+          "id": 4,
+          "type": "chaser",
+          "x": -48.94016337885988,
+          "z": -74.43056317538395,
+          "hp": 47.36
+        },
+        {
+          "id": 5,
+          "type": "interceptor",
+          "x": 41.076675847498024,
+          "z": -16.96851991130322,
+          "hp": 75.776
+        },
+        {
+          "id": 6,
+          "type": "bomber",
+          "x": -23.70558149885459,
+          "z": -58.661759612516356,
+          "hp": 99.45599999999999
+        },
+        {
+          "id": 7,
+          "type": "drone",
+          "x": 67.84945662241334,
+          "z": 14.456836488256776,
+          "hp": 52.096
+        },
+        {
+          "id": 8,
+          "type": "interceptor",
+          "x": -35.569262373456304,
+          "z": 28.360098292752305,
+          "hp": 75.776
+        }
+      ],
+      "shots": [
+        {
+          "x": -19.98530892031745,
+          "y": 18,
+          "z": 32.181044963634584,
+          "enemy": true
+        },
+        {
+          "x": -6.902025823835145,
+          "y": 18,
+          "z": 16.6806238946991,
+          "enemy": true
+        }
+      ],
+      "enemyShotsInFrame": 2,
+      "hazardsInFrame": [
+        {
+          "id": "frost-storm",
+          "phase": "warning",
+          "x": -4.0501271904334715,
+          "z": 11.56119996037996
+        }
+      ],
+      "hudWarning": "BOMBER WARNING\n\nLEAVE THE ORANGE CIRCLE\n\n1s",
+      "labels": [
+        "\uff0b RESCUE 02 \u00b7 TRAIN",
+        "\uff0b RESCUE 03"
+      ],
+      "shadowMap": true,
+      "colorPass": {
+        "calls": 301,
+        "triangles": 38018
+      },
+      "withShadowPass": {
+        "calls": 584,
+        "triangles": 62350
+      },
+      "geometries": 167,
+      "textures": 1,
+      "file": "frostline-high.png",
+      "sha256": "80e35e650a77663c6dc00fb12025a1c8748b33d2922af61584f0385b2523b4dc",
+      "errors": []
+    },
+    {
+      "scene": "Frostline",
+      "mapKind": "snow",
+      "stage": 4,
+      "ticks": 435,
+      "simTime": 7.24999999999998,
+      "quality": "low",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1224,
+        738
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        -10,
+        83.00000000000009,
+        94.99999999999991
+      ],
+      "lookAt": [
+        -10,
+        5.0000000000000036,
+        25.999999999999986
+      ],
+      "player": {
+        "x": -10,
+        "y": 18,
+        "z": 34,
+        "hp": 69.144
+      },
+      "playerInFrame": true,
+      "target": "rescue-1",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -69,
+          "y": 9,
+          "z": -49,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": 6,
+          "y": 11.2,
+          "z": 13.050000000000125,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": -54,
+          "y": 8,
+          "z": 8,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-3",
+          "x": 48,
+          "y": 11,
+          "z": -62,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-4",
+          "x": 85,
+          "y": 9,
+          "z": -15,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-5",
+          "x": 72,
+          "y": 10,
+          "z": 42,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-6",
+          "x": 38,
+          "y": 8,
+          "z": 62,
+          "status": "waiting"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "chaser",
+          "x": -4.32569178347808,
+          "z": 18.060222093123688,
+          "hp": 47.36
+        },
+        {
+          "id": 2,
+          "type": "shield",
+          "x": -5.166329459796536,
+          "z": 7.56493489476354,
+          "hp": 89.984
+        },
+        {
+          "id": 3,
+          "type": "bomber",
+          "x": 30.348516195433874,
+          "z": 45.50729351058718,
+          "hp": 99.45599999999999
+        },
+        {
+          "id": 4,
+          "type": "chaser",
+          "x": -48.94016337885988,
+          "z": -74.43056317538395,
+          "hp": 47.36
+        },
+        {
+          "id": 5,
+          "type": "interceptor",
+          "x": 41.076675847498024,
+          "z": -16.96851991130322,
+          "hp": 75.776
+        },
+        {
+          "id": 6,
+          "type": "bomber",
+          "x": -23.70558149885459,
+          "z": -58.661759612516356,
+          "hp": 99.45599999999999
+        },
+        {
+          "id": 7,
+          "type": "drone",
+          "x": 67.84945662241334,
+          "z": 14.456836488256776,
+          "hp": 52.096
+        },
+        {
+          "id": 8,
+          "type": "interceptor",
+          "x": -35.569262373456304,
+          "z": 28.360098292752305,
+          "hp": 75.776
+        }
+      ],
+      "shots": [
+        {
+          "x": -19.98530892031745,
+          "y": 18,
+          "z": 32.181044963634584,
+          "enemy": true
+        },
+        {
+          "x": -6.902025823835145,
+          "y": 18,
+          "z": 16.6806238946991,
+          "enemy": true
+        }
+      ],
+      "enemyShotsInFrame": 2,
+      "hazardsInFrame": [
+        {
+          "id": "frost-storm",
+          "phase": "warning",
+          "x": -4.0501271904334715,
+          "z": 11.56119996037996
+        }
+      ],
+      "hudWarning": "BOMBER WARNING\n\nLEAVE THE ORANGE CIRCLE\n\n1s",
+      "labels": [
+        "\uff0b RESCUE 02 \u00b7 TRAIN",
+        "\uff0b RESCUE 03"
+      ],
+      "shadowMap": false,
+      "colorPass": {
+        "calls": 301,
+        "triangles": 35178
+      },
+      "withShadowPass": {
+        "calls": 301,
+        "triangles": 35178
+      },
+      "geometries": 124,
+      "textures": 0,
+      "file": "frostline-low.png",
+      "sha256": "8ec92c89abed6b42ea58ec6ddb4f947372ae0075569c033f8dab30361fa6945c",
+      "errors": []
+    },
+    {
+      "scene": "Rainfall Basin",
+      "mapKind": "rain",
+      "stage": 6,
+      "ticks": 435,
+      "simTime": 7.24999999999998,
+      "quality": "high",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1360,
+        820
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        -31.275325127558084,
+        83.00000000000009,
+        68.05431319609433
+      ],
+      "lookAt": [
+        -31.275325127395316,
+        5.0000000000000036,
+        -0.9456868081396037
+      ],
+      "player": {
+        "x": -31.275325127396716,
+        "y": 18,
+        "z": 7.054313191858542,
+        "hp": 79.584
+      },
+      "playerInFrame": true,
+      "target": "rescue-5",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -72,
+          "y": 9,
+          "z": -61,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": -67,
+          "y": 10,
+          "z": -11,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": 3,
+          "y": 11,
+          "z": -64,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-3",
+          "x": 73,
+          "y": 9,
+          "z": -65,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-4",
+          "x": 73,
+          "y": 12,
+          "z": -19,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-5",
+          "x": 5,
+          "y": 8,
+          "z": -4,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-6",
+          "x": 4,
+          "y": 9,
+          "z": 56,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-7",
+          "x": 76,
+          "y": 10,
+          "z": 55,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-8",
+          "x": -31,
+          "y": 2.3,
+          "z": -9.799999999999898,
+          "status": "aboard"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "chaser",
+          "x": -19.64127231594336,
+          "z": -0.5105009897910415,
+          "hp": 55.040000000000006
+        },
+        {
+          "id": 2,
+          "type": "shield",
+          "x": -13.481364607524856,
+          "z": -9.212539328518767,
+          "hp": 104.57600000000001
+        },
+        {
+          "id": 3,
+          "type": "bomber",
+          "x": 69.36485510262465,
+          "z": 50.39756117001582,
+          "hp": 115.584
+        },
+        {
+          "id": 4,
+          "type": "chaser",
+          "x": -47.8237333041807,
+          "z": -73.58053256305222,
+          "hp": 55.040000000000006
+        },
+        {
+          "id": 5,
+          "type": "interceptor",
+          "x": 55.14764768781771,
+          "z": 2.460776613516654,
+          "hp": 88.06400000000001
+        },
+        {
+          "id": 6,
+          "type": "bomber",
+          "x": -21.913121875928955,
+          "z": -32.62787577739976,
+          "hp": 115.584
+        },
+        {
+          "id": 7,
+          "type": "drone",
+          "x": 89.79856098872072,
+          "z": 11.408162867715285,
+          "hp": 60.544000000000004
+        },
+        {
+          "id": 8,
+          "type": "interceptor",
+          "x": -37.412946230865536,
+          "z": 31.119292958892874,
+          "hp": 88.06400000000001
+        },
+        {
+          "id": 9,
+          "type": "chaser",
+          "x": -19.68408095588853,
+          "z": 19.39113829504082,
+          "hp": 55.040000000000006
+        },
+        {
+          "id": 10,
+          "type": "drone",
+          "x": -59.29608091327494,
+          "z": 0.019340781156976933,
+          "hp": 60.544000000000004
+        }
+      ],
+      "shots": [],
+      "enemyShotsInFrame": 0,
+      "hazardsInFrame": [
+        {
+          "id": "rain-storm",
+          "phase": "warning",
+          "x": 6.553066848531721,
+          "z": 24.860982438067417
+        }
+      ],
+      "hudWarning": "BOMBER WARNING\n\nLEAVE THE ORANGE CIRCLE\n\n1s",
+      "labels": [
+        "\uff0b RESCUE 02",
+        "\uff0b RESCUE 06",
+        "DELTA STORM CELL \u00b7 3.0s"
+      ],
+      "shadowMap": true,
+      "colorPass": {
+        "calls": 307,
+        "triangles": 43774
+      },
+      "withShadowPass": {
+        "calls": 627,
+        "triangles": 72158
+      },
+      "geometries": 195,
+      "textures": 1,
+      "file": "rainfall-high.png",
+      "sha256": "b6fce23798c21e680cdf303aadff744914768f84680907c8271329b5e2d1b6a3",
+      "errors": []
+    },
+    {
+      "scene": "Rainfall Basin",
+      "mapKind": "rain",
+      "stage": 6,
+      "ticks": 435,
+      "simTime": 7.24999999999998,
+      "quality": "low",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1224,
+        738
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        -31.275325127558084,
+        83.00000000000009,
+        68.05431319609433
+      ],
+      "lookAt": [
+        -31.275325127395316,
+        5.0000000000000036,
+        -0.9456868081396037
+      ],
+      "player": {
+        "x": -31.275325127396716,
+        "y": 18,
+        "z": 7.054313191858542,
+        "hp": 79.584
+      },
+      "playerInFrame": true,
+      "target": "rescue-5",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -72,
+          "y": 9,
+          "z": -61,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": -67,
+          "y": 10,
+          "z": -11,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": 3,
+          "y": 11,
+          "z": -64,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-3",
+          "x": 73,
+          "y": 9,
+          "z": -65,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-4",
+          "x": 73,
+          "y": 12,
+          "z": -19,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-5",
+          "x": 5,
+          "y": 8,
+          "z": -4,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-6",
+          "x": 4,
+          "y": 9,
+          "z": 56,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-7",
+          "x": 76,
+          "y": 10,
+          "z": 55,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-8",
+          "x": -31,
+          "y": 2.3,
+          "z": -9.799999999999898,
+          "status": "aboard"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "chaser",
+          "x": -19.64127231594336,
+          "z": -0.5105009897910415,
+          "hp": 55.040000000000006
+        },
+        {
+          "id": 2,
+          "type": "shield",
+          "x": -13.481364607524856,
+          "z": -9.212539328518767,
+          "hp": 104.57600000000001
+        },
+        {
+          "id": 3,
+          "type": "bomber",
+          "x": 69.36485510262465,
+          "z": 50.39756117001582,
+          "hp": 115.584
+        },
+        {
+          "id": 4,
+          "type": "chaser",
+          "x": -47.8237333041807,
+          "z": -73.58053256305222,
+          "hp": 55.040000000000006
+        },
+        {
+          "id": 5,
+          "type": "interceptor",
+          "x": 55.14764768781771,
+          "z": 2.460776613516654,
+          "hp": 88.06400000000001
+        },
+        {
+          "id": 6,
+          "type": "bomber",
+          "x": -21.913121875928955,
+          "z": -32.62787577739976,
+          "hp": 115.584
+        },
+        {
+          "id": 7,
+          "type": "drone",
+          "x": 89.79856098872072,
+          "z": 11.408162867715285,
+          "hp": 60.544000000000004
+        },
+        {
+          "id": 8,
+          "type": "interceptor",
+          "x": -37.412946230865536,
+          "z": 31.119292958892874,
+          "hp": 88.06400000000001
+        },
+        {
+          "id": 9,
+          "type": "chaser",
+          "x": -19.68408095588853,
+          "z": 19.39113829504082,
+          "hp": 55.040000000000006
+        },
+        {
+          "id": 10,
+          "type": "drone",
+          "x": -59.29608091327494,
+          "z": 0.019340781156976933,
+          "hp": 60.544000000000004
+        }
+      ],
+      "shots": [],
+      "enemyShotsInFrame": 0,
+      "hazardsInFrame": [
+        {
+          "id": "rain-storm",
+          "phase": "warning",
+          "x": 6.553066848531721,
+          "z": 24.860982438067417
+        }
+      ],
+      "hudWarning": "BOMBER WARNING\n\nLEAVE THE ORANGE CIRCLE\n\n1s",
+      "labels": [
+        "\uff0b RESCUE 02",
+        "\uff0b RESCUE 06",
+        "DELTA STORM CELL \u00b7 3.0s"
+      ],
+      "shadowMap": false,
+      "colorPass": {
+        "calls": 305,
+        "triangles": 39838
+      },
+      "withShadowPass": {
+        "calls": 305,
+        "triangles": 39838
+      },
+      "geometries": 135,
+      "textures": 0,
+      "file": "rainfall-low.png",
+      "sha256": "ae6098265ee7c8683d334be1a7ff5af217ea198b26d8b30f4eebfe2c5a35a775",
+      "errors": []
+    },
+    {
+      "scene": "Wildfire Reach",
+      "mapKind": "wildfire",
+      "stage": 7,
+      "ticks": 435,
+      "simTime": 7.24999999999998,
+      "quality": "high",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1360,
+        820
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        -40,
+        83.00000000000009,
+        42.99999999999996
+      ],
+      "lookAt": [
+        -40,
+        5.0000000000000036,
+        -26.000000000000014
+      ],
+      "player": {
+        "x": -40,
+        "y": 18,
+        "z": -18,
+        "hp": 38.868
+      },
+      "playerInFrame": true,
+      "target": "rescue-4",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -78,
+          "y": 8.5,
+          "z": -64,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": -28,
+          "y": 9,
+          "z": -64,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": 22,
+          "y": 10,
+          "z": -65,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-3",
+          "x": 83,
+          "y": 8.5,
+          "z": -66,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-4",
+          "x": -70,
+          "y": 10,
+          "z": -14,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-5",
+          "x": -70,
+          "y": 9,
+          "z": 27,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-6",
+          "x": -25,
+          "y": 8,
+          "z": 58,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-7",
+          "x": 27,
+          "y": 11,
+          "z": -8,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-8",
+          "x": 31,
+          "y": 10,
+          "z": 49,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-9",
+          "x": 67,
+          "y": 3.3,
+          "z": 18.65000000000009,
+          "status": "waiting"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "chaser",
+          "x": -23.302894322054833,
+          "z": -20.843279115932692,
+          "hp": 58.879999999999995
+        },
+        {
+          "id": 2,
+          "type": "shield",
+          "x": -10.566829988080332,
+          "z": -0.6509875786893812,
+          "hp": 111.872
+        },
+        {
+          "id": 3,
+          "type": "bomber",
+          "x": 56.426519039235544,
+          "z": 60.58209286488172,
+          "hp": 123.648
+        },
+        {
+          "id": 4,
+          "type": "chaser",
+          "x": -47.48852460602557,
+          "z": -33.234750172856835,
+          "hp": 58.879999999999995
+        },
+        {
+          "id": 5,
+          "type": "interceptor",
+          "x": 41.51755550000278,
+          "z": 7.104153071458818,
+          "hp": 94.208
+        },
+        {
+          "id": 6,
+          "type": "bomber",
+          "x": -16.680711108352373,
+          "z": -47.76996339613094,
+          "hp": 123.648
+        },
+        {
+          "id": 7,
+          "type": "drone",
+          "x": 80.09919786310218,
+          "z": -5.418989878585681,
+          "hp": 64.768
+        },
+        {
+          "id": 8,
+          "type": "interceptor",
+          "x": -36.939505623181425,
+          "z": 10.658523199067679,
+          "hp": 94.208
+        },
+        {
+          "id": 9,
+          "type": "chaser",
+          "x": 21.579900628658955,
+          "z": 53.619710776034985,
+          "hp": 58.879999999999995
+        },
+        {
+          "id": 10,
+          "type": "drone",
+          "x": -67.55095526666473,
+          "z": -9.118595555874753,
+          "hp": 64.768
+        },
+        {
+          "id": 11,
+          "type": "interceptor",
+          "x": -14.925318785561215,
+          "z": -3.5527984450374634,
+          "hp": 94.208
+        }
+      ],
+      "shots": [
+        {
+          "x": -35.57850326663116,
+          "y": 18,
+          "z": -15.393804278746167,
+          "enemy": true
+        },
+        {
+          "x": -38.98779943881615,
+          "y": 18,
+          "z": -5.25251946572784,
+          "enemy": true
+        }
+      ],
+      "enemyShotsInFrame": 2,
+      "hazardsInFrame": [
+        {
+          "id": "forest-fire-west",
+          "phase": "warning",
+          "x": -49.35901380100684,
+          "z": -39.528165214774944
+        }
+      ],
+      "hudWarning": "HEAT WARNING\n\nCLEAR THE HEAT RING\n\n4s",
+      "labels": [
+        "\uff0b RESCUE 01",
+        "\uff0b RESCUE 02",
+        "\uff0b RESCUE 05",
+        "FOREST HEAT BUILDUP \u00b7 3.3s"
+      ],
+      "shadowMap": true,
+      "colorPass": {
+        "calls": 306,
+        "triangles": 42582
+      },
+      "withShadowPass": {
+        "calls": 681,
+        "triangles": 74748
+      },
+      "geometries": 211,
+      "textures": 1,
+      "file": "wildfire-high.png",
+      "sha256": "edf2ade82bcf46cb2bf61209a361f2345ce71cd6678c9eb6db47d17f4d4fe8e3",
+      "errors": []
+    },
+    {
+      "scene": "Wildfire Reach",
+      "mapKind": "wildfire",
+      "stage": 7,
+      "ticks": 435,
+      "simTime": 7.24999999999998,
+      "quality": "low",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1224,
+        738
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        -40,
+        83.00000000000009,
+        42.99999999999996
+      ],
+      "lookAt": [
+        -40,
+        5.0000000000000036,
+        -26.000000000000014
+      ],
+      "player": {
+        "x": -40,
+        "y": 18,
+        "z": -18,
+        "hp": 38.868
+      },
+      "playerInFrame": true,
+      "target": "rescue-4",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -78,
+          "y": 8.5,
+          "z": -64,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": -28,
+          "y": 9,
+          "z": -64,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": 22,
+          "y": 10,
+          "z": -65,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-3",
+          "x": 83,
+          "y": 8.5,
+          "z": -66,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-4",
+          "x": -70,
+          "y": 10,
+          "z": -14,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-5",
+          "x": -70,
+          "y": 9,
+          "z": 27,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-6",
+          "x": -25,
+          "y": 8,
+          "z": 58,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-7",
+          "x": 27,
+          "y": 11,
+          "z": -8,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-8",
+          "x": 31,
+          "y": 10,
+          "z": 49,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-9",
+          "x": 67,
+          "y": 3.3,
+          "z": 18.65000000000009,
+          "status": "waiting"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "chaser",
+          "x": -23.302894322054833,
+          "z": -20.843279115932692,
+          "hp": 58.879999999999995
+        },
+        {
+          "id": 2,
+          "type": "shield",
+          "x": -10.566829988080332,
+          "z": -0.6509875786893812,
+          "hp": 111.872
+        },
+        {
+          "id": 3,
+          "type": "bomber",
+          "x": 56.426519039235544,
+          "z": 60.58209286488172,
+          "hp": 123.648
+        },
+        {
+          "id": 4,
+          "type": "chaser",
+          "x": -47.48852460602557,
+          "z": -33.234750172856835,
+          "hp": 58.879999999999995
+        },
+        {
+          "id": 5,
+          "type": "interceptor",
+          "x": 41.51755550000278,
+          "z": 7.104153071458818,
+          "hp": 94.208
+        },
+        {
+          "id": 6,
+          "type": "bomber",
+          "x": -16.680711108352373,
+          "z": -47.76996339613094,
+          "hp": 123.648
+        },
+        {
+          "id": 7,
+          "type": "drone",
+          "x": 80.09919786310218,
+          "z": -5.418989878585681,
+          "hp": 64.768
+        },
+        {
+          "id": 8,
+          "type": "interceptor",
+          "x": -36.939505623181425,
+          "z": 10.658523199067679,
+          "hp": 94.208
+        },
+        {
+          "id": 9,
+          "type": "chaser",
+          "x": 21.579900628658955,
+          "z": 53.619710776034985,
+          "hp": 58.879999999999995
+        },
+        {
+          "id": 10,
+          "type": "drone",
+          "x": -67.55095526666473,
+          "z": -9.118595555874753,
+          "hp": 64.768
+        },
+        {
+          "id": 11,
+          "type": "interceptor",
+          "x": -14.925318785561215,
+          "z": -3.5527984450374634,
+          "hp": 94.208
+        }
+      ],
+      "shots": [
+        {
+          "x": -35.57850326663116,
+          "y": 18,
+          "z": -15.393804278746167,
+          "enemy": true
+        },
+        {
+          "x": -38.98779943881615,
+          "y": 18,
+          "z": -5.25251946572784,
+          "enemy": true
+        }
+      ],
+      "enemyShotsInFrame": 2,
+      "hazardsInFrame": [
+        {
+          "id": "forest-fire-west",
+          "phase": "warning",
+          "x": -49.35901380100684,
+          "z": -39.528165214774944
+        }
+      ],
+      "hudWarning": "HEAT WARNING\n\nCLEAR THE HEAT RING\n\n4s",
+      "labels": [
+        "\uff0b RESCUE 01",
+        "\uff0b RESCUE 02",
+        "\uff0b RESCUE 05",
+        "FOREST HEAT BUILDUP \u00b7 3.3s"
+      ],
+      "shadowMap": false,
+      "colorPass": {
+        "calls": 306,
+        "triangles": 41090
+      },
+      "withShadowPass": {
+        "calls": 306,
+        "triangles": 41090
+      },
+      "geometries": 132,
+      "textures": 0,
+      "file": "wildfire-low.png",
+      "sha256": "790aedceefe92e0b7126fc166463b1bb7e8ce17943ad8075ea9a12753445ebb4",
+      "errors": []
+    },
+    {
+      "scene": "Harbor Lights",
+      "mapKind": "harbor",
+      "stage": 0,
+      "ticks": 435,
+      "simTime": 7.24999999999998,
+      "quality": "high",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1360,
+        820
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        -28,
+        83.00000000000009,
+        -5.000000000000005
+      ],
+      "lookAt": [
+        -28,
+        5.0000000000000036,
+        -74.00000000000006
+      ],
+      "player": {
+        "x": -28,
+        "y": 18,
+        "z": -66,
+        "hp": 100
+      },
+      "playerInFrame": true,
+      "target": "rescue-1",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -44,
+          "y": 7,
+          "z": 8,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": 36,
+          "y": 10,
+          "z": -28,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": 78.19879875866228,
+          "y": 2.3,
+          "z": 49.1189690458973,
+          "status": "waiting"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "drone",
+          "x": -2.224635192229964,
+          "z": -11.460958264710243,
+          "hp": 35.2
+        },
+        {
+          "id": 2,
+          "type": "chaser",
+          "x": 61.2016616241762,
+          "z": -63.012612445754726,
+          "hp": 32
+        },
+        {
+          "id": 3,
+          "type": "drone",
+          "x": 60.01275456756376,
+          "z": 60.22952375149955,
+          "hp": 35.2
+        },
+        {
+          "id": 4,
+          "type": "shield",
+          "x": 63.61423219911269,
+          "z": 60.14729453283913,
+          "hp": 60.800000000000004
+        }
+      ],
+      "shots": [],
+      "enemyShotsInFrame": 0,
+      "hazardsInFrame": [],
+      "hudWarning": null,
+      "labels": [],
+      "shadowMap": true,
+      "colorPass": {
+        "calls": 95,
+        "triangles": 34386
+      },
+      "withShadowPass": {
+        "calls": 299,
+        "triangles": 60554
+      },
+      "geometries": 87,
+      "textures": 1,
+      "file": "harbor-skyline-high.png",
+      "sha256": "daaa32c6533dcb1619ed5295a4682fa62f676e660b2f97de23da98f69424da46",
+      "errors": []
+    },
+    {
+      "scene": "Harbor Lights",
+      "mapKind": "harbor",
+      "stage": 0,
+      "ticks": 435,
+      "simTime": 7.24999999999998,
+      "quality": "low",
+      "reducedMotion": false,
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "aircraftAsset": "ready",
+      "compatibility": false,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "canvas": [
+        1224,
+        738
+      ],
+      "devicePixelRatio": 1,
+      "camera": [
+        -28,
+        83.00000000000009,
+        -5.000000000000005
+      ],
+      "lookAt": [
+        -28,
+        5.0000000000000036,
+        -74.00000000000006
+      ],
+      "player": {
+        "x": -28,
+        "y": 18,
+        "z": -66,
+        "hp": 100
+      },
+      "playerInFrame": true,
+      "target": "rescue-1",
+      "kills": 0,
+      "rescues": [
+        {
+          "id": "rescue-0",
+          "x": -44,
+          "y": 7,
+          "z": 8,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-1",
+          "x": 36,
+          "y": 10,
+          "z": -28,
+          "status": "waiting"
+        },
+        {
+          "id": "rescue-2",
+          "x": 78.19879875866228,
+          "y": 2.3,
+          "z": 49.1189690458973,
+          "status": "waiting"
+        }
+      ],
+      "enemies": [
+        {
+          "id": 1,
+          "type": "drone",
+          "x": -2.224635192229964,
+          "z": -11.460958264710243,
+          "hp": 35.2
+        },
+        {
+          "id": 2,
+          "type": "chaser",
+          "x": 61.2016616241762,
+          "z": -63.012612445754726,
+          "hp": 32
+        },
+        {
+          "id": 3,
+          "type": "drone",
+          "x": 60.01275456756376,
+          "z": 60.22952375149955,
+          "hp": 35.2
+        },
+        {
+          "id": 4,
+          "type": "shield",
+          "x": 63.61423219911269,
+          "z": 60.14729453283913,
+          "hp": 60.800000000000004
+        }
+      ],
+      "shots": [],
+      "enemyShotsInFrame": 0,
+      "hazardsInFrame": [],
+      "hudWarning": null,
+      "labels": [],
+      "shadowMap": false,
+      "colorPass": {
+        "calls": 95,
+        "triangles": 33622
+      },
+      "withShadowPass": {
+        "calls": 95,
+        "triangles": 33622
+      },
+      "geometries": 17,
+      "textures": 0,
+      "file": "harbor-skyline-low.png",
+      "sha256": "2f61a25b0ff930d60d2bbc78a45a89081e0e735eea90336668ac728122b5ef18",
+      "errors": []
+    }
+  ],
+  "gameCommit": "5908f3d64ff9845830af61f3ca8f4adf2386d603"
+}

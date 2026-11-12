@@ -1,0 +1,198 @@
+import { rng } from './config.js';
+
+// Coordinates are local to a horizontal footprint. Winding faces the flight camera.
+const plateOutline = [
+  [-0.96, -0.18], [-0.67, 0.66], [0.08, 0.98], [0.89, 0.43],
+  [0.93, -0.24], [0.37, -0.90], [-0.32, -0.81]
+];
+const polar = (x, y, z, radius, angle) => [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius];
+
+function plate(art, x, z, width, depth, yaw, shelf, tier = 'all') {
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  const point = (u, y, v) => [x + u * width * cos - v * depth * sin, y, z + u * width * sin + v * depth * cos];
+  const high = shelf ? 0.36 : -0.2;
+  const edge = plateOutline.map(([u, v]) => point(u, high, v));
+  const crown = point(-0.26, high + (shelf ? 0.22 : 0.08), 0.14);
+  const shades = shelf ? ['#b4d2db', '#a3c8d6', '#cddfe2'] : ['#78aebc', '#8dbbc6', '#69a4b4'];
+  for (let i = 0; i < edge.length; i++) {
+    const a = edge[i], b = edge[(i + 1) % edge.length];
+    art.tri(shades[i % 3], crown, a, b, 'wet', tier);
+    art.quad(i % 2 ? '#387086' : '#487e91', a, [a[0], -0.88, a[2]], [b[0], -0.88, b[2]], b, 'solid', tier);
+  }
+  // Sastrugi taper at both ends; the darker face gives the raised drift depth.
+  const lee = point(-0.01, high + 0.26, -0.1);
+  const windward = point(0.10, high + 0.24, 0.05);
+  art.tri('#e0e8e8', point(-0.80, high + 0.06, 0.33), lee, point(0.69, high + 0.04, -0.46), 'solid', tier);
+  art.tri('#93b6c4', windward, point(0.69, high + 0.04, -0.46), lee, 'solid', 'high');
+}
+
+function alpineRidge(art, x, z, width, height, depth, seed) {
+  const random = rng(seed);
+  const summit = [x - width * 0.12, height, z - depth * 0.14];
+  const toe = [], snowline = [];
+  for (let i = 0; i < 7; i++) {
+    const angle = -i * Math.PI * 2 / 7, radius = 0.82 + random() * 0.18;
+    const foot = [x + Math.cos(angle) * width * radius, -4.0, z + Math.sin(angle) * depth * radius];
+    toe.push(foot);
+    const t = 0.27 + random() * 0.29;
+    snowline.push(foot.map((n, axis) => n + (summit[axis] - n) * t));
+  }
+  for (let i = 0; i < 7; i++) {
+    const j = (i + 1) % 7, lit = i % 3;
+    art.quad(['#345166', '#435e72', '#566f80'][lit], toe[i], toe[j], snowline[j], snowline[i]);
+    art.tri(['#8da6b7', '#bacdd5', '#d6dfe0'][lit], summit, snowline[i], snowline[j]);
+    const vein = [0, 1, 2].map(k => snowline[i][k] * 0.78 + snowline[j][k] * 0.22);
+    const spur = [0, 1, 2].map(k => summit[k] * 0.46 + snowline[i][k] * 0.54);
+    spur[2] += 0.07;
+    art.tri('#627b8e', snowline[i], vein, spur, 'solid', 'high');
+  }
+}
+
+function stationGallery(art, railX, z) {
+  for (const side of [-1, 1]) {
+    const x = railX + side * 4.2;
+    // The glass sits between the existing canopy and station deck, off the track.
+    art.box('#2f4b5c', x, 10.50, z + 5.8, 3.08, 2.3, 0.12);
+    art.box('#ebaf6e', x, 10.73, z + 5.89, 2.70, 1.38, 0.10, 'glow');
+    art.box('#3a5261', x, 10.73, z + 5.96, 0.13, 1.43, 0.06);
+    art.box('#536d7b', x + side * 1.39, 10.70, z, 0.13, 1.72, 11.45);
+    for (let i = -2; i <= 2; i++) {
+      art.box(i % 2 ? '#dbaa76' : '#f0c494', x + side * 1.47, 10.82, z + i * 2.12, 0.09, 1.18, 1.8, 'glow');
+    }
+    art.box('#dfe6e4', x, 12.24, z, 3.12, 0.07, 12.91);
+    art.box('#769da9', x + side * 1.52, 12.22, z - 0.9, 0.14, 0.12, 10.4, 'wet', 'high');
+  }
+}
+
+function lightResearchFrontage(art, mission) {
+  for (const site of mission.sites) {
+    if (site.platform) continue;
+    // Ornament the noninteractive fascia below the landing surface. The circular rescue pad stays clear.
+    const z = site.z + 6.55;
+    art.box('#375461', site.x, site.y - 1.45, z, 11.4, 1.85, 0.16);
+    for (let i = -2; i <= 2; i++) {
+      art.box(i % 2 ? '#e2ac78' : '#f2c691', site.x + i * 2.12, site.y - 1.42, z + 0.10, 1.82, 1.14, 0.07, 'glow');
+    }
+    art.box('#e0e9e7', site.x, site.y - 0.15, z + 0.04, 12.8, 0.25, 0.35);
+  }
+}
+
+function frostline(art, mission) {
+  for (const [x, z, w, h, d] of [
+    [-169, -144, 48, 41, 34], [-109, -150, 65, 58, 41], [-44, -154, 59, 45, 44],
+    [10, -162, 55, 70, 55], [76, -152, 61, 52, 41], [143, -148, 60, 62, 43]
+  ]) alpineRidge(art, x, z, w, h, d, mission.seed + x);
+
+  // A fractured, undercut ice shelf follows the east edge of the western terrace.
+  // Its shelf faces and detached plates sit at water level, well below the bridge.
+  const coast = [[-39, 3], [-31, 6], [-23, 4], [-14, 9], [-7, 6], [2, 12],
+    [11, 10], [19, 3], [27, 5], [34, 10], [42, 12], [53, 5], [62, 8], [75, 3]];
+  for (let i = 0; i < coast.length - 1; i++) {
+    const [z0, jut0] = coast[i], [z1, jut1] = coast[i + 1];
+    const toe0 = [-32 + jut0, -0.96, z0], toe1 = [-32 + jut1, -0.96, z1];
+    const lip0 = [toe0[0] - 0.68, 0.28, z0], lip1 = [toe1[0] - 0.68, 0.28, z1];
+    art.quad(i % 3 ? '#4d97ac' : '#609cae', toe0, toe1, lip1, lip0, 'wet');
+    art.quad(i % 2 ? '#adcdd1' : '#bdd6da', [-32.12, 0.54, z0], lip0, lip1, [-32.12, 0.54, z1]);
+    art.tri('#dae6e6', [-32.06, 0.65, z0 + 0.6], [-32.06, 0.65, z1], [lip1[0] - 0.55, 0.36, z1 - 1.5]);
+  }
+  for (const [x, z, w, d, yaw, shelf] of [
+    [-14, -31, 6, 3, -0.6, true], [11, -22, 9, 4.8, -0.36, false], [22, -31, 4, 3, 0.4, true],
+    [-11, -6, 4.4, 3.1, 0.5, true], [-2, -14, 4, 2.7, -0.4, false], [45, -18, 9, 5, -0.75, false],
+    [30, 2, 8, 4, 0.48, true], [-10, 15, 6.7, 3.4, -0.51, true], [15, 16, 4, 3, -0.45, false],
+    [-15, 39, 8.5, 4.6, -0.43, true], [-3, 37, 3.6, 2.4, -0.74, false], [16, 38, 5.3, 2, -0.76, true],
+    [-8, 56, 8, 4, -0.8, false], [14, 65, 7, 4.7, 0.32, true]
+  ]) plate(art, x, z, w, d, yaw, shelf);
+  for (const z of [-65, 44]) stationGallery(art, 6, z);
+  lightResearchFrontage(art, mission);
+}
+
+function burnSeam(art, path, width, tier = 'all') {
+  const edge = path.map(([x, z], i) => {
+    const [px, pz] = path[Math.max(0, i - 1)], [nx, nz] = path[Math.min(path.length - 1, i + 1)];
+    const length = Math.hypot(nx - px, nz - pz);
+    const span = width * (i === 0 || i === path.length - 1 ? 0.10 : 0.80 + (i % 3) * 0.12);
+    return (t, y) => [x - (nz - pz) / length * span * t, y, z + (nx - px) / length * span * t];
+  });
+  for (let i = 0; i < edge.length - 1; i++) {
+    const a = edge[i], b = edge[i + 1];
+    art.quad(i % 2 ? '#382d31' : '#493338', a(-1.75, -4.025), b(-1.75, -4.025), b(1.75, -4.025), a(1.75, -4.025), 'solid', tier);
+    art.quad('#90442f', a(-0.51, -3.94), b(-0.51, -3.94), b(0.67, -3.94), a(0.67, -3.94), 'solid', tier);
+    art.quad(i % 3 ? '#d87c43' : '#aa5837', a(-0.13, -3.86), b(-0.13, -3.86), b(0.18, -3.86), a(0.18, -3.86), 'glow', tier);
+    art.tri('#332c30', a(0.84, -3.81), b(0.66, -3.81), b(-0.05, -3.81), 'solid', 'high');
+  }
+}
+
+function smokeColumn(art, x, z, height, width, tier) {
+  // Translucent, wind-sheared layers taper out against the existing fog; no billboard faces the player.
+  const levels = [0, 0.22, 0.50, 0.76, 1].map((t, i) => {
+    const radius = width * [0.2, 0.55, 1, 0.83, 0.27][i];
+    const cx = x + t * t * height * 0.59, cz = z - t * height * 0.17;
+    return Array.from({length: 5}, (_, side) => polar(cx, -3.7 + t * height, cz, radius, (side * 0.4 + i * 0.095) * Math.PI));
+  });
+  for (let level = 0; level < levels.length - 1; level++) {
+    const near = levels[level], far = levels[level + 1];
+    for (let side = 0; side < 5; side++) {
+      const next = (side + 1) % 5;
+      art.quad(['#654c49', '#594851', '#766475', '#998591'][level], near[side], near[next], far[next], far[side], 'mist', tier);
+    }
+  }
+}
+
+function firebreak(art, hazard) {
+  const {x, z} = hazard.center;
+  // Scorching on the ground frames the original raised warning ring. Its timing,
+  // drift, flames and exact collision boundary stay with createMapHazard.
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, b = (i + 1) * Math.PI / 6;
+    const inner = hazard.r * 0.58, outer = hazard.r * (i % 2 ? 0.94 : 0.87);
+    art.quad(i % 2 ? '#4f4440' : '#564740', polar(x, 1.075, z, inner, a), polar(x, 1.075, z, outer, a),
+      polar(x, 1.075, z, hazard.r * (i % 2 ? 0.87 : 0.94), b), polar(x, 1.075, z, inner, b));
+  }
+  // A stencilled hot-surface pictogram on the approach side remains readable at Low.
+  const signX = x, signZ = z + hazard.r + 2.5;
+  const p = (u, v, y) => [signX + u, y, signZ + v];
+  art.tri('#c6a772', p(-3.05, 2.3, 1.08), p(3.05, 2.3, 1.08), p(0, -2.9, 1.08));
+  art.tri('#473c36', p(-2.44, 1.95, 1.11), p(2.44, 1.95, 1.11), p(0, -2.19, 1.11));
+  for (const u of [-0.70, 0, 0.70]) {
+    art.quad('#e1c393', p(u - 0.21, 1.10, 1.14), p(u + 0.08, 1.10, 1.14), p(u + 0.25, 0.26, 1.14), p(u - 0.02, 0.26, 1.14));
+    art.tri('#e1c393', p(u - 0.02, 0.26, 1.14), p(u + 0.25, 0.26, 1.14), p(u - 0.16, -0.57, 1.14));
+  }
+}
+
+function burnedTreeline(art, seed) {
+  const random = rng(seed);
+  for (let i = 0; i < 44; i++) {
+    const x = -116 + i * 5.5 + random() * 2.8, z = -99 - random() * 11;
+    const height = 5.6 + random() * 7, lean = random() * 1.9 - 0.9, foot = [x, -3.9, z];
+    const tier = i % 2 ? 'high' : 'all';
+    art.beam('#363337', foot, [x + lean, height, z + 0.4], 0.42, 'solid', tier);
+    for (const side of [-1, 1]) {
+      const y = height * (0.28 + random() * 0.23), endX = x + side * (1.2 + random() * 1.9);
+      art.beam('#3f3739', [x + lean * 0.54, y, z], [endX, y + 1.8, z + 0.5], 0.25, 'solid', tier);
+      art.beam('#4f4140', [endX, y + 1.8, z + 0.5], [endX + side * 0.52, y + 3.2, z + 0.32], 0.16, 'solid', tier);
+    }
+  }
+}
+
+function wildfire(art, mission) {
+  // The burn scar runs below the cinder terraces, under the bridge deck.
+  // The warmer material is confined to fissures and never occupies the flight corridor.
+  burnSeam(art, [[-23, -38], [-25, -29], [-17, -23], [-23, -15], [-18, -8], [-22, 2], [-16, 10], [-24, 20], [-15, 27], [-12, 46]], 5.4);
+  burnSeam(art, [[-18, -8], [-11, -11], [-8, -18], [-2, -23], [1, -34]], 2.5);
+  burnSeam(art, [[-24, 20], [-32, 23], [-31, 30], [-39, 34]], 2.1, 'high');
+  burnSeam(art, [[-121, -99], [-86, -101], [-62, -95], [-37, -103], [-17, -98], [14, -102], [46, -99], [59, -104], [108, -97]], 2.7);
+  for (const descriptor of mission.mapHazards) {
+    if (descriptor.kind === 'fire') firebreak(art, descriptor);
+  }
+  burnedTreeline(art, mission.seed + 61);
+  for (const [x, z, h, w, tier] of [
+    [-80, -101, 28, 4.3, 'all'], [-36, -104, 38, 6.4, 'all'], [47, -102, 39, 5.7, 'all'],
+    [-64, -99, 19, 3.1, 'high'], [-29, -103, 22, 4.2, 'high'], [54, -102, 22, 3.8, 'high'],
+    [-23, -15, 6.6, 1.3, 'high'], [-17, 10, 5.7, 1.1, 'high']
+  ]) smokeColumn(art, x, z, h, w, tier);
+}
+
+export function buildHighlandsArt(art, world, mission) {
+  if (world.mapKind === 'snow') frostline(art, mission);
+  if (world.mapKind === 'wildfire') wildfire(art, mission);
+}
