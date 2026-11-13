@@ -1,0 +1,120 @@
+{
+  "source": {
+    "v6": "4f3a23d36ea6e3bd2e3dc27bf8022ac237554eeb",
+    "gp01": "5908f3d64ff9845830af61f3ca8f4adf2386d603",
+    "combined": "db1318a49c3f25040b58e0c568e0f7b7a6dc4269",
+    "threeRevision": "180"
+  },
+  "fixture": {
+    "width": 1296,
+    "height": 649,
+    "aircraft": "Niko helicopter",
+    "position": [
+      -75,
+      18,
+      59
+    ],
+    "camera": [
+      -75,
+      83,
+      120
+    ],
+    "lookAt": [
+      -75,
+      5,
+      51
+    ],
+    "sun": [
+      -65,
+      100,
+      45
+    ],
+    "shadowMap": "PCFSoftShadowMap 2048x2048",
+    "quality": "high",
+    "reduceMotion": false
+  },
+  "limits": "CPU geometry reconstruction at settled home hover. Rest pose and rotor phase, zero camera kick and bob. Physical receipts do not record these transforms or individual passes. Dynamic/common scene contents excluded.",
+  "components": {
+    "v6Craft": {
+      "colorCalls": 57,
+      "colorTriangles": 1944,
+      "shadowCalls": 47,
+      "shadowTriangles": 1832
+    },
+    "gp01Craft": {
+      "colorCalls": 59,
+      "colorTriangles": 6376,
+      "shadowCalls": 59,
+      "shadowTriangles": 6376
+    },
+    "gp01Roofs": {
+      "colorCalls": 1,
+      "colorTriangles": 204,
+      "shadowCalls": 1,
+      "shadowTriangles": 204
+    },
+    "combinedWildfireArt": {
+      "colorCalls": 6,
+      "colorTriangles": 3198,
+      "shadowCalls": 1,
+      "shadowTriangles": 1474
+    }
+  },
+  "artBatches": {
+    "solid/all": {
+      "colorCalls": 1,
+      "colorTriangles": 1474,
+      "shadowCalls": 1,
+      "shadowTriangles": 1474
+    },
+    "glow/all": {
+      "colorCalls": 1,
+      "colorTriangles": 42,
+      "shadowCalls": 0,
+      "shadowTriangles": 0
+    },
+    "solid/high": {
+      "colorCalls": 1,
+      "colorTriangles": 1356,
+      "shadowCalls": 0,
+      "shadowTriangles": 0
+    },
+    "glow/high": {
+      "colorCalls": 1,
+      "colorTriangles": 6,
+      "shadowCalls": 0,
+      "shadowTriangles": 0
+    },
+    "mist/all": {
+      "colorCalls": 1,
+      "colorTriangles": 120,
+      "shadowCalls": 0,
+      "shadowTriangles": 0
+    },
+    "mist/high": {
+      "colorCalls": 1,
+      "colorTriangles": 200,
+      "shadowCalls": 0,
+      "shadowTriangles": 0
+    }
+  },
+  "reconstructedDelta": {
+    "colorCalls": 9,
+    "colorTriangles": 7834,
+    "shadowCalls": 14,
+    "shadowTriangles": 6222,
+    "totalCalls": 23,
+    "totalTriangles": 14056
+  },
+  "smokeProjection": {
+    "mist/all": {
+      "trianglesInViewport": 0,
+      "summedAreaPx2": 0
+    },
+    "mist/high": {
+      "trianglesInViewport": 80,
+      "summedAreaPx2": 1218.63
+    }
+  },
+  "projectionUnits": "Summed geometric area in square pixels, including overlap, before depth testing. Distinct from physical fragment invocations or timing."
+}
