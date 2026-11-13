@@ -1,3 +1,5 @@
+import { buildHarborSignalHouse } from './harbor-signal-house.js';
+
 // All positions are cosmetic, in the same axes as the mission map. The tall
 // structures sit beyond the flight boundary. Inside it, detail follows an
 // existing roof, road or bank, or sits well below the flight corridor.
@@ -118,6 +120,8 @@ function harbor(art, world) {
   // Terminal rails and ship frames flank the existing boat inlet. Neither
   // the playable gantry hazard nor its anchored cargo appears in these meshes.
   loadingApron(art);
+  const signalHouse = world.rescueSites.find(site => site.number === 2 && !site.platform);
+  if (signalHouse) buildHarborSignalHouse(art, signalHouse);
   portCrane(art,116,14,1);
   portCrane(art,-121,9,-1);
   feederShip(art,129,23);
