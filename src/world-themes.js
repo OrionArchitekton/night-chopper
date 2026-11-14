@@ -96,10 +96,11 @@ export function buildThemeScenery(kind,api){
     obstacles.push({x:m.x,z:m.z,w:m.w+.3,d:m.d+.3,h:m.h});
   }
   if(kind==='canyon'){
-    box('valley',0,-6.1,-5,800,.2,800);
+    box('valley',0,-15,-5,800,.2,800);
     for(let i=0;i<11;i++){
       const x=-235+i*46,z=-142-rand()*30,h=20+rand()*20,w=20+rand()*12,d=24+rand()*15;
-      box('navy',x,h/2-6,z,w,h,d);box('edge',x,h-7,z,w*.72,3,d*.78);box('strata',x,h*.45,z,w+.1,.8,d+.1);
+      // These distant spurs sit behind the eroded face of the northern range.
+      box('navy',x,h/2-6,z-135,w,h,d);box('edge',x,h-7,z-135,w*.72,3,d*.78);box('strata',x,h*.45,z-135,w+.1,.8,d+.1);
     }
     for(const [x,z] of [[-65,-8],[60,-76],[57,46]]){
       if(!available(x,z,16,12,1))continue;

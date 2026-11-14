@@ -2,8 +2,19 @@ import * as THREE from 'three';
 import { applyEnvironmentSurfaces } from './environment-surfaces.js';
 import { buildWaterfrontArt } from './nc03-waterfront.js';
 import { buildHighlandsArt } from './nc03-highlands.js';
+import { buildStormbreak } from './nc18-stormbreak.js';
+
+import { buildEmberBasin } from './ember-basin.js';
+import { finishSandstone, loadBasinRock } from './sandstone.js';
+
+import { buildNeonCrossing } from './nc17-neon-crossing.js';
+import { buildAfterlightPower } from './nc17-afterlight-power.js';
 
 const builders = {
+  canyon: buildEmberBasin,
+  canal: buildNeonCrossing,
+  islands: buildAfterlightPower,
+  volcano: buildStormbreak,
   harbor: buildWaterfrontArt,
   rain: buildWaterfrontArt,
   snow: buildHighlandsArt,
@@ -26,6 +37,11 @@ function materialFor(style) {
     return new THREE.MeshBasicMaterial({
       ...common, transparent: true, opacity: .20, depthWrite: false, forceSinglePass: true
     });
+  }
+  if (style === 'sandstone') {
+    const stone = new THREE.MeshStandardMaterial({ ...common, roughness: .96, metalness: 0 });
+    finishSandstone(stone);
+    return stone;
   }
   const wet = style === 'wet';
   return new THREE.MeshStandardMaterial({
@@ -96,6 +112,7 @@ export function createEnvironmentArt(world, mission) {
     mesh.receiveShadow = style === 'solid' || style === 'wet';
     group.add(mesh);
   }
+  const releaseRock = mission.mapKind === 'canyon' ? loadBasinRock(THREE, world, materials.get('sandstone')) : null;
   let lastLow, lastReduced;
   group.userData.update = ({ quality, reduceMotion }) => {
     const low = quality === 'low', reduced = !!reduceMotion;
@@ -108,6 +125,7 @@ export function createEnvironmentArt(world, mission) {
     }
   };
   group.userData.dispose = () => {
+    releaseRock?.();
     for (const mesh of group.children) mesh.geometry.dispose();
     for (const material of materials.values()) material.dispose();
     materials.clear();

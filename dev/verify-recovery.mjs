@@ -121,7 +121,7 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
     const counts = await evaluate(`(() => {
       const p=${probe}, gl=p.renderer.getContext(); gl.finish();
       return {frames:p.frames, generation:p.generation, memory:{...p.renderer.info.memory},
-        programs:p.renderer.info.programs.length, glError:gl.getError(), staleDeletes:p.staleDeletes.length};
+        programs:p.renderer.info.programs.length, camera:p.view.camera.matrixWorld.toArray(), glError:gl.getError(), staleDeletes:p.staleDeletes.length};
     })()`);
     assert.equal(counts.glError,0,'GL error after warming the retained scene');
     assert.equal(counts.staleDeletes,0,'Stale delete before teardown');
@@ -226,6 +226,8 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
   await cycle('active-low');
   const first = await cycle('paused-low');
   const repeat = await cycle('paused-repeat-low');
+  assert.deepEqual(first.beforeWarm.camera,first.afterWarm.camera,'camera stays fixed through paused restoration');
+  assert.deepEqual(first.afterWarm.camera,repeat.afterWarm.camera,'camera stays fixed across repeated paused draws');
   assert.deepEqual(first.afterWarm.memory,repeat.afterWarm.memory,'warmed memory across repeated paused recovery');
   assert.equal(first.afterWarm.programs,repeat.afterWarm.programs,'warmed program count across repeated paused recovery');
   const paused = repeat.restored.time;

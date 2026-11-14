@@ -40,14 +40,14 @@ const file=text=>({size:Buffer.byteLength(text,'utf8'),text:async()=>text});
 test('startup sanitizes non-coercible saved values while retaining valid campaign records',()=>{
   for(const value of [malformed(),[malformed()],'__proto__','<svg onload="throw 1">']){
     const saved={best:value,pilot:value,difficulty:value,aircraft:value,
-      settings:{muted:value,music:value,quality:value,reduceMotion:value,coach:value},
+      settings:{muted:value,music:value,quality:value,reduceMotion:value,camera:value,coach:value},
       campaigns:{'helicopter:rookie':{unlocked:2,records:{0:{medal:3,score:8000}},loadouts:{2:{armor:value,guns:'2',rotor:1,rockets:value}}}}};
     const app=boot(saved),state=app.state(),campaign=state.progress.campaigns['helicopter:rookie'];
     assert.deepEqual([state.pilot,state.difficulty,state.aircraft],['niko','rookie','helicopter']);
     assert.equal(state.progress.best,0);assert.equal(campaign.unlocked,2);
     assert.deepEqual(campaign.records[0],{medal:3,score:8000});
     assert.deepEqual(campaign.loadouts[2],{armor:0,guns:2,rotor:1,rockets:0});
-    assert.deepEqual(state.settings,{muted:false,music:true,quality:'auto',reduceMotion:false,coach:true});
+    assert.deepEqual(state.settings,{muted:false,music:true,quality:'auto',reduceMotion:false,camera:'mission',coach:true});
     assert.equal(app.values.get(KEY),JSON.stringify(saved),'reading does not overwrite the original save');
   }
 });

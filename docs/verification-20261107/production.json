@@ -1,0 +1,450 @@
+{
+  "verifiedAt": "2026-11-08T05:11:19.394Z",
+  "checks": [
+    "production WebGL, keyboard movement/fire, mouse fire, Q shield and E rocket",
+    "pause freezes flight and audio; resume advances flight",
+    "actual WebGL context loss pauses; restore rebuilds scene and resumes",
+    "pilot and aircraft preferences survive production reload",
+    "390x844 emulated multitouch steering plus fire, release reset, shield and rocket"
+  ],
+  "audio": {
+    "beforeGesture": {
+      "states": [],
+      "maxRms": 0
+    },
+    "playing": {
+      "states": [
+        "running"
+      ],
+      "maxRms": 0.12922873755521894,
+      "sampleRate": 44100
+    },
+    "muted": {
+      "states": [
+        "running"
+      ],
+      "maxRms": 0,
+      "sampleRate": 44100
+    },
+    "unmuted": {
+      "states": [
+        "running"
+      ],
+      "maxRms": 0.1274797780449838,
+      "sampleRate": 44100
+    },
+    "paused": {
+      "states": [
+        "running"
+      ],
+      "maxRms": 0,
+      "sampleRate": 44100
+    }
+  },
+  "shield": {
+    "flight-timer": "00:02",
+    "shield-status": "ACTIVE",
+    "rockets": "06",
+    "health": "100",
+    "dialog-title": "Harbor Lights"
+  },
+  "multitouch": {
+    "joystick": "translate(-17.6985px, -8.84926px)",
+    "active": true
+  },
+  "glbResponses": [
+    {
+      "url": "http://127.0.0.1:4187/gp01/helicopter-niko.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/airplane-niko.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/helicopter-kyrie.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/airplane-kyrie.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-gunship.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-storm.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-interceptor.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/helicopter-niko.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/helicopter-kyrie.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/airplane-niko.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/airplane-kyrie.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-gunship.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-storm.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-interceptor.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/helicopter-niko.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/helicopter-kyrie.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/airplane-niko.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/airplane-kyrie.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-gunship.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-storm.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-interceptor.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/helicopter-niko.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/helicopter-kyrie.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/airplane-niko.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/airplane-kyrie.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-gunship.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-storm.glb",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:4187/gp01/boss-interceptor.glb",
+      "status": 200
+    }
+  ],
+  "exceptions": [],
+  "complete": true,
+  "eventSummary": [
+    {
+      "text": "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+      "count": 171,
+      "example": {
+        "method": "Log.entryAdded",
+        "params": {
+          "entry": {
+            "source": "rendering",
+            "level": "warning",
+            "text": "WebGL: INVALID_OPERATION: delete: object does not belong to this context",
+            "timestamp": 1794114694663.979,
+            "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+            "lineNumber": 39,
+            "stackTrace": {
+              "callFrames": [
+                {
+                  "functionName": "r",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 39,
+                  "columnNumber": 85363
+                },
+                {
+                  "functionName": "o",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3728,
+                  "columnNumber": 6844
+                },
+                {
+                  "functionName": "dispatchEvent",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 0,
+                  "columnNumber": 43450
+                },
+                {
+                  "functionName": "dispose",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 39,
+                  "columnNumber": 19229
+                },
+                {
+                  "functionName": "dispose",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 99793
+                },
+                {
+                  "functionName": "clearMissionModels",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 198850
+                },
+                {
+                  "functionName": "loadWorld",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 199389
+                },
+                {
+                  "functionName": "restoreGraphics",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 220078
+                },
+                {
+                  "functionName": "",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 290499
+                }
+              ]
+            }
+          }
+        },
+        "sessionId": "F793E4B1836FAC6703B1C639A129F25E"
+      }
+    },
+    {
+      "text": "WebGL: INVALID_OPERATION: deleteVertexArray: object does not belong to this context",
+      "count": 85,
+      "example": {
+        "method": "Log.entryAdded",
+        "params": {
+          "entry": {
+            "source": "rendering",
+            "level": "warning",
+            "text": "WebGL: INVALID_OPERATION: deleteVertexArray: object does not belong to this context",
+            "timestamp": 1794114694664.157,
+            "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+            "lineNumber": 3578,
+            "stackTrace": {
+              "callFrames": [
+                {
+                  "functionName": "h",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3578,
+                  "columnNumber": 14296
+                },
+                {
+                  "functionName": "T",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3578,
+                  "columnNumber": 17904
+                },
+                {
+                  "functionName": "a",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3728,
+                  "columnNumber": 2408
+                },
+                {
+                  "functionName": "dispatchEvent",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 0,
+                  "columnNumber": 43450
+                },
+                {
+                  "functionName": "dispose",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 0,
+                  "columnNumber": 156613
+                },
+                {
+                  "functionName": "dispose",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 99817
+                },
+                {
+                  "functionName": "clearMissionModels",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 198850
+                },
+                {
+                  "functionName": "loadWorld",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 199389
+                },
+                {
+                  "functionName": "restoreGraphics",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 220078
+                },
+                {
+                  "functionName": "",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 290499
+                }
+              ]
+            }
+          }
+        },
+        "sessionId": "F793E4B1836FAC6703B1C639A129F25E"
+      }
+    },
+    {
+      "text": "WebGL: too many errors, no more errors will be reported to the console for this context.",
+      "count": 1,
+      "example": {
+        "method": "Log.entryAdded",
+        "params": {
+          "entry": {
+            "source": "rendering",
+            "level": "warning",
+            "text": "WebGL: too many errors, no more errors will be reported to the console for this context.",
+            "timestamp": 1794114694667.799,
+            "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+            "lineNumber": 39,
+            "stackTrace": {
+              "callFrames": [
+                {
+                  "functionName": "r",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 39,
+                  "columnNumber": 85363
+                },
+                {
+                  "functionName": "a",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3728,
+                  "columnNumber": 2286
+                },
+                {
+                  "functionName": "dispatchEvent",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 0,
+                  "columnNumber": 43450
+                },
+                {
+                  "functionName": "dispose",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 0,
+                  "columnNumber": 156613
+                },
+                {
+                  "functionName": "",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 178866
+                },
+                {
+                  "functionName": "dispose",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 178853
+                },
+                {
+                  "functionName": "Dt",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 192476
+                },
+                {
+                  "functionName": "clearMissionModels",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 199053
+                },
+                {
+                  "functionName": "loadWorld",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 199389
+                },
+                {
+                  "functionName": "restoreGraphics",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 220078
+                },
+                {
+                  "functionName": "",
+                  "scriptId": "4",
+                  "url": "http://127.0.0.1:4187/assets/index-DJKwu_sb.js",
+                  "lineNumber": 3831,
+                  "columnNumber": 290499
+                }
+              ]
+            }
+          }
+        },
+        "sessionId": "F793E4B1836FAC6703B1C639A129F25E"
+      }
+    }
+  ],
+  "rawEvidence": "production-raw.json.gz"
+}

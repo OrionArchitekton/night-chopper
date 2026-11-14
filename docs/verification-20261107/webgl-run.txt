@@ -1,0 +1,66 @@
+capture stage-1-high-helicopter
+capture stage-1-high-airplane
+capture stage-1-low-helicopter
+capture stage-1-low-airplane
+capture stage-5-high-helicopter
+capture stage-5-high-airplane
+capture stage-5-low-helicopter
+capture stage-5-low-airplane
+capture stage-7-high-helicopter
+capture stage-7-high-airplane
+capture stage-7-low-helicopter
+capture stage-7-low-airplane
+capture stage-10-high-helicopter
+capture stage-10-high-airplane
+capture stage-10-low-helicopter
+capture stage-10-low-airplane
+sampling baseline-harbor-high 10
+sampling baseline-harbor-high 20
+sampling baseline-harbor-high 30
+sampling baseline-harbor-high 40
+sampling baseline-harbor-high 50
+sampling baseline-harbor-high 60
+result baseline-harbor-high {"frame":{"count":3546,"p50":18.099999999998545,"p95":18.799999999995634,"p99":21,"max":42.19999999999709},"cpu":{"count":3546,"p50":1.2000000029802322,"p95":1.6999999955296516,"p99":1.8999999985098839,"max":2.399999998509884},"gpu":{"count":118,"p50":3.120192,"p95":4.741088,"p99":8.423584,"max":8.485888},"memory":{"geometries":144,"textures":1}}
+sampling gp01-harbor-high 10
+sampling gp01-harbor-high 20
+sampling gp01-harbor-high 30
+sampling gp01-harbor-high 40
+sampling gp01-harbor-high 50
+sampling gp01-harbor-high 60
+sampling gp01-harbor-high 70
+sampling gp01-harbor-high 80
+sampling gp01-harbor-high 90
+sampling gp01-harbor-high 100
+sampling gp01-harbor-high 110
+sampling gp01-harbor-high 120
+result gp01-harbor-high {"frame":{"count":4761,"p50":31.199999999982538,"p95":31.5,"p99":31.70000000001164,"max":62.79999999998836},"cpu":{"count":4761,"p50":1.3000000044703484,"p95":1.6999999955296516,"p99":2,"max":2.8000000044703484},"gpu":{"count":158,"p50":1.646368,"p95":4.089856,"p99":5.11264,"max":6.905568},"memory":{"geometries":104,"textures":1}}
+sampling gp01-fire-high 10
+sampling gp01-fire-high 20
+sampling gp01-fire-high 30
+sampling gp01-fire-high 40
+sampling gp01-fire-high 50
+sampling gp01-fire-high 60
+sampling gp01-fire-high 70
+sampling gp01-fire-high 80
+sampling gp01-fire-high 90
+sampling gp01-fire-high 100
+sampling gp01-fire-high 110
+sampling gp01-fire-high 120
+result gp01-fire-high {"frame":{"count":4112,"p50":31.29999999998836,"p95":31.70000000001164,"p99":33.10000000000582,"max":80.5},"cpu":{"count":4112,"p50":2.100000001490116,"p95":2.5,"p99":2.8000000044703484,"max":4.899999998509884},"gpu":{"count":137,"p50":3.222784,"p95":4.81408,"p99":7.3872,"max":8.239904},"memory":{"geometries":261,"textures":1}}
+sampling gp01-rain-low 10
+sampling gp01-rain-low 20
+sampling gp01-rain-low 30
+sampling gp01-rain-low 40
+sampling gp01-rain-low 50
+sampling gp01-rain-low 60
+sampling gp01-rain-low 70
+sampling gp01-rain-low 80
+sampling gp01-rain-low 90
+sampling gp01-rain-low 100
+sampling gp01-rain-low 110
+sampling gp01-rain-low 120
+result gp01-rain-low {"frame":{"count":4123,"p50":31.29999999998836,"p95":31.599999999976717,"p99":31.70000000001164,"max":62.79999999998836},"cpu":{"count":4123,"p50":1.3000000044703484,"p95":1.6000000014901161,"p99":1.7999999970197678,"max":2.2000000029802322},"gpu":{"count":138,"p50":2.504576,"p95":3.79344,"p99":4.886432,"max":6.69824},"memory":{"geometries":98,"textures":0}}
+resource cycle 1 { geometries: 113, textures: 1 }
+resource cycle 2 { geometries: 113, textures: 1 }
+resource cycle 3 { geometries: 113, textures: 1 }
+resource cycle 4 { geometries: 113, textures: 1 }

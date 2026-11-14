@@ -53,7 +53,7 @@ export const MISSIONS = [
     terrain: 'STORMS + RESCUE CONVOY', threat: 'HIGH', enemies: 6, boss: true, bossName: 'Blackout', bossHealth: 480
   },
   {
-    index:3,name:'Ember Ridge',mapKind:'canyon',tag:'THROUGH THE RAVINE',location:'COPPER BASIN / 03:18',accent:'#f1ad77',seed:137,base:{x:-75,z:59,y:1.5},
+    index:3,name:'Ember Ridge',mapKind:'canyon',tag:'THROUGH THE RAVINE',location:'COPPER BASIN / 16:48',accent:'#f1ad77',seed:137,base:{x:-75,z:59,y:1.5},
     sites:[{x:-78,z:-33,y:3.3,platform:{type:'convoy',speed:4.2,loop:false,path:[{x:-78,z:-33},{x:-51,z:-33}]}},{x:-66,z:-66,y:8.5},{x:0,z:-61,y:10},{x:64,z:-56,y:11.5},{x:75,z:12,y:9},{x:12,z:54,y:8}],
     mapHazards:[
       {id:'ridge-cargo',kind:'cargo',label:'QUARRY CARGO',anchor:{x:46,z:-24},arm:14,fromAngle:-.55,toAngle:1.25,r:4.5,delay:6,warning:3.2,active:5.8,rest:10,damage:24},
