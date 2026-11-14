@@ -214,6 +214,20 @@ function syncMenu(){
   syncControlHints();updateSoundButtons();syncStorageNote();
 }
 function resumeAudio(){recoveryAudioHold=false;audio.setPaused(false);}
+function contractOffer(contract){
+  return `<label class="contract-offer">
+    <input id="accept-contract" type="checkbox" aria-labelledby="contract-offer-title" aria-describedby="contract-terms">
+    <span><strong id="contract-offer-title">Accept optional contract · ${contract.title}</strong>
+    <small id="contract-terms">${contract.description} Earn +${contract.reward} once this flight.</small></span>
+  </label>`;
+}
+function contractResult(contract){
+  const earned=contract.status==='complete';
+  const status=earned?'Complete':contract.status==='skipped'?'Skipped':'Incomplete';
+  return `<p id="contract-result" class="sortie-record" data-earned="${earned}">
+    <span>Contract · ${status}</span><b>${contract.title} · +${earned?contract.reward:0} points</b>
+  </p>`;
+}
 function beginFlying(){
   if(graphicsRecovery!=='ready'||game?.state!=='briefing')return;
   closeDialog();screen='playing';game.start();input.reset();input.setEnabled(true);accumulator=0;lastFrame=performance.now();$('game-canvas').focus({preventScroll:true});document.body.classList.add('playing');resumeAudio();audio.setWeather(game.mission.weather,true);audio.play('boost');
@@ -242,10 +256,14 @@ function enterMission(next,autoStart=false){
       <li><b>Rescue ${game.totalRescues} survivors</b><span>${control} ${rescue}</span></li>
       <li><b>Defeat ${missionBoss(m)}</b><span>The boss guards the last survivor. Once the ring opens, return for the final pickup.</span></li>
     </ol>
+    ${contractOffer(game.contract)}
     <div class="brief-intel"><b>${guide.label}</b><span>${guide.hint}</span></div>
     <p class="sortie-hint">${pairedHint('Space assists your aim. E fires a rocket. Q raises your shield.','Hold FIRE to aim and shoot. Tap ROCKET or SHIELD.')} The blue base repairs and reloads.</p>
     <div class="sortie-record"><span>${record?'Personal best':'Gold wings'}</span><b>${personalBest}</b></div>`;
-  action('LET’S FLY ↗',beginFlying,true);action('BACK TO HANGAR',goMenu);focusDialog();updateHUD();
+  action('LET’S FLY ↗',()=>{
+    if($('accept-contract').checked)game.acceptContract();
+    beginFlying();
+  },true);action('BACK TO HANGAR',goMenu);focusDialog();updateHUD();
 }
 function startMission(){if(graphicsRecovery!=='ready'||selectedMission>campaign().unlocked)return;audioUnlock();enterMission(new FlightGame({pilot,difficulty,aircraft,stage:selectedMission,upgrades:loadoutForStage(campaign(),selectedMission)}));}
 function goMenu(){transition=null;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();$('launch').focus({preventScroll:true});}
@@ -318,9 +336,11 @@ function missionComplete(){
   $('dialog-content').innerHTML=`
     <div class="medals"><span aria-hidden="true">${'★'.repeat(stats.medal)}${'☆'.repeat(3-stats.medal)}</span><small>${stats.medal===3?'GOLD WINGS':stats.medal===2?'SILVER WINGS':'BRONZE WINGS'}</small></div>
     ${flightStats([[scoreText(stats.score),'Score'],[game.totalRescues+' / '+game.totalRescues,'Rescued'],[formatTime(stats.time),'Flight time'],[stats.kills,'Drones down']])}
+    ${contractResult(game.contract)}
     <div class="next-flight"><div><span id="takeoff-label">AUTO TAKEOFF · LEVEL ${game.stage+2}</span><strong>${nextMap.name}</strong>
     <small>${nextMap.sites.length} survivors · ${nextMap.terrain.toLowerCase()}</small></div>
-    <div class="takeoff-clock"><b id="next-countdown" aria-live="off">7</b><small>SEC</small></div></div>${upgradeChoices}`;
+    <div class="takeoff-clock"><b id="next-countdown" aria-live="off">7</b><small>SEC</small></div></div>
+    ${contractOffer(transition.next.contract)}${upgradeChoices}`;
   $('dialog-content').querySelector('.medals small').textContent+=perfectResult(stats.perfectRescues);
   if(recordMessage)$('dialog-content').querySelector('.medals small').textContent+=' · '+recordMessage;
   document.querySelectorAll('[data-upgrade]').forEach(b=>b.addEventListener('click',()=>{if(!prepareNextFlight(b.dataset.upgrade))return;document.querySelectorAll('[data-upgrade]').forEach(card=>{const chosen=card===b;card.setAttribute('aria-pressed',String(chosen));card.querySelector('i').textContent=chosen?'✓':'+';});audio.play('ui');}));
@@ -338,6 +358,10 @@ function missionComplete(){
     syncTakeoffState();
   });
   hold.id='hold-countdown';
+  // Give the player time to read and change the next contract on either input device.
+  const holdForContract=()=>{if(transition&&!transition.held)hold.click();};
+  $('accept-contract').addEventListener('focus',holdForContract);
+  $('accept-contract').addEventListener('change',holdForContract);
   action('HANGAR',goMenu);focusDialog(hold);updateHUD();
 }
 function syncTakeoffState(){
@@ -353,6 +377,7 @@ function prepareNextFlight(upgrade){
 function beginNextMission(){
   if(graphicsRecovery!=='ready'||!transition||game!==transition.source)return;
   const next=transition.next;if(!next)return;
+  if($('accept-contract').checked)next.acceptContract();
   selectedMission=next.stage;persist();audio.play('levelUp');enterMission(next,true);
 }
 function updateTransition(now){
@@ -372,6 +397,7 @@ function showVictory(recordMessage=''){
       <div><span>CAMPAIGN RESCUES</span><strong>${CAMPAIGN_RESCUES}<small> / ${CAMPAIGN_RESCUES} HOME SAFE</small></strong><p>${MISSIONS.length} missions · ${MISSIONS.length} bosses defeated</p></div>
     </div>
     ${flightStats([[scoreText(game.score),'Run score'],[game.totalRescued,'Rescued this run'],[game.totalKills,'Drones this run'],[game.totalRescues+' / '+game.totalRescues,'Final map rescues']])}
+    ${contractResult(game.contract)}
     <div class="medals"><small>${PILOTS[game.pilot].callsign} / MISSION ACCOMPLISHED</small></div>
     <p class="sortie-dedication">For Niko &amp; Kyrie. Keep a little courage in the cockpit.</p>`;
   if(recordMessage)$('dialog-content').querySelector('.medals small').textContent+=' · '+recordMessage;
@@ -385,7 +411,7 @@ function showDefeat(){
   $('dialog-content').innerHTML=flightStats([
     [game.rescuedCount+' / '+game.totalRescues,'Rescued'],[formatTime(game.time),'Flight time'],
     [scoreText(game.score),'Score'],[game.kills,'Drones down']
-  ]);
+  ])+contractResult(game.contract);
   action('TRY AGAIN ↗',()=>{enterMission(new FlightGame({pilot:game.pilot,difficulty:game.difficulty,aircraft:game.aircraft,stage:game.stage,upgrades:{...game.upgrades},...entrySnapshot}));},true);action('HANGAR',goMenu);focusDialog();
 }
 function updateWarningHUD(){
@@ -445,6 +471,12 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   setText('bearing-value',locked&&!boss?'LOCKED':range>0?`${bearing} · ${range} m`:'HERE');
   $('score').textContent=scoreText(game.score);$('crew-count').textContent=`${game.rescuedCount} / ${game.totalRescues}`;$('flight-timer').textContent=formatTime(game.time);$('aircraft-status').textContent=plane?`AIRPLANE · ${Math.round(Math.hypot(p.vx,p.vz)*3.6)} KM/H`:'HELICOPTER · HOVER RESCUE';$('health').textContent=String(Math.ceil(p.hp/p.maxHp*100));$('hull-fill').style.width=`${p.hp/p.maxHp*100}%`;$('hull-fill').style.background=p.hp<p.maxHp*.3?'#ff885f':'#aff0cc';$('boost-fill').style.width=`${p.energy}%`;$('lives').textContent='◆ '.repeat(game.lives).trim();$('rockets').textContent=String(p.rockets).padStart(2,'0');$('shield-status').textContent=p.shield>0?'ACTIVE':p.shieldCd>0?`${Math.ceil(p.shieldCd)}s`:'READY';$('shield-status').style.color=p.shieldCd>0&&p.shield<=0?'#88a5b8':'#aff0cc';
   const perfect=Number.isFinite(game.perfectRescues)?game.perfectRescues:0;$('perfect-count').hidden=perfect<=0;setText('perfect-value',String(perfect));
+  const contract=game.contract;
+  $('contract-progress').hidden=contract.status==='skipped';
+  if(contract.status!=='skipped'){
+    const progress=contract.status==='complete'?`Complete · +${contract.reward}`:`${contract.progress}/${contract.target}`;
+    setText('contract-progress',`Contract · ${contract.title} · ${progress}`);
+  }
   updateWarningHUD();
   const bossVisible=!!boss||bossCountdown>0;$('boss-hud').hidden=!bossVisible;$('hud').classList.toggle('has-boss',bossVisible);
   if(bossVisible){
@@ -497,7 +529,7 @@ function handleEvents(){for(const e of game.drainEvents()){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} HAS ARRIVED · FOLLOW THE BOSS MARKER`,3500,'boss');
   }else if(e.type==='bossDown'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect');
-  }else if(e.text&&!hazardWarning&&e.type!=='mapActive')toast(e.text,e.type==='bossIncoming'?5000:3500);
+  }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete')toast(e.text,3500);
   if(e.type==='bossIncoming'||e.type==='bossTell')audio.play('warning');if(e.type==='bossDown')audio.play('win');if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
 function frame(now){

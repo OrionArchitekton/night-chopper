@@ -226,3 +226,21 @@
   #overlay .sortie-scroll, #overlay #dialog-actions {padding-block: 8px;}
 }
 #overlay .sortie-scroll:focus-visible {outline: 2px solid #a8d5d1; outline-offset: -3px;}
+
+.contract-offer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  min-height: 48px;
+  cursor: pointer;
+  border: 1px solid #456271;
+  border-radius: 5px;
+  background: #172d39;
+}
+.contract-offer:has(input:checked) {border-color: #91ceb2; background: #203b39;}
+.contract-offer input {width: 20px; height: 20px; flex: none; accent-color: #a9ecc7;}
+.contract-offer strong {display: block; font: 17px/1.2 var(--display); color: #ecf3e9;}
+.contract-offer small {display: block; margin-top: 3px; font: 13px/1.4 var(--ui); color: #cedce1;}
+#contract-result[data-earned="true"] span {color: #acebc7;}

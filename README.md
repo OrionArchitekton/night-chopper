@@ -12,6 +12,10 @@ Choose Niko / Sunbird or Kyrie / Bluejay, a helicopter or airplane, and Rookie, 
 
 After each of the first nine levels, the next level starts automatically after seven seconds in the same aircraft and difficulty, fully repaired and rearmed. A free upgrade is selected by default, starting with armor while it is available. Choose another upgrade, fly immediately, or hold the countdown to take a break. Once all four systems reach their two-level upgrade caps, the results screen shows **Fully upgraded** and both automatic and manual takeoff still work.
 
+**Optional rescue contracts pay +300 once per flight.** Check the offer in the briefing or on the next-level countdown to accept. Leave it unchecked to skip. Odd-numbered levels offer Clean pair. Pick up two survivors in succession without taking hull damage between them. Even-numbered levels offer Precision pickup on a supported moving route. Use the helicopter winch or airplane skyhook to earn the normal perfect pickup. A route without an eligible moving pickup falls back to Clean pair.
+
+An accepted contract appears in the flight HUD. The debrief shows the outcome and points earned. Each rescue still earns 700, a perfect pickup adds 250, and enemy combos score separately. Completing the mission earns progression and an available upgrade with any contract outcome. Pause preserves contract progress. Retry and Continue start a fresh offer with that mission’s entry loadout.
+
 **The campaign ends after level 10, Stormbreak Caldera.** Its victory screen celebrates all **75 campaign survivors**, with current-run totals and the final map’s 12 rescues shown separately. There is no level 11 or automatic replay. Return to the hangar or choose **Replay from level 1** when ready.
 
 | Level | Map | Survivors | Required boss | Environment and challenge |

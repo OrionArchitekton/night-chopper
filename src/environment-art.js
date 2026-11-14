@@ -7,6 +7,7 @@ const builders = {
   harbor: buildWaterfrontArt,
   rain: buildWaterfrontArt,
   snow: buildHighlandsArt,
+  glacier: buildHighlandsArt,
   wildfire: buildHighlandsArt
 };
 const corners = [

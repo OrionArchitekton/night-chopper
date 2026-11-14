@@ -1,5 +1,6 @@
 import { MISSIONS, PILOTS, DIFFICULTIES, UPGRADES, WORLD, clamp, dist, rng } from './config.js';
 import { samplePlatform, createMapHazards, sampleMapHazard, distanceToHazardPath } from './mission-dynamics.js';
+import { createRescueContract, breakRescueStreak, scoreContractPickup, finishContract } from './rescue-contract.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
 const angleDelta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -17,6 +18,7 @@ export class FlightGame {
     this.pilot=Object.hasOwn(PILOTS,pilot)?pilot:'niko'; this.difficulty=Object.hasOwn(DIFFICULTIES,difficulty)?difficulty:'rookie';
     this.aircraft=aircraft==='airplane'?'airplane':'helicopter';
     this.stage=clamp(Number.isFinite(stage)?Math.floor(stage):0,0,MISSIONS.length-1); this.mission=MISSIONS[this.stage];
+    this.contract=createRescueContract(this.mission,this.aircraft);
     const difficultyRules=DIFFICULTIES[this.difficulty];
     this.rules={...difficultyRules,enemyHealth:difficultyRules.enemyHealth*(1+this.stage*.12),
       damage:difficultyRules.damage*(1+this.stage*.1),enemyFire:difficultyRules.enemyFire/(1+this.stage*.1)};
@@ -53,6 +55,9 @@ export class FlightGame {
   get stats(){return {time:this.time,score:this.score,kills:this.kills,delivered:this.delivered,perfectRescues:this.missionPerfectRescues,damage:this.damageTaken,medal:this.damageTaken<45&&this.time<190?3:this.damageTaken<160?2:1};}
   emit(type,data={}){this.events.push({type,...data});}
   drainEvents(){const e=this.events;this.events=[];return e;}
+  acceptContract(){
+    if(this.state==='briefing')this.contract.status='active';
+  }
   start(){if(this.state==='briefing'){this.state='playing';this.emit('start');}}
   pause(){if(this.state==='playing')this.state='paused';}
   resume(){if(this.state==='paused')this.state='playing';}
@@ -221,10 +226,11 @@ export class FlightGame {
   damage(amount){
     const p=this.player;if(this.state!=='playing'||p.invulnerable>0||p.shield>0)return;
     const value=amount*this.rules.damage;p.hp=Math.max(0,p.hp-value);this.damageTaken+=value;this.lastDamageTime=this.time;p.invulnerable=.65;p.hitFlash=.3;this.combo=0;
+    if(value>0&&breakRescueStreak(this.contract))this.emit('contractReset',{text:'Clean pair reset. Start again at the next pickup.'});
     this.emit('hit',{x:p.x,z:p.z,y:p.y});
     if(p.hp>0)return;
     this.lives--;this.emit('explosion',{x:p.x,z:p.z,y:p.y,big:true});
-    if(this.lives<=0){this.state='defeat';this.emit('lose');return;}
+    if(this.lives<=0){finishContract(this.contract);this.state='defeat';this.emit('lose');return;}
     Object.assign(p,{...this.mission.base,y:18,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,invulnerable:5,shield:0});
     this.shots=this.shots.filter(s=>!s.enemy);this.hazards=[];
     this.emit('respawn',{text:'Replacement aircraft ready. Your rescued crew is safe.'});
@@ -350,6 +356,7 @@ export class FlightGame {
     this.score+=this.cargo*500;this.cargo=0;this.delivered=this.totalRescues;this.baseProgress=0;this.bossWarning=0;this.activeWarning=null;
     for(const r of this.rescues)r.status='safe';
     const final=this.stage===MISSIONS.length-1;
+    finishContract(this.contract);
     this.state=final?'victory':'complete';
     this.score+=Math.max(0,Math.floor(220-this.time))*8+this.lives*250;
     this.emit('complete',{final,stats:this.stats});
@@ -382,6 +389,11 @@ export class FlightGame {
           p.hp=Math.min(p.maxHp,p.hp+15);p.invulnerable=Math.max(p.invulnerable,1.2);
           this.emit('rescue',{x:r.x,z:r.z,y:r.y,perfect,platform:r.platform?.type,text:this.rescuedCount===this.totalRescues?
             `ALL ${this.totalRescues} RESCUED. Mission complete.`:`${perfect?'PERFECT PICKUP +250 · ':''}${this.rescuedCount} OF ${this.totalRescues} RESCUED. Next beacon marked.`});
+          const reward=scoreContractPickup(this.contract,perfect&&(r.vx!==0||r.vz!==0));
+          if(reward){
+            this.score+=reward;
+            this.emit('contractComplete',{reward,text:`Contract complete · +${reward}`});
+          }
           if(this.rescuedCount===this.totalRescues){this.completeMission();return;}
           this.prepareBossEncounter();
         }
