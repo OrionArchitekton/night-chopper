@@ -1,4 +1,7 @@
 import { rng } from './config.js';
+import { getMapLayout } from './map-layouts.js';
+import { buildFrostlineRail } from './nc14-frostline.js';
+import { buildPolarCrown } from './nc14-polar.js';
 
 // Coordinates are local to a horizontal footprint. Winding faces the flight camera.
 const plateOutline = [
@@ -77,7 +80,7 @@ function lightResearchFrontage(art, mission) {
   }
 }
 
-function frostline(art, mission) {
+function frostline(art, world, mission) {
   for (const [x, z, w, h, d] of [
     [-169, -144, 48, 41, 34], [-109, -150, 65, 58, 41], [-44, -154, 59, 45, 44],
     [10, -162, 55, 70, 55], [76, -152, 61, 52, 41], [143, -148, 60, 62, 43]
@@ -102,7 +105,9 @@ function frostline(art, mission) {
     [-15, 39, 8.5, 4.6, -0.43, true], [-3, 37, 3.6, 2.4, -0.74, false], [16, 38, 5.3, 2, -0.76, true],
     [-8, 56, 8, 4, -0.8, false], [14, 65, 7, 4.7, 0.32, true]
   ]) plate(art, x, z, w, d, yaw, shelf);
-  for (const z of [-65, 44]) stationGallery(art, 6, z);
+  const { rail } = getMapLayout(mission.mapKind, world.base);
+  for (const z of rail.stations) stationGallery(art, rail.x, z);
+  buildFrostlineRail(art, world, mission, rail);
   lightResearchFrontage(art, mission);
 }
 
@@ -193,6 +198,7 @@ function wildfire(art, mission) {
 }
 
 export function buildHighlandsArt(art, world, mission) {
-  if (world.mapKind === 'snow') frostline(art, mission);
+  if (world.mapKind === 'snow') frostline(art, world, mission);
+  if (world.mapKind === 'glacier') buildPolarCrown(art, world, mission);
   if (world.mapKind === 'wildfire') wildfire(art, mission);
 }

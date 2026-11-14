@@ -7,7 +7,7 @@ import { createWorld } from '../src/world.js';
 import { createSurfacePolish } from '../src/surface-polish.js';
 import { createEnvironmentArt } from '../src/environment-art.js';
 
-const active = ['harbor', 'snow', 'rain', 'wildfire'];
+const active = ['harbor', 'snow', 'rain', 'wildfire', 'glacier'];
 const missions = MISSIONS.filter(mission => active.includes(mission.mapKind));
 
 function flightContract(world, game) {
@@ -79,9 +79,9 @@ for (const mission of missions) {
   });
 }
 
-test('only the four assigned environments gain artwork', () => {
+test('only the five assigned environments gain artwork', () => {
   const other = MISSIONS.filter(mission => !active.includes(mission.mapKind));
-  assert.equal(other.length, 6);
+  assert.equal(other.length, 5);
   for (const mission of other) {
     const world = createWorld(new THREE.Scene(), mission);
     assert.equal(createEnvironmentArt(world, mission), null);
@@ -155,8 +155,10 @@ test('surface finishes bind to the game slab and keep the original shader if hoo
     const standard = THREE.ShaderLib.standard;
     const supported = { vertexShader: standard.vertexShader, fragmentShader: standard.fragmentShader };
     ground.onBeforeCompile(supported);
-    assert.notEqual(supported.vertexShader, standard.vertexShader);
-    assert.notEqual(supported.fragmentShader, standard.fragmentShader);
+    // Polar Crown's ice and stone use vertex colors; its slab keeps the stock shader.
+    const stockSlab = mission.mapKind === 'glacier';
+    assert.equal(supported.vertexShader === standard.vertexShader, stockSlab);
+    assert.equal(supported.fragmentShader === standard.fragmentShader, stockSlab);
     for (const missing of ['<begin_vertex>', '<color_fragment>', '<roughnessmap_fragment>']) {
       const original = {
         vertexShader: standard.vertexShader.replace(missing, '<different_hook>'),

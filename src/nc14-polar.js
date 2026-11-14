@@ -1,0 +1,170 @@
+import { getMapLayout } from './map-layouts.js';
+
+// Local coordinates run along the moving platform's centerline. The truss is
+// suspended below the existing rails so the top of the train stays open.
+function crownCrossing(art, path, rail) {
+  const [start, end] = path;
+  const length = Math.hypot(end.x - start.x, end.z - start.z);
+  const dx = (end.x - start.x) / length, dz = (end.z - start.z) / length;
+  const at = (s, y, offset) => [start.x + dx * s - dz * offset, y, start.z + dz * s + dx * offset];
+  const deck = rail.y, width = rail.width / 2;
+  const pier = '#546776', iron = '#485361', oxide = '#9d6354', flange = '#734e49';
+  // The baseline piers on the open icefield are at x -40,-24,-8,8,24,40.
+  // Between abutments, the lower chord rises to its mid-span hinge.
+  const middle = length / 2, half = 40, bayWidth = 8;
+  const chord = s => deck - 2.3 - 3.45 * Math.abs((s - middle) / half);
+  for (const side of [-1, 1]) {
+    const offset = side * (width + .28);
+    const top = s => at(s, deck - .55, offset);
+    const bottom = s => at(s, chord(s), offset);
+    art.beam(flange, top(middle-half), top(middle+half), .67);
+    for (let i = 0; i < 10; i++) {
+      const a = middle - half + i * bayWidth, b = a + bayWidth;
+      art.beam(iron, bottom(a), bottom(b), .44);
+      art.beam(oxide, bottom(a), top((a + b) / 2), .38);
+      art.beam(oxide, top((a + b) / 2), bottom(b), .38);
+      art.beam(flange, top(a), bottom(a), .32);
+      art.beam('#bccbd0', at(a, deck-.18, offset), at(b, deck-.18, offset), .14, 'solid', 'high');
+      // Gusset plates are broad enough to read at the chase camera's oblique angle.
+      const o = offset + side * .22;
+      art.tri(iron, at(a-.68, deck-.36, o), at(a+.68, deck-.36, o), at(a, deck-1.28, o), 'solid', 'high');
+    }
+    art.beam(flange, top(middle+half), bottom(middle+half), .32);
+  }
+  for (const offset of [-half, -24, -8, 8, 24, half]) {
+    const s = middle + offset;
+    // Splayed trestle footings widen the original square piers down to bedrock.
+    for (const side of [-1, 1]) {
+      art.beam(pier, at(s,-3.6,side*2.8), at(s,deck-1.1,side*1.15), .77);
+    }
+    art.beam(iron, at(s,chord(s),-width-.3), at(s,chord(s),width+.3), .47);
+    art.beam(pier, at(s,-1.9,-2.62), at(s,3.6,1.99), .32, 'solid', 'high');
+    art.beam(pier, at(s,-1.9,2.62), at(s,3.6,-1.99), .32, 'solid', 'high');
+  }
+
+  // Slatted avalanche racks, banked away from the track. The dark snow-slot
+  // rhythm reads across both approaches while leaving the center span exposed.
+  for (const [s0, s1] of [[4, 30], [length-30, length-4]]) {
+    const offset = -6.15, panels = 5, step = (s1 - s0) / panels;
+    for (let i = 0; i <= panels; i++) {
+      const s = s0 + i * step;
+      art.beam('#536873', at(s,.96,offset), at(s,5.8,offset-1.6), .4);
+      art.beam('#7a8991', at(s,1.02,offset-4.8), at(s,5.18,offset-1.38), .33);
+      if (i === panels) continue;
+      for (let j = 0; j < 4; j++) {
+        const y = 2.2 + j * .90, n = offset - (y - 1) / 3;
+        art.beam(j === 3 ? '#e0e7e4' : '#857e73', at(s,y,n), at(s+step-.22,y,n), .41);
+      }
+    }
+  }
+}
+
+// A stepped icefall on each side of the cut. Sloping blocks share their base,
+// but the irregular joints leave actual open crevasses with deep shadow faces.
+function icefall(art, bank, side, sections) {
+  const ice = ['#71a6b4', '#82b5c3', '#a0c8cf', '#75aab9'];
+  const blue = ['#40738c', '#56879b', '#659bad'];
+  for (let i = 0; i < sections.length - 1; i++) {
+    const [z, reach, crest] = sections[i], [nextZ, nextReach, nextCrest] = sections[i+1];
+    const lip = z + .16, end = nextZ - .18;
+    // The rear toe meets the existing glacier terrace at y1.05. Every crown
+    // tapers toward the fjord; the face then calves straight into the lagoon.
+    const backA = [bank-side*.8,1.065,lip], backB = [bank-side*.8,1.065,end];
+    const topA = [bank+side*reach*.43,crest,lip-.26];
+    const topB = [bank+side*nextReach*.43,nextCrest-.38,end-.48];
+    const frontA = [bank+side*reach,crest-1.15,lip+.56];
+    const frontB = [bank+side*nextReach,nextCrest-1.6,end+.23];
+    const footA = [frontA[0]+side*.63,-4.46,lip+1.18];
+    const footB = [frontB[0]-side*.72,-4.46,end+.64];
+    art.tri('#b9d2d8', backA, topB, topA);
+    art.tri('#d4e2e3', backA, backB, topB);
+    art.tri('#e1e9e9', topA, topB, frontB);
+    art.tri(ice[i%4], topA, frontB, frontA);
+    art.tri(blue[i%3], frontA, frontB, footB, 'wet');
+    art.tri(ice[(i+1)%4], frontA, footB, footA, 'wet');
+    art.quad('#467383', backA, topA, frontA, footA);
+    art.quad('#3e697b', backB, topB, frontB, footB);
+    // Thin sediment / blue ice bands follow the actual batter of the broken face.
+    for (const t of [.35, .68]) {
+      const lerp = (a, b, f) => a.map((v,k) => v+(b[k]-v)*f + (k===0 ? side*.035 : 0));
+      const a = lerp(frontA,footA,t), b = lerp(frontB,footB,t+.04);
+      art.quad('#83afbd', a, b, lerp(frontB,footB,t+.075), lerp(frontA,footA,t+.026), 'solid', 'high');
+    }
+  }
+}
+
+function splitFloe(art, x, z, width, length, yaw, height) {
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  const p = (u,y,v) => [x+width*u*cos-length*v*sin,y,z+width*u*sin+length*v*cos];
+  const outline = [[-.76,-.53],[.15,-.89],[.92,-.32],[.60,.60],[-.24,.95],[-.82,.13]];
+  const crown = p(-.28,height+.70,-.17);
+  for (let i=0;i<outline.length;i++) {
+    const [a,b] = outline[i], [c,d] = outline[(i+1)%outline.length];
+    const edge = (u,v) => p(u,height + u*.42 - v*.62,v);
+    art.tri(['#b4d1d6','#d9e7e6','#bcd9de'][i%3],crown,edge(a,b),edge(c,d));
+    art.quad(i%2 ? '#52869a' : '#679bad',edge(a,b),edge(c,d),p(c,-4.35,d),p(a,-4.35,b),'wet');
+  }
+}
+
+// Joined ridges, folded gullies and cornices, rather than a row of identical
+// cones. The nearest mountain toes sit beyond the north/east/west flight limits.
+function mountainWall(art, columns, point, far = false) {
+  const rows = columns.map(([s, h, fold], i) => [
+    point(s, -6, fold),
+    point(s + (i%2 ? 2 : -2), h*.37-2, fold+12),
+    point(s - (i%2 ? 1.8 : 0), h*.62+(i%3)*1.5, fold+19),
+    point(s, h, fold+27),
+    point(s+2, -6, fold+64)
+  ]);
+  for (let i=0; i < rows.length-1; i++) {
+    const [toe, shelf, lip, summit, back] = rows[i];
+    const [nextToe, nextShelf, nextLip, nextSummit, nextBack] = rows[i+1];
+    const shady = columns[i][1] < columns[i+1][1];
+    art.tri(shady ? '#4a6176' : '#778996', toe, nextToe, shelf);
+    art.tri(shady ? '#627986' : '#a3b5bc', nextToe, nextShelf, shelf);
+    art.quad(shady ? '#70899b' : '#c1d0d4', shelf, nextShelf, nextLip, lip);
+    art.tri(shady ? '#9aafbc' : '#dae3e3', lip, nextLip, nextSummit);
+    art.tri(shady ? '#acbec9' : '#e2e7e6', lip, nextSummit, summit);
+    art.quad('#758b9e', summit, nextSummit, nextBack, back);
+    if (!far) {
+      const mid = (a,b,t) => a.map((v,k) => v+(b[k]-v)*t);
+      // A narrow rock buttress reaches out of the snow into the lee of a summit.
+      const foot = mid(shelf, nextShelf, .45);
+      const tip = mid(summit, lip, .34);
+      const elbow = mid(lip, nextLip, .48);
+      elbow[1] += 1.5;
+      art.tri('#6d8192', foot, elbow, tip, 'solid', 'high');
+      art.tri('#7e92a1', foot, mid(shelf,nextShelf,.74), elbow, 'solid', 'high');
+    }
+  }
+}
+
+export function buildPolarCrown(art, world, mission) {
+  const train = mission.sites.find(site => site.platform?.type === 'train');
+  const layout = getMapLayout(world.mapKind, mission.base);
+  crownCrossing(art, train.platform.path, layout.rail);
+
+  icefall(art,-40,1,[[-49,3.2,2.2],[-43,7,5.8],[-38,5.6,4.7],[-32,3,2.3],[-27,4.7,2.4],
+    [-19,9.4,6.9],[-11,6.5,8.2],[-6,8.4,5.9],[4,5,6.4],[12,9,7.7],[23,7.3,4.2],[35,3.4,3.6]]);
+  icefall(art,38,-1,[[-49,2.7,4.2],[-40,5,6.4],[-32,3.5,2.7],[-27,5,2.8],[-20,7.7,6.4],
+    [-12,9.1,7.9],[-5,5.6,4.9],[7,8.2,7.1],[16,7,5.6],[22,4.4,3.1],[35,3.5,2.8]]);
+
+  // Calved tongues on the bed of the lagoon, set below the storm rings.
+  for (const [x,z,w,l,yaw,h] of [
+    [-25,-15,3.3,6.1,-.32,-.85],[-28,-2,2.8,5.7,.21,-.48],[-26,10,3.7,4.6,.34,.3],
+    [-16,-42,8,4.8,-.35,1.6],[-5,-45,5.3,5.5,.45,2.1],[7,-42,6,4.4,-.4,1.2],
+    [27,-18,3.6,5.3,-.64,.8],[25,1.8,3,5.9,-.31,1.5],[30,14,4.2,4.3,-.76,.3],
+    [-10,26,5.6,2.7,.1,-.79],[2,28,4.7,3.5,-.2,-.42]
+  ]) splitFloe(art,x,z,w,l,yaw,h);
+
+  const north = (s,y,d) => [s,y,-95-d];
+  mountainWall(art,[[-230,28,6],[-183,47,5],[-156,31,1],[-132,54,4],[-110,41,2],[-92,62,5],
+    [-78,43,9],[-58,35,4],[-42,48,2],[-31,46,6],[-12,72,0],[-2,55,9],[9,59,3],[28,37,6],
+    [47,44,3],[67,68,1],[75,51,8],[93,42,3],[113,59,2],[138,36,6],[172,49,3],[216,29,6]], north);
+  mountainWall(art,[[-208,58,0],[-151,91,8],[-115,68,4],[-87,102,12],[-45,59,6],[-11,72,9],
+    [18,94,5],[44,76,10],[72,107,8],[107,71,2],[138,88,6],[196,55,3]], (s,y,d)=>[s,y,-158-d], true);
+  for (const side of [-1,1]) {
+    mountainWall(art,[[-120,41,4],[-92,33,1],[-70,47,5],[-52,55,3],[-38,39,1],[-22,51,7],
+      [-8,40,3],[14,33,4],[35,50,6],[65,30,2],[95,22,4]], (s,y,d)=>[side*(112+d),y,side===1?s:s+11]);
+  }
+}
