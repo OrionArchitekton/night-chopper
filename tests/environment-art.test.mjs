@@ -7,7 +7,7 @@ import { createWorld } from '../src/world.js';
 import { createSurfacePolish } from '../src/surface-polish.js';
 import { createEnvironmentArt } from '../src/environment-art.js';
 
-const active = ['harbor', 'snow', 'rain', 'wildfire', 'glacier'];
+const active = ['harbor', 'snow', 'rain', 'wildfire', 'glacier', 'volcano'];
 const missions = MISSIONS.filter(mission => active.includes(mission.mapKind));
 
 function flightContract(world, game) {
@@ -79,9 +79,9 @@ for (const mission of missions) {
   });
 }
 
-test('only the five assigned environments gain artwork', () => {
+test('only assigned environments gain artwork', () => {
   const other = MISSIONS.filter(mission => !active.includes(mission.mapKind));
-  assert.equal(other.length, 5);
+  assert.equal(other.length, MISSIONS.length - active.length);
   for (const mission of other) {
     const world = createWorld(new THREE.Scene(), mission);
     assert.equal(createEnvironmentArt(world, mission), null);

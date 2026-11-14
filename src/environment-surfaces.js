@@ -26,6 +26,15 @@ const finishes = {
     surfaceTint = mix(vec3(.89,.94,.96), vec3(.64,.75,.82), pool);
     polished = .25 + .68*pool;
   `,
+  volcano: `
+    vec2 p = ncSurface.xy;
+    vec2 q = p + vec2(1.4*sin(p.y*.18) + .5*sin(p.y*.63), sin(p.x*.27));
+    float fold = sin(q.x*.34 + q.y*.41 + .6*sin(q.x*.75));
+    float grain = sin(q.x*1.72 - q.y*1.13)*sin(q.y*.81 + q.x*.48);
+    float seam = 1.-smoothstep(.04,.21 + fwidth(fold),abs(fold));
+    surfaceTint = mix(vec3(.68,.58,.56),vec3(1.08,1.02,.90),.5+.22*fold+.16*grain);
+    surfaceTint *= 1.-.16*seam;
+  `,
   wildfire: `
     vec2 p = ncSurface.xy;
     float wind = sin(p.x*.27+p.y*.16+.9*sin(p.y*.22));

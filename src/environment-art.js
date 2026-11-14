@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { applyEnvironmentSurfaces } from './environment-surfaces.js';
 import { buildWaterfrontArt } from './nc03-waterfront.js';
 import { buildHighlandsArt } from './nc03-highlands.js';
+import { buildStormbreak } from './nc18-stormbreak.js';
 
 const builders = {
+  volcano: buildStormbreak,
   harbor: buildWaterfrontArt,
   rain: buildWaterfrontArt,
   snow: buildHighlandsArt,
