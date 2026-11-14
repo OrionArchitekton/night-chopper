@@ -1,3 +1,5 @@
+import { buildHarborBerth } from './harbor-berth.js';
+import { buildHarborOffices, buildHarborFreightYard, buildHarborElevator } from './harbor-district.js';
 import { buildHarborSignalHouse } from './harbor-signal-house.js';
 
 // All positions are cosmetic, in the same axes as the mission map. The tall
@@ -120,6 +122,10 @@ function harbor(art, world) {
   // Terminal rails and ship frames flank the existing boat inlet. Neither
   // the playable gantry hazard nor its anchored cargo appears in these meshes.
   loadingApron(art);
+  buildHarborOffices(art);
+  buildHarborBerth(art);
+  buildHarborFreightYard(art);
+  buildHarborElevator(art);
   const signalHouse = world.rescueSites.find(site => site.number === 2 && !site.platform);
   if (signalHouse) buildHarborSignalHouse(art, signalHouse);
   portCrane(art,116,14,1);
