@@ -3,7 +3,12 @@ import { applyEnvironmentSurfaces } from './environment-surfaces.js';
 import { buildWaterfrontArt } from './nc03-waterfront.js';
 import { buildHighlandsArt } from './nc03-highlands.js';
 
+import { buildNeonCrossing } from './nc17-neon-crossing.js';
+import { buildAfterlightPower } from './nc17-afterlight-power.js';
+
 const builders = {
+  canal: buildNeonCrossing,
+  islands: buildAfterlightPower,
   harbor: buildWaterfrontArt,
   rain: buildWaterfrontArt,
   snow: buildHighlandsArt,
