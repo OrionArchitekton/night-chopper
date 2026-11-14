@@ -1,0 +1,29 @@
+import { dist } from './config.js';
+
+/** One useful next action, with urgent warnings left to their dedicated banner. */
+export function flightGuide(game, { touch = false, enabled = true, warning = false } = {}) {
+  if (!enabled || warning || game?.state !== 'playing') return null;
+  const p = game.player, plane = game.aircraft === 'airplane';
+  const baseDistance = dist(p, game.mission.base), nearBase = baseDistance < (plane ? 16 : 11);
+  if (p.hp < p.maxHp * .32) {
+    return { kind: 'repair', icon: '+', title: nearBase ? 'REPAIRING AT BASE' : 'HULL LOW · FIND THE BLUE H', text: nearBase ? (plane ? 'Make another supply pass if you need more hull.' : 'Hover here to repair and reload.') : (plane ? 'Fly over the blue base to repair and reload.' : 'Hover above the blue base to repair and reload.') };
+  }
+  if (game.finalRescueLocked && game.boss) {
+    return { kind: 'boss', icon: '◇', title: 'BOSS FIRST · FINAL RESCUE LOCKED', text: touch ? 'Use ROCKET. Tap SHIELD when a volley closes in.' : 'E launches rockets. Q shields incoming volleys.' };
+  }
+  if (game.bossDefeated && game.totalRescues - game.rescuedCount === 1) {
+    return { kind: 'rescue', icon: '✓', title: 'LAST SURVIVOR · UNLOCKED', text: plane ? 'Fly through the green ring to finish this level.' : 'Hold steady over the green ring to bring everyone home.' };
+  }
+  if (game.hoverTarget) return null;
+  if (p.rockets === 0 && game.boss && baseDistance > 16) {
+    return { kind: 'repair', icon: '+', title: 'ROCKETS EMPTY', text: 'The blue base repairs your hull and reloads rockets.' };
+  }
+  const target = game.target;
+  if (target?.platform && dist(p, target) < 25 && !game.isRescueLocked?.(target)) {
+    return { kind: 'rescue', icon: '◎', title: 'MOVING RESCUE', text: plane ? 'Line up with the ring. A centered pass earns a bonus.' : (touch ? 'Let go of the stick. Match the deck and lower the winch.' : 'Release movement. Match the deck and lower the winch.') };
+  }
+  if (game.time < 13) {
+    return { kind: 'controls', icon: '↗', title: plane ? 'BANK · LINE UP · RESCUE' : 'FLY · HOVER · RESCUE', text: touch ? (plane ? 'Stick left/right to bank. Up/down changes speed. Hold FIRE.' : 'Left stick flies. Let go over green rings. Hold FIRE to fight.') : (plane ? 'A / D bank. W / S change speed. Space assists your fire.' : 'WASD flies. Let go over green rings. Space assists your fire.') };
+  }
+  return null;
+}

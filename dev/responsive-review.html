@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Afterlight · Responsive layout review</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: #05101a; color: #dce9ed; font: 12px/1.4 system-ui, sans-serif; }
+    body { overflow: auto; }
+    header { position: sticky; top: 0; left: 0; z-index: 2; padding: 9px 12px; background: #0c2031f5; border-bottom: 1px solid #5e829653; }
+    .heading, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+    h1 { margin: 0; color: #b9edce; font-size: 12px; letter-spacing: .5px; }
+    p { margin: 0; color: #a7bdca; font-size: 11px; }
+    .controls { margin-top: 4px; gap: 6px; }
+    button, label { min-height: 32px; border: 1px solid #6d94a763; border-radius: 4px; padding: 7px 10px; background: #19364a; color: #e1edf2; font: inherit; }
+    button { cursor: pointer; }
+    button[aria-pressed=true] { border-color: #b5ebcd; color: #122b2e; background: #b5ebcd; }
+    button:focus-visible, input:focus-visible { outline: 2px solid #ffba88; outline-offset: 3px; }
+    label { display: flex; align-items: center; gap: 7px; margin-left: 6px; }
+    input { margin: 0; accent-color: #b5ebcd; }
+    output { margin-left: auto; color: #abc7d6; font: 11px/1.4 ui-monospace, monospace; }
+    main { padding: 6px 12px; min-width: 100%; width: max-content; }
+    #preview-shell { width: max-content; margin-inline: auto; outline: 1px solid #7798aa80; box-shadow: 0 10px 35px #0007; }
+    iframe { display: block; flex: none; width: 390px; height: 844px; border: 0; background: #08121e; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="heading"><h1>RESPONSIVE REVIEW · DEVELOPMENT ONLY</h1><p>Layout fixture only — not hardware, touch-input, or safe-area validation. The game uses the same browser save.</p></div>
+    <div class="controls" aria-label="Layout review controls">
+      <button type="button" data-size="390,844" data-touch="true" aria-pressed="true">390 × 844 · Portrait</button>
+      <button type="button" data-size="844,390" data-touch="true" aria-pressed="false">844 × 390 · Landscape</button>
+      <button type="button" data-size="1366,768" data-touch="false" aria-pressed="false">1366 × 768 · Desktop</button>
+      <label><input id="touch-fixture" type="checkbox" checked>Touch layout fixture</label>
+      <button type="button" id="reload-game">Reload game</button>
+      <output id="viewport-status" aria-live="polite">Loading 390 × 844 CSS px…</output>
+    </div>
+  </header>
+  <main>
+    <div id="preview-shell"><iframe id="game-preview" src="/" width="390" height="844" title="Night Chopper at 390 by 844 CSS pixels" allow="fullscreen"></iframe></div>
+  </main>
+  <script type="module">
+    // This standalone dev page is not imported by the production entry point.
+    // No matchMedia, navigator, or input events are spoofed. Only body.touch is
+    // held on for CSS layout review; dynamic input behavior remains real.
+    const frame = document.querySelector('#game-preview');
+    const touch = document.querySelector('#touch-fixture');
+    const status = document.querySelector('#viewport-status');
+    let observer = null;
+
+    function updateStatus() {
+      try {
+        status.textContent = `${frame.contentWindow.innerWidth} × ${frame.contentWindow.innerHeight} CSS px · ${touch.checked ? 'touch layout fixture' : 'normal input layout'}`;
+      } catch {
+        status.textContent = 'Preview must remain on this origin.';
+      }
+    }
+
+    function applyTouchFixture() {
+      const body = frame.contentDocument?.body;
+      if (!body) return;
+      body.classList.toggle('touch', touch.checked || frame.contentWindow.matchMedia('(pointer:coarse)').matches);
+      updateStatus();
+    }
+
+    function attachPreview() {
+      observer?.disconnect();
+      const body = frame.contentDocument?.body;
+      if (!body) return;
+      observer = new MutationObserver(() => {
+        // Mouse movement can remove the class through the real input module.
+        // Re-add only when required, avoiding an observer feedback loop.
+        if (touch.checked && !body.classList.contains('touch')) body.classList.add('touch');
+      });
+      observer.observe(body, { attributes: true, attributeFilter: ['class'] });
+      applyTouchFixture();
+    }
+
+    for (const button of document.querySelectorAll('[data-size]')) {
+      button.addEventListener('click', () => {
+        const [width, height] = button.dataset.size.split(',').map(Number);
+        frame.width = width; frame.height = height;
+        frame.style.width = `${width}px`; frame.style.height = `${height}px`;
+        frame.title = `Night Chopper at ${width} by ${height} CSS pixels`;
+        touch.checked = button.dataset.touch === 'true';
+        for (const other of document.querySelectorAll('[data-size]')) other.setAttribute('aria-pressed', String(other === button));
+        applyTouchFixture();
+        requestAnimationFrame(updateStatus);
+      });
+    }
+    touch.addEventListener('change', applyTouchFixture);
+    document.querySelector('#reload-game').addEventListener('click', () => frame.contentWindow.location.reload());
+    frame.addEventListener('load', attachPreview);
+    window.addEventListener('pagehide', () => observer?.disconnect());
+    if (frame.contentDocument?.readyState === 'complete') attachPreview();
+  </script>
+</body>
+</html>

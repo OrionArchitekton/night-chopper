@@ -1,0 +1,3722 @@
+{
+  "verifiedAt": "2026-11-08T05:03:11.426Z",
+  "candidate": "5908f3d64ff9845830af61f3ca8f4adf2386d603",
+  "browser": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/157.0.8103.38",
+    "revision": "@a733b5afbb3ba618844ff8876b89ad1a774b2f18",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+    "jsVersion": "15.7.112.23"
+  },
+  "gpu": {
+    "gpu": {
+      "devices": [
+        {
+          "vendorId": 4318,
+          "deviceId": 11524,
+          "subSysId": 1398936674,
+          "revision": 161,
+          "vendorString": "",
+          "deviceString": "NVIDIA GeForce RTX 5060 Ti",
+          "driverVendor": "NVIDIA",
+          "driverVersion": "32.0.16.1088"
+        },
+        {
+          "vendorId": 32902,
+          "deviceId": 32103,
+          "subSysId": 2118194274,
+          "revision": 6,
+          "vendorString": "",
+          "deviceString": "Intel(R) Graphics",
+          "driverVendor": "",
+          "driverVersion": "32.0.101.9033"
+        },
+        {
+          "vendorId": 4318,
+          "deviceId": 11524,
+          "subSysId": 1398936674,
+          "revision": 161,
+          "vendorString": "",
+          "deviceString": "NVIDIA GeForce RTX 5060 Ti",
+          "driverVendor": "",
+          "driverVersion": "32.0.16.1088"
+        },
+        {
+          "vendorId": 5140,
+          "deviceId": 140,
+          "subSysId": 0,
+          "revision": 0,
+          "vendorString": "",
+          "deviceString": "Microsoft Basic Render Driver",
+          "driverVendor": "",
+          "driverVersion": "10.0.26100.9882"
+        }
+      ],
+      "auxAttributes": {
+        "amdSwitchable": false,
+        "bgra8OverlaySupport": "SOFTWARE",
+        "canSupportThreadedTextureMailbox": false,
+        "directComposition": true,
+        "directMLFeatureLevel": "5.0",
+        "directRenderingVersion": "",
+        "displayType": "ANGLE_D3D11",
+        "dx12FeatureLevel": "D3D 12.2",
+        "glExtensions": "GL_AMD_performance_monitor GL_ANGLE_base_vertex_base_instance_shader_builtin GL_ANGLE_blob_cache GL_ANGLE_client_arrays GL_ANGLE_clip_cull_distance GL_ANGLE_copy_texture_3d GL_ANGLE_depth_texture GL_ANGLE_framebuffer_blit GL_ANGLE_framebuffer_multisample GL_ANGLE_get_serialized_context_string GL_ANGLE_get_tex_level_parameter GL_ANGLE_instanced_arrays GL_ANGLE_memory_size GL_ANGLE_multiview_multisample GL_ANGLE_pack_reverse_row_order GL_ANGLE_polygon_mode GL_ANGLE_program_binary_readiness_query GL_ANGLE_program_cache_control GL_ANGLE_provoking_vertex GL_ANGLE_renderability_validation GL_ANGLE_request_extension GL_ANGLE_robust_client_memory GL_ANGLE_shader_pixel_local_storage GL_ANGLE_shader_pixel_local_storage_coherent GL_ANGLE_stencil_texturing GL_ANGLE_texture_compression_dxt3 GL_ANGLE_texture_compression_dxt5 GL_ANGLE_texture_multisample GL_ANGLE_texture_usage GL_ANGLE_translated_shader_source GL_APPLE_clip_distance GL_ARM_rgba8 GL_CHROMIUM_bind_generates_resource GL_CHROMIUM_bind_uniform_location GL_CHROMIUM_copy_compressed_texture GL_CHROMIUM_copy_texture GL_CHROMIUM_lose_context GL_EXT_EGL_image_external_wrap_modes GL_EXT_base_instance GL_EXT_blend_func_extended GL_EXT_blend_minmax GL_EXT_clip_control GL_EXT_clip_cull_distance GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_conservative_depth GL_EXT_debug_label GL_EXT_debug_marker GL_EXT_depth_clamp GL_EXT_discard_framebuffer GL_EXT_disjoint_timer_query GL_EXT_draw_buffers GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_float_blend GL_EXT_frag_depth GL_EXT_instanced_arrays GL_EXT_map_buffer_range GL_EXT_occlusion_query_boolean GL_EXT_polygon_offset_clamp GL_EXT_read_format_bgra GL_EXT_render_snorm GL_EXT_robustness GL_EXT_sRGB GL_EXT_shader_texture_lod GL_EXT_texture_border_clamp GL_EXT_texture_compression_bptc GL_EXT_texture_compression_dxt1 GL_EXT_texture_compression_rgtc GL_EXT_texture_compression_s3tc_srgb GL_EXT_texture_filter_anisotropic GL_EXT_texture_format_BGRA8888 GL_EXT_texture_mirror_clamp_to_edge GL_EXT_texture_norm16 GL_EXT_texture_rg GL_EXT_texture_storage GL_EXT_texture_type_2_10_10_10_REV GL_EXT_unpack_subimage GL_KHR_debug GL_KHR_parallel_shader_compile GL_KHR_robustness GL_NV_EGL_stream_consumer_external GL_NV_fence GL_NV_framebuffer_blit GL_NV_pack_subimage GL_NV_pixel_buffer_object GL_NV_shader_noperspective_interpolation GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_EGL_image_external_essl3 GL_OES_depth24 GL_OES_depth32 GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_get_program_binary GL_OES_mapbuffer GL_OES_packed_depth_stencil GL_OES_required_internalformat GL_OES_rgb8_rgba8 GL_OES_sample_variables GL_OES_shader_multisample_interpolation GL_OES_standard_derivatives GL_OES_surfaceless_context GL_OES_texture_border_clamp GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_texture_npot GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_vertex_array_object GL_OVR_multiview GL_OVR_multiview2 ",
+        "glImplementationParts": "(gl=egl-angle,angle=d3d11)",
+        "glRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.16.1088)",
+        "glResetNotificationStrategy": 33362,
+        "glVendor": "Google Inc. (NVIDIA)",
+        "glVersion": "OpenGL ES 3.0 (ANGLE 2.1.29097 git hash: 751417514a52)",
+        "glWsExtensions": "EGL_EXT_create_context_robustness EGL_ANGLE_d3d_share_handle_client_buffer EGL_ANGLE_d3d_texture_client_buffer EGL_ANGLE_surface_d3d_texture_2d_share_handle EGL_ANGLE_query_surface_pointer EGL_ANGLE_window_fixed_size EGL_ANGLE_keyed_mutex EGL_ANGLE_surface_orientation EGL_ANGLE_direct_composition EGL_NV_post_sub_buffer EGL_KHR_create_context EGL_KHR_image EGL_KHR_image_base EGL_KHR_gl_texture_2D_image EGL_KHR_gl_texture_cubemap_image EGL_KHR_gl_renderbuffer_image EGL_KHR_get_all_proc_addresses EGL_KHR_stream EGL_KHR_stream_consumer_gltexture EGL_NV_stream_consumer_gltexture_yuv EGL_ANGLE_stream_producer_d3d_texture EGL_ANGLE_create_context_webgl_compatibility EGL_CHROMIUM_create_context_bind_generates_resource EGL_CHROMIUM_sync_control EGL_EXT_pixel_format_float EGL_KHR_surfaceless_context EGL_ANGLE_display_texture_share_group EGL_ANGLE_display_semaphore_share_group EGL_ANGLE_create_context_client_arrays EGL_ANGLE_program_cache_control EGL_ANGLE_robust_resource_initialization EGL_ANGLE_create_context_extensions_enabled EGL_ANDROID_blob_cache EGL_ANDROID_recordable EGL_ANGLE_image_d3d11_texture EGL_ANGLE_create_context_backwards_compatible EGL_KHR_no_config_context EGL_KHR_create_context_no_error EGL_KHR_reusable_sync EGL_ANGLE_memory_usage_report ",
+        "glWsVendor": "Google Inc. (NVIDIA)",
+        "glWsVersion": "1.5 (ANGLE 2.1.29097 git hash: 751417514a52)",
+        "inProcessGpu": false,
+        "initializationTime": 0.199452,
+        "isAsan": false,
+        "isClangCoverage": false,
+        "jpegDecodeAcceleratorSupported": false,
+        "maxMsaaSamples": "8",
+        "nv12OverlaySupport": "SOFTWARE",
+        "optimus": false,
+        "p010OverlaySupport": "SOFTWARE",
+        "passthroughCmdDecoder": true,
+        "pixelShaderVersion": "5.0",
+        "processCrashCount": 0,
+        "rgb10a2OverlaySupport": "SOFTWARE",
+        "sandboxed": true,
+        "skiaBackendType": "GaneshGL",
+        "subpixelFontRendering": true,
+        "supportsD3dSharedImages": true,
+        "supportsDirectML": true,
+        "supportsDx12": true,
+        "supportsOverlays": true,
+        "supportsVulkan": false,
+        "targetCpuBits": 64,
+        "vertexShaderVersion": "5.0",
+        "visibilityCallbackCallCount": 0,
+        "vulkanVersion": "Not supported",
+        "yuy2OverlaySupport": "SOFTWARE"
+      },
+      "featureStatus": {
+        "2d_canvas": "enabled",
+        "direct_rendering_display_compositor": "disabled_off_ok",
+        "gpu_compositing": "enabled",
+        "multiple_raster_threads": "enabled_on",
+        "opengl": "enabled_on",
+        "rasterization": "enabled",
+        "skia_graphite": "disabled_off",
+        "trees_in_viz": "disabled_off",
+        "video_decode": "enabled",
+        "video_encode": "enabled",
+        "webgl": "enabled",
+        "webgpu": "enabled",
+        "webnn": "disabled_off"
+      },
+      "driverBugWorkarounds": [
+        "disable_d3d11_vp9_ksvc_decoding",
+        "enable_webgl_timer_query_extensions",
+        "exit_on_context_lost",
+        "unpack_overlapping_rows_separately_unpack_buffer",
+        "use_g22_topleft_color_space_for_yuv_vp",
+        "disabled_extension_GL_KHR_blend_equation_advanced",
+        "disabled_extension_GL_KHR_blend_equation_advanced_coherent"
+      ],
+      "videoDecoding": [],
+      "videoEncoding": []
+    },
+    "modelName": "",
+    "modelVersion": "",
+    "commandLine": "\"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\" --headless=new --remote-debugging-port=0 --user-data-dir=\"C:\\Users\\orion\\AppData\\Local\\Temp\\night-chopper-gp01-verify-20261107\" --no-first-run --no-default-browser-check --noerrdialogs --flag-switches-begin --flag-switches-end about:blank"
+  },
+  "method": "Headless Windows Chrome; hardware WebGL2. Deterministic dev fixture, no saves. Stress runs anchor the player and keep actors alive; not a playthrough.",
+  "matrix": [
+    {
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 187,
+      "triangles": 41022,
+      "memory": {
+        "geometries": 104,
+        "textures": 1
+      },
+      "programs": 22,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-gunship",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-1-high-helicopter.png"
+    },
+    {
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "airplane",
+      "pilot": "kyrie",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 152,
+      "triangles": 39006,
+      "memory": {
+        "geometries": 110,
+        "textures": 1
+      },
+      "programs": 21,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-gunship",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-1-high-airplane.png"
+    },
+    {
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "low",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1296,
+        810
+      ],
+      "calls": 187,
+      "triangles": 40258,
+      "memory": {
+        "geometries": 61,
+        "textures": 0
+      },
+      "programs": 15,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-gunship",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-1-low-helicopter.png"
+    },
+    {
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "airplane",
+      "pilot": "kyrie",
+      "quality": "low",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1296,
+        810
+      ],
+      "calls": 152,
+      "triangles": 38922,
+      "memory": {
+        "geometries": 67,
+        "textures": 0
+      },
+      "programs": 13,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-gunship",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-1-low-airplane.png"
+    },
+    {
+      "stage": 5,
+      "map": "Frostline",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 178,
+      "triangles": 33462,
+      "memory": {
+        "geometries": 148,
+        "textures": 1
+      },
+      "programs": 25,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-storm",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-5-high-helicopter.png"
+    },
+    {
+      "stage": 5,
+      "map": "Frostline",
+      "aircraft": "airplane",
+      "pilot": "kyrie",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 132,
+      "triangles": 31106,
+      "memory": {
+        "geometries": 154,
+        "textures": 1
+      },
+      "programs": 25,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-storm",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-5-high-airplane.png"
+    },
+    {
+      "stage": 5,
+      "map": "Frostline",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "low",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1296,
+        810
+      ],
+      "calls": 178,
+      "triangles": 30062,
+      "memory": {
+        "geometries": 57,
+        "textures": 0
+      },
+      "programs": 19,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-storm",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-5-low-helicopter.png"
+    },
+    {
+      "stage": 5,
+      "map": "Frostline",
+      "aircraft": "airplane",
+      "pilot": "kyrie",
+      "quality": "low",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1296,
+        810
+      ],
+      "calls": 132,
+      "triangles": 28386,
+      "memory": {
+        "geometries": 62,
+        "textures": 0
+      },
+      "programs": 17,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-storm",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-5-low-airplane.png"
+    },
+    {
+      "stage": 7,
+      "map": "Rainfall Basin",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 209,
+      "triangles": 41162,
+      "memory": {
+        "geometries": 184,
+        "textures": 1
+      },
+      "programs": 25,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-storm",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-7-high-helicopter.png"
+    },
+    {
+      "stage": 7,
+      "map": "Rainfall Basin",
+      "aircraft": "airplane",
+      "pilot": "kyrie",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 174,
+      "triangles": 39454,
+      "memory": {
+        "geometries": 192,
+        "textures": 1
+      },
+      "programs": 25,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-storm",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-7-high-airplane.png"
+    },
+    {
+      "stage": 7,
+      "map": "Rainfall Basin",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "low",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1296,
+        810
+      ],
+      "calls": 207,
+      "triangles": 36966,
+      "memory": {
+        "geometries": 77,
+        "textures": 0
+      },
+      "programs": 19,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-storm",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-7-low-helicopter.png"
+    },
+    {
+      "stage": 7,
+      "map": "Rainfall Basin",
+      "aircraft": "airplane",
+      "pilot": "kyrie",
+      "quality": "low",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1296,
+        810
+      ],
+      "calls": 172,
+      "triangles": 35938,
+      "memory": {
+        "geometries": 85,
+        "textures": 0
+      },
+      "programs": 17,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-storm",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-7-low-airplane.png"
+    },
+    {
+      "stage": 10,
+      "map": "Stormbreak Caldera",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 224,
+      "triangles": 40444,
+      "memory": {
+        "geometries": 242,
+        "textures": 1
+      },
+      "programs": 26,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-interceptor",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-10-high-helicopter.png"
+    },
+    {
+      "stage": 10,
+      "map": "Stormbreak Caldera",
+      "aircraft": "airplane",
+      "pilot": "kyrie",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 193,
+      "triangles": 39068,
+      "memory": {
+        "geometries": 254,
+        "textures": 1
+      },
+      "programs": 26,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-interceptor",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-10-high-airplane.png"
+    },
+    {
+      "stage": 10,
+      "map": "Stormbreak Caldera",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "low",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1296,
+        810
+      ],
+      "calls": 224,
+      "triangles": 37748,
+      "memory": {
+        "geometries": 78,
+        "textures": 0
+      },
+      "programs": 20,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-interceptor",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-10-low-helicopter.png"
+    },
+    {
+      "stage": 10,
+      "map": "Stormbreak Caldera",
+      "aircraft": "airplane",
+      "pilot": "kyrie",
+      "quality": "low",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1296,
+        810
+      ],
+      "calls": 193,
+      "triangles": 37052,
+      "memory": {
+        "geometries": 90,
+        "textures": 0
+      },
+      "programs": 18,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-interceptor",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "screenshot": "stage-10-low-airplane.png"
+    },
+    {
+      "stage": 2,
+      "map": "Neon Crossing",
+      "aircraft": "helicopter",
+      "pilot": "kyrie",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 184,
+      "triangles": 46758,
+      "memory": {
+        "geometries": 103,
+        "textures": 1
+      },
+      "programs": 27,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-interceptor",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "map": "Neon Crossing",
+      "aircraft": "airplane",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 149,
+      "triangles": 44742,
+      "memory": {
+        "geometries": 109,
+        "textures": 1
+      },
+      "programs": 25,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-interceptor",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "name": "baseline-harbor-high",
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 190,
+      "triangles": 34894,
+      "memory": {
+        "geometries": 144,
+        "textures": 1
+      },
+      "programs": 21,
+      "bossAssets": [],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "elapsedMs": 64476.79999999702,
+      "frames": {
+        "count": 3546,
+        "p50": 18.099999999998545,
+        "p95": 18.799999999995634,
+        "p99": 21,
+        "max": 42.19999999999709
+      },
+      "cpuMs": {
+        "count": 3546,
+        "p50": 1.2000000029802322,
+        "p95": 1.6999999955296516,
+        "p99": 1.8999999985098839,
+        "max": 2.399999998509884
+      },
+      "gpuMs": {
+        "count": 118,
+        "p50": 3.120192,
+        "p95": 4.741088,
+        "p99": 8.423584,
+        "max": 8.485888
+      },
+      "over33ms": 1,
+      "over50ms": 0,
+      "disjoint": 0,
+      "resources": [
+        {
+          "seconds": 0.5155999999940395,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 191
+        },
+        {
+          "seconds": 1.6047999999970197,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 191
+        },
+        {
+          "seconds": 2.69939999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 191
+        },
+        {
+          "seconds": 3.8035,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 4.89809999999404,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 5.98659999999404,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 7.0885,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 8.17869999999553,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 9.274,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 10.36,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 11.44769999999553,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 12.53289999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 13.65379999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 14.75119999999553,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 15.83679999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 16.92339999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 18.02089999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 19.10679999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 20.18989999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 21.271799999997018,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 22.35729999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 23.43939999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 24.53569999999553,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 25.61989999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 26.70819999999553,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 27.79479999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 28.88989999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 29.97679999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 31.05889999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 32.14809999999404,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 33.2555,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 34.347,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 35.44559999999404,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 36.53579999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 37.62079999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 38.70969999999553,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 39.79819999999553,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 40.88659999999404,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 41.973599999994036,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 43.06579999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 44.14729999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 45.2375,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 46.32,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 47.40859999999404,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 48.4955,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 49.58959999999404,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 50.67539999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 51.7585,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 52.84369999999553,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 53.94129999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 55.02809999999404,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 56.12979999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 57.22289999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 58.32379999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 59.4115,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 60.50479999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 61.58629999999702,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 62.68219999999553,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        },
+        {
+          "seconds": 63.77689999999851,
+          "geometries": 144,
+          "textures": 1,
+          "programs": 21,
+          "calls": 190
+        }
+      ]
+    },
+    {
+      "name": "gp01-harbor-high",
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 189,
+      "triangles": 41290,
+      "memory": {
+        "geometries": 104,
+        "textures": 1
+      },
+      "programs": 23,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-gunship",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            -0.5122080737566604,
+            0,
+            -0.8588613911327552
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0.4958530427723771,
+            -0.4958530427723772,
+            0.5041128444836286,
+            0.5041128444836287
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "elapsedMs": 128913.89999999851,
+      "frames": {
+        "count": 4761,
+        "p50": 31.199999999982538,
+        "p95": 31.5,
+        "p99": 31.70000000001164,
+        "max": 62.79999999998836
+      },
+      "cpuMs": {
+        "count": 4761,
+        "p50": 1.3000000044703484,
+        "p95": 1.6999999955296516,
+        "p99": 2,
+        "max": 2.8000000044703484
+      },
+      "gpuMs": {
+        "count": 158,
+        "p50": 1.646368,
+        "p95": 4.089856,
+        "p99": 5.11264,
+        "max": 6.905568
+      },
+      "over33ms": 19,
+      "over50ms": 5,
+      "disjoint": 0,
+      "resources": [
+        {
+          "seconds": 0.406,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 189
+        },
+        {
+          "seconds": 1.51489999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 189
+        },
+        {
+          "seconds": 2.6137999999970196,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 189
+        },
+        {
+          "seconds": 3.7015,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 4.78929999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 5.8776000000014905,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 6.96129999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 8.05810000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 9.14589999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 10.23569999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 11.33289999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 12.41660000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 13.502,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 14.60010000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 189
+        },
+        {
+          "seconds": 15.68579999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 16.76939999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 17.8655,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 18.954799999997018,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 20.04310000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 21.12539999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 22.228,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 23.32489999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 24.4105,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 25.49119999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 26.57279999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 27.709299999997018,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 29.43339999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 31.30869999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 189
+        },
+        {
+          "seconds": 33.18269999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 35.058,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 36.93239999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 38.8075,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 40.6825,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 42.5575,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 44.43260000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 46.30769999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 48.18239999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 189
+        },
+        {
+          "seconds": 50.05739999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 51.93269999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 53.80739999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 55.6825,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 57.5575,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 59.43260000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 61.3075,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 63.1825,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 189
+        },
+        {
+          "seconds": 65.05729999999701,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 66.93260000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 68.80760000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 70.68269999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 72.5575,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 74.43229999999701,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 76.30719999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 78.18239999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 80.05769999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 189
+        },
+        {
+          "seconds": 81.9325,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 83.83879999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 85.71379999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 87.5888999999985,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 89.4635,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 91.37,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 93.245,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 95.12,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 96.99510000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 98.87,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 100.745,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 102.65110000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 104.52679999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 106.40119999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 108.27610000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 110.1513999999985,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 112.02619999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 189
+        },
+        {
+          "seconds": 113.90129999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 115.77629999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 117.6515,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 119.52669999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 121.40119999999553,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 123.27610000000149,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 125.15129999999702,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        },
+        {
+          "seconds": 127.05739999999851,
+          "geometries": 104,
+          "textures": 1,
+          "programs": 23,
+          "calls": 188
+        }
+      ]
+    },
+    {
+      "name": "gp01-fire-high",
+      "stage": 10,
+      "map": "Stormbreak Caldera",
+      "aircraft": "airplane",
+      "pilot": "kyrie",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 201,
+      "triangles": 39392,
+      "memory": {
+        "geometries": 261,
+        "textures": 1
+      },
+      "programs": 29,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-interceptor",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "propeller",
+          "quaternion": [
+            -0.05692543887188491,
+            -0.7048116730086438,
+            -0.7048116730086437,
+            -0.05692543887188492
+          ],
+          "rest": [
+            0.7071067811865475,
+            0,
+            0,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "elapsedMs": 128957.70000000298,
+      "frames": {
+        "count": 4112,
+        "p50": 31.29999999998836,
+        "p95": 31.70000000001164,
+        "p99": 33.10000000000582,
+        "max": 80.5
+      },
+      "cpuMs": {
+        "count": 4112,
+        "p50": 2.100000001490116,
+        "p95": 2.5,
+        "p99": 2.8000000044703484,
+        "max": 4.899999998509884
+      },
+      "gpuMs": {
+        "count": 137,
+        "p50": 3.222784,
+        "p95": 4.81408,
+        "p99": 7.3872,
+        "max": 8.239904
+      },
+      "over33ms": 22,
+      "over50ms": 8,
+      "disjoint": 0,
+      "resources": [
+        {
+          "seconds": 1.58789999999851,
+          "geometries": 249,
+          "textures": 1,
+          "programs": 28,
+          "calls": 196
+        },
+        {
+          "seconds": 3.46329999999702,
+          "geometries": 252,
+          "textures": 1,
+          "programs": 28,
+          "calls": 203
+        },
+        {
+          "seconds": 5.337700000002981,
+          "geometries": 250,
+          "textures": 1,
+          "programs": 28,
+          "calls": 196
+        },
+        {
+          "seconds": 7.212700000002981,
+          "geometries": 253,
+          "textures": 1,
+          "programs": 28,
+          "calls": 201
+        },
+        {
+          "seconds": 9.087899999998509,
+          "geometries": 254,
+          "textures": 1,
+          "programs": 29,
+          "calls": 207
+        },
+        {
+          "seconds": 10.962899999998509,
+          "geometries": 251,
+          "textures": 1,
+          "programs": 29,
+          "calls": 200
+        },
+        {
+          "seconds": 12.95639999999851,
+          "geometries": 255,
+          "textures": 1,
+          "programs": 29,
+          "calls": 199
+        },
+        {
+          "seconds": 14.92439999999851,
+          "geometries": 257,
+          "textures": 1,
+          "programs": 29,
+          "calls": 204
+        },
+        {
+          "seconds": 16.80679999999702,
+          "geometries": 255,
+          "textures": 1,
+          "programs": 29,
+          "calls": 190
+        },
+        {
+          "seconds": 18.68210000000149,
+          "geometries": 259,
+          "textures": 1,
+          "programs": 29,
+          "calls": 197
+        },
+        {
+          "seconds": 20.58810000000149,
+          "geometries": 257,
+          "textures": 1,
+          "programs": 29,
+          "calls": 188
+        },
+        {
+          "seconds": 22.49410000000149,
+          "geometries": 260,
+          "textures": 1,
+          "programs": 29,
+          "calls": 193
+        },
+        {
+          "seconds": 24.36939999999851,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 197
+        },
+        {
+          "seconds": 26.24420000000298,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 185
+        },
+        {
+          "seconds": 28.11920000000298,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 189
+        },
+        {
+          "seconds": 29.9945,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 195
+        },
+        {
+          "seconds": 31.86929999999702,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 189
+        },
+        {
+          "seconds": 33.74460000000149,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 190
+        },
+        {
+          "seconds": 35.61929999999702,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 184
+        },
+        {
+          "seconds": 37.4945,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 189
+        },
+        {
+          "seconds": 39.40060000000149,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 191
+        },
+        {
+          "seconds": 41.30689999999851,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 196
+        },
+        {
+          "seconds": 43.18189999999851,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 205
+        },
+        {
+          "seconds": 45.057,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 204
+        },
+        {
+          "seconds": 46.96329999999702,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 202
+        },
+        {
+          "seconds": 48.86939999999851,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 198
+        },
+        {
+          "seconds": 50.7445,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 197
+        },
+        {
+          "seconds": 52.61929999999702,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 204
+        },
+        {
+          "seconds": 54.494,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 197
+        },
+        {
+          "seconds": 56.36939999999851,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 191
+        },
+        {
+          "seconds": 58.24460000000149,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 197
+        },
+        {
+          "seconds": 60.119200000002984,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 198
+        },
+        {
+          "seconds": 61.99410000000149,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 195
+        },
+        {
+          "seconds": 63.8695,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 200
+        },
+        {
+          "seconds": 65.74460000000148,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 200
+        },
+        {
+          "seconds": 67.6195,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 207
+        },
+        {
+          "seconds": 69.4945,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 211
+        },
+        {
+          "seconds": 71.36920000000298,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 203
+        },
+        {
+          "seconds": 73.24420000000298,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 209
+        },
+        {
+          "seconds": 75.11960000000148,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 200
+        },
+        {
+          "seconds": 76.9941000000015,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 187
+        },
+        {
+          "seconds": 78.86929999999703,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 195
+        },
+        {
+          "seconds": 80.74429999999703,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 188
+        },
+        {
+          "seconds": 82.65060000000149,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 195
+        },
+        {
+          "seconds": 84.52529999999702,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 193
+        },
+        {
+          "seconds": 86.4005,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 187
+        },
+        {
+          "seconds": 88.27560000000149,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 195
+        },
+        {
+          "seconds": 90.1505,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 200
+        },
+        {
+          "seconds": 92.02539999999851,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 212
+        },
+        {
+          "seconds": 93.9005,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 210
+        },
+        {
+          "seconds": 95.7755,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 190
+        },
+        {
+          "seconds": 97.65070000000298,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 193
+        },
+        {
+          "seconds": 99.52560000000149,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 193
+        },
+        {
+          "seconds": 101.401,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 191
+        },
+        {
+          "seconds": 103.27589999999851,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 201
+        },
+        {
+          "seconds": 105.15070000000298,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 201
+        },
+        {
+          "seconds": 107.02570000000298,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 195
+        },
+        {
+          "seconds": 108.9005,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 201
+        },
+        {
+          "seconds": 110.77570000000298,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 204
+        },
+        {
+          "seconds": 112.65110000000149,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 211
+        },
+        {
+          "seconds": 114.52570000000298,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 220
+        },
+        {
+          "seconds": 116.40070000000298,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 203
+        },
+        {
+          "seconds": 118.27589999999851,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 207
+        },
+        {
+          "seconds": 120.15089999999851,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 205
+        },
+        {
+          "seconds": 122.02529999999702,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 197
+        },
+        {
+          "seconds": 123.9016000000015,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 201
+        },
+        {
+          "seconds": 125.77560000000149,
+          "geometries": 261,
+          "textures": 1,
+          "programs": 29,
+          "calls": 202
+        },
+        {
+          "seconds": 127.65060000000149,
+          "geometries": 258,
+          "textures": 1,
+          "programs": 29,
+          "calls": 195
+        }
+      ]
+    },
+    {
+      "name": "gp01-rain-low",
+      "stage": 7,
+      "map": "Rainfall Basin",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "low",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1296,
+        810
+      ],
+      "calls": 244,
+      "triangles": 38290,
+      "memory": {
+        "geometries": 98,
+        "textures": 0
+      },
+      "programs": 20,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-storm",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            -0.9732642371012258,
+            0,
+            0.2296883209476896
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            -0.5691942199053696,
+            0.5691942199053697,
+            0.41954492015315564,
+            0.41954492015315575
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ],
+      "elapsedMs": 128970.70000000298,
+      "frames": {
+        "count": 4123,
+        "p50": 31.29999999998836,
+        "p95": 31.599999999976717,
+        "p99": 31.70000000001164,
+        "max": 62.79999999998836
+      },
+      "cpuMs": {
+        "count": 4123,
+        "p50": 1.3000000044703484,
+        "p95": 1.6000000014901161,
+        "p99": 1.7999999970197678,
+        "max": 2.2000000029802322
+      },
+      "gpuMs": {
+        "count": 138,
+        "p50": 2.504576,
+        "p95": 3.79344,
+        "p99": 4.886432,
+        "max": 6.69824
+      },
+      "over33ms": 13,
+      "over50ms": 4,
+      "disjoint": 0,
+      "resources": [
+        {
+          "seconds": 0.2035,
+          "geometries": 74,
+          "textures": 0,
+          "programs": 20,
+          "calls": 204
+        },
+        {
+          "seconds": 2.0778999999985097,
+          "geometries": 76,
+          "textures": 0,
+          "programs": 20,
+          "calls": 207
+        },
+        {
+          "seconds": 3.95320000000298,
+          "geometries": 92,
+          "textures": 0,
+          "programs": 20,
+          "calls": 235
+        },
+        {
+          "seconds": 5.82810000000149,
+          "geometries": 91,
+          "textures": 0,
+          "programs": 20,
+          "calls": 234
+        },
+        {
+          "seconds": 7.703300000004471,
+          "geometries": 91,
+          "textures": 0,
+          "programs": 20,
+          "calls": 233
+        },
+        {
+          "seconds": 9.57860000000149,
+          "geometries": 94,
+          "textures": 0,
+          "programs": 20,
+          "calls": 239
+        },
+        {
+          "seconds": 11.4535,
+          "geometries": 94,
+          "textures": 0,
+          "programs": 20,
+          "calls": 240
+        },
+        {
+          "seconds": 13.3285,
+          "geometries": 92,
+          "textures": 0,
+          "programs": 20,
+          "calls": 257
+        },
+        {
+          "seconds": 15.20410000000149,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 248
+        },
+        {
+          "seconds": 17.07830000000447,
+          "geometries": 100,
+          "textures": 0,
+          "programs": 20,
+          "calls": 253
+        },
+        {
+          "seconds": 18.95320000000298,
+          "geometries": 97,
+          "textures": 0,
+          "programs": 20,
+          "calls": 242
+        },
+        {
+          "seconds": 20.85970000000298,
+          "geometries": 100,
+          "textures": 0,
+          "programs": 20,
+          "calls": 233
+        },
+        {
+          "seconds": 22.7345,
+          "geometries": 100,
+          "textures": 0,
+          "programs": 20,
+          "calls": 231
+        },
+        {
+          "seconds": 24.60960000000149,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 225
+        },
+        {
+          "seconds": 26.48420000000298,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 201
+        },
+        {
+          "seconds": 28.35939999999851,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 207
+        },
+        {
+          "seconds": 30.23439999999851,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 201
+        },
+        {
+          "seconds": 32.10930000000447,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 202
+        },
+        {
+          "seconds": 33.98470000000298,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 207
+        },
+        {
+          "seconds": 35.85930000000447,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 202
+        },
+        {
+          "seconds": 37.73430000000447,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 201
+        },
+        {
+          "seconds": 39.60970000000298,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 207
+        },
+        {
+          "seconds": 41.51570000000298,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 232
+        },
+        {
+          "seconds": 43.39060000000149,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 225
+        },
+        {
+          "seconds": 45.26580000000447,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 244
+        },
+        {
+          "seconds": 47.14080000000447,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 245
+        },
+        {
+          "seconds": 49.01560000000149,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 226
+        },
+        {
+          "seconds": 50.92189999999851,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 231
+        },
+        {
+          "seconds": 52.797,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 207
+        },
+        {
+          "seconds": 54.67180000000447,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 205
+        },
+        {
+          "seconds": 56.54689999999851,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 233
+        },
+        {
+          "seconds": 58.42180000000447,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 237
+        },
+        {
+          "seconds": 60.32810000000149,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 231
+        },
+        {
+          "seconds": 62.20320000000298,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 231
+        },
+        {
+          "seconds": 64.07830000000448,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 238
+        },
+        {
+          "seconds": 65.953,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 232
+        },
+        {
+          "seconds": 67.82810000000148,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 216
+        },
+        {
+          "seconds": 69.7035,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 237
+        },
+        {
+          "seconds": 71.57830000000448,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 228
+        },
+        {
+          "seconds": 73.453,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 238
+        },
+        {
+          "seconds": 75.32820000000298,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 244
+        },
+        {
+          "seconds": 77.20330000000448,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 232
+        },
+        {
+          "seconds": 79.07810000000148,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 226
+        },
+        {
+          "seconds": 80.953,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 208
+        },
+        {
+          "seconds": 82.82820000000298,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 207
+        },
+        {
+          "seconds": 84.70339999999851,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 201
+        },
+        {
+          "seconds": 86.57810000000148,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 207
+        },
+        {
+          "seconds": 88.45289999999851,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 207
+        },
+        {
+          "seconds": 90.328,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 201
+        },
+        {
+          "seconds": 92.20320000000298,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 201
+        },
+        {
+          "seconds": 94.07810000000148,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 207
+        },
+        {
+          "seconds": 95.95320000000298,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 225
+        },
+        {
+          "seconds": 97.82830000000448,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 225
+        },
+        {
+          "seconds": 99.70320000000298,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 244
+        },
+        {
+          "seconds": 101.57820000000298,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 239
+        },
+        {
+          "seconds": 103.4535,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 228
+        },
+        {
+          "seconds": 105.32830000000448,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 231
+        },
+        {
+          "seconds": 107.20310000000148,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 236
+        },
+        {
+          "seconds": 109.078,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 227
+        },
+        {
+          "seconds": 110.95330000000448,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 237
+        },
+        {
+          "seconds": 112.82839999999851,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 238
+        },
+        {
+          "seconds": 114.70330000000448,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 231
+        },
+        {
+          "seconds": 116.57820000000298,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 237
+        },
+        {
+          "seconds": 118.45289999999851,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 237
+        },
+        {
+          "seconds": 120.328,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 216
+        },
+        {
+          "seconds": 122.20320000000298,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 213
+        },
+        {
+          "seconds": 124.07810000000148,
+          "geometries": 98,
+          "textures": 0,
+          "programs": 20,
+          "calls": 233
+        },
+        {
+          "seconds": 125.95339999999851,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 225
+        },
+        {
+          "seconds": 127.82820000000298,
+          "geometries": 95,
+          "textures": 0,
+          "programs": 20,
+          "calls": 238
+        }
+      ]
+    }
+  ],
+  "reloads": [
+    {
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 187,
+      "triangles": 41022,
+      "memory": {
+        "geometries": 113,
+        "textures": 1
+      },
+      "programs": 22,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-gunship",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 187,
+      "triangles": 41022,
+      "memory": {
+        "geometries": 113,
+        "textures": 1
+      },
+      "programs": 22,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-gunship",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 187,
+      "triangles": 41022,
+      "memory": {
+        "geometries": 113,
+        "textures": 1
+      },
+      "programs": 22,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-gunship",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "map": "Harbor Lights",
+      "aircraft": "helicopter",
+      "pilot": "niko",
+      "quality": "high",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "compatibility": false,
+      "viewport": [
+        1440,
+        900
+      ],
+      "drawingBuffer": [
+        1440,
+        900
+      ],
+      "calls": 187,
+      "triangles": 41022,
+      "memory": {
+        "geometries": 113,
+        "textures": 1
+      },
+      "programs": 22,
+      "asset": "ready",
+      "bossAssets": [
+        {
+          "key": "boss-gunship",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "timerQuery": true,
+      "contextLost": false,
+      "rotors": [
+        {
+          "name": "main-rotor",
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "rest": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "tail-rotor",
+          "quaternion": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ],
+          "rest": [
+            0,
+            0,
+            0.7071067811865475,
+            0.7071067811865476
+          ]
+        }
+      ]
+    }
+  ],
+  "events": [],
+  "rotorMotionAndPause": true,
+  "complete": true
+}

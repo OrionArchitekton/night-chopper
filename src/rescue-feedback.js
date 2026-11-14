@@ -1,0 +1,48 @@
+import { dist } from './config.js';
+
+// A completion cue follows the simulation clock, so a pause cannot consume it.
+export function pickupNotice(game, event) {
+  return { until: game.time + 1.75, perfect: event.perfect, count: game.rescuedCount };
+}
+
+export function rescueCue(game, pickup, touch) {
+  if (game.state !== 'playing') return null;
+  const { player, rescueRadius, mission } = game;
+  const plane = game.aircraft === 'airplane';
+  const waiting = game.rescues.filter(r => r.status === 'waiting');
+  const nearby = waiting.find(r => dist(player, r) < rescueRadius + 5);
+  if (nearby && game.isRescueLocked(nearby)) {
+    return { kind: 'locked', title: 'Ring locked', detail: 'Defeat ' + game.bossName };
+  }
+  if (pickup && game.time < pickup.until) {
+    const title = plane ? 'Skyhook caught!' : 'Crew aboard!';
+    const detail = pickup.perfect ? 'Perfect moving pickup · +250 bonus' : (plane ? 'Survivor aboard' : 'Winch complete');
+    return { kind: 'aboard', title, detail, readout: pickup.count + '/' + game.totalRescues };
+  }
+
+  const hover = game.hoverTarget;
+  if (hover) {
+    const relativeSpeed = Math.hypot(player.vx - hover.vx, player.vz - hover.vz);
+    if (relativeSpeed < 8 && hover.progress > 0) {
+      return { kind: 'lifting', title: 'Hold steady', detail: hover.platform ? 'Winch lifting from the ' + hover.platform.type : 'Winch lifting the survivor', value: hover.progress };
+    }
+    const detail = hover.platform ? 'Match the ' + hover.platform.type : touch ? 'Release the stick over the ring' : 'Release movement over the ring';
+    return hover.progress > 0
+      ? { kind: 'interrupted', title: 'Winch slipping', detail, value: hover.progress }
+      : { kind: 'approach', title: 'Slow to a hover', detail };
+  }
+  const slipping = waiting.find(r => r.progress > 0);
+  if (slipping) {
+    return { kind: 'interrupted', title: 'Winch slipping', detail: 'Fly back over the ring', value: slipping.progress };
+  }
+  if (nearby) {
+    return plane
+      ? { kind: 'approach', title: 'Line up the skyhook', detail: 'Fly through the green ring' }
+      : { kind: 'approach', title: 'Line up the winch', detail: 'Hover inside the green ring' };
+  }
+  if (dist(player, mission.base) < (plane ? 12 : 9)) {
+    if (game.cargo && !plane) return { kind: 'base', title: 'Crew disembarking', detail: 'Optional base stop', value: game.baseProgress };
+    if (game.time > 5) return { kind: 'base', title: 'Repairing and rearming', detail: plane ? 'Supply pass' : 'Home base', value: player.hp / player.maxHp };
+  }
+  return null;
+}

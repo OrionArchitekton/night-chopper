@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Night Chopper: Afterlight",
+  "short_name": "Night Chopper",
+  "description": "Fly a helicopter or airplane across ten 3D maps, rescue 75 survivors, and bring everyone home. Built for Niko and Kyrie.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "theme_color": "#08121e",
+  "background_color": "#08121e",
+  "categories": ["games"],
+  "icons": [
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

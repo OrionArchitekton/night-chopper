@@ -1,0 +1,627 @@
+/**
+ * Original procedural soundtrack and effects for Night Chopper: Afterlight.
+ *
+ * No samples, network requests, timers, or sound are started by the constructor.
+ * Call unlock() directly in a pointer/key gesture; update() advances a short audio
+ * lookahead while the game is visible. Every one-shot owns and cleans its nodes.
+ */
+const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
+const midi = (note) => 440 * 2 ** ((note - 69) / 12);
+const EPSILON = 0.0001;
+const NOTE_STEP = 60 / 94 / 2;
+// Quiet effects-layer textures. Snow is mostly soft wind; fire adds sparse,
+// filtered crackles. These fixed profiles never schedule per-frame one-shots.
+const WEATHER_PROFILES = {
+  rain: { wind: 0.11, cutoff: 700, detail: 0.12, detailHz: 3600, crackle: 0, gust: 0.015, rate: 0.13 },
+  snow: { wind: 0.20, cutoff: 480, detail: 0.018, detailHz: 1200, crackle: 0, gust: 0.034, rate: 0.065 },
+  embers: { wind: 0.15, cutoff: 260, detail: 0.01, detailHz: 1400, crackle: 0.17, gust: 0.02, rate: 0.1 },
+  ash: { wind: 0.18, cutoff: 330, detail: 0.045, detailHz: 1550, crackle: 0.06, gust: 0.032, rate: 0.085 }
+};
+
+export class AudioEngine {
+  constructor() {
+    this.context = null;
+    this.unlocked = false;
+    this.muted = false;
+    this.musicEnabled = true;
+    this.paused = false;
+    this.aircraft = 'helicopter';
+    this._aircraftBlend = 0;
+    this.intensity = 0;
+    this._intensity = 0;
+    this._disposed = false;
+    this._hidden = typeof document !== 'undefined' && document.hidden;
+    this._rotorState = { speed: 0, boost: false, active: false };
+    this._rotorNodes = [];
+    this._weatherState = { kind: 'none', intensity: 0, active: false };
+    this._weatherNodes = [];
+    this._weatherBuffer = null;
+    this._voices = new Set();
+    this._lastSound = new Map();
+    this._nextStepTime = 0;
+    this._step = 0;
+    this._resumeAttempt = null;
+    this._resumeAfter = 0;
+    this._noiseBuffer = null;
+    this._visibilityHandler = () => {
+      this._hidden = document.hidden;
+      this._syncOutput();
+      if (this._hidden) this._stopVoices();
+      else {
+        this._resetMusicClock();
+        this._resumeIfAllowed();
+      }
+    };
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this._visibilityHandler);
+  }
+
+  /** Call directly inside the original gesture, not from a delayed callback. */
+  async unlock() {
+    if (this._disposed) return false;
+    try {
+      if (!this.context) {
+        const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
+        if (!AudioContextClass) return false;
+        this.context = new AudioContextClass({ latencyHint: 'interactive' });
+        this._createGraph();
+      }
+      const ctx = this.context;
+      // Calling resume before the first await retains Safari's gesture grant.
+      const resume = ctx.state !== 'running' ? ctx.resume() : Promise.resolve();
+      // A tiny silent buffer also unlocks older iOS Web Audio implementations.
+      const source = ctx.createBufferSource();
+      source.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      source.connect(this.master);
+      source.onended = () => source.disconnect();
+      source.start();
+      await resume;
+      if (this._disposed || ctx.state === 'closed') return false;
+      this.unlocked = ctx.state === 'running';
+      this._resetMusicClock();
+      this._syncOutput();
+      return this.unlocked;
+    } catch {
+      // Playback remains optional on devices that refuse an audio context.
+      return false;
+    }
+  }
+
+  _createGraph() {
+    const ctx = this.context;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    this.compressor = ctx.createDynamicsCompressor();
+    this.compressor.threshold.value = -19;
+    this.compressor.knee.value = 12;
+    this.compressor.ratio.value = 5;
+    this.compressor.attack.value = 0.006;
+    this.compressor.release.value = 0.2;
+    this.effectsBus = ctx.createGain();
+    this.effectsBus.gain.value = 0.68;
+    this.musicBus = ctx.createGain();
+    this.musicBus.gain.value = 0.18;
+    this.rotorBus = ctx.createGain();
+    this.rotorBus.gain.value = 0;
+    this.weatherBus = ctx.createGain();
+    this.weatherBus.gain.value = 0;
+    this.effectsBus.connect(this.master);
+    this.musicBus.connect(this.master);
+    this.rotorBus.connect(this.master);
+    this.weatherBus.connect(this.effectsBus);
+    this.master.connect(this.compressor);
+    this.compressor.connect(ctx.destination);
+
+    // One reusable, filtered noise source buffer. No allocations per frame.
+    const length = ctx.sampleRate * 2;
+    this._noiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const channel = this._noiseBuffer.getChannelData(0);
+    let brown = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      brown = (brown + 0.035 * white) / 1.035;
+      channel[i] = white * 0.66 + brown * 2.8;
+    }
+    this._createRotor();
+    this._createWeather();
+    ctx.onstatechange = () => {
+      if (this._disposed) return;
+      if (ctx.state === 'running') {
+        this._resetMusicClock();
+        this._syncOutput();
+      } else {
+        // An interrupted iOS context may preserve scheduled nodes. Discard them
+        // so a resumed device never plays a delayed burst of old game sounds.
+        this._stopVoices();
+        this._resetMusicClock();
+      }
+    };
+  }
+
+  _createRotor() {
+    const ctx = this.context;
+    const body = ctx.createOscillator();
+    body.type = 'triangle';
+    body.frequency.value = 48;
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.value = 24;
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.value = 0.13;
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.12;
+    const blade = ctx.createOscillator();
+    blade.type = 'sine';
+    blade.frequency.value = 16;
+    const bladeDepth = ctx.createGain();
+    bladeDepth.gain.value = 0.065;
+    blade.connect(bladeDepth);
+    bladeDepth.connect(bodyGain.gain);
+    body.connect(bodyGain).connect(this.rotorBus);
+    sub.connect(subGain).connect(this.rotorBus);
+    const air = ctx.createBufferSource();
+    air.buffer = this._noiseBuffer;
+    air.loop = true;
+    const airFilter = ctx.createBiquadFilter();
+    airFilter.type = 'lowpass';
+    airFilter.frequency.value = 460;
+    airFilter.Q.value = 0.5;
+    const airGain = ctx.createGain();
+    airGain.gain.value = 0.035;
+    air.connect(airFilter).connect(airGain).connect(this.rotorBus);
+    body.start();
+    sub.start();
+    blade.start();
+    air.start();
+    this._rotor = { body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain };
+    this._rotorNodes = [body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain];
+  }
+
+  _createWeather() {
+    const ctx = this.context, nodes = this._weatherNodes;
+    // A bounded six-second texture is created once, only after gesture unlock.
+    // Its softened edges and low output level avoid sharp looping clicks.
+    const length = Math.floor(ctx.sampleRate * 6);
+    this._weatherBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const samples = this._weatherBuffer.getChannelData(0);
+    const decay = Math.exp(-1 / (ctx.sampleRate * 0.012));
+    let envelope = 0, smooth = 0;
+    for (let i = 0; i < length; i++) {
+      if (Math.random() < 7 / ctx.sampleRate) envelope = Math.min(1, envelope + 0.2 + Math.random() * 0.55);
+      envelope *= decay;
+      const white = Math.random() * 2 - 1;
+      smooth = smooth * 0.84 + white * 0.16;
+      const edge = Math.min(1, i / 512, (length - 1 - i) / 512);
+      samples[i] = (white * 0.65 + smooth * 0.35) * envelope * edge;
+    }
+    const layer = (buffer, type, frequency, pan, offset = 0) => {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = frequency;
+      filter.Q.value = 0.55;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(filter).connect(gain);
+      nodes.push(source, filter, gain);
+      if (pan && typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = pan;
+        gain.connect(panner).connect(this.weatherBus);
+        nodes.push(panner);
+      } else gain.connect(this.weatherBus);
+      source.start(0, offset);
+      return { source, filter, gain };
+    };
+    const wind = layer(this._noiseBuffer, 'lowpass', 480, 0);
+    const detail = layer(this._noiseBuffer, 'bandpass', 1200, 0.25, 0.63);
+    const crackle = layer(this._weatherBuffer, 'lowpass', 2400, -0.18);
+    const gust = ctx.createOscillator();
+    gust.type = 'sine';
+    gust.frequency.value = 0.065;
+    const gustDepth = ctx.createGain();
+    gustDepth.gain.value = 0;
+    gust.connect(gustDepth).connect(wind.gain.gain);
+    gust.start();
+    nodes.push(gust, gustDepth);
+    this._weather = { wind, detail, crackle, gust, gustDepth };
+  }
+
+  /**
+   * Pass mission.weather and whether a flight is active. null clears ambience.
+   * Weather is an effect: music-off leaves it on, while mute/pause/hidden gates
+   * silence it. Setting a profile never unlocks or creates an audio context.
+   */
+  setWeather(weather = null, active = true) {
+    const kind = Object.hasOwn(WEATHER_PROFILES, weather?.kind) ? weather.kind : 'none';
+    const intensity = kind === 'none' ? 0 : clamp(weather?.intensity ?? 0.65);
+    const enabled = Boolean(active) && kind !== 'none' && intensity > 0;
+    const previous = this._weatherState;
+    if (previous.kind === kind && previous.intensity === intensity && previous.active === enabled) return;
+    this._weatherState = { kind, intensity, active: enabled };
+    this._syncWeather();
+  }
+
+  _syncWeather() {
+    if (!this._weather || this._disposed || this.context.state === 'closed') return;
+    const state = this._weatherState, profile = WEATHER_PROFILES[state.kind] || WEATHER_PROFILES.snow;
+    const audible = this._canPlay() && state.active;
+    // This bus sits below the effects/master/compressor chain. Slow arrivals
+    // and quick exits keep a mission change or pause from producing a surge.
+    this._target(this.weatherBus.gain, audible ? state.intensity * 0.65 : 0, audible ? 0.7 : 0.035);
+    this._target(this._weather.wind.filter.frequency, profile.cutoff, 0.55);
+    this._target(this._weather.wind.gain.gain, profile.wind, 0.55);
+    this._target(this._weather.detail.filter.frequency, profile.detailHz, 0.55);
+    this._target(this._weather.detail.gain.gain, profile.detail, 0.55);
+    this._target(this._weather.crackle.gain.gain, profile.crackle, 0.55);
+    this._target(this._weather.gust.frequency, profile.rate, 0.6);
+    this._target(this._weather.gustDepth.gain, profile.gust, 0.55);
+  }
+
+  setMuted(value) {
+    this.muted = Boolean(value);
+    this._syncOutput();
+    if (this.muted) this._stopVoices();
+    else {
+      this._resetMusicClock();
+      this._resumeIfAllowed();
+    }
+  }
+
+  setMusicEnabled(value) {
+    this.musicEnabled = Boolean(value);
+    if (this.context) this._target(this.musicBus.gain, this.musicEnabled ? 0.18 : 0, 0.08);
+    if (!this.musicEnabled) this._stopVoices('music');
+    this._resetMusicClock();
+  }
+
+  setPaused(value) {
+    const changed = this.paused !== Boolean(value);
+    this.paused = Boolean(value);
+    if (!changed) return;
+    this._syncOutput();
+    if (this.paused) this._stopVoices();
+    else {
+      this._resetMusicClock();
+      this._resumeIfAllowed();
+    }
+  }
+
+  setIntensity(value) {
+    this.intensity = clamp(value);
+  }
+
+  /** Select the engine voice without adding sources or changing the music mix. */
+  setAircraft(mode = 'helicopter') {
+    this.aircraft = mode === 'airplane' ? 'airplane' : 'helicopter';
+    // A selection made before the first gesture starts directly in its chosen
+    // voice. Switching an audible aircraft instead morphs smoothly in update().
+    if (!this.context) this._aircraftBlend = this.aircraft === 'airplane' ? 1 : 0;
+  }
+
+  // Kept for both aircraft so existing callers retain the same speed/boost API.
+  setRotor({ speed = 0, boost = false, active = true } = {}) {
+    this._rotorState = { speed: clamp(speed), boost: Boolean(boost), active: Boolean(active) };
+  }
+
+  _target(param, value, time = 0.06) {
+    const now = this.context.currentTime;
+    param.cancelScheduledValues(now);
+    param.setTargetAtTime(value, now, time);
+  }
+
+  _syncOutput() {
+    if (!this.context || this._disposed || this.context.state === 'closed') return;
+    this._target(this.master.gain, this._canPlay() ? 0.64 : 0, 0.035);
+    if (!this._canPlay()) this._target(this.rotorBus.gain, 0, 0.025);
+    this._syncWeather();
+  }
+
+  _canPlay() {
+    return this.unlocked && !this._disposed && !this.muted && !this.paused && !this._hidden && this.context?.state === 'running';
+  }
+
+  _resetMusicClock() {
+    if (this.context) this._nextStepTime = this.context.currentTime + 0.06;
+  }
+
+  _resumeIfAllowed() {
+    const ctx = this.context;
+    if (!ctx || !this.unlocked || this._disposed || this.paused || this.muted || this._hidden || ctx.state === 'closed' || ctx.state === 'running') return;
+    // A gesture may be required after a phone call. Rejections are harmless;
+    // unlock() can be called on every subsequent user gesture to retry.
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (this._resumeAttempt || now < this._resumeAfter) return;
+    this._resumeAfter = now + 2000;
+    try {
+      this._resumeAttempt = Promise.resolve(ctx.resume()).catch(() => {}).finally(() => { this._resumeAttempt = null; });
+    } catch {
+      this._resumeAttempt = null;
+    }
+  }
+
+  /** Advance from the render loop. Audio never accumulates an offscreen backlog. */
+  update(dt = 0.016) {
+    if (!this.context || this._disposed) return;
+    if (this.context.state !== 'running') {
+      this._resumeIfAllowed();
+      return;
+    }
+    if (!this._canPlay()) return;
+    const delta = clamp(dt, 0, 0.25);
+    this._intensity += (this.intensity - this._intensity) * (1 - Math.exp(-delta * 2.5));
+    this._aircraftBlend += ((this.aircraft === 'airplane' ? 1 : 0) - this._aircraftBlend) * (1 - Math.exp(-delta * 6));
+    const blend = this._aircraftBlend;
+    const mix = (helicopter, airplane) => helicopter + (airplane - helicopter) * blend;
+    const { speed, boost, active } = this._rotorState;
+    const rotorSpeed = 0.8 + speed * 0.3 + (boost ? 0.12 : 0);
+    const propSpeed = 0.82 + speed * 0.34 + (boost ? 0.14 : 0);
+    // The same fixed graph becomes a faster, smoother piston/propeller whirr.
+    // Its tonal gains fall as wind brightens, keeping the louder midrange from
+    // producing a level jump. AM depth always stays below the body gain.
+    this._target(this.rotorBus.gain, active ? mix(0.68 + speed * 0.18, 0.64 + speed * 0.14) : 0, 0.15);
+    this._target(this._rotor.body.frequency, mix(48 * rotorSpeed, 96 * propSpeed), 0.15);
+    this._target(this._rotor.sub.frequency, mix(24 * rotorSpeed, 47 * propSpeed), 0.15);
+    this._target(this._rotor.blade.frequency, mix(15.5 * rotorSpeed, 49 * propSpeed), 0.14);
+    this._target(this._rotor.bodyGain.gain, mix(0.13, 0.085), 0.15);
+    this._target(this._rotor.subGain.gain, mix(0.12, 0.07), 0.15);
+    this._target(this._rotor.bladeDepth.gain, mix(0.065, 0.024), 0.15);
+    this._target(this._rotor.airFilter.frequency, mix(440 + speed * 330 + (boost ? 320 : 0), 900 + speed * 900 + (boost ? 440 : 0)), 0.18);
+    this._target(this._rotor.airGain.gain, mix(0.035 + speed * 0.035 + (boost ? 0.02 : 0), 0.05 + speed * 0.04 + (boost ? 0.012 : 0)), 0.15);
+
+    if (!this.musicEnabled) return;
+    const now = this.context.currentTime;
+    // Long frames resume at the next note rather than scheduling missed beats.
+    if (this._nextStepTime < now - 0.2) this._nextStepTime = now + 0.03;
+    let scheduled = 0;
+    while (this._nextStepTime < now + 0.16 && scheduled++ < 3) {
+      this._scoreStep(this._step++, this._nextStepTime);
+      this._nextStepTime += NOTE_STEP;
+    }
+  }
+
+  _scoreStep(step, time) {
+    // Original 94 BPM D minor / Bb / F / C motif, sixteen eighths per chord.
+    const progression = [[50, 57, 62, 65, 69], [46, 53, 58, 62, 65], [41, 48, 53, 57, 60], [48, 55, 60, 64, 67]];
+    const chord = progression[Math.floor(step / 16) % progression.length];
+    const beat = step % 16;
+    const intensity = this._intensity;
+    if (beat === 0) {
+      for (let i = 1; i < 5; i++) {
+        this._tone({ time, duration: NOTE_STEP * 15.7, frequency: midi(chord[i]), type: 'triangle', gain: 0.038, attack: 0.45, release: 0.75, cutoff: 780 + intensity * 650, pan: (i - 2.5) * 0.3, group: 'music', detune: i % 2 ? -4 : 4 });
+      }
+    }
+    if (beat % 4 === 0 || (intensity > 0.5 && beat % 4 === 2)) {
+      this._tone({ time, duration: 0.46, frequency: midi(chord[0] - 12), type: 'triangle', gain: 0.15, attack: 0.012, release: 0.25, cutoff: 340 + intensity * 260, group: 'music' });
+    }
+    if (beat % 2 === 0 || intensity > 0.6) {
+      const pattern = [1, 3, 2, 4, 3, 2, 4, 2];
+      const note = chord[pattern[Math.floor(beat / (intensity > 0.6 ? 1 : 2)) % pattern.length]] + 12;
+      this._tone({ time, duration: 0.5, frequency: midi(note), type: 'sine', gain: 0.073 + intensity * 0.025, attack: 0.008, release: 0.38, pan: beat % 4 ? 0.36 : -0.36, group: 'music' });
+    }
+    if (intensity > 0.23 && beat % 4 === 0) {
+      this._tone({ time, duration: 0.14, frequency: 94, endFrequency: 42, gain: 0.17 * intensity, attack: 0.002, release: 0.115, group: 'music' });
+    }
+    if (intensity > 0.4 && beat % 2 === 1) {
+      this._noise({ time, duration: 0.055, gain: 0.026 * intensity, frequency: 6500, filterType: 'highpass', attack: 0.001, release: 0.04, pan: 0.2, group: 'music' });
+    }
+  }
+
+  /**
+   * opts: volume (0..1, default 1), pan (-1..1), intensity (0..1, default 1).
+   * Unknown effect names are deliberately ignored.
+   */
+  play(name, opts = {}) {
+    if (!this._canPlay()) return false;
+    const time = this.context.currentTime;
+    const intervals = { fire: 0.055, rocket: 0.12, explosion: 0.045, hit: 0.08, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45 };
+    if (time - (this._lastSound.get(name) ?? -Infinity) < (intervals[name] || 0.025)) return false;
+    this._lastSound.set(name, time);
+    const volume = clamp(opts.volume ?? 1);
+    const power = clamp(opts.intensity ?? 1);
+    const pan = clamp(opts.pan ?? 0, -1, 1);
+    const tone = (settings) => this._tone({ time, pan, ...settings, gain: (settings.gain ?? 0.15) * volume });
+    const noise = (settings) => this._noise({ time, pan, ...settings, gain: (settings.gain ?? 0.15) * volume });
+    const melody = (notes, spacing, duration, gain, type = 'sine') => notes.forEach((note, i) => tone({ time: time + i * spacing, frequency: midi(note), duration, gain, type, attack: 0.008, release: duration * 0.75 }));
+
+    switch (name) {
+      case 'fire':
+        tone({ frequency: 180, endFrequency: 62, duration: 0.09, gain: 0.14, type: 'triangle', attack: 0.002, release: 0.07 });
+        noise({ frequency: 1900, endFrequency: 650, duration: 0.065, gain: 0.1, filterType: 'bandpass', q: 0.7, attack: 0.001, release: 0.055 });
+        break;
+      case 'rocket':
+        noise({ frequency: 650, endFrequency: 2500, duration: 0.38, gain: 0.19, filterType: 'bandpass', q: 0.65, attack: 0.018, release: 0.24 });
+        tone({ frequency: 180, endFrequency: 55, duration: 0.3, gain: 0.15, type: 'sawtooth', cutoff: 650, attack: 0.007, release: 0.22 });
+        break;
+      case 'explosion':
+        noise({ frequency: 1900 + power * 1400, endFrequency: 110, duration: 0.48 + power * 0.35, gain: 0.23 + power * 0.12, filterType: 'lowpass', attack: 0.003, release: 0.45 + power * 0.26 });
+        tone({ frequency: 110 + power * 35, endFrequency: 30, duration: 0.38 + power * 0.2, gain: 0.28, type: 'sine', attack: 0.002, release: 0.33 + power * 0.18 });
+        break;
+      case 'hit':
+        tone({ frequency: 170, endFrequency: 65, duration: 0.18, gain: 0.2, type: 'triangle', attack: 0.001, release: 0.16 });
+        noise({ frequency: 900, duration: 0.13, gain: 0.13, filterType: 'bandpass', q: 1.5, attack: 0.002, release: 0.11 });
+        break;
+      case 'rescue':
+        melody([74, 77, 81], 0.075, 0.32, 0.16);
+        tone({ frequency: midi(62), duration: 0.45, gain: 0.08, attack: 0.012, release: 0.36, type: 'triangle' });
+        break;
+      case 'perfectRescue':
+        melody([74, 81, 86, 89], 0.075, 0.42, 0.14);
+        [62, 69].forEach(note => tone({ time: time + 0.16, frequency: midi(note), duration: 0.6, gain: 0.06, type: 'triangle', attack: 0.018, release: 0.48 }));
+        noise({ time: time + 0.12, frequency: 4200, duration: 0.3, gain: 0.025, filterType: 'highpass', attack: 0.02, release: 0.24 });
+        break;
+      case 'delivery':
+        melody([62, 69, 74, 77, 81], 0.09, 0.5, 0.16);
+        noise({ time: time + 0.03, frequency: 4200, duration: 0.28, gain: 0.034, filterType: 'highpass', attack: 0.02, release: 0.22 });
+        break;
+      case 'shield':
+        tone({ frequency: 330, endFrequency: 1320, duration: 0.42, gain: 0.13, type: 'sine', attack: 0.02, release: 0.28 });
+        tone({ frequency: 495, endFrequency: 1980, duration: 0.45, gain: 0.07, type: 'triangle', attack: 0.03, release: 0.3, cutoff: 2400 });
+        noise({ frequency: 2000, endFrequency: 4000, duration: 0.22, gain: 0.045, filterType: 'bandpass', attack: 0.02, release: 0.17 });
+        break;
+      case 'boost':
+        noise({ frequency: 400, endFrequency: 2200, duration: 0.55, gain: 0.12, filterType: 'bandpass', q: 0.6, attack: 0.08, release: 0.32 });
+        tone({ frequency: 65, endFrequency: 145, duration: 0.45, gain: 0.085, type: 'triangle', attack: 0.035, release: 0.25 });
+        break;
+      case 'pickup':
+        melody([81, 86], 0.06, 0.25, 0.14);
+        break;
+      case 'levelUp':
+        melody([74, 77, 81, 86], 0.07, 0.42, 0.115, 'triangle');
+        tone({ time: time + 0.2, frequency: midi(62), duration: 0.58, gain: 0.065, attack: 0.02, release: 0.45 });
+        noise({ time: time + 0.04, frequency: 4400, duration: 0.18, gain: 0.018, filterType: 'highpass', attack: 0.012, release: 0.14 });
+        break;
+      case 'ui':
+        tone({ frequency: 760, endFrequency: 1050, duration: 0.075, gain: 0.11, attack: 0.003, release: 0.055 });
+        break;
+      case 'win':
+        melody([62, 65, 69, 74, 77, 81, 86], 0.13, 0.65, 0.16, 'triangle');
+        [62, 69, 74].forEach((note) => tone({ time: time + 0.95, frequency: midi(note), duration: 1.25, gain: 0.075, attack: 0.06, release: 0.95, type: 'sine' }));
+        break;
+      case 'lose':
+        melody([69, 65, 62, 57], 0.17, 0.55, 0.13, 'triangle');
+        break;
+      case 'warning':
+        [0, 0.16].forEach((delay) => tone({ time: time + delay, frequency: 660, duration: 0.095, gain: 0.11, type: 'triangle', attack: 0.006, release: 0.07 }));
+        break;
+      case 'hazardWarning':
+        // A measured two-note beacon is distinct from gunship warnings.
+        [520, 780].forEach((frequency, i) => tone({ time: time + i * 0.18, frequency, duration: 0.14, gain: 0.1, type: 'triangle', attack: 0.012, release: 0.1 }));
+        break;
+      case 'shieldBlock':
+        tone({ frequency: 760, endFrequency: 1580, duration: 0.12, gain: 0.08, type: 'sine', attack: 0.003, release: 0.1 });
+        noise({ frequency: 2400, endFrequency: 1200, duration: 0.07, gain: 0.045, filterType: 'bandpass', q: 1.6, attack: 0.002, release: 0.055 });
+        break;
+      case 'thunder':
+        // Low, rolling weather texture, without a sharp full-volume crack.
+        noise({ frequency: 850, endFrequency: 130, duration: 1.15, gain: 0.18, filterType: 'lowpass', attack: 0.065, release: 0.95 });
+        tone({ frequency: 58, endFrequency: 30, duration: 0.95, gain: 0.13, type: 'sine', attack: 0.04, release: 0.82 });
+        break;
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  _makeVoice(time, duration, group, pan) {
+    const ctx = this.context;
+    // A fixed voice ceiling protects weak mobile devices during dense combat.
+    const capacity = group === 'music' ? 24 : 64;
+    const sameGroup = [...this._voices].filter((voice) => voice.group === group);
+    if (sameGroup.length >= capacity) this._releaseVoice(sameGroup[0]);
+    const envelope = ctx.createGain();
+    const nodes = [envelope];
+    let tail = envelope;
+    if (typeof ctx.createStereoPanner === 'function' && pan !== 0) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = clamp(pan, -1, 1);
+      envelope.connect(panner);
+      tail = panner;
+      nodes.push(panner);
+    }
+    tail.connect(group === 'music' ? this.musicBus : this.effectsBus);
+    const voice = { group, nodes, sources: [], envelope, end: time + duration, released: false };
+    this._voices.add(voice);
+    return voice;
+  }
+
+  _envelope(param, time, duration, gain, attack, release) {
+    const safeAttack = clamp(attack, 0.001, duration * 0.45);
+    const safeRelease = clamp(release, 0.005, duration - safeAttack);
+    param.setValueAtTime(EPSILON, time);
+    param.linearRampToValueAtTime(Math.max(EPSILON, gain), time + safeAttack);
+    param.setValueAtTime(Math.max(EPSILON, gain), time + Math.max(safeAttack, duration - safeRelease));
+    param.exponentialRampToValueAtTime(EPSILON, time + duration);
+  }
+
+  _tone({ time, duration = 0.2, frequency = 440, endFrequency, type = 'sine', gain = 0.1, attack = 0.005, release = 0.14, cutoff, pan = 0, group = 'effects', detune = 0 }) {
+    if (!this._canPlay()) return;
+    const ctx = this.context;
+    const voice = this._makeVoice(time, duration, group, pan);
+    const oscillator = ctx.createOscillator();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(Math.max(20, frequency), time);
+    if (endFrequency != null) oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), time + duration);
+    oscillator.detune.value = detune;
+    if (cutoff) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = cutoff;
+      filter.Q.value = 0.6;
+      oscillator.connect(filter).connect(voice.envelope);
+      voice.nodes.push(filter);
+    } else oscillator.connect(voice.envelope);
+    this._envelope(voice.envelope.gain, time, duration, gain, attack, release);
+    voice.sources.push(oscillator);
+    voice.nodes.push(oscillator);
+    oscillator.onended = () => this._releaseVoice(voice, false);
+    oscillator.start(time);
+    oscillator.stop(time + duration + 0.015);
+  }
+
+  _noise({ time, duration = 0.2, frequency = 1000, endFrequency, gain = 0.1, attack = 0.003, release = 0.16, filterType = 'lowpass', q = 0.7, pan = 0, group = 'effects' }) {
+    if (!this._canPlay()) return;
+    const ctx = this.context;
+    const voice = this._makeVoice(time, duration, group, pan);
+    const source = ctx.createBufferSource();
+    source.buffer = this._noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(frequency, time);
+    if (endFrequency != null) filter.frequency.exponentialRampToValueAtTime(endFrequency, time + duration);
+    source.connect(filter).connect(voice.envelope);
+    this._envelope(voice.envelope.gain, time, duration, gain, attack, release);
+    voice.sources.push(source);
+    voice.nodes.push(source, filter);
+    source.onended = () => this._releaseVoice(voice, false);
+    source.start(time, Math.random() * 0.7);
+    source.stop(time + duration + 0.015);
+  }
+
+  _releaseVoice(voice, stop = true) {
+    if (voice.released) return;
+    voice.released = true;
+    if (stop) {
+      for (const source of voice.sources) {
+        try { source.stop(); } catch { /* Already ended. */ }
+      }
+    }
+    for (const node of voice.nodes) {
+      try { node.disconnect(); } catch { /* Disposal is idempotent. */ }
+    }
+    this._voices.delete(voice);
+  }
+
+  _stopVoices(group) {
+    for (const voice of [...this._voices]) {
+      if (!group || voice.group === group) this._releaseVoice(voice);
+    }
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this._visibilityHandler);
+    this._stopVoices();
+    for (const node of [...this._rotorNodes, ...this._weatherNodes]) {
+      try { if (typeof node.stop === 'function') node.stop(); } catch { /* Already stopped. */ }
+      try { node.disconnect(); } catch { /* Already disconnected. */ }
+    }
+    this._rotorNodes = [];
+    this._weatherNodes = [];
+    this._weather = null;
+    if (this.context) {
+      this.context.onstatechange = null;
+      for (const node of [this.effectsBus, this.musicBus, this.rotorBus, this.weatherBus, this.master, this.compressor]) {
+        try { node?.disconnect(); } catch { /* Already disconnected. */ }
+      }
+      if (this.context.state !== 'closed') this.context.close().catch(() => {});
+    }
+    this.unlocked = false;
+    this._noiseBuffer = null;
+    this._weatherBuffer = null;
+    this._lastSound.clear();
+  }
+}

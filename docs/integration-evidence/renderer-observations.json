@@ -1,0 +1,118 @@
+[
+  {
+    "name": "harbor-before-helicopter",
+    "fixture": "v6 baseline",
+    "map": "Harbor Lights",
+    "aircraft": "helicopter",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 10.16,
+    "calls": 6166,
+    "triangles": 8835
+  },
+  {
+    "name": "snow-before",
+    "fixture": "v6 baseline",
+    "map": "Frostline",
+    "aircraft": "helicopter",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 7.93,
+    "calls": 3017,
+    "triangles": 3644
+  },
+  {
+    "name": "rain-before",
+    "fixture": "v6 baseline",
+    "map": "Rainfall Basin",
+    "aircraft": "helicopter",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 22.05,
+    "calls": 4133,
+    "triangles": 5092
+  },
+  {
+    "name": "fire-before",
+    "fixture": "v6 baseline",
+    "map": "Stormbreak Caldera",
+    "aircraft": "helicopter",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 8.29,
+    "calls": 4267,
+    "triangles": 5202
+  },
+  {
+    "name": "fire-after",
+    "fixture": "GP01 integrated",
+    "map": "Stormbreak Caldera",
+    "aircraft": "helicopter",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 26.6,
+    "calls": 6224,
+    "triangles": 7124,
+    "asset": "ready"
+  },
+  {
+    "name": "rain-after",
+    "fixture": "GP01 integrated",
+    "map": "Rainfall Basin",
+    "aircraft": "helicopter",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 11.4,
+    "calls": 6049,
+    "triangles": 6977,
+    "asset": "ready"
+  },
+  {
+    "name": "snow-after",
+    "fixture": "GP01 integrated",
+    "map": "Frostline",
+    "aircraft": "helicopter",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 10.16,
+    "calls": 4915,
+    "triangles": 5503,
+    "asset": "ready"
+  },
+  {
+    "name": "harbor-after-helicopter",
+    "fixture": "GP01 integrated",
+    "map": "Harbor Lights",
+    "aircraft": "helicopter",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 16.3,
+    "calls": 8086,
+    "triangles": 10747,
+    "asset": "ready"
+  },
+  {
+    "name": "harbor-after-airplane",
+    "fixture": "GP01 integrated",
+    "map": "Harbor Lights",
+    "aircraft": "airplane",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 16.7,
+    "calls": 7802,
+    "triangles": 10482,
+    "asset": "ready"
+  },
+  {
+    "name": "harbor-boss",
+    "fixture": "GP01 integrated",
+    "map": "Harbor Lights",
+    "aircraft": "airplane",
+    "state": "paused",
+    "renderer": "Canvas compatibility",
+    "cpuFrameMs": 14.88,
+    "calls": 9058,
+    "triangles": 11694,
+    "asset": "ready"
+  }
+]

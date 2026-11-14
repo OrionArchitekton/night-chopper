@@ -1,0 +1,246 @@
+/* A single flight log for briefs, intermissions and results. The action rail
+   stays accessible while its variable-length briefing or loadout scrolls. */
+#overlay {
+  --sheet: #101e2b;
+  --sheet-line: #354550;
+  --sheet-inset: clamp(18px, 3.2vw, 36px);
+  --brief-amber: #ffd39b;
+  background: rgb(3 12 20 / 68%);
+  backdrop-filter: blur(5px);
+}
+#overlay .dialog, #overlay[data-screen] .dialog, .touch #overlay[data-screen] .dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(694px, 100%);
+  max-height: min(92dvh, 880px);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--sheet);
+  border: 1px solid #516470;
+  color: #f5f2e9;
+  box-shadow: 0 20px 80px #0008;
+}
+#overlay .sortie-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: none;
+  gap: 12px;
+  min-height: 43px;
+  padding: 8px var(--sheet-inset);
+  font: 10px/1.4 var(--mono);
+  color: #bdcbd2;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  background: linear-gradient(95deg, #243744, #182b38);
+  border-bottom: 1px solid var(--sheet-line);
+}
+.sortie-crew {display: inline-flex; gap: 10px; align-items: center;}
+.sortie-crew svg {width: 28px; height: 25px; fill: var(--crew-color);}
+.sortie-crew b {color: var(--crew-color); letter-spacing: 1.5px;}
+#overlay .sortie-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 25px var(--sheet-inset) 22px;
+  scrollbar-width: thin;
+  scrollbar-color: #69808b var(--sheet);
+}
+#overlay .dialog-kicker {
+  display: block;
+  font: 10px/1.5 var(--mono);
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--brief-amber);
+}
+#overlay[data-screen] .dialog h2 {
+  margin: 6px 0 9px;
+  font: clamp(39px, 6vw, 61px)/1.04 var(--display);
+  color: #faf6e9;
+}
+#overlay #dialog-description {
+  max-width: 61ch;
+  font: 14px/1.55 var(--ui);
+  margin: 0 0 20px;
+  color: #c4d3da;
+}
+#overlay #dialog-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin: 0;
+  padding: 14px var(--sheet-inset);
+  border-top: 1px solid var(--sheet-line);
+  background: #152635;
+}
+#dialog-actions button {min-height: 44px;}
+#overlay #dialog-actions .primary {
+  color: #18242b;
+  background: #ffd39b;
+  border-color: #ffdaa9;
+}
+#overlay #dialog-actions .secondary {color: #dbe5e9; border-color: #596c78;}
+#overlay :is(button,input,select):focus-visible {
+  outline: 3px solid #c4f6ef;
+  outline-offset: 2px;
+}
+.brief-route {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: phase;
+  border-block: 1px solid var(--sheet-line);
+}
+.brief-route li {
+  display: grid;
+  grid-template-columns: 35px 1fr;
+  gap: 3px 13px;
+  align-items: center;
+  padding: 12px 0;
+  counter-increment: phase;
+}
+.brief-route li+li {border-top: 1px solid var(--sheet-line);}
+.brief-route li::before {
+  content: counter(phase, decimal-leading-zero);
+  grid-row: span 2;
+  font: 28px/1 var(--display);
+  color: #9adbb8;
+}
+.brief-route li:nth-child(2)::before {color: var(--brief-amber);}
+.brief-route b {font: 21px/1.1 var(--display); text-transform: uppercase;}
+.brief-route span {font: 13px/1.5 var(--ui); color: #cedce1;}
+.brief-intel {
+  border-left: 3px solid var(--brief-amber);
+  background: #27323a;
+  margin: 15px 0 10px;
+  padding: 10px 14px;
+}
+.brief-intel b, .sortie-record span {
+  display: block;
+  font: 10px/1.5 var(--mono);
+  color: var(--brief-amber);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.brief-intel span, .sortie-hint {font: 13px/1.55 var(--ui); color: #c8d6dc;}
+.sortie-hint {margin: 12px 0;}
+.sortie-record {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding-top: 11px;
+  border-top: 1px solid var(--sheet-line);
+}
+.sortie-record b {font: 12px/1.45 var(--ui);}
+.sortie-stats {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 14px;
+  padding: 15px 0;
+  margin: 10px 0;
+  border-block: 1px solid var(--sheet-line);
+}
+.sortie-stats dt, #overlay .medals small, #overlay .upgrade-card>span {
+  color: #cadae0;
+  font: 10px/1.5 var(--mono);
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
+.sortie-stats dd {
+  margin: 5px 0 0;
+  font: clamp(24px, 4vw, 35px)/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  color: #baf1cf;
+}
+#overlay .medals {gap: 10px; margin: 8px 0; color: var(--brief-amber);}
+#overlay .medals small {margin: 0;}
+#overlay .next-flight {
+  margin: 16px 0;
+  padding: 12px 16px;
+  background: #1a3536;
+  border-color: #4f776d;
+}
+#overlay .next-flight span, #overlay .next-flight small {font-size: 10px; line-height: 1.4;}
+#overlay .next-flight strong {margin: 2px 0; font-size: 29px;}
+#overlay .takeoff-clock {min-width: 42px; text-align: center;}
+#overlay .takeoff-clock b {font-variant-numeric: tabular-nums;}
+#overlay .loadout-select {min-width: 0; margin: 0; padding: 0; border: 0;}
+#overlay .loadout-select legend {
+  margin: 0 0 8px; padding: 0;
+  font: 21px/1.1 var(--display); text-transform: uppercase;
+}
+#overlay .upgrade-grid {grid-template-columns: 1fr 1fr; gap: 8px;}
+#overlay .upgrade-card {
+  min-width: 0;
+  padding: 12px 14px;
+  background: #182a37;
+  border: 1px solid #495b65;
+  border-radius: 5px;
+}
+#overlay .upgrade-card[aria-pressed=true] {border-color: #b9ebc9; background: #233c3d;}
+#overlay .upgrade-card>span {margin-bottom: 5px;}
+#overlay .upgrade-card i {top: 8px; right: 11px;}
+#overlay .upgrade-card strong {font: 20px/1.1 var(--display);}
+#overlay .upgrade-card small {font: 12px/1.4 var(--ui); color: #c3d1d7;}
+#overlay .campaign-finish {
+  border-color: #687267;
+  background: linear-gradient(105deg,#2d3733,#1b2f32);
+  border-radius: 4px;
+}
+.rescue-wings {width: min(22%,115px); flex-shrink: 0; color: #f6ce8b;}
+#overlay .campaign-finish>div>span {font-size: 10px;}
+#overlay .campaign-finish strong {color: #fbecd2;}
+.sortie-dedication {font: italic 14px/1.6 var(--ui); color: #c6d6d7; margin: 16px 0 0;}
+
+@media (max-width: 600px) {
+  #overlay, .touch #overlay {
+    --sheet-inset: 16px;
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+             max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  #overlay .dialog, #overlay[data-screen] .dialog, .touch #overlay[data-screen] .dialog {
+    max-height: min(94dvh, 100%);
+  }
+  #overlay .sortie-scroll {padding-block: 18px;}
+  #overlay .sortie-strip {font-size: 9px; min-height: 37px;}
+  .sortie-crew {gap: 6px;}
+  .sortie-crew svg {width: 21px;}
+  #overlay .sortie-strip b {letter-spacing: .8px;}
+  #overlay #dialog-actions {padding-block: 10px;}
+  #overlay[data-screen] #dialog-actions button {flex: 1 1 auto; padding: 9px; font-size: 10px; letter-spacing: .25px;}
+  #overlay #dialog-actions .primary {flex-basis: 100%;}
+  #overlay #dialog-description {font-size: 13px; margin-bottom: 14px;}
+  #overlay .dialog-kicker {font-size: 9px;}
+  .sortie-stats {grid-template-columns: 1fr 1fr; padding-block: 12px; row-gap: 13px;}
+  #overlay .upgrade-card {padding: 10px;}
+  #overlay .upgrade-card strong {font-size: 19px;}
+  .brief-route li {grid-template-columns: 25px 1fr; column-gap: 10px;}
+  #overlay .campaign-finish {padding: 15px 12px;}
+}
+@media (max-height: 460px) {
+  #overlay .sortie-strip {min-height: 31px; padding-block: 3px;}
+  #overlay .sortie-scroll, #overlay #dialog-actions {padding-block: 8px;}
+}
+#overlay .sortie-scroll:focus-visible {outline: 2px solid #a8d5d1; outline-offset: -3px;}
+
+.contract-offer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  min-height: 48px;
+  cursor: pointer;
+  border: 1px solid #456271;
+  border-radius: 5px;
+  background: #172d39;
+}
+.contract-offer:has(input:checked) {border-color: #91ceb2; background: #203b39;}
+.contract-offer input {width: 20px; height: 20px; flex: none; accent-color: #a9ecc7;}
+.contract-offer strong {display: block; font: 17px/1.2 var(--display); color: #ecf3e9;}
+.contract-offer small {display: block; margin-top: 3px; font: 13px/1.4 var(--ui); color: #cedce1;}
+#contract-result[data-earned="true"] span {color: #acebc7;}

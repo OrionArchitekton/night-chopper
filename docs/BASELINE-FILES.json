@@ -1,0 +1,344 @@
+[
+  {
+    "path": ".gitignore",
+    "sha256": "9fb096869d4fc223e8f7a4f9d491b8e2b8affefd141a6c1fffad808b54a7112b",
+    "git_blob": "d21eddf5d759aae5d73e9ef79fb4b34e669e276f",
+    "unchanged_in_candidate": false
+  },
+  {
+    "path": ".openai/hosting.json",
+    "sha256": "24468c822b0b0fc349258eb665b4a49f49e64b9f36077cb1930849031da4a866",
+    "git_blob": "711331f287cab9c99d8bc4eb8413d6e6dd9aa953",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "README.md",
+    "sha256": "205c0531577f9d70c630a5c8ffec4eaff6003cc7da229b04a10bc7a5ce9c4f1c",
+    "git_blob": "28da77deb6158466840fe886b5ba9c451e9be6e3",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "dev/responsive-review.html",
+    "sha256": "d27e9f8db8e9e09b091fa535efb0973022ee6ceead507077f96a48271fb75f59",
+    "git_blob": "7e714f20ac9343a9b2ad2c7cead7339b45b5cd0b",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "dev/scene-review.html",
+    "sha256": "acf9378780e02beb9200ce767686d4f397d464184cc6a1276c68b472186929f6",
+    "git_blob": "0c0cd7c963b81a425677f7b49142dbc9904e8118",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "dev/scene-review.js",
+    "sha256": "e7681f658ae8237a670878f93b54dadd9586bcd6e0e8d5b9c9a2429400c7d4c8",
+    "git_blob": "81dd4ee39b43cf0249cbf72484387544f7f48901",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "docs/v3-preview.png",
+    "sha256": "06cf7488b9eef44702eef9a1ec67dabaecf04fe73d97578b924089887dcfc1a9",
+    "git_blob": "56427ea56e2e50ecb0f9fc504bc4d706f548a658",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "docs/v4-preview.png",
+    "sha256": "513aeda73816e73d3de92988363a659fa9f1a0a6590c0493b0664c3fc6de4f17",
+    "git_blob": "e9bdbcb9a8c7d9b188b498c61d72b3ff9ea0e5ae",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "docs/v5-preview.png",
+    "sha256": "ae1c22612ac05628cebdc95738baf54d0a54203f91b9914e4faeb07049a2365d",
+    "git_blob": "f7191ce293a3d79a86560bf25743ba8e5b87423c",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "docs/v6-preview.png",
+    "sha256": "b436e24c5440b206844da8d94886b6da0f3abf8a1e9858a6c118ba7d159e1afc",
+    "git_blob": "ae4ac62d08317075f3f95fec1a1a001b08a7afda",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "index.html",
+    "sha256": "946e429009eff06c6d1d95658759e8feaf9874fe556b8d96bb70e7e78dd9c184",
+    "git_blob": "4a64bd4b74a032bda98eae6305ed603095e1e4c1",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "package-lock.json",
+    "sha256": "6e966f485ebb9741fcb8135cde8ed96a0e5df247fd88c0396e4d72206bb9a25c",
+    "git_blob": "263b199577a5e4528b86f3cf97c01ec521d61e8a",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "package.json",
+    "sha256": "94a55eb278cc78f6ec8fb6248ccb1a5ff5e7d1938ad0429b8928685e73fab6e3",
+    "git_blob": "013353690064cd20ea10a9f1c2f95b04a00f7b48",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "public/fonts/flight-display.ttf",
+    "sha256": "a859a438018739aee16c306586d91a453c208ee500c827d9e9aa063155c8a6e8",
+    "git_blob": "83966f21381f35a1ee69f30bd8d7a0ef954fe17b",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "public/fonts/flight-ui.ttf",
+    "sha256": "e64e508b2aa2880f907e470c4550980ec4c0694d103a43f36150ac3f93189bee",
+    "git_blob": "db433349b7047f72f40072630c1bc110620bf09e",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "public/icon.svg",
+    "sha256": "5ec389da07c9b716258879f427e107cddd49ad63f110e3537bd0da3260e129c9",
+    "git_blob": "60ecc9f9b52d6b5bd803cb3309325a36719834e0",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "public/licenses/Apache-2.0.txt",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "git_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "public/licenses/Open-Sans.txt",
+    "sha256": "94d4b78643f99d7cfa872145b38da578299f401405ca5cba66a5c95bf13933b0",
+    "git_blob": "244e102f07eaa2388b83ac9ce7fe2f91c7b16069",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "public/licenses/THREE.txt",
+    "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+    "git_blob": "cf781430404b0ae0ba7d8dea3457a3515dd7c9b9",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "public/manifest.webmanifest",
+    "sha256": "9fa4f08b5c9aeb0e33f73a1fdc8ca3e722f64dac7aa47803b8957645bc57c042",
+    "git_blob": "50821d4fb3c288d49975c25f0a9dc666e96ee825",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/adaptive-quality.js",
+    "sha256": "960aebfd4e15d4d24d9737d27585f4287615d1fbf16a01bcb517e1e5cd10e310",
+    "git_blob": "970ba6df215bf8c8563a27f32546d30467bdbf7e",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/airplane.js",
+    "sha256": "d4eacac647c857319b54a50ef9eb630f6f645342b1bea1d714221a27cf2e9d27",
+    "git_blob": "d2a1a763fa7a3acb6ca981128d3670b05b422b16",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/atmosphere.js",
+    "sha256": "4b164e6b3752497757aee6a2eb968602ec1bec344b1c4bfacffe296b2d2309a5",
+    "git_blob": "26611b60b373d3db5c807a730bbfcc8323ed462e",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/audio.js",
+    "sha256": "5a58bf41b010be7b8b4bb3a44445e02920c36026457420f6ae860e66a54f892b",
+    "git_blob": "c4d6a7dec6cf1d18e003c42698d346cff43cc3b3",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/config.js",
+    "sha256": "daa73c32d005e46024cf8b643a0b7d09773b99726506c6abbf22955b63e2b48a",
+    "git_blob": "1dcffac07160360f188b1a1a7a72e0a5613ddd93",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/dynamic-models.js",
+    "sha256": "531acacfe0c875194f7961fab2c526c00b96038437659c7c3d7db1a4eea91520",
+    "git_blob": "12c69d9eff8b62add54cdb5c25707ba55d1671fa",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/flight-effects.js",
+    "sha256": "89338854c893b8bbd26a94821ecce1f186ebd1b88579fc8279c0095a602b95de",
+    "git_blob": "21a4066ad39524a435951bd30360a6782b9e7d42",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/flight-guide.js",
+    "sha256": "2f1dc30acd55f0fade3bac3b953755289f6050d2bac5e83036c69a743d2191d9",
+    "git_blob": "18be310be6970862d375abfe1ddaf5ff4ea8cbf4",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/flight-update.css",
+    "sha256": "1639472c25ae1c83ceeaae5706697453a9c1a50726d74615ef55cfc699c596e2",
+    "git_blob": "a8158ebc02235e88b296955c97687cf499f19411",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/game.js",
+    "sha256": "386d2fd87ff14c02e3fa50c7846d3ca2152a34bcb9bce990f9f83e848276c28d",
+    "git_blob": "001f97be850e594d9265e7a99b7b20bebe4e7064",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/input.js",
+    "sha256": "b0bf479139cc42536656943f53a2b66af74f62091a132be33eace196b5d7aa48",
+    "git_blob": "46922e6627f0f8a0d28142a2e6a67835e434924d",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/main.js",
+    "sha256": "c770afa02ba0c85596d07df2524cc21b56a6a90a74537e114a870210d67b385e",
+    "git_blob": "a63100c0b3e9f9a96e058008e304a9504b9867df",
+    "unchanged_in_candidate": false
+  },
+  {
+    "path": "src/map-layouts.js",
+    "sha256": "20dc06a3a21d912f07bdee4fe415de1d162c0d2099ff65fad8b83ef6e0ce2ed6",
+    "git_blob": "3324a7ed9df222a8d0d4553bc1a944243ec06bec",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/mission-dynamics.js",
+    "sha256": "f515f0d24f66dcfc7bda15570bb1de68ba499dc23c5a751391d4a5eab023d28e",
+    "git_blob": "e5ec91359c8955fed5c2cf6a20affb0c8e3ca945",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/mobile-polish.css",
+    "sha256": "ea9dfd27564130d597f665a028b718da9466879fbec6d6d39825b5de15d68d4b",
+    "git_blob": "4573b1e28143a900dda92006c24b3258289221d5",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/progress.js",
+    "sha256": "af79af1a16b3bc13fa96af6ab16a9d2befaf704e299d221ee8fed5fd5ab092c5",
+    "git_blob": "565986d9e1c70026c71824cb463d5c24da3c93c4",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/render-quality.js",
+    "sha256": "5497602da9fbd58f0c8bdef5f9821740b186117b5a64a62fb4a41c1faa9599d8",
+    "git_blob": "406973b905f7383aac163c07a2b8d63799ade65f",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/save-store.js",
+    "sha256": "acb2e21f6d9375e34593fdc8a697ac9ac26371985a2fa25b544575eb8cadce43",
+    "git_blob": "0cc820f82f1e3012ad954a917e41b5b518739765",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/software-renderer.js",
+    "sha256": "0628527af86b46c8ad859eeebbc1cd2e7725fbc9dab2c5c83b57a9ee46a738aa",
+    "git_blob": "ee47781f91a851afbc0642ee076f0662290e88b2",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/style.css",
+    "sha256": "051316e20f63ff8e01457bd4002f7e6baf21cba78283dbfe936bf07adfec76bc",
+    "git_blob": "888f754f72679b0e05bf4f58e338e7520777b80b",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/view.js",
+    "sha256": "d05ddc041a6c631bcc6d407fe2a98348026fad62458d451a39c7e6f177a7aaf8",
+    "git_blob": "e6b35d6e4fb2124d8928396d844bb8c815f98034",
+    "unchanged_in_candidate": false
+  },
+  {
+    "path": "src/world-themes.js",
+    "sha256": "4a8f07b09756855b897ad60d9db6e6c68640c0d816d1e60493feddb0183f6093",
+    "git_blob": "c3997ad6da8ab7000bfbad8c1b617f80758aee90",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "src/world.js",
+    "sha256": "8876e86773f00060919f822b3f542e1cd3c8870a38209f9e7961e60184240fc1",
+    "git_blob": "facf0505fe6f74689891130853a843f188fa689f",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/atmosphere.test.mjs",
+    "sha256": "e02d09e4685de7b80abca1511c2ac5a44973f650b289e60ece7d16a40c9d278e",
+    "git_blob": "33038b8bbe37e0a0f080b27721f8556338fdc99d",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/boss.test.mjs",
+    "sha256": "0b21f6fa381bf6132864fc8b3b5b2a310d1bf8f4e57e1d8085a872e8827ce54a",
+    "git_blob": "e82fa2b278a156703f51a5ae352008a00f2389e4",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/dynamics.test.mjs",
+    "sha256": "c33b876f96bbd56fdee70aa5ab259c5aa29ec789dbdc30eb4486451c13e01335",
+    "git_blob": "87d938bfb9e24f3b82ac604c9b3198a06f3f6d5d",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/fire.test.mjs",
+    "sha256": "eee9cac617bd9ed1b407d600241d7e28bf0ff260721106c2ac80b628acfe4d3e",
+    "git_blob": "0b94a496e5c5e341f807672f928b37f9fc409edd",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/flight-effects.test.mjs",
+    "sha256": "3ed36cfd34c8489b367b96f85539299398c48fe8ad5bda0ecbd44daad183caa7",
+    "git_blob": "13958041a99404c521c7a7935a57da256e657d79",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/flight-guide.test.mjs",
+    "sha256": "c944101067609995a847b50215e49dcadf5f409aeecaf9162c3b056da9d28178",
+    "git_blob": "5ff311513d31816f15600af39f03d46851bef31a",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/game.test.mjs",
+    "sha256": "7e535808cca67b3867d7b732f63cae59701d897465f7774791983ec975ea8da3",
+    "git_blob": "a5fc7e72e26a2e25c2a271779263e034c39611a3",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/input.test.mjs",
+    "sha256": "4d6d690e63253a23fb286a7175ce715c10662db4b50a6ab16f0090f8b8ed880f",
+    "git_blob": "bbd7513a4ab7cd6aca0ad70512c7817d45260291",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/progress.test.mjs",
+    "sha256": "c0e784982ae70ccdce19c791c8d98a42fa95183a8ab65232af0df1146e0dddcf",
+    "git_blob": "bc4316f54c2d70b5a554881aef9f506c0e051cee",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/save-integration.test.mjs",
+    "sha256": "ac168ac65405bb28df007b8c6afbde6295dad79a5a29529bb5819eb76c09ac13",
+    "git_blob": "6de82977234de755cf5e0ada801746a7b167d9fd",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/save-store.test.mjs",
+    "sha256": "b2fa51257c9260228aba786035164868f65646a0ea861be890abb7ca6e97d240",
+    "git_blob": "1fd91102c8a0a0f16b3abe19228a18664c6753c1",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "tests/view-state.test.mjs",
+    "sha256": "a24dde23f44fedf3aa2e061749be9bb3329045fbaa29a640c56aa76bac8de63d",
+    "git_blob": "b6f3d6b0004bdff7ed7fc7890eaaaecc1c16080e",
+    "unchanged_in_candidate": false
+  },
+  {
+    "path": "tests/world.test.mjs",
+    "sha256": "d627d073bdbce33bcb3f6affcae21a4f8b35cb880c28b56f0cfdcd386b4faa82",
+    "git_blob": "2eba56c770afe400ba650421fed4409656030e06",
+    "unchanged_in_candidate": true
+  },
+  {
+    "path": "vite.config.js",
+    "sha256": "e5dc58d68535331ad9493673d35da4981693939ad3b7d420cd23f97389a26c1e",
+    "git_blob": "4ffe709bf369ef28b65c6fb4e25dd48c307f7aec",
+    "unchanged_in_candidate": true
+  }
+]

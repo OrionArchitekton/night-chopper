@@ -1,0 +1,90 @@
+// World-space finishes keep a consistent scale on the game's differently sized
+// slabs and roofs. All patterns are static, share the standard light/shadow pass,
+// and use the same bounded work at both quality settings.
+const finishes = {
+  canyon: `
+    vec2 p = ncSurface.xy;
+    float bed = sin(p.x*.56+p.y*.23+sin(p.y*.45)*1.1)+.45*sin(p.x*1.81+p.y*.7);
+    float gravel = fract(sin(dot(floor(p*1.8),vec2(24.53,71.29)))*9714.357);
+    float cool = .5+.5*sin(p.x*.093+1.2*sin(p.y*.13));
+    float trail = smoothstep(.1,.88,cool);
+    surfaceTint = mix(vec3(.80,.81,.78),vec3(1.04,.99,.86),trail)
+      * (.88+.07*bed+.13*gravel);
+  `,
+  harbor: `
+    vec2 panel = ncSurface.xy / vec2(8.0, 4.0);
+    panel.x += .5 * mod(floor(panel.y), 2.0);
+    vec2 cell = abs(fract(panel + .5) - .5);
+    vec2 aa = max(fwidth(panel), vec2(.001));
+    vec2 joint = 1.0 - smoothstep(vec2(.006), vec2(.015) + aa, cell);
+    float salt = .5 + .5 * sin(ncSurface.x*.14 + sin(ncSurface.y*.31)*1.8);
+    surfaceTint = vec3(.85,.93,.98) * (1.04 - .26 * max(joint.x,joint.y) + .10*salt);
+    polished = .18*salt;
+  `,
+  snow: `
+    float wind = ncSurface.x*.48 + ncSurface.y*.21 + 1.5*sin(ncSurface.y*.19);
+    float drift = smoothstep(.42,.93,sin(wind)) * (.55+.45*sin(ncSurface.y*.13+ncSurface.x*.08));
+    float ice = smoothstep(.30,.84,cos(ncSurface.x*.15 + sin(ncSurface.y*.16)));
+    surfaceTint = mix(vec3(.78,.89,.96), vec3(1.07,1.07,1.03), drift);
+    polished = ice * (1.0-drift) * .64;
+  `,
+  rain: `
+    vec2 p = ncSurface.xy;
+    float flow = sin(p.x*.39 + p.y*.12 + 1.4*sin(p.y*.13));
+    float pool = smoothstep(.25,.70, flow + .5*sin(p.x*.25-p.y*.23));
+    surfaceTint = mix(vec3(.89,.94,.96), vec3(.64,.75,.82), pool);
+    polished = .25 + .68*pool;
+  `,
+  volcano: `
+    vec2 p = ncSurface.xy;
+    vec2 q = p + vec2(1.4*sin(p.y*.18) + .5*sin(p.y*.63), sin(p.x*.27));
+    float fold = sin(q.x*.34 + q.y*.41 + .6*sin(q.x*.75));
+    float grain = sin(q.x*1.72 - q.y*1.13)*sin(q.y*.81 + q.x*.48);
+    float seam = 1.-smoothstep(.04,.21 + fwidth(fold),abs(fold));
+    surfaceTint = mix(vec3(.68,.58,.56),vec3(1.08,1.02,.90),.5+.22*fold+.16*grain);
+    surfaceTint *= 1.-.16*seam;
+  `,
+  wildfire: `
+    vec2 p = ncSurface.xy;
+    float wind = sin(p.x*.27+p.y*.16+.9*sin(p.y*.22));
+    float soot = smoothstep(-.15,.84,wind + .54*sin(p.x*.13-p.y*.28));
+    surfaceTint = mix(vec3(1.01,.94,.86), vec3(.65,.63,.64), soot*.77);
+  `
+};
+
+export function applyEnvironmentSurfaces(world, kind) {
+  const finish = finishes[kind];
+  if (!finish) return;
+  for (const batch of ['box:ground', 'box:road', 'box:roof']) {
+    const material = world.group.getObjectByName(batch)?.material;
+    if (!material?.isMeshStandardMaterial) continue;
+    // The world owns these unique materials. Its existing disposal and WebGL
+    // recompile paths also own the finish; no textures or handles are retained.
+    material.customProgramCacheKey = () => 'nc03-surface-' + kind;
+    material.onBeforeCompile = shader => {
+      const begin = '#include <begin_vertex>';
+      const color = '#include <color_fragment>';
+      const roughness = '#include <roughnessmap_fragment>';
+      if (!shader.vertexShader.includes(begin) || !shader.fragmentShader.includes(color) ||
+          !shader.fragmentShader.includes(roughness)) return;
+      shader.vertexShader = 'varying vec3 ncSurface;\n' + shader.vertexShader.replace(begin, begin + `
+        vec4 surfacePosition = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          surfacePosition = instanceMatrix * surfacePosition;
+        #endif
+        ncSurface = vec3((modelMatrix * surfacePosition).xz, max(normal.y, 0.0));
+      `);
+      shader.fragmentShader = 'varying vec3 ncSurface;\n' + shader.fragmentShader
+        .replace(color, color + `
+          vec3 surfaceTint = vec3(1.0);
+          float polished = 0.0;
+          ` + finish + `
+          diffuseColor.rgb *= mix(vec3(1.0),surfaceTint,ncSurface.z);
+        `)
+        .replace(roughness, roughness + `
+          roughnessFactor = mix(roughnessFactor,.16,polished*ncSurface.z);
+        `);
+    };
+    material.needsUpdate = true;
+  }
+}

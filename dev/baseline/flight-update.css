@@ -1,0 +1,400 @@
+/* Aircraft selection, map previews, and a visible path from one level to the next. */
+#menu { overflow-y: auto; }
+.masthead, .menu-footer { flex-shrink: 0; }
+.hero { flex-shrink: 0; padding: 13px 0; }
+h1 { font-size: clamp(86px, 8.4vw, 132px); margin: 18px 0 14px; }
+.intro { margin: 15px 0; font-size: 13px; }
+.pilot-select { margin-top: 15px; }
+.aircraft-select { max-width: 350px; margin-top: 14px; }
+.aircraft-options { display: flex; gap: 7px; margin-top: 8px; }
+.aircraft-options button { display: flex; flex: 1; align-items: center; gap: 10px; text-align: left; padding: 10px 11px; min-height: 49px; border: 1px solid #9cb3c538; border-radius: 4px; color: #adbfcd; background: #0c20339c; }
+.aircraft-options button[aria-pressed=true] { color: #ffbd93; border-color: #ffb083a6; background: #ffac7810; }
+.aircraft-options button:hover { border-color: #e5c0a6; }
+.aircraft-options svg { width: 35px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.aircraft-options span { font: 18px/1 var(--display); }
+.aircraft-options small { display: block; font: 6px/1.5 var(--mono); letter-spacing: .7px; margin-top: 5px; color: #8faab9; }
+#aircraft-help { min-height: 13px; font: 7px/1.6 var(--mono); color: #a3bdcb; letter-spacing: .1px; margin: 7px 0 0; }
+.level-row { margin: 12px 0; }
+.launch-button b { font: inherit; }
+.launch-button:disabled { opacity: .62; cursor: default; background: #244153; color: #d0e0e8; border-color: #8bb7ce66; box-shadow: none; }
+.launch-button:disabled:hover { transform: none; }
+.mission-card.locked { opacity: .7; }
+.mission-card.locked:hover, .mission-card.locked.selected { opacity: 1; }
+.mission-state { white-space: nowrap; }
+.map-preview-caption { position: absolute; right: 4vw; bottom: 160px; text-align: right; padding: 18px 20px; border-right: 2px solid #ffb38199; background: linear-gradient(270deg, #081625c9, #08162500); }
+.map-preview-caption>span { font: 7px var(--mono); letter-spacing: 2px; color: #91adbe; }
+.map-preview-caption strong { display: block; margin: 9px 0 7px; font: 34px/1 var(--display); text-transform: uppercase; }
+.map-preview-caption small { font: 7px var(--mono); letter-spacing: 1px; color: #a8c0d0; }
+.next-flight { display: flex; justify-content: space-between; align-items: center; gap: 20px; border: 1px solid #aef1cc50; background: #9bdfbd09; border-radius: 4px; padding: 17px 20px; margin-bottom: 17px; }
+.next-flight span { color: var(--mint); font: 8px var(--mono); letter-spacing: 1.4px; }
+.next-flight strong { display: block; font: 30px/1.3 var(--display); text-transform: uppercase; }
+.next-flight small { display: block; color: #9fb9c8; font: 9px/1.6 var(--mono); }
+#next-countdown { font: 50px/1 var(--display); color: var(--mint); min-width: 45px; text-align: center; }
+.upgrade-card[aria-pressed=true] { border-color: #b9efcb99; background: #aef1cc0a; }
+.upgrade-card[aria-pressed=true] i { color: var(--mint); }
+.upgrade-card { padding: 15px 17px; }
+.upgrade-card>span { font-size: 7px; margin-bottom: 10px; }
+.upgrade-card strong { font-size: 22px; margin-bottom: 6px; }
+#aircraft-status { color: #a8c9dc; font-size: 7px; }
+#boss-hud { top: 122px; }
+#boss-hud small { letter-spacing: .3px; }
+.mission-readout strong { line-height: 1.5; }
+#crosshair.out-of-arc { border-color: #ffb48a66; opacity: .4; }
+#crosshair.out-of-arc i { background: #ffb48a; }
+
+@media (min-width: 1600px) and (min-height: 900px) {
+  .aircraft-select { max-width: 390px; }
+  h1 { font-size: 145px; }
+}
+@media (max-height: 850px) and (min-width: 701px) {
+  .hero { padding: 7px 0; }
+  h1 { font-size: 94px; margin: 13px 0 12px; }
+  .intro { display: none; }
+  .pilot-select { margin-top: 13px; }
+  .pilot-options button { padding: 8px 13px; }
+  .aircraft-select { margin-top: 12px; }
+  .aircraft-options { margin-top: 6px; }
+  .aircraft-options button { min-height: 43px; padding: 7px 10px; }
+  .aircraft-options span { font-size: 17px; }
+  .aircraft-options small { margin-top: 3px; }
+  .level-row { margin: 9px 0; }
+  .launch-button { padding: 12px 18px; }
+  .map-preview-caption { bottom: 145px; }
+}
+@media (max-height: 660px) and (min-width: 701px) {
+  h1 { font-size: 71px; margin: 11px 0 9px; }
+  .hero { padding: 6px 0; }
+  .pilot-select { margin-top: 9px; }
+  .pilot-options button { padding: 6px 12px; }
+  .aircraft-select { margin-top: 9px; }
+  .aircraft-options button { min-height: 37px; padding: 6px 9px; }
+  #aircraft-help { font-size: 6px; margin-top: 4px; }
+  .level-row { margin: 7px 0; }
+  .launch-button { padding: 9px 16px; }
+  .launch-button>span { font-size: 22px; }
+  .map-preview-caption { bottom: 123px; padding: 10px 14px; }
+  .map-preview-caption strong { font-size: 29px; }
+}
+@media (max-width: 700px) {
+  .hero { padding: 14px 0; margin: auto 0; }
+  h1 { font-size: clamp(78px, 21vw, 110px); margin: 16px 0 12px; }
+  .intro { display: none; }
+  .pilot-select { margin-top: 17px; }
+  .aircraft-select { max-width: 310px; margin-top: 12px; }
+  .aircraft-options button { min-height: 45px; padding: 8px 10px; gap: 7px; }
+  .aircraft-options svg { width: 29px; }
+  .aircraft-options span { font-size: 17px; }
+  #aircraft-help { font-size: 6px; }
+  .map-preview-caption { display: none; }
+  .mission-card small { font-size: 4px; letter-spacing: .2px; }
+  #aircraft-status { display: none; }
+  #boss-hud { top: 122px; }
+  .next-flight { padding: 13px 15px; gap: 12px; }
+  .next-flight strong { font-size: 25px; }
+  .next-flight small { font-size: 7px; }
+  #next-countdown { font-size: 40px; }
+}
+@media (max-height: 500px) and (min-width: 701px) {
+  h1 { font-size: 52px !important; margin: 7px 0; }
+  .hero { padding: 5px 0; }
+  .eyebrow { display: none; }
+  .aircraft-select { margin-top: 7px; }
+  .pilot-select { margin-top: 8px; }
+  .pilot-options { margin-top: 5px; }
+  .aircraft-options { margin-top: 5px; }
+  .aircraft-options button { min-height: 34px; }
+  .map-preview-caption { display: none; }
+  #boss-hud { top: 100px; }
+}
+
+.takeoff-clock { text-align:center; }
+.takeoff-clock small { font:6px var(--mono); letter-spacing:1px; margin-top:5px; color:#a9c4ce; }
+
+.hud-brand>b { font:inherit; }
+.mission-readout strong { font-size:14px; }
+#rescue-strip { font-size:9px; }
+.rescue-counter>span { font-size:21px; }
+.world-label { font-size:9px; }
+#target-pointer small { font-size:9px; }
+#boss-hud { top:134px; }
+#toast { top:180px; }
+@media (max-width:700px) { .mission-readout strong { font-size:11px; } #rescue-strip { font-size:7px; } .rescue-counter>span { font-size:17px; } #boss-hud { top:128px; } #toast { top:170px; } }
+@media (max-height:500px) { #boss-hud { top:110px; } #toast { top:149px; } }
+
+/* Field update 03: short rescue instructions and warnings above the flight view. */
+.dialog { scrollbar-width: thin; scrollbar-color: #476b7c #102335; }
+.dialog::-webkit-scrollbar { width: 6px; height: 6px; }
+.dialog::-webkit-scrollbar-track { background: #102335; border-radius: 6px; }
+.dialog::-webkit-scrollbar-thumb { background: #476b7c; border: 1px solid #102335; border-radius: 6px; }
+.dialog::-webkit-scrollbar-thumb:hover { background: #608b9f; }
+#edition-version { padding: 4px 7px; border: 1px solid #ffb08342; border-radius: 3px; }
+#selected-map-warning { margin: 12px 0 0; color: #ffbf97; font: 7px/1.5 var(--mono); letter-spacing: 1px; }
+#selected-map-warning::before { content: '△'; display: inline-block; margin-right: 7px; }
+#aircraft-help { font-size: 9px; line-height: 1.5; color: #bbced9; }
+#aircraft-status { font-size: 9px; }
+.mission-readout { min-width: 0; }
+#rescue-strip { align-items: center; gap: 18px; }
+#perfect-count { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 5px 7px; border: 1px solid #aaf1cd38; border-radius: 3px; color: #c4f6d8; background: #0c2a2ec7; font: 8px/1.2 var(--mono); letter-spacing: .3px; }
+#perfect-value { font: inherit; color: #e0ffeb; }
+#rescue-progress { width: 290px; max-width: calc(100vw - 40px); font-size: 9px; line-height: 1.5; background: #0a2032ed; }
+#toast[data-tone=perfect] { border-color: #b1f6d0; color: #dcffe8; background: #102e2be8; }
+
+/* Keep the warning's bottom edge above the pointer's 155px top safe area.
+   The countdown is separate from the live message to avoid repeated narration. */
+#flight-warning {
+  --warning-color: #ffc08b;
+  position: absolute; top: 94px; right: 27px; width: min(320px, 32vw); max-height: 58px;
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 9px;
+  padding: 8px 10px; border: 1px solid #f7b17f55; border-left: 3px solid var(--warning-color); border-radius: 4px;
+  background: #101e2cf2; color: var(--warning-color); box-shadow: 0 5px 20px #02081135;
+  pointer-events: none;
+}
+#flight-warning[data-kind=traffic] { --warning-color: #b0e7ff; border-color: #9ed5ec50; border-left-color: var(--warning-color); }
+#flight-warning[data-kind=storm] { --warning-color: #dcc5ff; border-color: #ccb4f259; border-left-color: var(--warning-color); }
+#flight-warning[data-kind=bomb], #flight-warning[data-kind=bomber] { --warning-color: #ffb090; }
+#flight-warning[data-phase=active] { background: #342128f5; border-color: #ffc7a47a; border-left-color: var(--warning-color); }
+#flight-warning>svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.warning-copy { min-width: 0; }
+#warning-label { display: block; margin-bottom: 3px; font: 7px/1.2 var(--mono); letter-spacing: 1px; }
+#warning-text { margin: 0; color: #edf2f3; font: 11px/1.35 var(--ui); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#warning-time { min-width: 23px; text-align: right; font: 12px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+
+#overlay[data-screen=briefing] .dialog { padding: 28px 36px 26px; }
+#overlay[data-screen=briefing] .dialog h2 { font-size: 48px; margin: 14px 0; }
+#overlay[data-screen=briefing] .dialog>p { margin-bottom: 16px; line-height: 1.65; }
+#overlay[data-screen=briefing] .briefing-grid { margin-top: 14px; }
+#overlay[data-screen=briefing] .briefing-grid>div { padding: 16px 14px; }
+#overlay[data-screen=briefing] .briefing-grid span { line-height: 1.6; }
+#overlay[data-screen=briefing] .briefing-grid small { letter-spacing: .3px; }
+#overlay[data-screen=briefing] .caption-note { margin: 12px 0 0; font-size: 9px; line-height: 1.65; }
+#overlay[data-screen=briefing] #dialog-actions { margin-top: 20px; }
+.briefing-intel { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 4px 17px; align-items: center; margin-top: 12px; padding: 12px 14px; border: 1px solid #f3b58e30; border-left: 2px solid #f2b18a; border-radius: 3px; background: #ffbc7a06; }
+.briefing-intel>span { font: 7px/1.2 var(--mono); letter-spacing: 1.3px; color: #8fa8ba; }
+.briefing-intel>strong { grid-column: 1; font: 9px/1.3 var(--mono); color: #f6bd96; font-weight: 400; }
+.briefing-intel>p { grid-column: 2; grid-row: 1 / 3; margin: 0; color: #c5d7df; font: 11px/1.55 var(--ui); }
+.perfect-tip { display: flex; align-items: center; gap: 17px; margin: 22px 0 19px; padding: 12px 14px; border: 1px solid #a9edc832; border-radius: 3px; background: #85e5bd06; }
+.perfect-tip>strong { flex: 0 0 auto; color: #c2f2d6; font: 8px/1.5 var(--mono); letter-spacing: .3px; }
+.perfect-tip>span { color: #b4d3cb; font: 11px/1.6 var(--ui); }
+.patrol-school { margin-top: 22px; }
+.patrol-school h3 { margin: 0 0 10px; font: 9px/1.4 var(--mono); color: #b8cdd9; letter-spacing: 1px; text-transform: uppercase; }
+.patrol-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.patrol-guide article { padding: 13px 12px; border: 1px solid #a2bbcc26; border-top: 2px solid #ffa88c; border-radius: 3px; background: #081a2a55; }
+.patrol-guide article[data-role=escort] { border-top-color: #88d8f6; }
+.patrol-guide article[data-role=bomber] { border-top-color: #ffc082; }
+.patrol-guide article>span { display: block; color: #8ca9bb; font: 7px/1.4 var(--mono); letter-spacing: .5px; }
+.patrol-guide strong { display: block; margin-top: 6px; color: #e4eceb; font: 23px/1.1 var(--display); }
+.patrol-guide p { margin: 7px 0 0; color: #adc4d1; font: 11px/1.55 var(--ui); }
+.medals small { line-height: 1.6; letter-spacing: 1px; }
+
+@media (max-width: 1100px) {
+  .mission-readout strong { font-size: 12px; }
+  #hud.has-flight-warning #aircraft-status { display: none; }
+}
+@media (max-width: 700px) {
+  #rescue-strip { gap: 12px; }
+  #perfect-count { padding: 4px 5px; font-size: 6px; gap: 3px; letter-spacing: 0; }
+  .mission-readout strong { font-size: 11px; }
+  #flight-warning { top: 119px; left: 16px; right: 16px; width: auto; max-height: 34px; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 7px; padding: 4px 8px; }
+  #flight-warning>svg { width: 15px; height: 15px; }
+  #warning-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  #warning-text { font-size: 10px; line-height: 1.2; }
+  #warning-time { font-size: 10px; }
+  #hud.has-flight-warning #boss-hud { top: 157px; }
+  #hud.has-flight-warning #toast { top: 198px; }
+  #rescue-progress { width: 265px; font-size: 8px; }
+  #overlay[data-screen=briefing] .dialog { padding: 23px; }
+  #overlay[data-screen=briefing] .dialog h2 { font-size: 39px; }
+  #overlay[data-screen=briefing] .briefing-grid>div { padding: 11px 13px; }
+  .briefing-intel { grid-template-columns: 1fr; gap: 5px; padding: 11px 13px; }
+  .briefing-intel>p { grid-column: 1; grid-row: auto; font-size: 10px; }
+  .perfect-tip { display: block; margin-top: 18px; padding: 11px 12px; }
+  .perfect-tip>span { display: block; margin-top: 5px; font-size: 10px; }
+  .patrol-guide { grid-template-columns: 1fr; gap: 7px; }
+  .patrol-guide article { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 5px 10px; padding: 11px; }
+  .patrol-guide article>span { font-size: 6px; }
+  .patrol-guide strong { grid-column: 1; margin-top: 0; font-size: 21px; }
+  .patrol-guide p { grid-column: 2; grid-row: 1 / 3; align-self: center; margin: 0; font-size: 10px; }
+}
+@media (max-height: 660px) and (min-width: 701px) {
+  #selected-map-warning { margin-top: 8px; font-size: 6px; }
+  #overlay[data-screen=briefing] .dialog { padding: 22px 28px; }
+  #overlay[data-screen=briefing] .dialog h2 { font-size: 39px; margin: 10px 0; }
+  #overlay[data-screen=briefing] .dialog>p { font-size: 11px; margin-bottom: 12px; }
+  #overlay[data-screen=briefing] .briefing-grid>div { padding: 12px; }
+  #overlay[data-screen=briefing] .briefing-grid strong { font-size: 24px; }
+  #overlay[data-screen=briefing] .briefing-grid span { font-size: 10px; }
+  .briefing-intel { padding: 9px 12px; }
+}
+@media (max-height: 500px) and (min-width: 701px) {
+  #flight-warning { top: 77px; }
+  #overlay[data-screen=briefing] .dialog { padding: 17px 24px; }
+  #overlay[data-screen=briefing] .dialog h2 { font-size: 32px; margin: 9px 0; }
+  #overlay[data-screen=briefing] .briefing-grid { margin-top: 10px; }
+  #overlay[data-screen=briefing] .briefing-grid>div { padding: 9px 11px; }
+  #overlay[data-screen=briefing] .caption-note { margin-top: 9px; font-size: 8px; }
+  #overlay[data-screen=briefing] #dialog-actions { margin-top: 13px; }
+}
+@media (max-height: 500px) and (max-width: 700px) {
+  #flight-warning { top: 103px; }
+  #hud.has-flight-warning #boss-hud { top: 143px; }
+  #hud.has-flight-warning #toast { top: 181px; }
+}
+
+/* Ten-map route, with readable cards and a required final rescue boss. */
+#menu { pointer-events: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #476b7c #102335; }
+.menu-footer { position: static; min-width: 0; }
+.campaign-label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: #8aa7ba; font: 7px/1.3 var(--mono); letter-spacing: 1.3px; }
+.campaign-label>span:last-child { color: #bfd5df; letter-spacing: .8px; }
+.missions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.missions .mission-card { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 3px 10px; min-height: 70px; padding: 10px 13px; }
+.mission-card:focus-visible { outline-offset: -3px; }
+.mission-number { display: block; grid-row: 1 / 3; margin: 0; font-size: 28px; }
+.mission-card>span:nth-child(2) { min-width: 0; white-space: normal; }
+.mission-copy { grid-column: 2; }
+.mission-copy b { display: block; color: #dbe7ed; font-size: 14px; line-height: 1.25; font-weight: 400; letter-spacing: .1px; }
+.mission-card.selected .mission-copy b { color: #f3eee4; }
+.mission-card small { margin-bottom: 5px; font-size: 8px; line-height: 1.35; letter-spacing: .3px; }
+.mission-state { position: static; grid-column: 2; justify-self: start; margin: 0; font-size: 8px; letter-spacing: .3px; line-height: 1.5; }
+.map-preview-caption { bottom: 230px; max-width: calc(100vw - 440px); }
+.aircraft-caption { top: 47%; }
+#selected-map-boss { margin: 8px 0 0; color: #d8e4ec; font: 7px/1.5 var(--mono); letter-spacing: .7px; }
+.briefing-grid .boss-brief { background: #2b2b35; }
+.briefing-grid .boss-brief small { color: #e4b08d; }
+.boss-school { margin-top: 17px; padding: 14px 16px; border: 1px solid #e9b0843a; border-left: 2px solid #ffb582; border-radius: 3px; background: #ffb47807; }
+.boss-school>span { display: block; color: #efb58d; font: 7px/1.3 var(--mono); letter-spacing: 1.2px; }
+.boss-school>strong { display: block; margin-top: 7px; font: 25px/1.15 var(--display); color: #efdfcc; }
+.boss-school>p { margin: 8px 0 0; color: #b8cbd6; font: 11px/1.7 var(--ui); }
+#boss-hud { top: 132px; width: 370px; max-width: 44%; }
+#boss-hud>div:first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin-bottom: 6px; text-shadow: 0 2px 5px #020b17; }
+#boss-name { font: 10px/1.2 var(--mono); letter-spacing: 1px; }
+#boss-hud #boss-instruction { grid-column: 1; font: 9px/1.2 var(--mono); letter-spacing: .2px; color: #e8c3aa; }
+#boss-hud #boss-phase { grid-column: 2; grid-row: 1 / 3; align-self: center; font: 9px/1.3 var(--mono); letter-spacing: .3px; }
+#boss-hud[data-state=inbound] #boss-phase { color: #ffd0a6; }
+#toast[data-tone=boss] { color: #ffe3cb; border-color: #ffad7f; background: #29202bf2; }
+#objective.rescue-locked, #rescue-progress.rescue-locked { color: #ffd397; }
+#rescue-progress.rescue-locked { border-color: #eab26766; background: #272431ee; }
+.world-label.rescue-locked { color: #ffcf8a; border-color: #e9b36685; background: #282535ed; }
+#target-pointer.rescue-locked { color: #ffcf8a; }
+#target-pointer.rescue-locked small { background: #282535ed; }
+#target-pointer.boss-target { color: #ffae88; }
+#target-pointer.boss-target small { background: #30212ded; border: 1px solid #ffab7860; }
+
+@media (max-height: 850px) and (min-width: 701px) {
+  .missions .mission-card { min-height: 67px; padding: 8px 12px; }
+  .campaign-label { margin-bottom: 6px; font-size: 6px; }
+  .map-preview-caption { bottom: 218px; padding: 12px 16px; }
+  .map-preview-caption strong { font-size: 30px; }
+}
+@media (max-height: 660px) and (min-width: 701px) {
+  .missions .mission-card { min-height: 64px; padding: 7px 11px; gap: 3px 8px; grid-template-columns: 25px minmax(0, 1fr); }
+  .mission-card small { margin-bottom: 3px; }
+  .mission-terrain { display: none; }
+  .mission-number { font-size: 24px; }
+  .map-preview-caption { bottom: 200px; padding: 9px 14px; }
+  .aircraft-caption { display: none; }
+  #selected-map-boss { font-size: 6px; margin-top: 6px; }
+}
+@media (min-width: 701px) and (max-width: 1100px) {
+  .missions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .map-preview-caption { bottom: 355px; }
+  .aircraft-caption { display: none; }
+  #hud.has-flight-warning #boss-hud { top: 156px; }
+  #hud.has-flight-warning.has-boss #toast { top: 205px; }
+  .missions .mission-card { grid-template-columns: 25px minmax(0, 1fr); gap: 3px 10px; }
+  .mission-number { grid-row: 1 / 3; }
+  .mission-copy { grid-column: 2; }
+  .mission-state { grid-column: 2; justify-self: start; margin: 0; }
+  .mission-card small { letter-spacing: .2px; }
+  .mission-terrain { display: none; }
+}
+@media (max-width: 700px) {
+  #menu { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .hero { max-width: 335px; }
+  h1 { font-size: clamp(72px, 18vw, 98px); margin: 13px 0 11px; }
+  #aircraft-help { font-size: 8px; }
+  .menu-footer { position: static; width: 100%; padding-top: 12px; }
+  .campaign-label { font-size: 6px; letter-spacing: .7px; margin-bottom: 7px; }
+  .campaign-label>span:last-child { letter-spacing: .3px; }
+  .missions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .missions .mission-card { grid-template-columns: 23px minmax(0, 1fr); gap: 3px 8px; min-height: 58px; padding: 8px 10px; }
+  .mission-number { grid-row: 1 / 3; font-size: 24px; }
+  .mission-copy { grid-column: 2; }
+  .mission-copy b { font-size: 13px; letter-spacing: 0; }
+  .mission-card small { font-size: 8px; letter-spacing: 0; line-height: 1.4; margin-bottom: 3px; }
+  .mission-terrain { display: none; }
+  .mission-state { grid-column: 2; justify-self: start; margin: 0; font-size: 8px; }
+  .footer-baseline { padding-top: 10px; }
+  .hud-top { display: grid; grid-template-columns: auto minmax(0, 1fr) 29px 29px; gap: 10px; }
+  .hud-top .icon-button:last-child { margin-left: 0; }
+  .mission-readout { padding-left: 10px; }
+  .mission-readout strong { max-width: none; font-size: 10px; line-height: 1.3; }
+  #boss-hud { top: 128px; left: 17px; transform: none; width: calc(100% - 34px); max-width: none; }
+  #boss-name { font-size: 10px; }
+  #boss-hud #boss-instruction { font-size: 8px; }
+  #boss-hud #boss-phase { font-size: 8px; }
+  #hud.has-boss #toast { top: 177px; }
+  #hud.has-flight-warning #boss-hud { top: 157px; }
+  #hud.has-flight-warning.has-boss #toast { top: 203px; }
+  .boss-school { padding: 12px; }
+  .boss-school>strong { font-size: 23px; }
+  .boss-school>p { font-size: 10px; }
+}
+@media (max-height: 500px) and (min-width: 701px) {
+  #menu { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; gap: 9px 28px; }
+  .masthead { grid-column: 1 / -1; }
+  .hero { grid-column: 1; grid-row: 2; margin: 0; max-width: 300px; }
+  .menu-footer { position: static; grid-column: 2; grid-row: 2; align-self: end; width: 100%; padding: 0 0 5px; }
+  .missions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .missions .mission-card { grid-template-columns: 22px minmax(0, 1fr); min-height: 57px; padding: 7px 9px; gap: 3px 7px; }
+  .mission-number { grid-row: 1 / 3; }
+  .mission-copy { grid-column: 2; }
+  .mission-state { grid-column: 2; justify-self: start; margin: 0; font-size: 8px; }
+  .mission-card small { font-size: 8px; }
+  .mission-copy b { font-size: 13px; }
+  .map-preview-caption { display: none; }
+  #boss-hud { top: 110px; }
+  #hud.has-boss #toast { top: 160px; }
+  #hud.has-flight-warning #boss-hud { top: 139px; }
+  #hud.has-flight-warning.has-boss #toast { top: 185px; }
+}
+@media (max-height: 500px) and (max-width: 700px) {
+  .menu-footer { position: static; }
+  #boss-hud { top: 112px; }
+  #hud.has-flight-warning #boss-hud { top: 141px; }
+  #hud.has-boss #toast { top: 158px; }
+  #hud.has-flight-warning.has-boss #toast { top: 187px; }
+}
+
+/* Weather warnings remain steady; atmospheric motion is controlled in view. */
+@media (min-width: 1101px) and (max-height: 980px) {
+  .intro { display: none; }
+}
+#flight-warning[data-kind=fire] { --warning-color: #ffbc87; border-color: #ffae7059; border-left-color: var(--warning-color); }
+#flight-warning[data-effect=snow] { --warning-color: #c6efff; border-color: #b4e3f166; border-left-color: var(--warning-color); }
+.loadout-complete { padding: 16px 18px; border: 1px solid #a6ebc83b; border-radius: 4px; background: #a6ebc807; }
+.loadout-complete>strong { color: #bff0d2; font: 9px/1.5 var(--mono); letter-spacing: .7px; }
+.loadout-complete>p { margin: 7px 0 0; color: #b5cbd6; font: 11px/1.65 var(--ui); }
+.campaign-finish { display: flex; align-items: center; gap: 24px; margin: 5px 0 22px; padding: 21px 25px; border: 1px solid #b6edcc63; border-radius: 5px; background: linear-gradient(110deg, #203c38d9, #102739cf); }
+.finish-mark { flex: 0 0 auto; color: #ffd7a8; font: 66px/1 var(--display); text-shadow: 0 0 26px #ffbd7138; }
+.campaign-finish>div>span { color: #b3d0c9; font: 8px/1.4 var(--mono); letter-spacing: 1.3px; }
+.campaign-finish strong { display: block; margin-top: 7px; color: #d4ffe4; font: 64px/1 var(--display); }
+.campaign-finish strong small { font: 11px/1.5 var(--mono); color: #cef0da; letter-spacing: .5px; vertical-align: middle; }
+.campaign-finish p { margin: 8px 0 0; color: #b7d1d4; font: 10px/1.5 var(--mono); }
+#overlay[data-screen=victory] .debrief span { font-size: 8px; line-height: 1.5; letter-spacing: .5px; }
+#overlay[data-screen=victory] .manual-note { margin-top: 18px; padding-top: 16px; }
+@media (max-width: 700px) {
+  .campaign-finish { gap: 14px; padding: 17px 15px; margin-bottom: 18px; }
+  .finish-mark { font-size: 39px; }
+  .campaign-finish>div>span { font-size: 7px; letter-spacing: .7px; }
+  .campaign-finish strong { font-size: 52px; }
+  .campaign-finish strong small { font-size: 8px; letter-spacing: 0; }
+  .campaign-finish p { font-size: 8px; }
+  #overlay[data-screen=victory] .debrief { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+  #overlay[data-screen=victory] .debrief strong { font-size: 30px; }
+}
+@media (max-height: 500px) and (min-width: 1101px) {
+  .missions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-height: 500px) and (min-width: 1600px) {
+  .missions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

@@ -1,0 +1,36 @@
+{
+  "build": "GP01",
+  "coordinateSystem": "Right-handed, Y up, aircraft nose -Z",
+  "unit": "meters (nominal art scale)",
+  "animation": "Rotors and propellers are separately named nodes. No baked animation clips; rotate in the host game.",
+  "assets": [
+    {
+      "name": "helicopter-niko.glb",
+      "bytes": 141880
+    },
+    {
+      "name": "helicopter-kyrie.glb",
+      "bytes": 143832
+    },
+    {
+      "name": "airplane-niko.glb",
+      "bytes": 181196
+    },
+    {
+      "name": "airplane-kyrie.glb",
+      "bytes": 185160
+    },
+    {
+      "name": "boss-gunship.glb",
+      "bytes": 26040
+    },
+    {
+      "name": "boss-storm.glb",
+      "bytes": 24272
+    },
+    {
+      "name": "boss-interceptor.glb",
+      "bytes": 28724
+    }
+  ]
+}

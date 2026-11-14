@@ -1,0 +1,203 @@
+/* Fixed instruments use the screen edges; world-space beacons retain their
+   projected positions. All geometry here is in CSS pixels. */
+#hud {
+  --crew-color: #ffbb80;
+  --panel: #0a1a27ee;
+  --seam: #8faab852;
+  --signal: #bcf4d5;
+}
+#hud[data-pilot="kyrie"] { --crew-color: #8cdbed; }
+#hud .hud-top {
+  z-index: 3;
+  align-items: center;
+  gap: 14px;
+  min-height: 78px;
+  padding: max(12px, var(--safe-top)) max(24px, var(--safe-right)) 12px max(24px, var(--safe-left));
+  border-bottom: 1px solid var(--seam);
+  background: linear-gradient(90deg, #081a28f8, #0b1e2eec 60%, #091925ee);
+}
+#hud .hud-brand { display: flex; align-items: center; gap: 9px; }
+#hud .hud-brand svg { width: 33px; height: 33px; stroke: var(--crew-color); stroke-width: 1.6; }
+#hud .hud-brand small { margin: 0 0 4px; color: #ced8db; font: 9px/1.1 var(--mono); letter-spacing: .7px; text-transform: uppercase; }
+#hud .hud-brand b { font: 24px/1 var(--display); letter-spacing: 1px; color: var(--crew-color); }
+#hud .mission-readout { gap: 5px; padding-left: 17px; border-left: 1px solid var(--seam); }
+#hud #compact-callsign { display: none; }
+#hud #district-label { font: 10px/1.25 var(--mono); letter-spacing: 1.1px; color: #c1d4dc; }
+#hud #objective { font: 23px/1.05 var(--display); color: #f6f1e5; letter-spacing: .3px; }
+#hud #objective.rescue-locked { color: #ffd19d; }
+#hud.final-open #objective { color: var(--signal); }
+#hud .score-readout { margin-right: 6px; }
+#hud .score-readout span { color: #b5cbd4; font: 8px/1.2 var(--mono); letter-spacing: 1.1px; }
+#hud #score { margin-top: 3px; font: 23px/1 var(--mono); font-variant-numeric: tabular-nums; }
+#hud .hud-top .icon-button {
+  width: 44px; height: 44px; margin: 0;
+  border: 1px solid var(--seam); border-radius: 5px;
+  color: #f5eddf; background: #193141;
+}
+#hud button:focus-visible { outline: 3px solid #fff2bb; outline-offset: 2px; }
+#hud #rescue-strip {
+  top: max(78px, calc(var(--safe-top) + 66px)); left: max(24px, var(--safe-left));
+  display: flex; align-items: center; gap: 12px;
+  padding: 7px 11px; background: var(--panel);
+  border: 1px solid var(--seam); border-top: 0; border-radius: 0 0 5px 5px;
+  color: #c5d4d9; font: 9px/1.3 var(--mono); letter-spacing: .5px;
+}
+#hud .rescue-counter { white-space: nowrap; }
+#hud #crew-count { margin-right: 4px; font: 16px/1 var(--display); color: var(--signal); }
+#hud .target-bearing { border-left: 1px solid var(--seam); padding-left: 12px; color: #cedbdd; white-space: nowrap; }
+#hud #bearing-kind { margin-right: 2px; }
+#hud #bearing-value { color: var(--signal); font-weight: 600; font-variant-numeric: tabular-nums; }
+#hud:has(#objective.rescue-locked) #bearing-value { color: #ffd19d; }
+#hud #flight-timer { font-variant-numeric: tabular-nums; }
+#hud #aircraft-status { font-size: 8px; }
+#hud .flight-alerts {
+  position: absolute; z-index: 3;
+  top: max(91px, calc(var(--safe-top) + 79px)); right: max(24px, var(--safe-right));
+  width: min(335px, 35vw); display: grid; gap: 6px; pointer-events: none;
+}
+#hud .flight-alerts #flight-warning, #hud .flight-alerts #boss-hud, #hud .flight-alerts #toast {
+  position: static; width: 100%; min-width: 0; max-width: none; transform: none; margin: 0;
+}
+#hud #boss-hud {
+  padding: 9px 12px 11px; border: 1px solid #9b6848; border-left: 3px solid #ffb679;
+  border-radius: 4px; color: #ffcc9a; background: #231d22f4;
+}
+#hud #boss-hud .boss-ident, #hud #boss-hud .boss-telemetry {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: 10px; margin-bottom: 4px; text-shadow: none;
+}
+#hud #boss-name { color: #ffe2bd; font: 21px/1 var(--display); letter-spacing: .3px; }
+#hud #boss-phase { color: #f8b983; font: 9px/1.3 var(--mono); text-transform: uppercase; white-space: nowrap; }
+#hud #boss-instruction { color: #efceb1; font: 11px/1.3 var(--ui); letter-spacing: 0; }
+#hud #boss-health { color: #f8d1a2; font: 12px/1.2 var(--mono); }
+#hud #boss-meter { height: 5px; background: #513c38; margin-top: 5px; }
+#hud #boss-fill { background: #ffb479; }
+#hud #toast { border-radius: 4px; font: 10px/1.4 var(--mono); padding: 9px 12px; text-align: left; }
+#hud #flight-objective { top: max(126px, calc(var(--safe-top) + 114px)); left: max(24px, var(--safe-left)); background: var(--panel); }
+#hud #guide-title { color: #d0e4dc; font-size: 9px; }
+#hud #guide-text { font-size: 12px; }
+#hud #rescue-progress { padding: 12px 15px; background: var(--panel); }
+#hud .world-label { background: #0b2132f2; color: var(--signal); font-size: 10px; letter-spacing: .35px; padding: 5px 7px; }
+#hud .world-label.home { color: #d1eaf5; }
+#hud .world-label.rescue-locked { color: #ffd197; background: #2e2425ed; }
+#world-labels:has(+ #target-pointer:not([hidden])) [data-waypoint] { visibility: hidden; }
+#hud #target-pointer { gap: 5px; }
+#hud #target-pointer > span { background: #0a212cdd; border: 1px solid currentColor; border-radius: 50%; width: 25px; height: 25px; text-align: center; font: 18px/23px var(--mono); }
+#hud #target-pointer > small { font-size: 10px; padding: 5px 7px; letter-spacing: .1px; }
+#hud .hud-bottom { z-index: 2; gap: 16px; }
+#hud .hull-panel, #hud .weapon-readouts, #hud .minimap-wrap {
+  border: 1px solid var(--seam); border-radius: 5px; background: var(--panel);
+}
+#hud .hull-panel { padding: 10px 12px; }
+#hud .hull-panel > .field-label, #hud .weapon-readouts .field-label { color: #c0d1d9; font-size: 9px; letter-spacing: .3px; }
+#hud .hull-value { margin: 6px 0; }
+#hud .hull-value > strong { font-size: 38px; }
+#hud .boost-meter { margin-top: 8px; color: #b8d0dc; font-size: 8px; }
+#hud .weapon-readouts { padding: 11px 14px; gap: 18px; }
+#hud .weapon-readouts > div:last-child { padding-left: 13px; border-left: 1px solid var(--seam); }
+#hud .weapon-readouts b { margin-top: 4px; }
+#hud .weapon-readouts > div:last-child b { margin-top: 10px; }
+#hud .minimap-wrap > span { color: #bdd3da; font-size: 8px; }
+#hud .flight-shortcuts { color: #d7e1e3; font-size: 8px; text-shadow: 0 1px 2px #08111c; }
+
+@media (max-width: 760px) {
+  #hud .hud-top { min-height: calc(70px + var(--safe-top)); display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 7px; padding: calc(var(--safe-top) + 8px) max(12px, var(--safe-right)) 8px max(12px, var(--safe-left)); }
+  #hud .hud-brand, #hud .score-readout { display: none; }
+  #hud .mission-readout { border: 0; padding: 0; gap: 3px; }
+  #hud .mission-location { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+  #hud #compact-callsign { display: inline; padding-right: 6px; border-right: 1px solid var(--seam); color: var(--crew-color); font: 9px/1.25 var(--mono); }
+  #hud #district-label { font-size: 9px; letter-spacing: .25px; }
+  #hud #objective { font-size: 18px; }
+  #hud #rescue-strip { top: calc(70px + var(--safe-top)); left: 0; right: 0; min-height: 30px; padding: 5px max(12px, var(--safe-left)); gap: 9px; border-width: 0 0 1px; border-radius: 0; font-size: 9px; }
+  #hud #flight-timer { margin-left: auto; }
+  #hud #aircraft-status { display: none; }
+  #hud .target-bearing { padding-left: 9px; }
+  #hud .flight-alerts { top: calc(107px + var(--safe-top)); left: max(12px, var(--safe-left)); right: max(12px, var(--safe-right)); width: auto; gap: 4px; }
+  #hud #boss-hud { padding: 7px 10px; }
+  #hud #boss-name { font-size: 18px; }
+  #hud #boss-hud .boss-ident, #hud #boss-hud .boss-telemetry { margin-bottom: 2px; }
+  #hud #toast { padding: 6px 9px; font-size: 10px; }
+  #hud #flight-objective { top: auto; bottom: calc(145px + var(--safe-bottom)); left: 50%; transform: translateX(-50%); width: min(310px, calc(100vw - 30px)); }
+  #hud .world-label, #hud #target-pointer > small { font-size: 9px; }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .touch #hud .hud-bottom { bottom: calc(170px + var(--safe-bottom)); justify-content: space-between; gap: 8px; }
+  .touch #hud .hull-panel { width: 126px; flex: 0 0 126px; padding: 7px 9px; }
+  .touch #hud .hull-panel > .field-label, .touch #hud .weapon-readouts .field-label { font-size: 8px; }
+  .touch #hud .hull-value { margin: 3px 0; }
+  .touch #hud .hull-value > strong { font-size: 30px; }
+  .touch #hud .weapon-readouts { gap: 9px; padding: 7px 10px; }
+  .touch #hud .weapon-readouts > div:last-child { padding-left: 8px; }
+  .touch #hud #flight-objective, .touch #hud #rescue-progress { bottom: calc(268px + var(--safe-bottom)); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .touch #hud .hud-top { min-height: 52px; padding: max(4px, var(--safe-top)) max(12px, var(--safe-right)) 4px max(12px, var(--safe-left)); }
+  .touch #hud .hud-brand { display: none; }
+  .touch #hud #objective { font-size: 17px; }
+  .touch #hud #rescue-strip { top: calc(53px + var(--safe-top)); right: auto; }
+  .touch #hud .flight-alerts { top: calc(60px + var(--safe-top)); left: auto; right: max(12px, var(--safe-right)); width: min(260px, 36vw); }
+  .touch #hud #flight-objective { top: auto; left: 50%; }
+  .touch #hud .hull-panel, .touch #hud .weapon-readouts { padding: 4px 7px; }
+  .touch #hud .weapon-readouts { gap: 6px; }
+}
+#hud.reduced-motion .meter i, #hud.reduced-motion #toast { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  #hud .meter i, #hud #toast { transition: none; }
+}
+
+#hud #contract-progress {
+  justify-self: start;
+  padding: 5px 9px;
+  border-left: 2px solid var(--signal);
+  border-radius: 2px;
+  background: var(--panel);
+  color: #c9e9d7;
+  font: 10px/1.4 var(--mono);
+}
+
+/* Cockpit rescue instrument, above the flight controls on both layouts. */
+#hud #rescue-progress {
+  --cue: #a5f4de;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  width: min(294px, calc(100vw - 32px));
+  padding: 8px 11px;
+  border: 1px solid #698983;
+  border-inline-start: 3px solid var(--cue);
+  border-radius: 5px;
+  background: #0a202bf5;
+  box-shadow: 0 3px 12px #03101955;
+  color: var(--cue);
+  letter-spacing: 0;
+  text-align: left;
+  pointer-events: none;
+}
+#hud #rescue-progress[hidden], .rescue-glyph g { display: none; }
+#rescue-progress[data-kind="lifting"] .cue-hook,
+#rescue-progress[data-kind="interrupted"] .cue-hook,
+#rescue-progress[data-kind="approach"] .cue-aim,
+#rescue-progress[data-kind="aboard"] .cue-check,
+#rescue-progress[data-kind="locked"] .cue-lock,
+#rescue-progress[data-kind="base"] .cue-base { display: inline; }
+#hud #rescue-progress[data-kind="interrupted"],
+#hud #rescue-progress[data-kind="locked"] { --cue: #ffc182; background: #302521f5; border-color: #a27753; border-inline-start-color: var(--cue); }
+#hud #rescue-progress[data-kind="base"] { --cue: #a4d9fb; }
+#hud #rescue-progress[data-kind="aboard"] { background: #14392ff5; border-color: #79bba3; border-inline-start-color: var(--cue); }
+.rescue-glyph { width: 34px; height: 34px; padding: 3px; border-radius: 50%; background: #ffffff0d; }
+.rescue-copy { display: grid; gap: 2px; }
+#winch-text { color: var(--cue); font: 22px/1.05 var(--display); letter-spacing: .2px; text-transform: uppercase; }
+#rescue-detail { font: 12px/1.2 var(--ui); color: #ecf3f1; }
+#rescue-value { font: 14px var(--mono); font-variant-numeric: tabular-nums; }
+#hud #winch-meter { grid-column: 2 / -1; height: 4px; margin: 5px 0 1px; border: 0; background: #ffffff26; }
+#hud #winch-meter[hidden] { display: none; }
+#hud #winch-fill { display: block; height: 100%; background: var(--cue); transition: none; }
+@media (max-width: 760px), (max-height: 500px) {
+  #hud #rescue-progress { width: min(250px, calc(100vw - 36px)); gap: 0 7px; padding: 6px 9px; grid-template-columns: 28px minmax(0, 1fr) auto; }
+  #hud .rescue-glyph { width: 28px; height: 28px; }
+  #winch-text { font-size: 18px; }
+  #rescue-detail { font-size: 11px; }
+  #rescue-value { font-size: 12px; }
+}
