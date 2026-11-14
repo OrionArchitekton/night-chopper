@@ -6,19 +6,19 @@
   "assets": [
     {
       "name": "helicopter-niko.glb",
-      "bytes": 33860
+      "bytes": 141880
     },
     {
       "name": "helicopter-kyrie.glb",
-      "bytes": 33864
+      "bytes": 143832
     },
     {
       "name": "airplane-niko.glb",
-      "bytes": 25964
+      "bytes": 181196
     },
     {
       "name": "airplane-kyrie.glb",
-      "bytes": 25968
+      "bytes": 185160
     },
     {
       "name": "boss-gunship.glb",

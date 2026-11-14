@@ -84,8 +84,24 @@ async function exerciseCache(cycles, omitCacheDuringLoss = false) {
     assert.ok(await view.helicopter.userData.ready);
     renderer.render(view.scene, view.camera);
   }
+  // Each aircraft can have different topology. The single-program probe uses
+  // one VAO per geometry and one buffer per distinct backing attribute.
+  function expectedHandles(model) {
+    const geometries = new Set(), buffers = new Set();
+    model.traverse(({ geometry }) => {
+      if (!geometry || geometries.has(geometry)) return;
+      geometries.add(geometry);
+      for (const attribute of Object.values(geometry.attributes)) buffers.add(attribute.data ?? attribute);
+      if (geometry.index) buffers.add(geometry.index);
+    });
+    assert.ok(geometries.size > 0 && buffers.size > 0);
+    return { buffer: buffers.size, vao: geometries.size };
+  }
   await switchAndDraw('helicopter');
+  const helicopter = expectedHandles(view.helicopter.userData.model);
+  assert.equal(renderer.live.size, helicopter.buffer + helicopter.vao);
   await switchAndDraw('airplane');
+  const airplane = expectedHandles(view.helicopter.userData.model);
   const releases = new Map(), arrays = new Map(), templates = new Map(assets.templates);
   for (const template of templates.values()) {
     template.traverse(({ geometry }) => {
@@ -96,9 +112,9 @@ async function exerciseCache(cycles, omitCacheDuringLoss = false) {
       if (geometry.index) arrays.set(geometry.index, geometry.index.array);
     });
   }
-  assert.equal(releases.size, 8);
+  assert.equal(releases.size, helicopter.vao + airplane.vao);
   const warmed = renderer.live.size;
-  assert.equal(warmed, 32, 'two aircraft own 24 buffers and 8 VAOs after warm-up');
+  assert.equal(warmed, helicopter.buffer + helicopter.vao + airplane.buffer + airplane.vao);
   for (let cycle = 1; cycle <= cycles; cycle++) {
     if (cycle > 1) {
       await switchAndDraw('helicopter');
@@ -122,20 +138,22 @@ async function exerciseCache(cycles, omitCacheDuringLoss = false) {
       assert.equal(attribute.array, array);
       assert.ok(array.byteLength > 0);
     }
-    assert.equal(renderer.live.size, warmed / 2, 'only the active aircraft was re-uploaded');
+    assert.equal(renderer.live.size, airplane.buffer + airplane.vao, 'only the active aircraft was re-uploaded');
     assert.deepEqual(renderer.stale, { buffer: 0, vao: 0 });
   }
   view.helicopter.userData.dispose();
   assets.dispose();
   assets.dispose();
   assert.equal(renderer.live.size, 0, 'final teardown releases the restored aircraft');
-  return renderer.stale;
+  return { stale: renderer.stale, helicopter };
 }
 
-test('scene-only control detects 12 stale buffer and 4 stale VAO deletes at GP01 teardown', async () => {
-  assert.deepEqual(await exerciseCache(1, true), { buffer: 12, vao: 4 });
+test('scene-only control detects every stale buffer and VAO of the switched-out helicopter at teardown', async () => {
+  const { stale, helicopter } = await exerciseCache(1, true);
+  assert.deepEqual(stale, helicopter);
 });
 
 test('GP01 cache survives three aircraft-switch loss/restore cycles with zero stale deletes through teardown', async () => {
-  assert.deepEqual(await exerciseCache(3), { buffer: 0, vao: 0 });
+  const { stale } = await exerciseCache(3);
+  assert.deepEqual(stale, { buffer: 0, vao: 0 });
 });
