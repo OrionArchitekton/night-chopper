@@ -57,7 +57,15 @@ export class FlightView {
     this.assets=new GP01Assets();this.assets.preload();this.helicopter=this.assets.create('helicopter-niko',createHelicopter(PILOTS.niko.color));this.scene.add(this.helicopter);
     const shieldGeo=new THREE.SphereGeometry(4.4,24,14);this.shield=new THREE.Mesh(shieldGeo,new THREE.MeshBasicMaterial({color:'#88e9ff',transparent:true,opacity:.12,wireframe:true,depthWrite:false}));this.scene.add(this.shield);this.shield.visible=false;
     this.shadow=new THREE.Mesh(new THREE.CircleGeometry(4.8,32),new THREE.MeshBasicMaterial({color:'#020914',transparent:true,opacity:.3,depthWrite:false}));this.shadow.rotation.x=-Math.PI/2;this.scene.add(this.shadow);
-    this.winch=new THREE.Mesh(new THREE.CylinderGeometry(.034,.034,1,5),new THREE.MeshBasicMaterial({color:'#dae9cf'}));this.scene.add(this.winch);this.winch.visible=false;
+    // One reusable progress arc surrounds the active deck without covering its survivor.
+    this.winchArc = new THREE.Mesh(
+      new THREE.RingGeometry(5.8, 6.5, 48, 1, Math.PI / 2),
+      new THREE.MeshBasicMaterial({color: '#d3fff0', side: THREE.DoubleSide, depthWrite: false})
+    );
+    this.winchArc.rotation.x = -Math.PI / 2;
+    this.winchArc.visible = false;
+    this.scene.add(this.winchArc);
+    this.winch=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,1,5),new THREE.MeshBasicMaterial({color:'#dae9cf'}));this.scene.add(this.winch);this.winch.visible=false;
     this.bulletMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.2,.2,1),new THREE.MeshBasicMaterial({color:'#ffffff'}),260);this.bulletMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.bulletMesh.frustumCulled=false;this.bulletMesh.count=0;this.scene.add(this.bulletMesh);
     this.particles=[];this.particleMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:'#ffffff'}),360);this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.particleMesh.frustumCulled=false;this.particleMesh.count=0;this.scene.add(this.particleMesh);
     this.raycaster=new THREE.Raycaster();this.aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-18);this.screenPoint=new THREE.Vector2();
@@ -127,7 +135,7 @@ export class FlightView {
   }
   setPilot(pilot){this.setAircraft(this.selectedAircraft,pilot);}
   setGame(game){this.flightEffects?.userData.reset();this.game=game;this.menu=false;if(this.currentMission!==game.stage)this.loadWorld(game.mission);this.setAircraft(game.aircraft,game.pilot);game.setObstacles(this.world.obstacles);this.helicopter.position.set(game.player.x,game.player.y,game.player.z);this.camera.position.set(game.player.x,game.player.y+66,game.player.z+59);this.look.set(game.player.x,6,game.player.z-10);this.helicopter.scale.setScalar(1);this.helicopter.visible=true;this.shake=0;this.frozenTime=null;}
-  setMenu(pilot,stage=0,aircraft=this.selectedAircraft){this.flightEffects?.userData.reset();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;this.bulletMesh.count=0;this.particles=[];this.shadow.visible=true;}
+  setMenu(pilot,stage=0,aircraft=this.selectedAircraft){this.flightEffects?.userData.reset();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;this.winchArc.visible=false;this.bulletMesh.count=0;this.particles=[];this.shadow.visible=true;}
   aimAt(x,y){this.screenPoint.set(x/this.width*2-1,-y/this.height*2+1);this.raycaster.setFromCamera(this.screenPoint,this.camera);const hit=this.raycaster.ray.intersectPlane(this.aimPlane,new THREE.Vector3());return hit?{x:hit.x,z:hit.z}:null;}
   project(x,y,z){v.set(x,y,z).project(this.camera);return {x:(v.x*.5+.5)*this.width,y:(-.5*v.y+.5)*this.height,visible:v.z<1&&v.z>0};}
   burst({x,z,y=18,big=false},kind='explosion'){
@@ -157,6 +165,14 @@ export class FlightView {
       if(visual){this.helicopter.rotation.set(0,-p.angle,0);visual.rotation.set(pitch,0,bank,'YXZ');}else this.helicopter.rotation.set(pitch,-p.angle,bank,'YXZ');this.helicopter.scale.setScalar(1);
       this.helicopter.visible=true;this.shadow.position.set(p.x,1.08,p.z);this.shadow.scale.setScalar(1);
       this.shield.visible=p.shield>0||p.invulnerable>0;this.shield.position.copy(this.helicopter.position);this.shield.rotation.y=this.settings.reduceMotion?0:time*.25;this.shield.material.opacity=p.shield>0?.1:.075;
+      const activeLift = !plane && (winchTarget?.progress > 0 ? winchTarget : this.game.rescues.find(r => r.status === 'waiting' && r.progress > 0));
+      this.winchArc.visible = !!activeLift;
+      if (activeLift) {
+        const rising = activeLift === winchTarget && Math.hypot(p.vx - activeLift.vx, p.vz - activeLift.vz) < 8;
+        this.winchArc.material.color.set(rising ? '#d3fff0' : '#ffb278');
+        this.winchArc.position.set(activeLift.x, activeLift.y + .45, activeLift.z);
+        this.winchArc.geometry.setDrawRange(0, Math.ceil(activeLift.progress * 48) * 6);
+      }
       this.winch.visible=!!winchTarget&&winchTarget.progress>0;
       if(this.winch.visible){const q=winchTarget.progress,startY=this.helicopter.position.y-.7,endX=lerp(winchTarget.x,p.x,q),endZ=lerp(winchTarget.z,p.z,q),endY=Math.min(startY-.1,winchTarget.y+1.7+q*(this.helicopter.position.y-winchTarget.y-2.5));v.set(endX-p.x,endY-startY,endZ-p.z);this.winch.position.set((p.x+endX)/2,(startY+endY)/2,(p.z+endZ)/2);this.winch.scale.y=v.length();this.winch.quaternion.setFromUnitVectors(up,v.normalize());}
       this.updateRescueModels(p,time);

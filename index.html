@@ -123,7 +123,18 @@
     <div id="world-labels" aria-hidden="true"></div>
     <div id="target-pointer" aria-hidden="true"><span>↑</span><small>RESCUE · 90 M</small></div>
     <div id="combo" hidden>×2 <span>STREAK</span></div>
-    <div id="rescue-progress" hidden><span id="winch-text">HOLD STEADY · WINCH LOWERING</span><div id="winch-meter" class="meter" role="progressbar" aria-label="Rescue and resupply progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div></div>
+    <aside id="rescue-progress" aria-label="Rescue and resupply feedback" hidden>
+      <svg class="rescue-glyph" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <g class="cue-hook"><path d="M16 3v7m-4 0h8m-4 0v10a5 5 0 1 1-10 0l3 2"/><path d="M24 12v11m-3-3 3 3 3-3"/></g>
+        <g class="cue-aim"><path d="M4 12V5h7m10 0h7v7m0 8v7h-7m-10 0H4v-7"/><circle cx="16" cy="16" r="3"/></g>
+        <g class="cue-check"><path d="m5 16 7 7L27 8" stroke-width="3.5"/></g>
+        <g class="cue-lock"><rect x="6" y="14" width="20" height="14" rx="3"/><path d="M10 14V9a6 6 0 0 1 12 0v5m-6 6v3"/></g>
+        <g class="cue-base"><path d="M6 25h20M9 8v13m14-13v13M9 15h14"/></g>
+      </svg>
+      <div class="rescue-copy" role="status" aria-atomic="true"><strong id="winch-text"></strong><span id="rescue-detail"></span></div>
+      <b id="rescue-value" aria-hidden="true"></b>
+      <div id="winch-meter" class="meter" role="progressbar" aria-label="Rescue and resupply progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i id="winch-fill"></i></div>
+    </aside>
     <div class="hud-bottom"><div class="hull-panel"><span class="field-label">AIRCRAFT INTEGRITY <b id="lives">◆ ◆ ◆</b></span><div class="hull-value"><strong id="health">100</strong><small>%<span>HULL</span></small></div><div class="meter"><i id="hull-fill"></i></div><div class="boost-meter"><span>BOOST</span><div class="meter"><i id="boost-fill"></i></div><kbd>SHIFT</kbd></div></div><div class="flight-shortcuts"><span id="movement-hint"><kbd>W A S D</kbd> FLY</span><span><kbd>MOUSE</kbd> AIM</span><span><kbd>CLICK</kbd> FIRE</span><span><kbd>SPACE</kbd> ASSISTED FIRE</span></div><div class="weapon-readouts"><div><span class="field-label">ROCKETS <kbd>E / RMB</kbd></span><b id="rockets">06</b></div><div><span class="field-label">SHIELD <kbd>Q</kbd></span><b id="shield-status">READY</b></div></div><div class="minimap-wrap"><canvas id="minimap" width="220" height="174" aria-label="Radar: mint markers are rescues, an amber lock marks the final survivor, orange markers are enemies, blue square is home base."></canvas><span><i class="live-dot"></i> SECTOR RADAR <b>N ↑</b></span></div></div>
     <div id="touch-controls"><div id="touch-stick" aria-label="Movement joystick"><div></div><span>FLY</span></div><div class="touch-buttons"><button id="touch-shield" aria-label="Shield">SHIELD</button><button id="touch-boost" aria-label="Hold boost">BOOST</button><button id="touch-rocket" aria-label="Rocket">ROCKET</button><button id="touch-fire" aria-label="Hold to fire">FIRE</button></div></div>
     <div id="crosshair" aria-hidden="true"><i></i><span></span></div>

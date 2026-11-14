@@ -154,3 +154,50 @@
   color: #c9e9d7;
   font: 10px/1.4 var(--mono);
 }
+
+/* Cockpit rescue instrument, above the flight controls on both layouts. */
+#hud #rescue-progress {
+  --cue: #a5f4de;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  width: min(294px, calc(100vw - 32px));
+  padding: 8px 11px;
+  border: 1px solid #698983;
+  border-inline-start: 3px solid var(--cue);
+  border-radius: 5px;
+  background: #0a202bf5;
+  box-shadow: 0 3px 12px #03101955;
+  color: var(--cue);
+  letter-spacing: 0;
+  text-align: left;
+  pointer-events: none;
+}
+#hud #rescue-progress[hidden], .rescue-glyph g { display: none; }
+#rescue-progress[data-kind="lifting"] .cue-hook,
+#rescue-progress[data-kind="interrupted"] .cue-hook,
+#rescue-progress[data-kind="approach"] .cue-aim,
+#rescue-progress[data-kind="aboard"] .cue-check,
+#rescue-progress[data-kind="locked"] .cue-lock,
+#rescue-progress[data-kind="base"] .cue-base { display: inline; }
+#hud #rescue-progress[data-kind="interrupted"],
+#hud #rescue-progress[data-kind="locked"] { --cue: #ffc182; background: #302521f5; border-color: #a27753; border-inline-start-color: var(--cue); }
+#hud #rescue-progress[data-kind="base"] { --cue: #a4d9fb; }
+#hud #rescue-progress[data-kind="aboard"] { background: #14392ff5; border-color: #79bba3; border-inline-start-color: var(--cue); }
+.rescue-glyph { width: 34px; height: 34px; padding: 3px; border-radius: 50%; background: #ffffff0d; }
+.rescue-copy { display: grid; gap: 2px; }
+#winch-text { color: var(--cue); font: 22px/1.05 var(--display); letter-spacing: .2px; text-transform: uppercase; }
+#rescue-detail { font: 12px/1.2 var(--ui); color: #ecf3f1; }
+#rescue-value { font: 14px var(--mono); font-variant-numeric: tabular-nums; }
+#hud #winch-meter { grid-column: 2 / -1; height: 4px; margin: 5px 0 1px; border: 0; background: #ffffff26; }
+#hud #winch-meter[hidden] { display: none; }
+#hud #winch-fill { display: block; height: 100%; background: var(--cue); transition: none; }
+@media (max-width: 760px), (max-height: 500px) {
+  #hud #rescue-progress { width: min(250px, calc(100vw - 36px)); gap: 0 7px; padding: 6px 9px; grid-template-columns: 28px minmax(0, 1fr) auto; }
+  #hud .rescue-glyph { width: 28px; height: 28px; }
+  #winch-text { font-size: 18px; }
+  #rescue-detail { font-size: 11px; }
+  #rescue-value { font-size: 12px; }
+}

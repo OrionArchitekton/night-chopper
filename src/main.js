@@ -13,6 +13,7 @@ import { readProgress, campaignFor, recordMission, loadoutForStage, resumeStageF
 import { createSaveStore, encodeBackup, decodeBackup } from './save-store.js';
 import { AdaptiveQuality } from './adaptive-quality.js';
 import { flightGuide } from './flight-guide.js';
+import { pickupNotice, rescueCue } from './rescue-feedback.js';
 
 const $=id=>document.getElementById(id);
 const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSave.data;
@@ -20,6 +21,7 @@ let progress=readProgress(stored),saveStatus=initialSave.status,qualityControlle
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),selectedMission=0,game=null,view,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
 let graphicsRecovery='ready',recoveryAudioHold=false,transition=null,entrySnapshot=null;
+let recentPickup = null;
 const handledResults=new WeakSet();
 const CAMPAIGN_RESCUES=MISSIONS.reduce((total,mission)=>total+mission.sites.length,0);
 const PLATFORM_NAMES={boat:'boat',train:'train',convoy:'convoy'};
@@ -236,7 +238,7 @@ function beginFlying(){
 }
 function enterMission(next,autoStart=false){
   if(graphicsRecovery!=='ready')return;
-  transition=null;game=next;selectedMission=next.stage;
+  transition=null;game=next;selectedMission=next.stage;recentPickup=null;
   markMissionStarted(progress,next.aircraft,next.difficulty,next.stage);persist();
   entrySnapshot={score:next.score,totalRescued:next.totalRescued,totalKills:next.totalKills,perfectRescues:next.perfectRescues||0};
   screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setGame(game);audio.setAircraft(game.aircraft);resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false});
@@ -432,6 +434,22 @@ function updateWarningHUD(){
   const active=warning.phase==='active',timed=Number.isFinite(warning.remaining);$('warning-time').hidden=!active&&!timed;
   if(active||timed)setText('warning-time',active||warning.remaining<=0?'NOW':`${Math.ceil(warning.remaining)}s`);
 }
+function renderRescueCue(cue) {
+  const panel = $('rescue-progress');
+  panel.hidden = !cue;
+  if (!cue) return;
+  if (panel.dataset.kind !== cue.kind) panel.dataset.kind = cue.kind;
+  setText('winch-text', cue.title);
+  setText('rescue-detail', cue.detail);
+  const percent = cue.value === undefined ? null : Math.round(clamp(cue.value, 0, 1) * 100);
+  setText('rescue-value', percent === null ? (cue.readout || '') : percent + '%');
+  const meter = $('winch-meter');
+  meter.hidden = percent === null;
+  if (percent !== null && meter.getAttribute('aria-valuenow') !== String(percent)) {
+    meter.setAttribute('aria-valuenow', String(percent));
+    $('winch-fill').style.width = percent + '%';
+  }
+}
 function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss=game.boss;
   const plane=game.aircraft==='airplane',finished=game.rescuedCount===game.totalRescues,remaining=game.totalRescues-game.rescuedCount,locked=!!game.finalRescueLocked,bossName=game.bossName||missionBoss(game.mission);
   const moving=platformName(target);
@@ -493,17 +511,9 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
       $('boss-meter').setAttribute('aria-valuenow',String(health));
     }
   }
-  const rescue=game.hoverTarget,nearBase=dist(p,game.mission.base)<(plane?12:9);let value=0,label='';
-  const lockedNearby=locked&&game.rescues.some(r=>game.isRescueLocked(r)&&dist(p,r)<game.rescueRadius+5);
-  if(lockedNearby){label=`RESCUE LOCKED · DEFEAT ${bossName.toUpperCase()}`;}
-  else if(rescue){
-    const carrier=platformName(rescue),relativeSpeed=Math.hypot(p.vx-(rescue.vx||0),p.vz-(rescue.vz||0));
-    value=rescue.progress;label=carrier?(relativeSpeed>=8?`LET GO · MATCH THE ${carrier.toUpperCase()}`:`${carrier.toUpperCase()} RESCUE · WINCH LOWERING`):(relativeSpeed>=8?'RELEASE MOVEMENT TO HOVER':'HOLD STEADY · WINCH LOWERING');
-  }
-  else if(nearBase&&game.cargo&&!plane){value=game.baseProgress;label='OPTIONAL BASE STOP · CREW DISEMBARKING';}
-  else if(nearBase&&game.time>5){value=p.hp/p.maxHp;label=plane?'SUPPLY PASS · REPAIRING + REARMING':'HOME BASE · REPAIRING + REARMING';}
-  $('rescue-progress').hidden=!label;$('rescue-progress').classList.toggle('rescue-locked',!!lockedNearby);$('winch-meter').hidden=!!lockedNearby;if(label){$('winch-text').textContent=label;$('rescue-progress').querySelector('i').style.width=`${value*100}%`;$('winch-meter').setAttribute('aria-valuenow',String(Math.round(value*100)));}
-  const guide=flightGuide(game,{touch:touchMode(),enabled:settings.coach,warning:!$('flight-warning').hidden||!!label});
+  const cue=rescueCue(game,recentPickup,touchMode());
+  renderRescueCue(cue);
+  const guide=flightGuide(game,{touch:touchMode(),enabled:settings.coach,warning:!$('flight-warning').hidden||!!cue});
   $('flight-objective').hidden=!guide;
   if(guide){$('flight-objective').dataset.kind=guide.kind;setGuideIcon(guide.kind);setText('guide-title',guide.title);setText('guide-text',guide.text);}
   $('touch-rocket').dataset.ready=String(p.rockets>0);
@@ -515,21 +525,19 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
 }
 function handleEvents(){for(const e of game.drainEvents()){
   view.event(e);
-  if(e.type==='rescue')audio.play(e.perfect?'perfectRescue':'rescue');
+  if(e.type==='rescue'){recentPickup=pickupNotice(game,e);audio.play(e.perfect?'perfectRescue':'rescue');}
   else if(['fire','rocket','explosion','hit','delivery','shield','pickup'].includes(e.type))audio.play(e.type);
   const hazardWarning=e.type==='mapWarning'||e.type==='bombWarning';
   if(hazardWarning)audio.play('hazardWarning');
   if(e.type==='shieldBlock')audio.play('shieldBlock');
   if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow')audio.play('thunder');
-  if(e.type==='rescue'&&e.perfect){
-    const carrier=PLATFORM_NAMES[e.platform];toast(`PERFECT ${carrier?`${carrier.toUpperCase()} `:''}RESCUE · +250 BONUS`,3800,'perfect');
-  }else if(e.type==='bossIncoming'){
+  if(e.type==='bossIncoming'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} INBOUND · DEFEAT TO UNLOCK THE FINAL RESCUE`,5000,'boss');
   }else if(e.type==='bossSpawn'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} HAS ARRIVED · FOLLOW THE BOSS MARKER`,3500,'boss');
   }else if(e.type==='bossDown'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect');
-  }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete')toast(e.text,3500);
+  }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
   if(e.type==='bossIncoming'||e.type==='bossTell')audio.play('warning');if(e.type==='bossDown')audio.play('win');if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
 function frame(now){
