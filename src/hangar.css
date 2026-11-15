@@ -143,3 +143,8 @@
 @media (prefers-reduced-motion: reduce) {
   #menu button { transition: none; }
 }
+
+@media (max-width: 760px) and (orientation: portrait) {
+  #menu h1 { font-size: clamp(40px, 11vw, 70px); }
+  #menu h1 span { display: inline; }
+}

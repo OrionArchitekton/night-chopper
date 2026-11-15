@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+
+const capacity = 260;
+const rim = new THREE.Color('#371722');
+const core = new THREE.Color('#ffb268');
+const friendly = new THREE.Color('#c9fff1');
+const rocket = new THREE.Color('#ffd49c');
+
+// Adjacent colored faces share depth and never overlap. The center remains
+// legible against dark roofs and the unlit wine-colored rim against pale stone.
+function hostileGeometry() {
+  const shape = [[-.5,0],[-.39,-.5],[.39,-.5],[.5,0],[.39,.5],[-.39,.5]];
+  const positions = [], colors = [], indices = [];
+  function loop(scaleX, scaleY, tint) {
+    for (const [x,y] of shape) {
+      positions.push(x * scaleX, y * scaleY, 0);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+  }
+  loop(1, 1, rim);
+  loop(.76, .54, rim);
+  loop(.76, .54, core);
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    indices.push(i, j, j + 6, i, j + 6, i + 6);
+  }
+  for (let i = 1; i < 5; i++) indices.push(12, i + 12, i + 13);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.addGroup(0, 36, 0);
+  geometry.addGroup(36, 12, 1);
+  return geometry;
+}
+
+function batch(geometry, material) {
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  return mesh;
+}
+
+export function createProjectileMeshes(compatibility = false) {
+  const player = batch(new THREE.BoxGeometry(.2, .2, 1), new THREE.MeshBasicMaterial());
+  // The Canvas renderer supports material groups and has no vertex-color path.
+  const material = compatibility
+    ? [rim, core].map(color => new THREE.MeshBasicMaterial({ color }))
+    : new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const hostile = batch(hostileGeometry(), material);
+  const group = new THREE.Group();
+  group.name = 'Projectiles';
+  player.name = 'Player shots';
+  hostile.name = 'Hostile tracers';
+  group.add(player, hostile);
+  const pose = new THREE.Object3D();
+  const center = new THREE.Vector3(), direction = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+
+  function clear() {
+    player.count = hostile.count = 0;
+  }
+
+  function update(shots, camera, viewportHeight) {
+    clear();
+    const metersPerDepth = 2 / (viewportHeight * camera.projectionMatrix.elements[5]);
+    for (let i = 0; i < Math.min(capacity, shots.length); i++) {
+      const s = shots[i];
+      if (!s.enemy) {
+        pose.position.set(s.x, s.y, s.z);
+        pose.rotation.set(s.pitch ?? 0, -s.angle, 0, 'YXZ');
+        pose.scale.set(s.rocket ? 3 : 1, s.rocket ? 3 : 1, s.rocket ? 2.8 : 3.2);
+        pose.updateMatrix();
+        player.setMatrixAt(player.count, pose.matrix);
+        player.setColorAt(player.count++, s.rocket ? rocket : friendly);
+        continue;
+      }
+
+      center.set(s.x, s.y, s.z).applyMatrix4(camera.matrixWorldInverse);
+      const depth = -center.z;
+      if (depth < camera.near || depth > camera.far) continue;
+      const pixel = depth * metersPerDepth;
+      const pitch = s.pitch ?? 0;
+      direction.set(Math.sin(s.angle) * Math.cos(pitch), Math.sin(pitch),
+        -Math.cos(s.angle) * Math.cos(pitch)).transformDirection(camera.matrixWorldInverse);
+      // Derivative of perspective projection includes the motion toward the lens.
+      const dx = direction.x + center.x * direction.z / depth;
+      const dy = direction.y + center.y * direction.z / depth;
+      const magnitude = Math.hypot(dx, dy);
+      const cos = magnitude > .001 ? dx / magnitude : 1;
+      const sin = magnitude > .001 ? dy / magnitude : 0;
+      const width = 6 * pixel;
+      const length = THREE.MathUtils.clamp(1.9 * magnitude + width * .5, width * 1.35, width * 5);
+      // Camera-facing surface at the real shot's depth. Ordinary material depth
+      // testing clips the whole cross-section against opaque scene geometry.
+      matrix.set(cos * length, -sin * width, 0, center.x,
+                 sin * length,  cos * width, 0, center.y,
+                 0,             0,           1, center.z,
+                 0,             0,           0, 1);
+      matrix.premultiply(camera.matrixWorld);
+      hostile.setMatrixAt(hostile.count++, matrix);
+    }
+    if (hostile.count) hostile.instanceMatrix.needsUpdate = true;
+    if (player.count) {
+      player.instanceMatrix.needsUpdate = true;
+      player.instanceColor.needsUpdate = true;
+    }
+  }
+
+  return { group, clear, update };
+}
