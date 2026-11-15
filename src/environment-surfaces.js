@@ -33,6 +33,11 @@ const finishes = {
     float flow = sin(p.x*.39 + p.y*.12 + 1.4*sin(p.y*.13));
     float pool = smoothstep(.25,.70, flow + .5*sin(p.x*.25-p.y*.23));
     surfaceTint = mix(vec3(.89,.94,.96), vec3(.64,.75,.82), pool);
+    vec2 slab = abs(fract(p/vec2(6.5,9.5)+.5)-.5);
+    float joint=1.-smoothstep(.005,.023+fwidth(slab.x),min(slab.x,slab.y));
+    float streak=sin(p.x*2.3+p.y*.7+sin(p.y*.23))*.5+.5;
+    surfaceTint *= 1.-.26*joint;
+    surfaceTint += vec3(.10,.13,.14)*smoothstep(.5,.93,pool)*streak;
     polished = .25 + .68*pool;
   `,
   volcano: `
@@ -48,7 +53,14 @@ const finishes = {
     vec2 p = ncSurface.xy;
     float wind = sin(p.x*.27+p.y*.16+.9*sin(p.y*.22));
     float soot = smoothstep(-.15,.84,wind + .54*sin(p.x*.13-p.y*.28));
-    surfaceTint = mix(vec3(1.01,.94,.86), vec3(.65,.63,.64), soot*.77);
+    vec2 q=p+vec2(sin(p.y*.61)*.46,sin(p.x*.39+p.y*.25)*.65);
+    float scar=sin(q.y*.72+q.x*.28)+.6*sin(q.x*.78-q.y*.42);
+    float grain=fract(sin(dot(floor(q*3.5),vec2(12.7,45.9)))*4375.3);
+    float silt=smoothstep(.62,1.18,scar)*(.45+.23*grain);
+    surfaceTint = mix(vec3(1.04,.95,.80),vec3(.49,.48,.51),soot*.84)*(.83+.23*grain);
+    surfaceTint = mix(surfaceTint,vec3(.97,.86,.72),silt);
+    float darkVein=1.-smoothstep(.008,.08+fwidth(scar),abs(scar+.11*grain));
+    surfaceTint *= 1.-.27*darkVein;
   `
 };
 

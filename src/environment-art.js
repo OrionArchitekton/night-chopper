@@ -5,7 +5,7 @@ import { buildHighlandsArt } from './nc03-highlands.js';
 import { buildStormbreak } from './nc18-stormbreak.js';
 
 import { buildEmberBasin } from './ember-basin.js';
-import { finishSandstone, loadBasinRock } from './sandstone.js';
+import { finishSandstone, loadBasinRock, softenSandstoneNormals } from './sandstone.js';
 
 import { buildNeonCrossing } from './nc17-neon-crossing.js';
 import { buildAfterlightPower } from './nc17-afterlight-power.js';
@@ -103,6 +103,7 @@ export function createEnvironmentArt(world, mission) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
+    if (style === 'sandstone') softenSandstoneNormals(geometry);
     geometry.computeBoundingSphere();
     if (!materials.has(style)) materials.set(style, materialFor(style));
     const mesh = new THREE.Mesh(geometry, materials.get(style));
@@ -113,12 +114,15 @@ export function createEnvironmentArt(world, mission) {
     group.add(mesh);
   }
   const releaseRock = mission.mapKind === 'canyon' ? loadBasinRock(THREE, world, materials.get('sandstone')) : null;
+  const rainMotion = mission.mapKind === 'rain'
+    ? world.group.getObjectByName('Animated open water')?.material.uniforms.uRainMotion : null;
   let lastLow, lastReduced;
   group.userData.update = ({ quality, reduceMotion }) => {
     const low = quality === 'low', reduced = !!reduceMotion;
     if (low === lastLow && reduced === lastReduced) return;
     lastLow = low;
     lastReduced = reduced;
+    if (rainMotion) rainMotion.value = reduced ? 0 : 1;
     for (const mesh of group.children) {
       const tier = mesh.userData.tier;
       mesh.visible = tier === 'all' || (!low && (tier !== 'motion' || !reduced));

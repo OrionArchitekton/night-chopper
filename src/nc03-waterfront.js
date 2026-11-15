@@ -1,3 +1,5 @@
+import { finishBasinWater } from './district-water.js';
+import { BASIN_OUTFALLS } from './district-weather.js';
 import { buildHarborBerth } from './harbor-berth.js';
 import { buildHarborOffices, buildHarborFreightYard, buildHarborElevator } from './harbor-district.js';
 import { buildHarborSignalHouse } from './harbor-signal-house.js';
@@ -257,10 +259,7 @@ function rainBasin(art,world) {
   // Outlet pipes return to the floodwall, independent of either road lane.
   art.beam('#7d958c',[-61,1.46,-28.4],[-44,1.46,-24],.49);
   art.beam('#7d958c',[-45.1,1.44,-11.7],[-43.3,1.44,-5],.43);
-  outfall(art,-42,-24,1);
-  outfall(art,-42,-5,1);
-  outfall(art,48,-46,-1);
-  outfall(art,31,49,1);
+  for (const [x,z,side] of BASIN_OUTFALLS) outfall(art,x,z,side);
   wetStreets(art,world);
   // A stepped low dam in the far north sits beyond the flyable rectangle.
   art.box('#4c6570',1,2.3,-113,91,6,8);
@@ -270,9 +269,12 @@ function rainBasin(art,world) {
     art.box('#bdad83',x,8.85,-107.5,1.8,.42,.2,'glow');
     art.quad('#88a8a4',[x+2,-.55,-104.3],[x+12,-.55,-104.2],[x+11,4.4,-109],[x+3,4.4,-109],'wet');
   }
-  const water=world.group.getObjectByName('Animated open water')?.material.uniforms;
-  water?.uDeep.value.set('#213d4a');
-  water?.uLight.value.set('#6f918a');
+  const material=world.group.getObjectByName('Animated open water')?.material;
+  if (material){
+    material.uniforms.uDeep.value.set('#183642');
+    material.uniforms.uLight.value.set('#608183');
+    finishBasinWater(material);
+  }
 }
 
 export function buildWaterfrontArt(art,world,mission) {

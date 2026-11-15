@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, rng } from './config.js';
 import { getRenderQuality } from './render-quality.js';
+import { createDistrictWeather } from './district-weather.js';
 
 const PRESETS = {
   rain: { color: '#b0dae8', opacity: .43, speed: 29, drift: 5.2, width: 168, depth: 144, height: 49, budget: 360 },
@@ -32,6 +33,8 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
   particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   particles.frustumCulled = false;
   group.add(particles);
+  const localWeather = createDistrictWeather(mission, compatibility);
+  if (localWeather) group.add(localWeather.group);
   const random = rng((mission.seed || 1) + 9107), transform = new THREE.Object3D();
   const seeds = Array.from({ length: limit }, () => ({ x: random() * preset.width, z: random() * preset.depth,
     y: random() * preset.height, size: .075 + random() * .12, phase: random() * Math.PI * 2 }));
@@ -47,6 +50,7 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
     if(tick===lastTick&&Math.abs(x0-lastX)<8&&Math.abs(z0-lastZ)<8&&lastReduced===reduced&&lastQuality===quality)return;
     lastTick=tick;lastX=x0;lastZ=z0;lastReduced=reduced;lastQuality=quality;
     const t=tick/budget.weatherHz*(reduced?.18:1);
+    localWeather?.update(t,quality,reduced);
     const count = Math.round(limit * budget.weatherScale * (reduced ? .22 : 1));
     particles.count = count;
     material.opacity = preset.opacity * (reduced ? .68 : 1);
@@ -71,6 +75,7 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
   group.userData.dispose = () => {
     if (disposed) return;
     disposed = true;
+    localWeather?.dispose();
     particles.dispose(); geometry.dispose(); material.dispose();
     group.removeFromParent();
   };

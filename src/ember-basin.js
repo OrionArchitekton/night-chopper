@@ -1,36 +1,8 @@
+import { buildEscarpment, buildHeadlands } from './ember-escarpment.js';
+import { terraceDetails, northernLookout, oreSpan, faceMonuments, spanRailings } from './ember-settlement.js';
 // The playable roads, rescue heights and collision footprints belong to the
 // mission. The eroded faces below those mesas and the ridges beyond them are art.
 const tau = Math.PI * 2;
-const layers = ['#99836f', '#b59c80', '#bda385', '#968573', '#aa8d74', '#c7b497', '#b0987e'];
-
-function ridge(art, distance, height, depth, seed, distant) {
-  const rows = [];
-  const step = distant ? 8 : 3;
-  for (let i = 0; i <= 560 / step; i++) {
-    const x = -280 + i * step;
-    const spine = .56 + .21 * Math.sin(x * .033 + seed) + .14 * Math.cos(x * .061 - seed)
-      + .09 * Math.cos(x * .151 + Math.sin(x * .043));
-    const crest = height * spine + 7;
-    const ravine = 7 * Math.sin(x * .048 + seed) + 2.7 * Math.sin(x * .17);
-    const talus = 4.8 * Math.cos(x * .124 + seed) + 2.0 * Math.sin(x * .293);
-    rows.push([[-1.0, .0], [.09, .11], [.21, .32], [.35, .34], [.46, .44],
-      [.58, .49], [.69, .58], [.76, .59], [.89, .81], [1, 1], [.71, 1.7]]
-      .map(([rise, run], j) => [
-        x + Math.sin(i * .54 + j * .63 + seed) * step * .19,
-        rise < 0 ? -12 : crest * rise + Math.sin(i * .48 + j * 1.15) * (distant ? 2 : 1.1),
-        distance - ravine - depth * run + talus * Math.sin(j * .47)
-      ]));
-  }
-  for (let i = 1; i < rows.length; i++) {
-    const a = rows[i - 1], b = rows[i];
-    for (let j = 0; j < a.length - 1; j++) {
-      const tint = distant ? ['#8a8b8b','#989695','#9c9f9e'][(j + (i % 13 === 0 ? 1 : 0)) % 3]
-        : layers[(j + (Math.sin(i*.37 + j*.73)>.89 ? 1 : 0)) % layers.length];
-      art.quad(tint, a[j], b[j], b[j+1], a[j+1], 'sandstone');
-    }
-  }
-}
-
 function cliffEdge(art, r, side) {
   const dx = side % 2 === 0 ? r.w : 0, dz = side % 2 ? r.d : 0;
   const nx = [0,1,0,-1][side], nz = [-1,0,1,0][side];
@@ -53,7 +25,7 @@ function village(art, centerX, centerZ, baseY, n) {
     const row=Math.floor(i/5), col=i%5;
     const x=centerX+(col-2)*6.5+(row%2)*2, z=centerZ-row*6.6;
     const h=3.25+1.6*(.5+.5*Math.sin(i*4.6)), w=4.4+.6*Math.sin(i), d=4.7;
-    const wall=['#c5a67e','#ae8864','#d1b994','#b69069'][i%4];
+    const wall=['#c5aa82','#ab8464','#cbbc9e','#ad8265'][i%4];
     art.box(wall,x,baseY+h/2,z,w,h,d,'sandstone');
     art.box('#e0c59b',x,baseY+h,z,w+.25,.24,d+.25);
     if(i%3===0) art.box(wall,x-.6,baseY+h+.65,z-.52,w*.5,1.3,d*.56);
@@ -63,7 +35,14 @@ function village(art, centerX, centerZ, baseY, n) {
       art.box('#534b44',x+side*w*.31,baseY+h*.65,z+d/2+.035,.64,.88,.08);
       art.box('#c4b28e',x+side*w*.31,baseY+h*.65-.47,z+d/2+.1,.87,.12,.24,'solid','high');
     }
-    art.box('#947652',x+1,baseY+2.02,z+2.98,2.3,.13,1.4,'solid','high');
+    // Fabric awnings and drying racks distinguish individual homes on the terrace.
+    const canvas=['#a36c4e','#617b76','#c1a073','#c19b71'][i%4];
+    art.quad(canvas,[x-.38,baseY+2.28,z+2.34],[x+2.3,baseY+2.28,z+2.34],
+      [x+2.3,baseY+1.96,z+3.5],[x-.38,baseY+1.96,z+3.5]);
+    if(i%3===1){
+      art.box('#846a4f',x-.64,baseY+h+.45,z-.55,1.8,.12,1.1);
+      for(const s of [-1,1])art.box('#705a46',x-.64+s*.8,baseY+h+.24,z-.55,.09,.5,1.15,'solid','high');
+    }
     art.box('#6f5a48',x+1.9,baseY+1,z+3.52,.12,2,.12,'solid','high');
   }
 }
@@ -90,15 +69,28 @@ function dressOutposts(art, world) {
     art.box('#cbac7e',doorX,3.52,roof+.19,1.78,.22,.50);
     art.box('#9b7b56',doorX,2.99,roof+1.02,2.63,.16,2.16);
     for (const side of [-1,1]) art.box('#796847',doorX+side*1.15,2.03,roof+1.91,.12,1.95,.12,'solid','high');
-    // The south-facing row keeps its existing lit panes. The recess behind
-    // each opening gives the window depth at the close camera distance.
-    for (let floor=2.45;floor<top-1;floor+=2.5) {
-      for (let dx=-w/2+1.25;dx<w/2-.6;dx+=2.05) {
-        const xx=x+dx;
-        if (Math.abs(xx-doorX)<1 && floor<4) continue;
-        art.box('#9c8264',xx-.53,floor,roof+.083,.18,1.17,.23);
-        art.box('#cfb898',xx,floor+.54,roof+.13,1.22,.18,.39);
-        art.box('#967b5f',xx,floor-.54,roof+.13,1.24,.16,.47);
+    // A shaded balcony faces the route. Its doors, columns and woven canopy
+    // give the otherwise repeating floor plates a readable human scale.
+    if (top>6 && w>7) {
+      const floorY=top-3.0, length=Math.min(w*.72,7.9), balconyX=x+w*.035;
+      const railZ=roof+1.30;
+      art.box('#b49673',balconyX,floorY-.09,roof+.68,length,.19,1.33);
+      art.box('#6e5946',balconyX,floorY+.56,railZ,length,.11,.12);
+      for(let dx=-length/2;dx<=length/2+.02;dx+=length/6)
+        art.box('#92714f',balconyX+dx,floorY+.26,railZ,.12,.54,.13);
+      for(const side of [-1,1]){
+        art.box('#534c42',balconyX+side*length*.26,floorY+.94,roof+.07,1.04,1.86,.13);
+        art.box('#977451',balconyX+side*length*.48,floorY+1.0,railZ,.15,2.0,.15);
+      }
+      const canvas=['#536f68','#a76c51','#788077','#927855'][i%4];
+      art.quad(canvas,[balconyX-length*.53,floorY+2.65,roof+.12],[balconyX+length*.53,floorY+2.65,roof+.12],
+        [balconyX+length*.53,floorY+2.03,railZ+.09],[balconyX-length*.53,floorY+2.03,railZ+.09]);
+    }
+    for(let floor=2.45;floor<top-1;floor+=2.5){
+      for(let dx=-w/2+1.25;dx<w/2-.6;dx+=2.05){
+        if(Math.abs(x+dx-doorX)<1 && floor<4)continue;
+        if(top>6 && w>7 && floor>top-3.9 && Math.abs(dx)<w*.37)continue;
+        art.box('#816849',x+dx,floor-.46,roof+.15,1.17,.13,.35);
       }
     }
   }
@@ -120,8 +112,9 @@ function palm(art,x,z,ground,scale,angle) {
 export function buildEmberBasin(art,world) {
   // These ridgelines have separate silhouettes. The northern flight boundary
   // ends at z=-91, well in front of the talus of either range.
-  ridge(art,-219,121,66,2.1,true);
-  ridge(art,-119,65,55,4.7,false);
+  buildEscarpment(art,true);
+  buildEscarpment(art,false);
+  buildHeadlands(art);
   dressOutposts(art,world);
   const mesas=world.radarLand.slice(0,4);
   for(const r of mesas) for(let side=0;side<4;side++) cliffEdge(art,r,side);
@@ -129,13 +122,13 @@ export function buildEmberBasin(art,world) {
   // Outside the flight corridor, a terraced settlement rises up the near wall.
   for(const [x,z,y,n] of [[-66,-104,5,9],[-76,-118,13,10],[37,-100,3.6,7]]){
     art.box('#b58c64',x,y-5,z-2.7,34,9.8,15,'sandstone');
+    terraceDetails(art,x,z,y,16.9);
     village(art,x,z,y,n);
   }
-  const x=-64,z=-118,y=14;
-  art.box('#bc986f',x,y+7,z,4.9,14,5.2);
-  for(const top of [y+7,y+13.6,y+16.2]) art.box('#dac09a',x,top,z,5.35,.38,5.65);
-  art.box('#c7a87a',x,y+15,z,3.9,3.2,4.4);
-  for(const side of [-1,1]) art.box('#554c43',x+side*.98,y+15,z+2.26,.7,1.8,.12);
+  northernLookout(art);
+  oreSpan(art);
+  faceMonuments(art,world.obstacles);
+  spanRailings(art,world.roads);
   for(const [x,z,y,s,a] of [[-73,-98,5,1.1,0],[-50,-100,5,.9,.3],[-76,-113,13,.86,.7],
     [27,-96,3.6,1.04,1],[42,-97,3.6,.9,.3],[-72,38,1,1.05,.2],[-88,49,1,.8,1.4],
     [-80,-19,1,.9,.7],[-44,-52,1,.76,2],[81,-18,1,.92,1.8]]) palm(art,x,z,y,s,a);

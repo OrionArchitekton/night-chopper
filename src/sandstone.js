@@ -1,8 +1,36 @@
+// The baked scene keeps discontinuous vertex colours for rock bands. Average
+// coincident face normals across gentle bends while retaining sharp ledges and
+// building corners. This happens once at mission load and adds no GPU buffers.
+export function softenSandstoneNormals(geometry) {
+  const positions=geometry.getAttribute('position'), normals=geometry.getAttribute('normal');
+  const shared=new Map();
+  for(let i=0;i<positions.count;i++){
+    const key=positions.getX(i)+','+positions.getY(i)+','+positions.getZ(i);
+    let indices=shared.get(key);
+    if(!indices){indices=[];shared.set(key,indices);}
+    indices.push(i);
+  }
+  const raw=normals.array, blended=new Float32Array(raw.length);
+  for(const indices of shared.values()){
+    for(const i of indices){
+      const n=i*3, x=raw[n], y=raw[n+1], z=raw[n+2];
+      let sx=0, sy=0, sz=0;
+      for(const j of indices){
+        const p=j*3;
+        if(x*raw[p]+y*raw[p+1]+z*raw[p+2] < .53)continue;
+        sx+=raw[p];sy+=raw[p+1];sz+=raw[p+2];
+      }
+      const magnitude=Math.hypot(sx,sy,sz)||1;
+      blended[n]=sx/magnitude;blended[n+1]=sy/magnitude;blended[n+2]=sz/magnitude;
+    }
+  }
+  raw.set(blended);
+}
 // World-space sediment and erosion continue across the individually cut rock
 // faces. The existing terrain draw supplies lighting and fog; texture detail stays within the
 // same draw and follows the mission material lifecycle.
 export function finishSandstone(material) {
-  material.customProgramCacheKey = () => 'ember-sandstone-1';
+  material.customProgramCacheKey = () => 'ember-eroded-stone-2';
   material.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec3 rockPosition;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nrockPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -22,13 +50,20 @@ export function finishSandstone(material) {
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
       vec3 p=rockPosition;
-      vec2 face=vec2(p.x*.8+p.z*.29,p.y+p.z*.20);
-      float erosion=rockNoise(face*.12);
-      float grit=rockNoise(face*.81)+.35*rockNoise(face*2.4);
-      float seam=p.y*.49+p.x*.045+1.1*erosion+.25*sin(p.z*.18);
-      float ledge=smoothstep(.67,.91,sin(seam+1.25*grit));
-      float crack=smoothstep(.70,.87,rockNoise(vec2(face.x*.36,face.y*.06)+erosion));
-      diffuseColor.rgb *= (.68+.44*erosion+.28*grit-.21*ledge-.22*crack);
+      vec2 face=vec2(p.x*.78+p.z*.46,p.y+p.z*.16);
+      float bedding=rockNoise(face*.047);
+      float drainage=rockNoise(vec2(face.x*.17,p.y*.042)+bedding*1.8);
+      float strata=p.y*.42+p.x*.033-p.z*.055+bedding*3.2;
+      float seam=abs(fract(strata*.42)-.5);
+      float aa=max(.045,fwidth(strata)*.50);
+      float beddingShadow=1.-smoothstep(.025,.065+aa,seam);
+      float oxide=smoothstep(.36,.72,rockNoise(face*.117+drainage));
+      float skyDistance=smoothstep(115.,195.,-p.z);
+      vec3 minerals=mix(vec3(.67,.65,.59),vec3(1.18,1.06,.91),bedding);
+      minerals*=mix(vec3(.86,.76,.67),vec3(1.17,1.07,.98),drainage);
+      minerals+=vec3(.11,.042,-.015)*oxide;
+      minerals*=1.-beddingShadow*.20;
+      diffuseColor.rgb *= mix(minerals,mix(minerals,vec3(.69,.84,.92),.45),skyDistance);
     `);
   };
 }
@@ -61,14 +96,14 @@ export function loadBasinRock(THREE, world, rock) {
           #endif
           vec3 q = (modelMatrix * stoneWorld).xyz;
           vec3 n = abs(normal);
-          vMapUv = n.y > .65 ? q.xz * .075 :
-              vec2(n.x > n.z ? q.z : q.x, q.y) * .095;
+          vMapUv = n.y > .65 ? q.xz * .050 :
+              vec2(n.x > n.z ? q.z : q.x, q.y) * .055;
         #endif
       `);
       shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
         #ifdef USE_MAP
           vec3 sediment = texture2D(map, vMapUv).rgb;
-          diffuseColor.rgb *= mix(vec3(1.), clamp(sediment * 3.4, .15, 1.75), ${mat===rock?'0.83':mat===building?'0.29':'0.42'});
+          diffuseColor.rgb *= mix(vec3(1.), clamp(sediment * 3.4, .15, 1.75), ${mat===rock?'0.49':mat===building?'0.23':'0.4'});
         #endif
       `);
     };

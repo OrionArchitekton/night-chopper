@@ -1,6 +1,6 @@
 import { MISSIONS, PILOTS, DIFFICULTIES, UPGRADES, WORLD, clamp, dist, rng } from './config.js';
 import { samplePlatform, createMapHazards, sampleMapHazard, distanceToHazardPath } from './mission-dynamics.js';
-import { createRescueContract, breakRescueStreak, scoreContractPickup, finishContract } from './rescue-contract.js';
+import { createRescueContract, createSignalContract, recordSignalPass, breakRescueStreak, scoreContractPickup, finishContract } from './rescue-contract.js';
 
 import { getMapLayout } from './map-layouts.js';
 import { CRUISE_ALTITUDE, altitudeLimits, isBlocked, updateAltitude, skyhookAltitude, rescueAltitudeRange, crossesRescueWindow, hazardAtAltitude } from './altitude.js';
@@ -25,6 +25,7 @@ export class FlightGame {
     this.stage=clamp(Number.isFinite(stage)?Math.floor(stage):0,0,MISSIONS.length-1); this.mission=MISSIONS[this.stage];
     this.layout=getMapLayout(this.mission.mapKind,this.mission.base);
     this.contract=createRescueContract(this.mission,this.aircraft);
+    this.signalOffer=createSignalContract(this.mission,this.aircraft);
     const difficultyRules=DIFFICULTIES[this.difficulty];
     this.rules={...difficultyRules,enemyHealth:difficultyRules.enemyHealth*(1+this.stage*.12),
       damage:difficultyRules.damage*(1+this.stage*.1),enemyFire:difficultyRules.enemyFire/(1+this.stage*.1)};
@@ -56,6 +57,7 @@ export class FlightGame {
   get target(){
     const pending=this.rescues.filter(r=>r.status==='waiting').sort((a,b)=>dist(this.player,a)-dist(this.player,b));
     if(this.finalRescueLocked&&this.boss)return this.boss;
+    if(this.contract.type==='signal-sweep'&&this.contract.status==='active')return this.rescues[this.contract.siteIndex];
     return pending[0]||this.mission.base;
   }
   pickupAltitude(rescue){return skyhookAltitude(rescue);}
@@ -68,6 +70,9 @@ export class FlightGame {
   get stats(){return {time:this.time,score:this.score,kills:this.kills,delivered:this.delivered,perfectRescues:this.missionPerfectRescues,damage:this.damageTaken,medal:this.damageTaken<45&&this.time<190?3:this.damageTaken<160?2:1};}
   emit(type,data={}){this.events.push({type,...data});}
   drainEvents(){const e=this.events;this.events=[];return e;}
+  chooseSignalContract(){
+    if(this.state==='briefing'&&this.signalOffer)this.contract=this.signalOffer;
+  }
   acceptContract(){
     if(this.state==='briefing')this.contract.status='active';
   }
@@ -262,6 +267,7 @@ export class FlightGame {
     if(this.lives<=0){finishContract(this.contract);this.state='defeat';this.emit('lose');return;}
     Object.assign(p,{...this.mission.base,y:18,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,invulnerable:5,shield:0});
     this.shots=this.shots.filter(s=>!s.enemy);this.hazards=[];
+    if(this.contract.type==='signal-sweep'&&this.contract.status==='active')this.contract.progress=0;
     this.emit('respawn',{text:'Replacement aircraft ready. Your rescued crew is safe.'});
   }
   updateEnemies(dt){
@@ -438,6 +444,9 @@ export class FlightGame {
     if(this.state!=='playing')return;
     this.prepareBossEncounter();
     const p=this.player,plane=this.aircraft==='airplane';
+    if(this.contract.type==='signal-sweep'&&recordSignalPass(this.contract,p,this.rescues[this.contract.siteIndex])){
+      this.emit('signalAcquired',{text:`Signal acquired · descend to Rescue ${this.contract.number}`});
+    }
     for(const r of this.rescues){
       if(r.status!=='waiting')continue;
       // Recheck after each pickup so overlapping/swept targets cannot bypass the gate.
@@ -463,7 +472,7 @@ export class FlightGame {
           p.hp=Math.min(p.maxHp,p.hp+15);p.invulnerable=Math.max(p.invulnerable,1.2);
           this.emit('rescue',{x:r.x,z:r.z,y:r.y,perfect,platform:r.platform?.type,text:this.rescuedCount===this.totalRescues?
             `ALL ${this.totalRescues} RESCUED. Mission complete.`:`${perfect?'PERFECT PICKUP +250 · ':''}${this.rescuedCount} OF ${this.totalRescues} RESCUED. Next beacon marked.`});
-          const reward=scoreContractPickup(this.contract,perfect&&(r.vx!==0||r.vz!==0));
+          const reward=scoreContractPickup(this.contract,perfect&&(r.vx!==0||r.vz!==0),r.index);
           if(reward){
             this.score+=reward;
             this.emit('contractComplete',{reward,text:`Contract complete · +${reward}`});

@@ -179,6 +179,39 @@ function burnedTreeline(art, seed) {
   }
 }
 
+function charredGroves(art, mission) {
+  const random=rng(mission.seed+910), layout=getMapLayout('wildfire',mission.base);
+  // Burned copses follow the bare shoulder of each terrace. Open the approach
+  // around the survivor beacons, home, buildings and both sides of every road.
+  for (const [cx,cz] of [[-56,-27],[-73,-37],[-67,8],[-52,26],[-59,54],[-89,-62],[18,-46],[58,7],[22,24],[38,37]]) {
+    for (let i=0;i<12;i++){
+      const x=cx+(random()-.5)*14,z=cz+(random()-.5)*10;
+      if (mission.sites.some(site=>Math.hypot(x-site.x,z-site.z)<11) || Math.hypot(x-mission.base.x,z-mission.base.z)<19)continue;
+      const overlaps = (xx,zz,w,d,margin) => Math.abs(x-xx)<w/2+margin && Math.abs(z-zz)<d/2+margin;
+      if(!layout.land.some(r=>overlaps(r.x,r.z,r.w,r.d,-1.8)) ||
+        layout.blocks.some(b=>overlaps(b.x,b.z,b.w,b.d,2)) ||
+        layout.roads.some(r=>overlaps(r.x,r.z,r.axis==='x'?r.length:r.width,r.axis==='x'?r.width:r.length,1.5)))continue;
+      const y=1.08,height=2+random()*3.6,lean=.22+random()*.54;
+      const tier=i%3?'high':'all', tone=i%3?'#383334':'#635248';
+      const foot=[x,y,z],elbow=[x+lean*.4,y+height*.52,z-.15],tip=[x+lean,y+height,z-.24];
+      art.beam(tone,foot,elbow,.30,'solid',tier);
+      art.beam('#494043',elbow,tip,.20,'solid',tier);
+      for(const side of [-1,1]){
+        const end=[x+side*(.75+random()*.8),y+height*.73,z+.36];
+        art.beam(tone,elbow,end,.14,'solid',tier);
+        art.beam('#584a47',end,[end[0]+side*.28,end[1]+.65,end[2]-.12],.1,'solid','high');
+      }
+      // Burnt brush, fallen branches and pale ash are visible below the snags.
+      const spread=1.45+random()*1.1;
+      art.tri('#52483e',[x-spread,y,z-.5],[x+spread*.8,y,z+.8],[x+.7,y,z-1.2],'solid',tier);
+      if(i%3===0){
+        art.beam('#453b35',[x-.8,y+.14,z+.65],[x+2.5,y+.18,z+1.35],.27,'solid',tier);
+        art.beam('#ab9580',[x-.3,y+.3,z+.80],[x+1.8,y+.32,z+1.21],.055,'solid','high');
+      }
+    }
+  }
+}
+
 function wildfire(art, mission) {
   // The burn scar runs below the cinder terraces, under the bridge deck.
   // The warmer material is confined to fissures and never occupies the flight corridor.
@@ -190,6 +223,7 @@ function wildfire(art, mission) {
     if (descriptor.kind === 'fire') firebreak(art, descriptor);
   }
   burnedTreeline(art, mission.seed + 61);
+  charredGroves(art,mission);
   for (const [x, z, h, w, tier] of [
     [-80, -101, 28, 4.3, 'all'], [-36, -104, 38, 6.4, 'all'], [47, -102, 39, 5.7, 'all'],
     [-64, -99, 19, 3.1, 'high'], [-29, -103, 22, 4.2, 'high'], [54, -102, 22, 3.8, 'high'],
