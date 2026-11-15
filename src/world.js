@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createBuildingFacades } from './building-facades.js';
 import { getMapLayout } from './map-layouts.js';
 import { configureWorldTheme, themeBuildingColors, buildThemeLand, buildThemeScenery } from './world-themes.js';
 
@@ -134,7 +135,7 @@ export function createBeacon(color='#7de9e9',radius=4){
   group.traverse(o=>{o.castShadow=false;o.receiveShadow=false;});group.userData={ring,column,diamond,dispose:()=>disposeGroup(group)};return group;
 }
 
-export function createWorld(scene,mission){
+export function createWorld(scene,mission,{texturedFacades=true}={}){
   const group=new THREE.Group();group.name=`Afterlight city ${mission.index??0}`;scene.add(group);
   const rand=random(mission.seed??47),obstacles=[],rescueSites=[],base={...(mission.base??{x:-68,z:52,y:1.5})};
   const sites=mission.sites??[],index=mission.index??0;
@@ -199,12 +200,34 @@ export function createWorld(scene,mission){
     for(let j=-2;j<=2;j++)box('white',b.x+j*.7,1.25,a.z+a.width/2+1.1,.32,.025,1.5);
   }
   const palettes=themeBuildingColors(kind)??['#3e586b','#3c5765','#4c6475','#586e7b','#354c62','#446577'];
+  const facades=texturedFacades?createBuildingFacades(kind,mission):null;
   function building(x,z,w,d,top,hero=false){
     const height=Math.max(1,top-1.05);box('building',x,1.05+height/2,z,w,height,d,0,palettes[Math.floor(rand()*palettes.length)]);
     box('roof',x,top-.08,z,w+.2,.2,d+.2);obstacles.push({x,z,w:w+.3,d:d+.3,h:top});
-    // Repeated thin emissive window panels are all one instanced batch.
-    for(let y=2.45;y<top-1;y+=2.5){for(let xx=-w/2+1.25;xx<w/2-.6;xx+=2.05){if(rand()>.24)box(rand()>.18?'window':'warm',x+xx,y,z-d/2-.025,.75,.8,.04);if(rand()>.32)box('window',x+xx,y,z+d/2+.025,.75,.8,.04);}for(let zz=-d/2+1.3;zz<d/2-.7;zz+=2.1){if(rand()>.25)box('warm',x-w/2-.025,y,z+zz,.04,.75,.85);if(rand()>.29)box('window',x+w/2+.025,y,z+zz,.04,.75,.85);}}
-    if(!hero){const ux=x+w*.19,uz=z+d*.16;box('utility',ux,top+.45,uz,w*.28,.9,d*.25);box('metal',ux,top+.94,uz,w*.29,.08,d*.26);for(let k=0;k<2;k++)cylinder('black',ux+(k-.5)*.9,top+1.02,uz,.32,.13);if(rand()>.58){cylinder('metal',x-w*.28,top+1.3,z-d*.2,.055,2.6);box('red',x-w*.28,top+2.66,z-d*.2,.14,.13,.14);}}
+    const clad=facades?.add(x,z,w,d,top,hero)??0;
+    // Legacy occupancy samples belong to the map seed. Consume them even on
+    // elevations whose stock panes have been replaced by recessed openings.
+    for(let y=2.45;y<top-1;y+=2.5){
+      for(let xx=-w/2+1.25;xx<w/2-.6;xx+=2.05){
+        if(rand()>.24){
+          const material=rand()>.18?'window':'warm';
+          if(!(clad&4))box(material,x+xx,y,z-d/2-.025,.75,.8,.04);
+        }
+        if(rand()>.32 && !(clad&1))box('window',x+xx,y,z+d/2+.025,.75,.8,.04);
+      }
+      for(let zz=-d/2+1.3;zz<d/2-.7;zz+=2.1){
+        if(rand()>.25 && !(clad&8))box('warm',x-w/2-.025,y,z+zz,.04,.75,.85);
+        if(rand()>.29 && !(clad&2))box('window',x+w/2+.025,y,z+zz,.04,.75,.85);
+      }
+    }
+    if(!hero){
+      const mast=rand()>.58;
+      if(clad)return;
+      const ux=x+w*.19,uz=z+d*.16;
+      box('utility',ux,top+.45,uz,w*.28,.9,d*.25);box('metal',ux,top+.94,uz,w*.29,.08,d*.26);
+      for(let k=0;k<2;k++)cylinder('black',ux+(k-.5)*.9,top+1.02,uz,.32,.13);
+      if(mast){cylinder('metal',x-w*.28,top+1.3,z-d*.2,.055,2.6);box('red',x-w*.28,top+2.66,z-d*.2,.14,.13,.14);}
+    }
   }
   function nearPath(x,z,w,d,p){
     const dx=p.x2-p.x1,dz=p.z2-p.z1,t=Math.max(0,Math.min(1,((x-p.x1)*dx+(z-p.z1)*dz)/(dx*dx+dz*dz)));
@@ -314,6 +337,7 @@ export function createWorld(scene,mission){
   if(kind==='harbor'||kind==='canal')for(let i=0;i<36;i++){const x=-230+i*11+rand()*4,z=-150-rand()*38,h=10+rand()*36;box('navy',x,h/2-1,z,6+rand()*8,h,6+rand()*9);if(i%3===0)box('red',x,h-.9,z,.22,.18,.22);}
   const carEntries=[],trafficRoads=layout.roads.filter(r=>r.axis==='x'&&!r.bridge&&r.length>40);
   for(let i=0;i<(layout.trafficCount??(kind==='islands'?0:14));i++){const r=trafficRoads[i%trafficRoads.length],x=r.x+(rand()-.5)*(r.length-5),z=r.z+(i%2?1.5:-1.5),direction=i%2?1:-1;const bodyIndex=box('white',x,1.8,z,2.7,.75,1.3,0,['#db926a','#78a6ac','#9ab7bb','#526e80'][i%4]);const cabinIndex=box('glass',x-.2*direction,2.24,z,1.3,.45,1.15);const lampIndex=box('warm',x+direction*1.4,1.76,z,.06,.15,1);carEntries.push({x,z,direction,speed:3+rand()*3,bodyIndex,cabinIndex,lampIndex,min:r.x-r.length/2+2,max:r.x+r.length/2-2});}
+  facades?.attach(group);
   // Freeze static matrices; keep just three car batches dynamic.
   const meshByKey=new Map();
   for(const [key,batch] of batches){const mesh=new THREE.InstancedMesh(batch.geometry,batch.material,batch.items.length);mesh.name=key;mesh.castShadow=!['warm','window','neon','red','yellow','ember','emberCore','lava','lavaCore'].includes(key.split(':')[1]);mesh.receiveShadow=true;

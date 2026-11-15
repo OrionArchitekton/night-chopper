@@ -221,6 +221,9 @@ function syncMenu(){
   syncControlHints();updateSoundButtons();syncStorageNote();
 }
 function resumeAudio(){recoveryAudioHold=false;audio.setPaused(false);}
+function relayBriefing(flight){
+  return flight.relay ? `<div class="brief-intel"><b>Optional wingmate rescue</b><span>${flight.relay.briefing}</span></div>` : '';
+}
 function contractOffer(flight){
   const contract=flight.signalOffer||flight.contract;
   const selector=flight.signalOffer?`<label class="contract-choice">Offered contract
@@ -283,6 +286,7 @@ function enterMission(next,autoStart=false){
       <li><b>Rescue ${game.totalRescues} survivors</b><span>${control} ${height} ${rescue}</span></li>
       <li><b>Defeat ${missionBoss(m)}</b><span>The boss guards the last survivor. Once the ring opens, return for the final pickup.</span></li>
     </ol>
+    ${relayBriefing(game)}
     ${contractOffer(game)}
     <div class="brief-intel"><b>${guide.label}</b><span>${guide.hint}</span></div>
     <p class="sortie-hint">${pairedHint('Space assists your aim. E fires a rocket. Q raises your shield.','Hold FIRE to aim and shoot. Tap ROCKET or SHIELD.')} The blue base repairs and reloads.</p>
@@ -370,6 +374,7 @@ function missionComplete(){
     <div class="next-flight"><div><span id="takeoff-label">AUTO TAKEOFF · LEVEL ${game.stage+2}</span><strong>${nextMap.name}</strong>
     <small>${nextMap.sites.length} survivors · ${nextMap.terrain.toLowerCase()}</small></div>
     <div class="takeoff-clock"><b id="next-countdown" aria-live="off">7</b><small>SEC</small></div></div>
+    ${relayBriefing(transition.next)}
     ${contractOffer(transition.next)}${upgradeChoices}`;
   $('dialog-content').querySelector('.medals small').textContent+=perfectResult(stats.perfectRescues);
   if(recordMessage)$('dialog-content').querySelector('.medals small').textContent+=' · '+recordMessage;
