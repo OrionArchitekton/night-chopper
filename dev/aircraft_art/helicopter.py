@@ -1,18 +1,14 @@
 """Rebuild the two rescue helicopters. Run with python3 dev/aircraft_art/helicopter.py."""
 from copy import deepcopy
-from math import cos, hypot, sin, sqrt, tau
+from math import cos, hypot, pi, sin, sqrt, tau
 from pathlib import Path
 
 from glb import Batch, materials_for, write_glb
 
 
 PAINT, GRAPHITE, GLASS, IVORY, ALLOY, RED, GREEN, AMBER = range(8)
-SKY_GLASS = 8
+SKY, ENAMEL, GLINT = range(8, 11)
 OUT = Path(__file__).resolve().parents[2] / 'public' / 'gp01'
-
-
-def mix(a, b, t):
-    return tuple(x + (y-x)*t for x, y in zip(a, b))
 
 
 def cross(a, b):
@@ -51,241 +47,362 @@ def spar(batch, a, b, radius, material, end_radius=None, count=8):
     polygon(batch, material, far)
 
 
-def loft(batch, sections, colors, caps, n=12):
-    """Z, X/Y center, half-width and height of circular/elliptical nacelle stations."""
-    rings = [[(x+rx*cos(t*tau/n), y+ry*sin(t*tau/n), z) for t in range(n)]
-             for z, x, y, rx, ry in sections]
-    for index in range(len(rings)-1):
-        shell(batch, rings[index], rings[index+1], colors[index])
-    polygon(batch, caps[0], rings[0][::-1])
-    polygon(batch, caps[1], rings[-1])
-
-
-# Each station carries a keel, lower chine, waist, window sill, upper post, brow and crown.
-# Glazing uses the same shell as the paint so daylight never leaks around the windshield.
-STATIONS = [
-    (-2.22, .35, -.31, .00), (-1.92, .78, -.49, .32),
-    (-.94, 1.08, -.64, .83), (-.52, 1.13, -.67, .90),
-    (.51, 1.13, -.67, .89), (.98, 1.00, -.56, .76),
-    (1.54, .58, -.28, .53), (1.74, .33, -.12, .49),
+# Longitudinal sections (z, breadth, keel, crown). A broad upright cabin on the utility
+# machine; a narrow, deeper bubble and a pinched waist on the fenestron scout.
+UTILITY = [
+    (-2.22, .05, -.21, -.11), (-2.05, .54, -.44, .12),
+    (-1.65, .93, -.59, .52), (-.95, 1.07, -.66, .85),
+    (-.48, 1.10, -.67, .90), (.64, 1.10, -.65, .86),
+    (1.13, .96, -.54, .75), (1.58, .61, -.29, .58), (1.88, .34, -.08, .48),
 ]
-PROFILE = [(0,0), (.72,.06), (.97,.25), (1,.41), (.93,.80), (.71,.96), (0,1)]
+SCOUT = [
+    (-2.22, .04, -.20, -.11), (-2.05, .46, -.46, .15),
+    (-1.64, .81, -.60, .54), (-.93, .97, -.67, .89),
+    (-.50, 1.00, -.63, .94), (.25, .98, -.58, .87),
+    (.88, .83, -.49, .71), (1.48, .48, -.24, .50), (1.82, .26, -.03, .45),
+]
 
 
-def sample_panel(index, level, side, u, v, lift=0):
-    def at(station):
-        z, w, base, roof = station
-        def point(layer):
-            x, h = PROFILE[layer]
-            return (side*w*x, base+(roof-base)*h, z)
-        return mix(point(level), point(level+1), v)
-    x, y, z = mix(at(STATIONS[index]), at(STATIONS[index+1]), u)
-    return x + side*lift, y+lift*.1, z
+class Cabin:
+    """Closed shell with separate, continuous flight-deck panes and curved coach lines."""
+    def __init__(self, batch, niko):
+        self.batch = batch
+        self.stations = UTILITY if niko else SCOUT
+        self.exponent = .73 if niko else .95
+
+    def sample(self, z, angle, side):
+        end = len(self.stations)-1
+        index = next((i for i in range(end) if z <= self.stations[i+1][0]), end-1)
+        a, b = self.stations[index:index+2]
+        prev = self.stations[max(0,index-1)]
+        following = self.stations[min(end,index+2)]
+        width = b[0]-a[0]
+        f = min(1, max(0, (z-a[0])/width))
+        # Hermite slopes follow the neighboring stations, including the nose knuckle.
+        def cubic(k):
+            slope0 = width * (b[k]-prev[k])/(b[0]-prev[0])
+            slope1 = width * (following[k]-a[k])/(following[0]-a[0])
+            return ((2*f**3-3*f**2+1)*a[k] + (f**3-2*f**2+f)*slope0
+                    + (-2*f**3+3*f**2)*b[k] + (f**3-f**2)*slope1)
+        w, low, high = (cubic(k) for k in (1,2,3))
+        t = (angle-.5)*pi
+        sn, cs = sin(t), max(0, cos(t))
+        x = w*cs**self.exponent if abs(t) < pi/2-1e-8 else 0
+        y = (high+low)/2 + (high-low)/2 * (1 if sn >= 0 else -1)*abs(sn)**self.exponent
+        return (side*x, y, z)
+
+    def vertex(self, z, t, side, lift):
+        p = self.sample(z,t,side)
+        def delta(a,b):
+            return tuple(av-bv for av,bv in zip(a,b))
+        along = delta(self.sample(z+.002,t,side), self.sample(z-.002,t,side))
+        around = delta(self.sample(z,min(1,t+.002),side), self.sample(z,max(0,t-.002),side))
+        n = unit(tuple(side*x for x in cross(around, along)))
+        return tuple(x+lift*y for x,y in zip(p,n)), n
+
+    def patch(self, side, z0, z1, t0, t1, material, lift=0, slices=1, levels=1):
+        """Swept quadrilateral. End heights may vary for slash livery and reflected horizons."""
+        if not isinstance(t0, tuple):
+            t0 = (t0,t0)
+        if not isinstance(t1, tuple):
+            t1 = (t1,t1)
+        rings = []
+        for i in range(slices+1):
+            u = i/slices
+            lower = t0[0]+(t0[1]-t0[0])*u
+            upper = t1[0]+(t1[1]-t1[0])*u
+            rings.append([self.vertex(z0+(z1-z0)*u,lower+(upper-lower)*j/levels,side,lift)
+                          for j in range(levels+1)])
+        for i in range(slices):
+            for j in range(levels):
+                corners=[rings[i][j],rings[i][j+1],rings[i+1][j+1],rings[i+1][j]]
+                for tri in ((0,1,2),(0,2,3)):
+                    inds = tri if side>0 else tri[::-1]
+                    verts, normals = zip(*(corners[k] for k in inds))
+                    self.batch.triangle(material,*verts,normals=normals)
+
+    def skin(self, niko):
+        # All the glass replaces the skin. There is no transparent overlapping shell or
+        # coplanar windshield. Three shades describe the dark interior, sky, and horizon.
+        nose, end = self.stations[0][0], self.stations[-1][0]
+        front = (-2.06, -.53 if niko else -.49)
+        side_window = (front[1]+.085, .60 if niko else .42)
+        rear = (side_window[1]+.11, 1.05 if niko else .90)
+        inside = [front, side_window, rear]
+        z_breaks = sorted({nose, end, *(s[0] for s in self.stations), *(z for p in inside for z in p)})
+        sill = .515 if niko else .495
+        # Both sides meet an actual enamel center post at the top of the bubble.
+        levels = [0,.15,.30,.365,sill,.655,.715,.77,.824,.915,.979,1.]
+        for side in (-1,1):
+            for a,b in zip(z_breaks,z_breaks[1:]):
+                z=(a+b)/2
+                pane=next((i for i,(lo,hi) in enumerate(inside) if lo<=z<=hi),None)
+                top = (.979, .824, .77)[pane] if pane is not None else 0
+                for lo,hi in zip(levels,levels[1:]):
+                    t=(lo+hi)/2
+                    material = GRAPHITE if t<.15 else (ENAMEL if t<.30 else PAINT)
+                    if pane is not None and sill<t<top:
+                        material=GLASS if t<.655 else SKY if t<.915 else GLINT
+                    elif pane == 0 and t>=.979:
+                        material=GRAPHITE
+                    elif front[1]<z<side_window[0] and t>sill:
+                        material=GRAPHITE
+                    self.patch(side,a,b,lo,hi,material,slices=max(1,round((b-a)/.22)))
+            # A fine raised rubber gasket and a metal drip rail cast separate highlights.
+            for index,(a,b) in enumerate(inside):
+                top=(.979,.824,.77)[index]
+                for lower,upper in [(sill,sill+.017),(top-.019,top)]:
+                    self.patch(side,a,b,lower,upper,GRAPHITE,.009,8)
+                self.patch(side,a+.025,b-.035,top-.032,top-.021,ALLOY,.013,7)
+                self.patch(side,a,a+.036,sill,top,GRAPHITE,.009,1,5)
+                self.patch(side,b-.033,b,sill,top,GRAPHITE,.009,1,5)
+                # Slanted two-tone horizon across front glass. Its single highlight keeps
+                # the canopy readable when all of the cockpit fits in a few screen pixels.
+                if index==0:
+                    self.patch(side,a+.10,b-.08,(.68,.72),(.765,.756),GLINT,.013,9,2)
+            # Continuous shoulder stripe and a dogleg at the aft door.
+            self.patch(side,nose+.12,-.54,(.36,.42),(.425,.484),IVORY,.012,8)
+            self.patch(side,-.54,side_window[1],.42,.484,IVORY,.012,6)
+            self.patch(side,side_window[1],1.33,(.42,.525),(.484,.64),IVORY,.011,6)
+            self.patch(side,1.33,end-.06,(.525,.50),(.64,.55),IVORY,.011,4)
+            self.patch(side,.22,.48,.455,.495,GRAPHITE,.020,3)
+            self.patch(side,side_window[1]+.035,side_window[1]+.063,.30,.514,GRAPHITE,.010,1,4)
+            self.patch(side,.94,1.31,(.715,.67),(.762,.75),ENAMEL,.012,4)
+        for z in (nose,end):
+            ring = [self.sample(z,k/16,1) for k in range(17)]
+            ring += [self.sample(z,k/16,-1) for k in range(15,0,-1)]
+            polygon(self.batch,PAINT,ring[::-1] if z==nose else ring)
 
 
-def cabin(batch, niko):
-    for side in (1,-1):
-        def patch(index, level, coords, material, lift=0):
-            p = [sample_panel(index,level,side,u,v,lift) for u,v in coords]
-            polygon(batch,material,p if side>0 else p[::-1])
-        # Order follows the shell outward, increasing section height then longitudinal station.
-        rectangle = [(0,0),(0,1),(1,1),(1,0)]
-        for i in range(len(STATIONS)-1):
-            for k in range(len(PROFILE)-1):
-                pane = (i in (1,2,3) and k in (3,4)) or (i == 1 and k == 5)
-                if pane:
-                    bevel = .06 if k == 3 else .035
-                    # Shared perimeter positions and inset glass form thin structural pillars.
-                    inner = [(bevel,.04), (bevel,.95), (.96,.95), (.96,.04)]
-                    patch(i,k,inner,SKY_GLASS if i == 1 and k == 5 else GLASS)
-                    # A broad cool reflection across the brow keeps the glass readable
-                    # under Harbor Lights' night lighting, including Performance mode.
-                    if k == 4:
-                        patch(i,k,[(.13,.70),(.13,.88),(.80,.89),(.56,.78)],SKY_GLASS,.006)
-                    for j in range(4):
-                        nxt = (j+1)%4
-                        patch(i,k,[rectangle[j],rectangle[nxt],inner[nxt],inner[j]],
-                              GRAPHITE if j in (1,3) else PAINT)
-                else:
-                    patch(i,k,rectangle,GRAPHITE if k<2 else PAINT)
-        # Ivory belt grows toward the nose, spanning the cabin doors just below the glass.
-        for i in (0,1,2,3,4,5):
-            patch(i,2,[(0,.61),(0,.91),(1,.91),(1,.61)],IVORY,.007)
-        # Door closure and a dark recessed handle.
-        patch(3,2,[(.965,.04),(.965,.55),(.987,.55),(.987,.04)],GRAPHITE,.007)
-        patch(3,2,[(.72,.33),(.74,.46),(.94,.46),(.92,.33)],GRAPHITE,.011)
-        # Sunbird's rising bars / Bluejay's folded chevrons on the aft service panels.
-        bars = [[(.09,.14),(.12,.34),(.82,.83),(.75,.59)]]
-        if not niko:
-            bars.append([(.12,.44),(.15,.63),(.67,.98),(.72,.86)])
-        for b in bars:
-            patch(4,3,b,IVORY,.009)
-    for i in (0,len(STATIONS)-1):
-        def edge(side,k):
-            z,w,base,roof = STATIONS[i]
-            x,h=PROFILE[k]
-            return (x*w*side,base+h*(roof-base),z)
-        outline = [edge(1,k) for k in range(len(PROFILE))]
-        outline += [edge(-1,k) for k in range(len(PROFILE)-2,0,-1)]
-        polygon(batch, PAINT, outline[::-1] if i==0 else outline)
+def nacelle(batch, sections, colors, caps, count=16):
+    """Smooth across the circumference while retaining crisp axial shoulder rings."""
+    rings = [[(x+rx*cos(i*tau/count), y+ry*sin(i*tau/count), z) for i in range(count)]
+             for z,x,y,rx,ry in sections]
+    for k, (a,b) in enumerate(zip(rings,rings[1:])):
+        normals = []
+        for i in range(count):
+            width = tuple(a[(i+1)%count][c]-a[(i-1)%count][c] for c in range(3))
+            length = tuple(b[i][c]-a[i][c] for c in range(3))
+            normals.append(unit(cross(width,length)))
+        for i in range(count):
+            j=(i+1)%count
+            batch.triangle(colors[k],a[i],a[j],b[j],normals=(normals[i],normals[j],normals[j]))
+            batch.triangle(colors[k],a[i],b[j],b[i],normals=(normals[i],normals[j],normals[i]))
+    polygon(batch,caps[0],rings[0][::-1])
+    polygon(batch,caps[1],rings[-1])
 
 
-def skids_and_rescue_gear(batch):
+def skids(batch, niko):
     for side in (-1,1):
-        x=1.28*side
-        rail=[(x*.93,-.77,-1.67),(x,-1.04,-1.38),(x,-1.07,-1.04),
-              (x,-1.07,1.22),(x,-.98,1.47)]
-        for i in range(len(rail)-1):
-            spar(batch,rail[i],rail[i+1],.08,ALLOY if i in (0,3) else GRAPHITE)
-        for z in (-.76,.78):
-            spar(batch,(side*.75,-.44,z-.10),(x,-1.02,z+.14),.076,ALLOY)
-            spar(batch,(x,-1.069,z+.02),(x,-1.069,z+.29),.091,IVORY)
-        # Front and rear equipment on the chin and cabin.
-        spar(batch,(side*.99,.04,.67),(side*1.15,.04,.67),.099,
-             RED if side<0 else GREEN)
-    spar(batch,(.31,-.42,-1.50),(.32,-.52,-1.72),.20,GRAPHITE)
-    spar(batch,(.32,-.52,-1.72),(.33,-.53,-1.76),.14,AMBER)
-    spar(batch,(1.01,.19,.2),(1.32,.19,.2),.17,ALLOY)
-    spar(batch,(1.32,.19,.2),(1.32,-.08,.2),.042,GRAPHITE)
+        x=(1.28 if niko else 1.09)*side
+        rail=[(x*.89,-.78,-1.65),(x*.96,-.99,-1.42),(x,-1.07,-1.12),
+              (x,-1.07,1.14),(x*.98,-.99,1.43)]
+        for i,(a,b) in enumerate(zip(rail,rail[1:])):
+            spar(batch,a,b,.075,GRAPHITE if i==2 else ALLOY)
+        for z in (-.84,.76):
+            spar(batch,(side*.66,-.39,z-.12),(x,-1.02,z+.18),.073,ALLOY)
+            spar(batch,(x,-1.07,z+.01),(x,-1.07,z+.30),.090,IVORY)
+        # Utility float fairings have a broad amber shoulder and contrasting band;
+        # the scout keeps the skid runner and cabin completely separate in silhouette.
+        if niko:
+            nacelle(batch,[(-1.25,side*1.01,-.34,.065,.08),
+                           (-.93,side*1.045,-.31,.235,.19),
+                           (-.76,side*1.055,-.30,.26,.20),
+                           (-.58,side*1.055,-.30,.26,.20),
+                           (.77,side*1.055,-.29,.265,.21),
+                           (.92,side*1.05,-.28,.24,.19),
+                           (1.18,side*1.00,-.25,.10,.12)],
+                    [ENAMEL,PAINT,IVORY,PAINT,ENAMEL,PAINT], (ENAMEL,ENAMEL),12)
+        x = side*(1.22 if niko else .91)
+        spar(batch,(x-.04*side,-.02,.72),(x+.055*side,-.02,.72),.085,RED if side<0 else GREEN)
+    # A forward-facing landing light on a gimballed chin housing.
+    nacelle(batch,[(-1.95,.32,-.48,.125,.115),(-1.91,.32,-.48,.18,.16),
+                   (-1.73,.32,-.48,.19,.16),(-1.63,.30,-.41,.13,.10)],
+            [ALLOY,GRAPHITE,ENAMEL],(AMBER,GRAPHITE),12)
 
 
-def engine_deck(batch):
-    for side in (-1,1):
-        x=side*.43
-        # Flared forward intake lips, tapered turbine nacelles and hollow aft-facing exhausts.
-        loft(batch,[
-            (-.47,x,.78,.24,.17),(-.4,x,.81,.31,.20),(-.19,x,.84,.33,.24),
-            (.53,x,.83,.35,.25),(.80,x,.79,.27,.19),(.91,x,.78,.22,.16),
-        ],[ALLOY,PAINT,PAINT,PAINT,GRAPHITE],(GRAPHITE,GRAPHITE))
-        loft(batch,[(.85,x,.78,.205,.144),(1.08,x,.81,.227,.158),
-                    (1.09,x,.81,.167,.106),(1.03,x,.807,.15,.092)],
-             [ALLOY,ALLOY,GRAPHITE],(GRAPHITE,GRAPHITE))
-        # Directional slats at the forward face of the intake.
-        for offset in (-.11,0,.11):
-            spar(batch,(x+offset,.67,-.472),(x+offset,.89,-.472),.014,ALLOY,count=5)
-    spar(batch,(0,.83,.1),(0,1.10,.1),.29,GRAPHITE,.21,12)
-    spar(batch,(0,1.06,.1),(0,1.41,.1),.113,ALLOY,count=10)
-    spar(batch,(0,1.23,.1),(0,1.29,.1),.165,GRAPHITE,count=10)
+def engines(batch, niko):
+    if niko:
+        # Paired rescue turbines, flared lips, inset inlet/exhaust faces and an ivory
+        # thermal collar perpendicular to the thrust axis. Visible from above and aft.
+        for side in (-1,1):
+            x=side*.47
+            sections=[(-.60,x,.82,.225,.15),(-.53,x,.85,.31,.23),(-.42,x,.86,.32,.24),
+                      (-.28,x,.87,.34,.255),(.46,x,.85,.335,.25),
+                      (.64,x,.85,.30,.218),(.84,x,.83,.245,.18),
+                      (1.08,x,.85,.227,.16),(1.11,x,.85,.176,.115),
+                      (1.04,x,.85,.162,.10)]
+            nacelle(batch,sections,[ALLOY,ENAMEL,IVORY,PAINT,ENAMEL,GRAPHITE,ALLOY,ALLOY,GRAPHITE],
+                    (GRAPHITE,GRAPHITE))
+            for offset in (-.105,0,.105):
+                spar(batch,(x+offset,.71,-.604),(x+offset,.93,-.604),.018,ALLOY,count=5)
+    else:
+        # Single teardrop transmission cowl with a dark dorsal intake and a bifurcated
+        # exhaust. The sculpted center spine and voids replace the paired utility pods.
+        nacelle(batch,[(-.66,0,.84,.18,.10),(-.40,0,.89,.38,.16),
+                       (-.23,0,.92,.42,.20),(.52,0,.85,.41,.24),
+                       (.88,0,.75,.30,.20),(1.32,0,.62,.12,.12)],
+                [ENAMEL,IVORY,ENAMEL,PAINT,PAINT],(GRAPHITE,ENAMEL))
+        for side in (-1,1):
+            nacelle(batch,[(.31,.32*side,.82,.14,.12),(.57,.39*side,.84,.16,.14),
+                           (.84,.43*side,.84,.155,.13),(.86,.43*side,.84,.11,.088),
+                           (.78,.42*side,.84,.105,.08)],
+                    [ENAMEL,ALLOY,ALLOY,GRAPHITE],(ENAMEL,GRAPHITE),12)
+    # Fixed mast, stationary swashplate collar and pitch links. Only the rotor yokes spin.
+    spar(batch,(0,.92,.10),(0,1.18,.10),.245,GRAPHITE,.18,12)
+    spar(batch,(0,1.15,.10),(0,1.431,.10),.108,ALLOY,count=10)
+    spar(batch,(0,1.25,.10),(0,1.30,.10),.19,ENAMEL,count=12)
+
+
+def solid_fin(batch, outline, x, thickness, color):
+    """A convex extruded silhouette in the (z,y) plane."""
+    a=[(x-thickness/2,y,z) for z,y in outline]
+    b=[(x+thickness/2,y,z) for z,y in outline]
+    shell(batch,a,b,color)
+    polygon(batch,color,a[::-1])
+    polygon(batch,color,b)
+
+
+def tailplane(batch, side, niko):
+    # A squared utility stabilizer and a swept scout stabilizer with canted tip fins.
+    sections = ([(.06,2.74,3.52,.43),(.97,2.86,3.50,.46),(1.31,2.91,3.46,.48)]
+                if niko else [(.06,2.71,3.30,.47),(.88,3.14,3.61,.62),(1.32,3.42,3.72,.74)])
+    rings=[]
+    for x,front,back,h in sections:
+        rings.append([(side*x,h,front),(side*x,h+.08,front+.13),
+                      (side*x,h+.035,back),(side*x,h-.028,back-.04)])
+    for j,(a,b) in enumerate(zip(rings,rings[1:])):
+        for k in range(4):
+            n=(k+1)%4
+            color = IVORY if j==1 and niko else ENAMEL if j==1 or k==3 else PAINT
+            quad=[a[k],a[n],b[n],b[k]]
+            batch.quad(color,*(quad if side>0 else quad[::-1]))
+    polygon(batch,ENAMEL,rings[-1] if side>0 else rings[-1][::-1])
+    if not niko:
+        x=side*1.31
+        solid_fin(batch,[(3.40,.74),(3.63,1.07),(3.77,1.08),(3.72,.71)],x,.06,IVORY)
 
 
 def tail(batch, niko):
-    # Deep blended root and an upswept, narrowing rear spar.
-    loft(batch,[(1.21,0,.22,.54,.42),(1.68,0,.25,.36,.29),
-                (2.52,0,.35,.23,.23),(3.59,0,.47,.15,.15),(4.45,0,.55,.115,.12)],
-         [PAINT,PAINT,PAINT,PAINT],(GRAPHITE,PAINT),n=8)
-
-    def fin(points, color):
-        # Polygon in (z,y); +X outward. Translate decals purely along X.
-        a=[(-.071,y,z) for z,y in points]
-        b=[(.071,y,z) for z,y in points]
-        shell(batch,a,b,color)
-        polygon(batch,color,a[::-1])
-        polygon(batch,color,b)
-
-    fin([(3.41,.45),(4.05,1.52),(4.54,1.50),(4.61,.47),(4.45,.29)],PAINT)
-    if niko:
-        fin([(4.05,1.52),(4.22,1.79),(4.60,1.81),(4.54,1.50)],IVORY)
-    else:
-        fin([(4.05,1.52),(4.39,1.84),(4.78,1.82),(4.54,1.50)],IVORY)
-
-    # Tailplane carries the pilot code across the top, directly under the chase camera.
+    nacelle(batch,[(1.33,0,.22,.57,.38),(1.75,0,.27,.38,.29),
+                   (2.52,0,.36,.255,.225),(3.22,0,.45,.165,.17),
+                   (3.35,0,.46,.16,.16),(3.60,0,.48,.145,.145),
+                   (3.73,0,.49,.14,.138),(4.34 if niko else 3.90,0,.54,.10,.10)],
+            [PAINT,PAINT,PAINT,IVORY,ENAMEL,IVORY,PAINT],(PAINT,ENAMEL),12)
     for side in (-1,1):
-        def face(coords, y, material):
-            points=[(x*side,y,z) for x,z in coords]
-            polygon(batch,material,points[::-1] if side>0 else points)
-        profile=[(.07,3.05),(1.15,3.30),(1.27,3.44),(1.19,3.78),(.07,3.55)]
-        top=[(x*side,.55,z) for x,z in profile]
-        bottom=[(x*side,.45,z+.04) for x,z in profile]
-        if side<0:
-            top.reverse()
-            bottom.reverse()
-        polygon(batch,PAINT,top[::-1])
-        polygon(batch,GRAPHITE,bottom)
-        shell(batch,top,bottom,PAINT)
-        marks=[(.84,1.04)] if niko else [(.66,.79),(.97,1.10)]
-        for start,end in marks:
-            def top_z(x): return 3.05+(x-.07)*.25/1.08
-            face([(start,top_z(start)),(end,top_z(end)),(end-.08,top_z(end)+.44),
-                  (start-.08,top_z(start)+.44)],.556,IVORY)
-        # Large squad digits, set on the fin with a simple seven-stroke stencil.
-        strokes=['abcedf','bc' if niko else 'abged']
-        paths={'a':((.2,.92),(.8,.92)), 'b':((.85,.87),(.85,.54)),
-               'c':((.85,.45),(.85,.10)), 'd':((.2,.07),(.8,.07)),
-               'e':((.15,.45),(.15,.10)), 'f':((.15,.87),(.15,.54)),
-               'g':((.2,.50),(.8,.50))}
-        for digit,segments in enumerate(strokes):
-            for key in segments:
-                (x1,y1),(x2,y2)=paths[key]
-                u=(x2-x1)*.21
-                v=(y2-y1)*.32
-                l=hypot(u,v)
-                ox,oy=-v/l*.015,u/l*.015
-                points=[]
-                for xx,yy,sign in [(x1,y1,1),(x2,y2,1),(x2,y2,-1),(x1,y1,-1)]:
-                    offset=(digit+xx)*.21+.015*digit+ox*sign
-                    z=4.52-offset if side>0 else 4.09+offset
-                    points.append((side*.075,1.09+yy*.32+oy*sign,z))
-                # Digit direction reverses on port to keep each pair readable from outside.
-                normal=cross(tuple(points[1][i]-points[0][i] for i in range(3)),
-                             tuple(points[2][i]-points[0][i] for i in range(3)))
-                polygon(batch,GRAPHITE,points if normal[0]*side>0 else points[::-1])
-
-    spar(batch,(0,.55,4.28),(.26,.55,4.28),.105,ALLOY)
+        tailplane(batch,side,niko)
+    if niko:
+        # Tall, stepped rescue fin leaves the mechanical counter-rotor in clear air.
+        solid_fin(batch,[(3.33,.42),(3.91,1.44),(4.47,1.53),(4.61,.50),(4.45,.21)],0,.17,PAINT)
+        solid_fin(batch,[(3.91,1.44),(4.13,1.79),(4.49,1.81),(4.47,1.53)],0,.17,IVORY)
+        for side in (-1,1):
+            points=[(side*.087,y,z) for z,y in [(3.79,.88),(3.95,1.18),(4.48,1.26),(4.51,1.01)]]
+            polygon(batch,ENAMEL,points if side>0 else points[::-1])
+        spar(batch,(0,.55,4.28),(.26,.55,4.28),.11,ALLOY)
+    else:
+        # Genuine open fenestron: four annular rings form the shroud. The original
+        # X-offset pivot lies inside its tunnel. There is no backing disk over the fan.
+        rings=[]
+        for x,r in [(-.19,.50),(-.19,.376),(.32,.376),(.32,.50)]:
+            # Fair the aft half of the outside lip into a teardrop. The inner tunnel
+            # stays circular; the trailing edge reaches the original tail-rotor station.
+            ring=[]
+            for i in range(32):
+                angle=i*tau/32
+                aft=.0799165368080139*max(0,cos(angle))**2 if r==.50 else 0
+                ring.append((x,.55+r*sin(angle),4.28+r*cos(angle)+aft))
+            rings.append(ring)
+        for k in range(4):
+            a,b=rings[k],rings[(k+1)%4]
+            for i in range(32):
+                j=(i+1)%32
+                material=GRAPHITE if k==1 else IVORY if k in (0,2) else PAINT
+                batch.quad(material,a[i],a[j],b[j],b[i])
+        solid_fin(batch,[(3.56,.47),(3.88,.97),(4.10,1.19),(4.47,1.03),(4.27,1.02),(3.82,.65)],
+                  0,.16,PAINT)
+        solid_fin(batch,[(3.89,.98),(4.29,1.65),(4.70,1.84),(4.63,1.45),(4.47,1.01)],
+                  0,.16,ENAMEL)
+        solid_fin(batch,[(4.12,1.37),(4.29,1.65),(4.70,1.84),(4.67,1.62)],
+                  0,.165,PAINT)
+        for i in range(3):
+            t=i*tau/3+.23
+            spar(batch,(-.15,.55,4.28),(-.15,.55+.377*cos(t),4.28+.377*sin(t)),
+                 .031,GRAPHITE,.020,6)
+        spar(batch,(-.16,.55,4.28),(.26,.55,4.28),.08,ALLOY)
 
 
-def rotor(blades, radius, niko, small=False):
-    """Each blade has a tapered root, swept tip, topcoat and a contrasting tip band."""
+def rotor(niko, small=False):
+    """Swept airfoils and high-contrast outer thirds stay visible as the host spins the hub."""
     batch=Batch()
-    spar(batch,(0,-.065,0),(0,.052,0),.105 if small else .23,ALLOY,count=10)
-    for i in range(blades):
-        theta=i*tau/blades
-        def vertex(r, chord, y):
-            return (r*cos(theta)+chord*sin(theta),y,-r*sin(theta)+chord*cos(theta))
-        if small:
-            stations=[(.10,.035,0),(.21,.072,-.02),(.46,.076,0),(radius,.064,.03)]
-            thickness=.027
-        else:
-            stations=[(.18,.07,0),(.43,.075,0),(.71,.15,-.03),(2.42,.155,-.04),
-                      (2.69,.15,-.03),(2.86,.15,-.025),(3.03,.145,-.01),(radius,.09,.13)]
-            thickness=.048
-        for k in range(len(stations)-1):
-            a,b=stations[k:k+2]
-            def ring(st):
-                r,w,c=st
-                return [vertex(r,c-w,thickness*.5),vertex(r,c+w,thickness*.5),
-                        vertex(r,c+w,-thickness*.5),vertex(r,c-w,-thickness*.5)]
+    count= (3 if niko else 7) if small else 4
+    if small:
+        radius=.65 if niko else .353
+        # The utility fan retains the NC-21 trailing-tip chord and full swept span.
+        tip_half_width=(.075 + .034/radius) if niko else .105
+        sections=[(.10,.033,0),(.34,.107,-.025),(.72,.12,.003),(1,tip_half_width,.075)]
+    else:
+        radius=3.34
+        sections=[(.055,.030,0),(.15,.036,0),(.22,.061,-.014),
+                  (.67,.060,-.018),(.72,.059,-.010),(.81,.058,.000),
+                  (.95,.056,.030 if niko else .070),(1.0,.031,.068 if niko else .121)]
+    for blade in range(count):
+        theta=blade*tau/count
+        def span(span_fraction,chord,height):
+            r = radius*span_fraction
+            return (r*cos(theta)+chord*sin(theta),height,-r*sin(theta)+chord*cos(theta))
+        def ring(section):
+            r,c,sweep = section
+            c *= radius
+            sweep *= radius
+            return [span(r,sweep-c,0),span(r,sweep-c*.50,.025 if not small else .012),
+                    span(r,sweep+c,0),span(r,sweep-c*.3,-.025 if not small else -.010)]
+        for k,(a,b) in enumerate(zip(sections,sections[1:])):
             near,far=ring(a),ring(b)
             if small:
-                material=IVORY if k==2 else GRAPHITE
+                color=GRAPHITE if k<2 else IVORY
             else:
-                material=ALLOY if k<2 else IVORY if (k==6 or (not niko and k==4)) else GRAPHITE
-            shell(batch,near,far,material)
-            if k==0:
-                polygon(batch,material,near[::-1])
-            if k==len(stations)-2:
-                polygon(batch,material,far)
+                color=[ALLOY,GRAPHITE,GRAPHITE,IVORY,GRAPHITE,PAINT,IVORY][k]
+            shell(batch,near,far,color)
+            if k==len(sections)-2:
+                polygon(batch,color,far)
+    spar(batch,(0,-.052,0),(0,.057,0),.085 if small else .21,ALLOY,count=12)
     return batch
 
 
+def finishes(niko):
+    mats=materials_for('niko' if niko else 'kyrie','helicopter')
+    def tint(template, name, color, roughness, metal):
+        m=deepcopy(template)
+        m['name']=name
+        rgb=[int(color[i:i+2],16)/255 for i in (0,2,4)]
+        rgb=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in rgb]
+        m['pbrMetallicRoughness'].update(baseColorFactor=rgb+[1],roughnessFactor=roughness,metallicFactor=metal)
+        return m
+    mats[PAINT]=tint(mats[PAINT],'Sunbird marigold' if niko else 'Bluejay cyan',
+                     'EC972B' if niko else '19C3CF',.34,.25)
+    mats[GRAPHITE]=tint(mats[GRAPHITE],'Sliding door and carbon frames','19282E',.41,.29)
+    mats[GLASS]=tint(mats[GLASS],'Smoked cockpit glass','0F3B4A',.12,.42)
+    mats[IVORY]=tint(mats[IVORY],'Rescue ivory','F4E5C8' if niko else 'DCEFEA',.38,.16)
+    mats.append(tint(mats[GLASS],'Glass reflecting overcast sky','356D80',.12,.33))
+    mats.append(tint(mats[PAINT],'Sunbird oxide' if niko else 'Bluejay ink',
+                     '93441E' if niko else '184563',.40,.25))
+    mats.append(tint(mats[GLASS],'Glass reflecting the horizon','79A9B3',.12,.32))
+    return mats
+
+
 def build(pilot):
-    niko = pilot == 'niko'
+    niko=pilot=='niko'
     body=Batch()
-    cabin(body,niko)
-    skids_and_rescue_gear(body)
-    engine_deck(body)
+    Cabin(body,niko).skin(niko)
+    skids(body,niko)
+    engines(body,niko)
     tail(body,niko)
     parts=[('rescue-airframe',body,{}),
-           ('main-rotor',rotor(4,3.34,niko),dict(translation=[0,1.47,.10])),
-           ('tail-rotor',rotor(3,.65,niko,small=True),
+           ('main-rotor',rotor(niko),dict(translation=[0,1.47,.10])),
+           ('tail-rotor',rotor(niko,small=True),
             dict(translation=[.26,.55,4.28],rotation=[0,0,sqrt(.5),sqrt(.5)]))]
-    materials = materials_for(pilot,'helicopter')
-    reflection = deepcopy(materials[GLASS])
-    reflection['name'] = 'cockpit-glass-sky'
-    reflection['pbrMetallicRoughness']['baseColorFactor'] = [.14,.38,.46,1]
-    reflection['emissiveFactor'] = [.009,.025,.031]
-    materials.append(reflection)
     write_glb(OUT/f'helicopter-{pilot}.glb',f'helicopter-{pilot.capitalize()}',
-              materials,parts)
+              finishes(niko),parts)
 
 
 if __name__=='__main__':

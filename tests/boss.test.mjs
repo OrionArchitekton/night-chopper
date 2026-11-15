@@ -147,13 +147,15 @@ test('required bosses spawn outside towers and away from the player, then slide 
   assert.ok(boss.x > 0 && boss.x <= 5.01, 'the gunship approaches the tower without entering it');
 });
 
-test('boss health follows each map and difficulty; early maps use smaller volleys without area strikes', () => {
+test('boss health follows each map and difficulty; stock gunships keep their volley sizes and area strikes', () => {
   assert.deepEqual(MISSIONS.map(m => m.bossHealth), [320, 400, 480, 560, 640, 720, 800, 880, 960, 1040]);
   for (const mission of MISSIONS) for (const difficulty of Object.keys(DIFFICULTIES)) {
     const g = quietGame({ stage: mission.index, difficulty }); place(g, { x: 0, z: 0 });
     const boss = g.spawnEnemy(0, -42, 'boss');
     assert.equal(boss.name, mission.bossName);
     assert.equal(boss.maxHp, mission.bossHealth * g.rules.enemyHealth);
+    // The three authored encounters have their own telegraphed attack tests.
+    if (['Harbor Warden', 'Daybreak', 'Tempest'].includes(boss.name)) continue;
     boss.cd = 0; g.updateEnemies(DT);
     assert.equal(g.shots.filter(s => s.enemy).length, mission.index === 0 ? 3 : 5);
     assert.equal(g.hazards.length, 0);

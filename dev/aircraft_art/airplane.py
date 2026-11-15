@@ -1,277 +1,420 @@
-"""Regenerate the two SF-12 player airplanes. Run with Python 3 from any directory.
+"""Build the Sunbird and Bluejay rescue aircraft. Run with Python 3.
 
-Station coordinates are measured from the unchanged fuselage origin: +X starboard,
-+Y up, -Z forward. Main wingspan is 7.90 m before the game's art-only scale.
+Art units are metres, +Y is up and -Z is forward. Both aircraft retain a
+7.90 m span and the handedness, local Y spin axis and mount of the SF-12 prop.
 """
-from pathlib import Path
-from math import cos, sin, pi, sqrt
 from bisect import bisect_right
+from math import cos, hypot, pi, sin, sqrt
+from pathlib import Path
+
 from glb import Batch, materials_for, write_glb
 
-PAINT, BELLY, GLASS, IVORY, PORT, STARBOARD, METAL = range(7)
-OUTPUT = Path(__file__).resolve().parents[2] / 'public' / 'gp01'
+PAINT, NAVY, GLASS, PEARL, PORT, STARBOARD, STEEL, SKY, ACCENT = range(9)
+OUTPUT = Path(__file__).resolve().parents[2] / "public" / "gp01"
 
 
-def interpolate(stations, u):
-    """Linear interpolation of a cross section at a design station."""
-    i = max(0, min(len(stations)-2, bisect_right([r[0] for r in stations], u)-1))
-    a, b = stations[i:i+2]
-    t = (u-a[0]) / (b[0]-a[0])
-    return [lo+(hi-lo)*t for lo, hi in zip(a[1:], b[1:])]
+def lacquer(materials, index, name, hex_color, roughness, metallic, glass=False):
+    def linear(component):
+        v = int(component, 16) / 255
+        return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+
+    rgb = [linear(hex_color[s:s + 2]) for s in (0, 2, 4)]
+    material = dict(name=name, doubleSided=True,
+                    pbrMetallicRoughness=dict(baseColorFactor=rgb + [1],
+                                              roughnessFactor=roughness,
+                                              metallicFactor=metallic),
+                    extras=dict(previewSurfaceKind=5 if glass else 0))
+    if index == len(materials):
+        materials.append(material)
+    else:
+        materials[index] = material
 
 
-def loft(batch, stations, choose, x=0, segments=20):
-    """Smooth longitudinal shell. Each station specifies z, beam, center y, height."""
-    rows = []
-    normals = []
-    for i, (z, width, y, height) in enumerate(stations):
-        prev, nxt = stations[max(0, i-1)], stations[min(i+1, len(stations)-1)]
-        dz, dw, dy, dh = [v-u for u, v in zip(prev, nxt)]
-        row, normal = [], []
+def palette(sunbird):
+    mats = materials_for("niko" if sunbird else "kyrie", "airplane")
+    lacquer(mats, PAINT, "Flight amber" if sunbird else "Glacier cyan",
+            "F4A337" if sunbird else "35D2E6", .32, .22)
+    lacquer(mats, NAVY, "Carbon blue", "172D43", .42, .20)
+    lacquer(mats, GLASS, "Canopy deep glass", "224E63", .16, .35, True)
+    lacquer(mats, PEARL, "Rescue ivory", "FFF0CC" if sunbird else "DAF3F3", .42, .12)
+    lacquer(mats, STEEL, "Brushed alloy", "829499", .32, .63)
+    lacquer(mats, SKY, "Canopy sky glass", "8EBCC7", .16, .35, True)
+    lacquer(mats, ACCENT, "Burnt copper" if sunbird else "Deep ocean",
+            "AD4C22" if sunbird else "246580", .35, .28)
+    return mats
+
+
+def sample(stations, coordinate):
+    """Interpolate a spanwise or longitudinal cross-section."""
+    i = max(0, min(len(stations) - 2,
+                   bisect_right([row[0] for row in stations], coordinate) - 1))
+    a, b = stations[i:i + 2]
+    t = (coordinate - a[0]) / (b[0] - a[0])
+    return tuple(lo + (hi - lo) * t for lo, hi in zip(a[1:], b[1:]))
+
+
+def loft(batch, stations, skin, x=0, segments=24):
+    """Smooth oval shell from sections (z, half-width, center-y, half-height)."""
+    rings, normals = [], []
+    for i, (z, radius, y, height) in enumerate(stations):
+        prev, nxt = stations[max(0, i - 1)], stations[min(i + 1, len(stations) - 1)]
+        dz, dr, dy, dh = [v - u for u, v in zip(prev, nxt)]
+        ring, ring_normals = [], []
         for j in range(segments):
-            a = j*2*pi/segments
-            c, s = cos(a), sin(a)
-            row.append((x+width*c, y+height*s, z))
-            n = (height*c*dz, width*s*dz, -width*s*(dy+dh*s)-height*dw*c*c)
-            length = sqrt(sum(k*k for k in n))
-            normal.append(tuple(k/length for k in n))
-        rows.append(row)
-        normals.append(normal)
-    for i in range(len(rows)-1):
+            angle = j * 2 * pi / segments
+            c, s = cos(angle), sin(angle)
+            ring.append((x + radius * c, y + height * s, z))
+            n = (height * c * dz, radius * s * dz,
+                 -radius * s * (dy + dh * s) - height * dr * c * c)
+            ring_normals.append(tuple(v / hypot(*n) for v in n))
+        rings.append(ring)
+        normals.append(ring_normals)
+    for i, (a, b) in enumerate(zip(rings, rings[1:])):
         for j in range(segments):
-            k = (j+1) % segments
-            m = choose(i, (j+.5)*2*pi/segments)
-            for corners in (((i,j),(i,k),(i+1,k)), ((i,j),(i+1,k),(i+1,j))):
-                batch.triangle(m, *(rows[r][c] for r,c in corners),
-                               normals=[normals[r][c] for r,c in corners])
-    for i in (0,len(rows)-1):
-        z, _, y, _ = stations[i]
-        for j in range(segments):
-            a, b = rows[i][j], rows[i][(j+1) % segments]
-            if i == 0:
-                a, b = b, a
-            batch.triangle(choose(max(0,i-1), 0), (x,y,z), a,b)
+            k = (j + 1) % segments
+            material = skin(i, (j + .5) * 2 * pi / segments)
+            for verts in (((i, j), (i, k), (i + 1, k)), ((i, j), (i + 1, k), (i + 1, j))):
+                batch.triangle(material, *(rings[r][c] for r, c in verts),
+                               normals=[normals[r][c] for r, c in verts])
+    for i, ring in enumerate((rings[0], rings[-1])):
+        z, _, y, _ = stations[-1 if i else 0]
+        for j, a in enumerate(ring):
+            b = ring[(j + 1) % segments]
+            batch.triangle(skin(len(stations) - 2 if i else 0, 0),
+                           (x, y, z), *((a, b) if i else (b, a)))
 
 
-def powerplant(batch, sunbird):
-    # Distinct annular cooling mouth, inset dark face, then spinner ahead of the blades.
-    loft(batch, [(-2.87,.42,.0,.40),(-2.81,.51,0,.49),(-2.68,.54,0,.53),
-                 (-2.47,.61,.01,.57),(-2.38,.62,.01,.57),(-1.64,.65,.03,.61),
-                 (-1.54,.65,.03,.61)], lambda i,a: (METAL, METAL, BELLY, IVORY, PAINT, BELLY)[i])
-    for j in range(12):
-        a = j*pi/6
-        def vane(r,theta):
-            return (r*cos(theta),r*.96*sin(theta),-2.874)
-        batch.quad(METAL, vane(.24,a),vane(.27,a+.08),vane(.41,a+.19),vane(.39,a+.07))
-    loft(batch, [(-3.225,.035,0,.035),(-3.17,.16,0,.16),(-3.03,.27,0,.27),
-                 (-2.965,.305,0,.305)], lambda i,a: IVORY if sunbird else PAINT)
-    for side in (-1,1):
-        # Three overlapping aft-facing exhaust shrouds per cheek.
-        for j in range(3):
-            z=-2.13+j*.19
-            loft(batch, [(z,.04,-.20,.045),(z+.07,.085,-.18,.105),(z+.21,.091,-.14,.11)],
-                 lambda i,a: METAL if sin(a)>.25 else BELLY, side*(.57+j*.018), 10)
+BODY = [
+    (-2.84, .43, .00, .42), (-2.76, .52, .00, .50), (-2.63, .57, .01, .54),
+    (-2.46, .63, .01, .58), (-1.72, .64, .00, .60), (-1.30, .69, .01, .62),
+    (-.54, .73, -.01, .60), (.36, .67, .02, .55), (.98, .53, .02, .44),
+    (1.57, .39, .08, .34), (2.20, .24, .10, .23), (2.64, .14, .12, .15),
+    (2.78, .05, .12, .08),
+]
 
 
-def body(batch, sunbird):
-    stations=[(-1.55,.652,.03,.606),(-.93,.676,.005,.615),(-.25,.681,-.005,.585),
-              (.66,.61,0,.52),(1.13,.51,.015,.44),(1.82,.335,.08,.336),
-              (2.35,.21,.11,.24),(2.70,.12,.12,.155),(2.78,.034,.13,.066)]
-    def paint(i,a):
-        h=sin(a)
-        if h<-.47 or (i<1 and h>.72):
-            return BELLY
-        if -.47<=h<-.16 or (i==5 and h>-.16):
-            return IVORY
+def fuselage(batch, sunbird):
+    def livery(i, a):
+        s = sin(a)
+        if i == 0:
+            return STEEL
+        if i in (1, 2):
+            return NAVY if i == 1 else PEARL
+        if s < -.52:
+            return NAVY
+        if -.52 <= s < -.23:
+            return ACCENT
+        if i == 9:
+            return PEARL
+        if i in (3, 4) and s > .73:
+            return ACCENT if sunbird else NAVY
         return PAINT
-    loft(batch, stations, paint)
-    powerplant(batch, sunbird)
-    # Raised faceted greenhouse with a raked windshield, paired arches and shallow rear fairing.
-    glass=[(-1.33,.31,.32,.17),(-1.20,.46,.31,.33),(-.79,.54,.30,.67),
-           (-.71,.55,.30,.69),(-.09,.545,.28,.76),(-.025,.54,.28,.76),
-           (.56,.48,.27,.59),(.63,.46,.27,.56),(.95,.34,.27,.34),(1.35,.19,.25,.18)]
-    def canopy(i,a):
-        if sin(a)<.15:
-            return BELLY
-        if i in (2,6):
-            return IVORY
-        if i in (0,4) or (sin(a)>.97 and i>2):
-            return METAL
-        if i==8:
-            return PAINT
+
+    loft(batch, BODY, livery)
+    # The ring lips and radial shutters read as a recessed intake at the nose.
+    loft(batch, [(-2.854, .34, 0, .33), (-2.845, .415, 0, .40)],
+         lambda i, a: NAVY, segments=24)
+    for i in range(12):
+        a = i * pi / 6
+
+        def point(radius, angle):
+            return (radius * cos(angle), radius * sin(angle), -2.858)
+
+        batch.quad(STEEL, point(.26, a), point(.27, a + .09),
+                   point(.393, a + .19), point(.384, a + .06))
+
+    for side in (-1, 1):
+        for i in range(3):
+            z = -2.24 + .20 * i
+            loft(batch, [(z, .060, -.10, .072), (z + .08, .097, -.07, .11),
+                         (z + .17, .094, -.055, .104), (z + .18, .069, -.055, .075)],
+                 lambda ring, a: NAVY if ring == 2 else STEEL, side * (.57 + .017 * i), 10)
+
+
+def canopy(batch, sunbird):
+    # The open sky and horizon are two complementary lacquer patches on the
+    # same compound surface. They stay legible in the game's night lighting.
+    if sunbird:
+        rows = [(-1.53,.35,.34,.15), (-1.30,.51,.35,.34), (-.82,.58,.35,.66),
+                (-.74,.58,.35,.69), (-.09,.58,.35,.75), (.52,.51,.32,.65),
+                (.61,.49,.32,.61), (.96,.35,.31,.40), (1.23,.21,.27,.24)]
+    else:
+        rows = [(-1.59,.26,.34,.15), (-1.33,.44,.35,.36), (-.86,.53,.36,.67),
+                (-.80,.54,.36,.70), (-.12,.55,.36,.74), (.54,.45,.32,.62),
+                (.61,.43,.32,.58), (.91,.30,.31,.40), (1.30,.18,.26,.21)]
+
+    def panels(i, a):
+        elevation = sin(a)
+        if elevation < .36:
+            return NAVY
+        if i in (2, 5) or (sunbird and abs(cos(a)) < .095 and i in (3, 4)):
+            return STEEL
+        if i in (0, 7):
+            return PAINT if i == 7 else NAVY
+        # Reflection runs from the windshield onto the port shoulder of the
+        # canopy. Keep a broad uninterrupted dark center pane on both birds.
+        threshold = .49 if i < 4 else .64
+        if cos(a) < -.22 and threshold < elevation < .98:
+            return SKY
         return GLASS
-    loft(batch, glass, canopy, segments=20)
+
+    loft(batch, rows, panels, segments=32)
 
 
-# Span, leading edge, trailing edge, vertical reference, maximum thickness.
-def main_stations(sunbird):
-    if sunbird:
-        return [(0,-1.02,1.28,-.14,.31),(.55,-1.02,1.26,-.14,.31),
-                (.99,-.90,.99,-.14,.24),(2.90,-.63,.94,.00,.155),
-                (3.54,-.48,.88,.07,.12),(3.84,-.27,.74,.10,.09),
-                (3.95,-.06,.52,.115,.065)]
-    return [(0,-1.02,1.29,-.14,.31),(.55,-1.02,1.27,-.14,.31),
-            (1.06,-.93,.96,-.14,.24),(2.61,-.64,.84,-.02,.17),
-            (3.63,-.09,.92,.13,.105),(3.95,.17,.80,.28,.068)]
+# Span, leading and trailing edge, dihedral height, section thickness.
+SUN_WING = [
+    (0, -1.33, 1.44, .03, .34), (.50, -1.32, 1.45, -.04, .34),
+    (.90, -1.17, 1.18, -.22, .29), (1.31, -1.11, .97, -.31, .23),
+    (2.05, -1.03, .91, -.12, .19), (2.94, -.86, .83, .12, .15),
+    (3.48, -.66, .73, .21, .11), (3.78, -.43, .59, .25, .08),
+    (3.92, -.21, .43, .27, .06), (3.95, -.03, .25, .28, .05),
+]
+JAY_WING = [
+    (0, -1.50, 1.37, .02, .35), (.52, -1.48, 1.37, -.02, .34),
+    (.89, -1.25, 1.05, -.09, .26), (1.30, -1.19, .85, -.08, .18),
+    (2.12, -.83, .95, -.02, .16), (3.18, -.15, 1.06, .11, .12),
+    (3.65, .18, 1.18, .20, .09), (3.79, .37, 1.21, .28, .07),
+    (3.95, .70, 1.29, .57, .044),
+]
+SUN_STAB = [(0, 1.30, 2.72, .16, .13), (.57, 1.51, 2.74, .18, .12),
+            (1.24, 1.78, 2.69, .23, .08), (1.59, 2.02, 2.56, .27, .06),
+            (1.70, 2.19, 2.43, .29, .05)]
+JAY_STAB = [(0, 1.32, 2.68, .16, .14), (.61, 1.48, 2.71, .18, .12),
+            (1.13, 1.81, 2.74, .23, .09), (1.68, 2.25, 2.78, .28, .06)]
+SECTION = [(0, 0), (.10, .56), (.30, .79), (.69, .45), (.76, .35), (1, 0)]
 
 
-def airfoil_point(rows, side, x, chord, top=True, offset=0):
-    lead, trail, y, depth = interpolate(rows,x)
-    # Broad flattish upper section and narrow rolled leading edge.
-    section=[(0,0),(.08,.50),(.27,.70),(.74,.34),(.81,.26),(1,0)]
-    lift=interpolate(section,chord)[0]
-    return (side*x, y+depth*(lift if top else -.65*lift)+offset, lead+(trail-lead)*chord)
+def skin_point(rows, side, span, chord, top=True, offset=0):
+    lead, trail, y, depth = sample(rows, span)
+    camber, = sample(SECTION, chord)
+    return (side * span, y + depth * camber * (1 if top else -.56) + offset,
+            lead + (trail - lead) * chord)
 
 
-def wing(batch, rows, side, sunbird, tail=False):
-    stations={r[0] for r in rows}
-    if tail:
-        stations.update([.98,1.11,1.33])
+def wing(batch, rows, side, sunbird, stabilizer=False):
+    # Paint boundaries follow spanwise dihedral and share vertices with the
+    # underlying airfoil. No overlays are used for the recognition bands.
+    if stabilizer:
+        bands = [.76, .86, 1.18, 1.29]
+    elif sunbird:
+        bands = [.93, 1.23, 2.43, 2.78, 2.97, 3.34, 3.52]
     else:
-        stations.update([.82,1.18,2.0,2.06,2.74,2.92,3.03,3.12,3.32,3.50,3.61,3.67,3.78])
-    span=sorted(stations)
-    chords=[0,.08,.27,.74,.755,.81,.979,1.]
-    for x0,x1 in zip(span,span[1:]):
-        x=(x0+x1)*.5
-        for c0,c1 in zip(chords,chords[1:]):
-            quad=[(x0,c0),(x0,c1),(x1,c1),(x1,c0)]
-            for top in (True,False):
-                color=PAINT
-                if tail:
-                    if .98<x<1.11 or (not sunbird and 1.11<x<1.33): color=IVORY
-                    if x>.26 and c0==.74: color=BELLY
+        bands = [.94, 1.28, 2.31, 2.46, 2.70, 3.09, 3.42]
+    span = sorted(set([row[0] for row in rows] + bands))
+    chords = [0, .10, .30, .69, .706, .76, 1]
+    for x0, x1 in zip(span, span[1:]):
+        for c0, c1 in zip(chords, chords[1:]):
+            for top in (True, False):
+                material = PAINT
+                if stabilizer:
+                    if .76 <= x0 < .86 or x0 >= 1.29:
+                        material = PEARL if sunbird else NAVY
+                elif sunbird:
+                    if x0 >= 3.52 or .93 <= x0 < 1.23:
+                        material = NAVY
+                    elif 2.43 <= x0 < 2.78 or 2.97 <= x0 < 3.34:
+                        material = PEARL
+                    elif c1 <= .10 and x0 < 2.43:
+                        material = ACCENT
                 else:
-                    if x>3.03 and x<3.50 and (sunbird or x<3.12 or x>3.32): color=IVORY
-                    if x>3.67: color=BELLY
-                    if c0==0: color=METAL
-                    if x>.82 and c0==.74: color=BELLY
-                    if 2.0<x<2.06 and c0>=.74: color=BELLY
-                    if c0>=.755 and not top: color=BELLY
-                    if c0>=.979: color=METAL
-                points=[airfoil_point(rows,side,*s,top) for s in quad]
-                if (side>0) != top: points.reverse()
-                batch.quad(color,*points)
-    x=rows[-1][0]
-    for c0,c1 in zip(chords,chords[1:]):
-        # Ends pinch to a point at the leading and trailing edges.
-        points=[airfoil_point(rows,side,x,c0),airfoil_point(rows,side,x,c1),
-                airfoil_point(rows,side,x,c1,False),airfoil_point(rows,side,x,c0,False)]
-        points=list(dict.fromkeys(points))
-        if side<0: points.reverse()
-        if len(points)==3: batch.triangle(BELLY,*points)
-        else: batch.quad(BELLY,*points)
+                    if x0 >= 3.42 or .94 <= x0 < 1.28 or (c0 >= .76 and x0 > 1.28):
+                        material = NAVY
+                    elif 2.31 <= x0 < 2.46 or 2.70 <= x0 < 3.09:
+                        material = PEARL
+                if not top and c0 >= .76:
+                    material = ACCENT
+                if .69 == c0 and x0 > .86:
+                    material = NAVY
+                corners = [(x0, c0), (x0, c1), (x1, c1), (x1, c0)]
+                if (side > 0) != top:
+                    corners.reverse()
+                batch.quad(material, *(skin_point(rows, side, x, c, top) for x, c in corners))
+    x = span[-1]
+    for c, d in zip(chords, chords[1:]):
+        poly = [skin_point(rows, side, x, c), skin_point(rows, side, x, d),
+                skin_point(rows, side, x, d, False), skin_point(rows, side, x, c, False)]
+        poly = list(dict.fromkeys(poly))
+        if side < 0:
+            poly.reverse()
+        for i in range(1, len(poly) - 1):
+            batch.triangle(NAVY, poly[0], poly[i], poly[i + 1])
 
 
-def wing_marks(batch, rows, side, sunbird):
-    # Geometric stencils laid over the dorsal skin. Coordinates are span and chord fraction.
-    def stencil(color, poly):
-        pts=[airfoil_point(rows,side,x,c,offset=.017) for x,c in poly]
-        for i in range(1,len(pts)-1):
-            p,q,r=pts[0],pts[i],pts[i+1]
-            upward=(q[2]-p[2])*(r[0]-p[0])-(q[0]-p[0])*(r[2]-p[2])
-            batch.triangle(color,p,*((q,r) if upward>0 else (r,q)))
+def wing_insignia(batch, rows, side, sunbird):
+    """Stencil the inboard upper panel. Split polygons along every skin fold."""
+    # Both wings carry the rescue service insignia. One strong graphic and
+    # one paired numeral survive better here than a field of fine stencils.
+    def clip(poly, axis, boundary, keep_above):
+        result = []
+        for p, q in zip(poly, poly[1:] + poly[:1]):
+            inside = p[axis] >= boundary if keep_above else p[axis] <= boundary
+            q_inside = q[axis] >= boundary if keep_above else q[axis] <= boundary
+            if inside:
+                result.append(p)
+            if inside != q_inside:
+                t = (boundary - p[axis]) / (q[axis] - p[axis])
+                result.append(tuple(a + t*(b-a) for a, b in zip(p, q)))
+        return result
 
-    if side==-1:
+    def stencil(color, outline):
+        # Stay on the broad, near-planar segment behind maximum camber. The
+        # starboard Sunbird glyph crosses a span station, so split it there.
+        poly = [(1.34 + .92*x, .31 + .355*y) for x, y in outline]
+        for start, end in zip(rows, rows[1:]):
+            cells = clip(clip(poly, 0, start[0], True), 0, end[0], False)
+            verts = [skin_point(rows, side, x, y, offset=.012) for x, y in cells]
+            for i in range(1,len(verts)-1):
+                a,b,c = verts[0],verts[i],verts[i+1]
+                area = (b[2]-a[2])*(c[0]-a[0]) - (c[2]-a[2])*(b[0]-a[0])
+                if abs(area) > 1e-8:
+                    batch.triangle(color, a, *((b,c) if area > 0 else (c,b)))
+
+    if side < 0:
         if sunbird:
-            # Rising sun and outstretched pinions.
-            stencil(IVORY,[(1.45,.50),(1.61,.40),(2.39,.40),(2.56,.50)])
-            for x,c,dx in [(1.56,.30,.16),(1.97,.19,.04),(2.38,.30,-.16)]:
-                stencil(IVORY,[(x,c),(x+dx+.10,.38),(x+dx-.07,.38)])
-            stencil(BELLY,[(1.66,.55),(2.44,.55),(2.32,.61),(1.77,.61)])
+            # Winged sun, the copper roundel framed in swept cream feathers.
+            stencil(NAVY,[(.04,.29),(.45,.41),(.50,.84),(.15,.63)])
+            stencil(NAVY,[(.96,.29),(.55,.41),(.50,.84),(.85,.63)])
+            stencil(PEARL,[(.02,.15),(.43,.34),(.50,.57),(.13,.42)])
+            stencil(PEARL,[(.98,.15),(.57,.34),(.50,.57),(.87,.42)])
+            stencil(PEARL,[(.50,.14),(.62,.33),(.50,.52),(.38,.33)])
         else:
-            # Angular jay in descent, split feather and the silhouette of a swept crest.
-            for poly in [[(1.39,.23),(2.12,.43),(1.94,.52)],[(1.44,.38),(2.08,.51),(1.96,.58)],
-                         [(1.96,.58),(2.11,.39),(2.38,.34),(2.53,.38),(2.25,.44)],
-                         [(2.11,.39),(2.16,.30),(2.39,.34)]]:
-                stencil(IVORY,poly)
-        return
-
-    # Chamfered squared numerals give the family flight numbers a readable 01/02.
-    patterns={'0':['111','101','101','101','111'],'1':['010','110','010','010','111'],
-              '2':['111','001','111','100','111']}
-    # At chase scale prioritize the negative space between strokes.
-    for start,number in [(1.38,'0'),(1.91,'1' if sunbird else '2')]:
-        for row,bits in enumerate(patterns[number]):
-            for col,bit in enumerate(bits):
-                if bit=='1':
-                    x=start+col*.125
-                    c=.22+row*.087
-                    stencil(IVORY,[(x,c),(x+.124,c),(x+.124,c+.086),(x,c+.086)])
-
-
-def fins(batch, sunbird):
-    def fin(x, scale, y0, rake):
-        rows=[(0,.99,2.72),(.22,1.27,2.74),(.73,1.85,2.71),
-              (1.02,2.09,2.67),(1.23,2.25,2.61)]
-        hknots=[0,.22,.73,.82,1.02,1.23]
-        def point(side,h,c):
-            leading,trailing=interpolate(rows,h)
-            width=.105*(1-h/1.5)*(1-.60*c)
-            return (x+rake*h+side*width*scale, y0+h*scale,leading+(trailing-leading)*c)
-        for side in [-1,1]:
-            for h0,h1 in zip(hknots,hknots[1:]):
-                for c0,c1 in zip([0,.68,.71],[.68,.71,1]):
-                    m=IVORY if h0>=1.02 else BELLY if c0==.68 or h0==.73 else PAINT
-                    pts=[point(side,h0,c0),point(side,h1,c0),point(side,h1,c1),point(side,h0,c1)]
-                    if side<0: pts.reverse()
-                    batch.quad(m,*pts)
-        for h0,h1 in zip(hknots,hknots[1:]):
-            for c,order in [(0,1),(1,-1)]:
-                p=[point(-1,h0,c),point(-1,h1,c),point(1,h1,c),point(1,h0,c)]
-                batch.quad(PAINT,*p[::order])
-        batch.quad(IVORY,point(-1,1.23,0),point(-1,1.23,1),point(1,1.23,1),point(1,1.23,0))
-    if sunbird:
-        fin(0,1.18,.24,0)
+            # Angular jay head with a swept-back crest and sharp pale beak.
+            stencil(NAVY,[(.05,.08),(.69,.31),(.88,.74),(.39,.60)])
+            stencil(PEARL,[(.33,.18),(.73,.20),(.94,.54),(.68,.46)])
+            stencil(PEARL,[(.37,.65),(.82,.71),(.66,.87),(.49,.81)])
     else:
-        for s in (-1,1):
-            fin(s*.87,.85,.18,s*.17)
+        # Pairs set in an original open, squared stencil face.
+        for digit,origin in [('0',.03),('1' if sunbird else '2',.52)]:
+            def bar(x, y, w, h):
+                stencil(NAVY,[(origin+x,y),(origin+x+w,y),(origin+x+w,y+h),(origin+x,y+h)])
+            if digit == '0':
+                bar(0,.08,.40,.18)
+                bar(0,.26,.12,.51)
+                bar(.28,.26,.12,.51)
+                bar(0,.77,.40,.18)
+            elif digit == '1':
+                bar(.14,.08,.14,.70)
+                bar(.02,.19,.12,.16)
+                bar(.02,.78,.38,.17)
+            else:
+                bar(0,.08,.40,.17)
+                bar(.28,.25,.12,.18)
+                bar(0,.43,.40,.16)
+                bar(0,.59,.12,.19)
+                bar(0,.78,.40,.17)
 
 
-def blades(sunbird):
-    rotor=Batch()
-    count=3 if sunbird else 4
-    for j in range(count):
-        a=j*2*pi/count+.18
-        def p(r,w,d):
-            return (r*cos(a)-w*sin(a),d,r*sin(a)+w*cos(a))
-        sections=[(.18,-.045,.05,.03),(.51,-.075,.13,.03),(.86,-.03,.17,.02),
-                  (.98,.03,.155,.013),(1.05,.085,.145,.007)]
-        for i,(s,t) in enumerate(zip(sections,sections[1:])):
-            def section(q):
-                r,l,h,d=q
-                return [p(r,l,-d),p(r,h,0),p(r,h,d),p(r,l,0)]
-            aa,bb=section(s),section(t)
+def fillet(batch, side, sunbird):
+    # Saddle between the upper flank and the wing. Shoulder narrows toward
+    # its nose and tapers into a long trailing-edge fairing.
+    rows = [(-1.49,.52,.56,.40,.26),(-1.14,.42,.84,.52,.15),
+            (-.67,.41,.99,.52,.06),(-.07,.42,1.08,.47,.00),
+            (.64,.42,1.06,.39,-.06),(1.12,.38,.78,.32,-.085),
+            (1.47,.31,.44,.28,-.085)]
+    for a, b in zip(rows, rows[1:]):
+        def point(row, t):
+            z, inner, outer, height, lip = row
+            return (side*(inner + (outer-inner)*t), lip+(height-lip)*(1-t)**1.75, z)
+        for u, v in zip((0,.32,.70,.87),(.32,.70,.87,1.)):
+            color = PAINT if u < .70 else ACCENT if u == .70 else NAVY
+            pts = [point(a,u),point(b,u),point(b,v),point(a,v)]
+            if side < 0:
+                pts.reverse()
+            batch.quad(color, *pts)
+
+
+def tail_fin(batch, side, sunbird):
+    # The Sunbird's tall single rudder balances its broad gull wing. Two
+    # outward-canted foils over the Bluejay's tail booms split its rear outline.
+    if sunbird:
+        rows = [(0,.84,2.76),(.32,1.24,2.76),(.90,1.76,2.69),
+                (1.21,2.00,2.59),(1.43,2.21,2.47),(1.46,2.30,2.42)]
+        x0, y0, rake = 0., .23, 0.
+    else:
+        rows = [(0,1.29,2.73),(.28,1.48,2.75),(.60,1.81,2.74),
+                (.86,1.98,2.68),(1.04,2.13,2.55)]
+        x0, y0, rake = side * .90, .22, side * .42
+
+    def point(flank, row, chord):
+        h, lead, trail = row
+        width = .083 * (1 - .70*h/rows[-1][0]) * (1 - .54*chord)
+        return (x0+rake*h+flank*width, y0+h, lead+(trail-lead)*chord)
+
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):
+        for flank in (-1, 1):
+            for c,d in ((0,.63),(.63,.66),(.66,1)):
+                color = NAVY if c == .63 or (not sunbird and i == 2) else PAINT
+                if i == len(rows)-2:
+                    color = PEARL
+                pts = [point(flank,a,c),point(flank,b,c),point(flank,b,d),point(flank,a,d)]
+                batch.quad(color, *(pts if flank > 0 else pts[::-1]))
+        for c, order in ((0,1),(1,-1)):
+            pts = [point(-1,a,c),point(-1,b,c),point(1,b,c),point(1,a,c)]
+            batch.quad(PAINT, *pts[::order])
+    cap = rows[-1]
+    batch.quad(PEARL,point(-1,cap,0),point(-1,cap,1),point(1,cap,1),point(1,cap,0))
+
+
+def propeller(sunbird):
+    rotor = Batch()
+    count = 3 if sunbird else 4
+    # Cambered paddles widen near mid-span and sweep back into a short high-
+    # contrast tip. All surfaces live on the original propeller pivot.
+    sections = [(.18,-.075,.082,.043),(.38,-.106,.14,.052),
+                (.68,-.099,.212,.043),(.86,-.050,.227,.032),
+                (.94,.005,.213,.021),(1.046,.105,.170,.012)]
+    for i in range(count):
+        angle = .18 + i*2*pi/count
+
+        def section(row):
+            r, l, h, depth = row
+            def vertex(t, y):
+                return (r*cos(angle)-t*sin(angle), y, r*sin(angle)+t*cos(angle))
+            return [vertex(l,-depth),vertex(h,0),vertex(h,depth),vertex(l,0)]
+        for j,(a,b) in enumerate(zip(sections,sections[1:])):
+            p,q = section(a),section(b)
+            color = PEARL if j >= 3 else STEEL if j == 0 else NAVY
             for k in range(4):
-                rotor.quad(IVORY if i==3 else METAL if i==0 else BELLY,
-                           aa[k],aa[(k+1)%4],bb[(k+1)%4],bb[k])
-        rotor.quad(IVORY,*section(sections[-1]))
+                rotor.quad(color,p[k],p[(k+1)%4],q[(k+1)%4],q[k])
+        rotor.quad(PEARL,*section(sections[-1]))
     return rotor
 
 
 def generate(pilot):
-    sunbird=pilot=='niko'
-    airframe=Batch()
-    body(airframe,sunbird)
-    rows=main_stations(sunbird)
-    tail=[(0,1.43,2.74,.17,.105),(.70,1.66,2.74,.195,.09),
-          (1.35,1.98,2.69,.225,.065),(1.55,2.13,2.62,.24,.055)]
+    sunbird = pilot == "niko"
+    airframe = Batch()
+    fuselage(airframe, sunbird)
+    canopy(airframe, sunbird)
+    # Static spinner is a solid of revolution centered on the spinning hub.
+    loft(airframe, [(-3.225,.033,0,.033),(-3.17,.166,0,.166),
+                    (-3.05,.265,0,.265),(-2.98,.296,0,.296),(-2.961,.295,0,.295)],
+         lambda i,a: (PEARL if sunbird else PAINT) if i < 3 else STEEL)
+    main = SUN_WING if sunbird else JAY_WING
     for side in (-1,1):
-        wing(airframe,rows,side,sunbird)
-        wing_marks(airframe,rows,side,sunbird)
-        wing(airframe,tail,side,sunbird,tail=True)
-        lead,trail,height,_=interpolate(rows,3.87)
-        z=lead+(trail-lead)*.34
-        loft(airframe,[(z-.10,.022,height+.028,.025),(z-.06,.061,height+.031,.056),
-                      (z+.04,.061,height+.031,.056),(z+.09,.019,height+.028,.023)],
-             lambda i,a: PORT if side<0 else STARBOARD,side*3.875,8)
-    fins(airframe,sunbird)
-    write_glb(OUTPUT/f'airplane-{pilot}.glb', 'airplane-'+pilot.title(), materials_for(pilot,'airplane'), [
-        ('SF-12 '+('Sunbird 01' if sunbird else 'Bluejay 02'), airframe, {}),
-        ('propeller',blades(sunbird),dict(translation=[0,0,-2.950000047683716],
-                                         rotation=[sqrt(.5),0,0,sqrt(.5)]))
+        wing(airframe, main, side, sunbird)
+        wing_insignia(airframe, main, side, sunbird)
+        wing(airframe, SUN_STAB if sunbird else JAY_STAB, side, sunbird, stabilizer=True)
+        fillet(airframe, side, sunbird)
+        lead, trail, height, depth = sample(main, 3.87)
+        z = lead + (trail - lead)*.33
+        loft(airframe, [(z-.059,.020,height+.032,.018),(z-.02,.051,height+.040,.046),
+                        (z+.05,.047,height+.040,.043),(z+.071,.020,height+.028,.018)],
+             lambda i,a: PORT if side < 0 else STARBOARD, side*3.88, 8)
+        if not sunbird:
+            loft(airframe, [(1.59,.035,.22,.04),(1.80,.095,.23,.115),
+                            (2.36,.091,.25,.11),(2.72,.038,.27,.05)],
+                 lambda i,a: ACCENT if sin(a) < .60 else PAINT, side*.90, 12)
+            tail_fin(airframe, side, False)
+    if sunbird:
+        tail_fin(airframe, 0, True)
+    name = "SF-12 " + ("Sunbird 01" if sunbird else "Bluejay 02")
+    write_glb(OUTPUT / f"airplane-{pilot}.glb", "airplane-" + pilot.title(), palette(sunbird), [
+        (name, airframe, {}),
+        ("propeller", propeller(sunbird), dict(translation=[0,0,-2.950000047683716],
+                                                rotation=[sqrt(.5),0,0,sqrt(.5)])),
     ])
 
 
-if __name__=='__main__':
-    for pilot in ('niko','kyrie'):
-        generate(pilot)
+if __name__ == "__main__":
+    for pilot_name in ("niko", "kyrie"):
+        generate(pilot_name)

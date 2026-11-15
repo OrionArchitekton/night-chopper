@@ -9,8 +9,10 @@ import { finishSandstone, loadBasinRock, softenSandstoneNormals } from './sandst
 
 import { buildNeonCrossing } from './nc17-neon-crossing.js';
 import { buildAfterlightPower } from './nc17-afterlight-power.js';
+import { buildDawnCitadel } from './nc26-dawn-citadel.js';
 
 const builders = {
+  citadel: buildDawnCitadel,
   canyon: buildEmberBasin,
   canal: buildNeonCrossing,
   islands: buildAfterlightPower,
@@ -92,7 +94,7 @@ export function createEnvironmentArt(world, mission) {
     transform.scale.set(width, length, depth);
     transformedBox(color, style, tier);
   }
-  build({ tri, quad, box, beam }, world, mission);
+  const releaseBuild = build({ tri, quad, box, beam }, world, mission);
   applyEnvironmentSurfaces(world, mission.mapKind);
 
   const group = new THREE.Group();
@@ -129,6 +131,7 @@ export function createEnvironmentArt(world, mission) {
     }
   };
   group.userData.dispose = () => {
+    releaseBuild?.();
     releaseRock?.();
     for (const mesh of group.children) mesh.geometry.dispose();
     for (const material of materials.values()) material.dispose();

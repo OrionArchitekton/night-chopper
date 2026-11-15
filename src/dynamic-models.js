@@ -214,3 +214,71 @@ export function createBombWarning(){
  k.box(innerMaterial,[0,.02,0],[.5,.025,.06],[0,Math.PI/4,0]);k.box(innerMaterial,[0,.02,0],[.06,.025,.5],[0,Math.PI/4,0]);
  return k.finish((h,time,reduced=false)=>{root.position.set(h.x,h.y??18,h.z);root.scale.setScalar(h.r??10);const progress=clamp(h.age/Math.max(.1,h.delay),0,1);inner.scale.setScalar(reduced?.62:1-progress*.85);outerMaterial.color.set(h.kind==='bomb'?'#ff8a61':'#ff785b');outerMaterial.opacity=h.hit?.24:.78;innerMaterial.opacity=h.hit?.2:.65;});
 }
+
+// Local X spans the escape lane, local Z follows the attack, and Y bounds the
+// altitude occupied by the pulse. All three extents come from the live cue.
+export function createBossSignal() {
+  const k = kit('Boss signal');
+  const rails = k.light('#ffa548', .74);
+  const band = k.light('#ff733c', .15);
+  const route = k.light('#b5f7ff', .97);
+  const lane = k.root;
+  for (const side of [-1, 1]) {
+    for (const height of [-1, 1]) {
+      k.box(rails, [side, height, 0], [.037, .055, 2]);
+      k.box(rails, [0, height, side], [2, .055, .009]);
+    }
+    for (const station of [-1, 0, 1]) {
+      k.box(rails, [side, 0, station], [.032, 2, .007]);
+    }
+  }
+  // A translucent cross-section keeps aircraft and projectiles visible inside.
+  const slice = k.mesh(new THREE.PlaneGeometry(2, 2), band, [0, 0, 0], [1, 1, 1], [-Math.PI / 2, 0, 0]);
+  slice.userData.dynamic = true;
+
+  // Four solid chevrons point away from the marked height band. They remain
+  // readable as shapes in reduced motion and in the canvas fallback.
+  const arrowVertices = [];
+  for (const side of [-1, 1]) {
+    for (const station of [-.5, .5]) {
+      const point = (x, y) => [side + x, y, station];
+      const left = point(-.28, 1.12), top = point(0, 1.92), right = point(.28, 1.12);
+      const inner = point(0, 1.51);
+      arrowVertices.push(...left, ...inner, ...top, ...top, ...inner, ...right);
+    }
+  }
+  const arrows = new THREE.BufferGeometry();
+  arrows.setAttribute('position', new THREE.Float32BufferAttribute(arrowVertices, 3));
+  const escapeMarks = k.mesh(arrows, route);
+  escapeMarks.userData.dynamic = true;
+
+  // A broken mint reticle follows the actual boss during its recovery opening.
+  const core = new THREE.Group();
+  const aperture = k.light('#9dffe5', .98);
+  const bracket = arcBand(6.6, .66, -.48, .48, 10);
+  for (let i = 0; i < 4; i++) k.mesh(bracket, aperture, [0, 0, 0], [1, 1, 1], [0, i * Math.PI / 2, 0], core);
+
+  const root = new THREE.Group();
+  k.finish();
+  root.add(lane, core);
+  // Shared geometry/material lifetime is owned by the kit.
+  root.userData.dispose = () => { lane.userData.dispose(); root.removeFromParent(); };
+  root.userData.update = boss => {
+    const encounter = boss?.encounter;
+    const cue = encounter?.lane;
+    lane.visible = !!cue && (encounter.phase === 'tell' || encounter.phase === 'strike');
+    core.visible = !!encounter?.coreOpen;
+    root.visible = lane.visible || core.visible;
+    if (core.visible) core.position.set(boss.x, boss.y + 2, boss.z);
+    if (!lane.visible) return;
+    lane.position.set(cue.x, cue.y, cue.z);
+    lane.rotation.y = -cue.angle;
+    lane.scale.set(cue.halfWidth, cue.halfHeight, cue.halfLength);
+    escapeMarks.scale.y = cue.escape === 'down' ? -1 : 1;
+    const striking = encounter.phase === 'strike';
+    rails.color.set(striking ? '#ff7159' : '#ffa548');
+    band.opacity = striking ? .45 : .15;
+  };
+  root.visible = false;
+  return root;
+}
