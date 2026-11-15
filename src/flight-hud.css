@@ -238,3 +238,29 @@
   width: 5px; height: 1px; transform-origin: left center;
   transform: rotate(var(--tick-angle));
 }
+
+/* Projected flight-state cues stay still relative to their anchor. */
+.interceptor-warning, .interceptor-near-miss {
+  position: absolute; top: 0; left: 0; pointer-events: none;
+  color: #fff1df; background: #231c25f5; border: 1px solid #ee9d79;
+  border-radius: 3px; box-shadow: 0 1px 3px #08111be0;
+}
+.interceptor-warning {
+  display: flex; align-items: center; gap: 7px; width: 112px; box-sizing: border-box; padding: 4px 7px;
+  font: bold 10px/1.12 var(--mono); letter-spacing: .55px; white-space: nowrap;
+}
+.interceptor-warning i {
+  width: 15px; height: 17px; background: #ffb185;
+  clip-path: polygon(50% 0,100% 44%,68% 44%,68% 100%,32% 100%,32% 44%,0 44%);
+}
+.interceptor-warning[data-direction="dive"] i { transform: rotate(180deg); }
+.interceptor-warning b { display: block; font: 600 12px/1.15 var(--ui); letter-spacing: 0; }
+.interceptor-warning[data-phase="commit"] i { background: #ff836b; }
+.interceptor-warning::after {
+  content: ''; position: absolute; top: 100%; left: 50%; width: 1px; height: 5px; background: #ffb185;
+}
+.interceptor-near-miss {
+  padding: 4px 7px; color: #e2eafa; border-color: #8ea1b6; background: #142232ed;
+  font: bold 10px/1.2 var(--mono); letter-spacing: .8px;
+}
+.interceptor-warning[hidden], .interceptor-near-miss[hidden] { display: none; }
