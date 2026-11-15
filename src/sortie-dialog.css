@@ -244,3 +244,23 @@
 .contract-offer strong {display: block; font: 17px/1.2 var(--display); color: #ecf3e9;}
 .contract-offer small {display: block; margin-top: 3px; font: 13px/1.4 var(--ui); color: #cedce1;}
 #contract-result[data-earned="true"] span {color: #acebc7;}
+
+.contract-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  color: #cedce1;
+  font: 13px/1.4 var(--ui);
+}
+.contract-choice select {
+  max-width: 65%;
+  padding: 7px;
+  border: 1px solid #668591;
+  border-radius: 4px;
+  background: #172d39;
+  color: #ecf3e9;
+  font: inherit;
+}
+.contract-choice select:focus-visible {outline: 2px solid #ffc477;}

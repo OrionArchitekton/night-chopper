@@ -220,12 +220,31 @@ function syncMenu(){
   syncControlHints();updateSoundButtons();syncStorageNote();
 }
 function resumeAudio(){recoveryAudioHold=false;audio.setPaused(false);}
-function contractOffer(contract){
-  return `<label class="contract-offer">
+function contractOffer(flight){
+  const contract=flight.signalOffer||flight.contract;
+  const selector=flight.signalOffer?`<label class="contract-choice">Offered contract
+    <select id="contract-choice"><option value="signal-sweep">Signal sweep</option><option value="standard">${flight.contract.title}</option></select></label>`:'';
+
+  return `${selector}<label class="contract-offer">
     <input id="accept-contract" type="checkbox" aria-labelledby="contract-offer-title" aria-describedby="contract-terms">
     <span><strong id="contract-offer-title">Accept optional contract · ${contract.title}</strong>
     <small id="contract-terms">${contract.description} Earn +${contract.reward} once this flight.</small></span>
   </label>`;
+}
+function bindContractChoice(flight, holdCountdown){
+  const select=$('contract-choice');
+  if(!flight.signalOffer||!select)return;
+  if(holdCountdown)select.addEventListener('focus',holdCountdown);
+  select.addEventListener('change',()=>{
+    holdCountdown?.();
+    const offer=select.value==='signal-sweep'?flight.signalOffer:flight.contract;
+    setText('contract-offer-title','Accept optional contract · '+offer.title);
+    setText('contract-terms',`${offer.description} Earn +${offer.reward} once this flight.`);
+  });
+}
+function applyContractChoice(flight){
+  if(flight.signalOffer&&$('contract-choice')?.value==='signal-sweep')flight.chooseSignalContract();
+  if($('accept-contract').checked)flight.acceptContract();
 }
 function contractResult(contract){
   const earned=contract.status==='complete';
@@ -263,12 +282,13 @@ function enterMission(next,autoStart=false){
       <li><b>Rescue ${game.totalRescues} survivors</b><span>${control} ${height} ${rescue}</span></li>
       <li><b>Defeat ${missionBoss(m)}</b><span>The boss guards the last survivor. Once the ring opens, return for the final pickup.</span></li>
     </ol>
-    ${contractOffer(game.contract)}
+    ${contractOffer(game)}
     <div class="brief-intel"><b>${guide.label}</b><span>${guide.hint}</span></div>
     <p class="sortie-hint">${pairedHint('Space assists your aim. E fires a rocket. Q raises your shield.','Hold FIRE to aim and shoot. Tap ROCKET or SHIELD.')} The blue base repairs and reloads.</p>
     <div class="sortie-record"><span>${record?'Personal best':'Gold wings'}</span><b>${personalBest}</b></div>`;
+  bindContractChoice(game);
   action('LET’S FLY ↗',()=>{
-    if($('accept-contract').checked)game.acceptContract();
+    applyContractChoice(game);
     beginFlying();
   },true);action('BACK TO HANGAR',goMenu);focusDialog();updateHUD();
 }
@@ -349,7 +369,7 @@ function missionComplete(){
     <div class="next-flight"><div><span id="takeoff-label">AUTO TAKEOFF · LEVEL ${game.stage+2}</span><strong>${nextMap.name}</strong>
     <small>${nextMap.sites.length} survivors · ${nextMap.terrain.toLowerCase()}</small></div>
     <div class="takeoff-clock"><b id="next-countdown" aria-live="off">7</b><small>SEC</small></div></div>
-    ${contractOffer(transition.next.contract)}${upgradeChoices}`;
+    ${contractOffer(transition.next)}${upgradeChoices}`;
   $('dialog-content').querySelector('.medals small').textContent+=perfectResult(stats.perfectRescues);
   if(recordMessage)$('dialog-content').querySelector('.medals small').textContent+=' · '+recordMessage;
   document.querySelectorAll('[data-upgrade]').forEach(b=>b.addEventListener('click',()=>{if(!prepareNextFlight(b.dataset.upgrade))return;document.querySelectorAll('[data-upgrade]').forEach(card=>{const chosen=card===b;card.setAttribute('aria-pressed',String(chosen));card.querySelector('i').textContent=chosen?'✓':'+';});audio.play('ui');}));
@@ -369,6 +389,7 @@ function missionComplete(){
   hold.id='hold-countdown';
   // Give the player time to read and change the next contract on either input device.
   const holdForContract=()=>{if(transition&&!transition.held)hold.click();};
+  bindContractChoice(transition.next,holdForContract);
   $('accept-contract').addEventListener('focus',holdForContract);
   $('accept-contract').addEventListener('change',holdForContract);
   action('HANGAR',goMenu);focusDialog(hold);updateHUD();
@@ -386,7 +407,7 @@ function prepareNextFlight(upgrade){
 function beginNextMission(){
   if(graphicsRecovery!=='ready'||!transition||game!==transition.source)return;
   const next=transition.next;if(!next)return;
-  if($('accept-contract').checked)next.acceptContract();
+  applyContractChoice(next);
   selectedMission=next.stage;persist();audio.play('levelUp');enterMission(next,true);
 }
 function updateTransition(now){
@@ -463,10 +484,11 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   const pickupAction=plane?(moving?`Fly through the ${moving} ring`:'Fly through the rescue ring'):(moving?`Match the ${moving} and hover`:'Hover above the rescue beacon');
   const bossCountdown=Math.max(0,Math.ceil(game.bossWarning||0));
   const finalOpen=remaining===1&&game.bossDefeated;
-  let missionObjective=pickupAction;
+  const scanning=game.contract.type==='signal-sweep'&&game.contract.status==='active'&&!game.contract.progress;
+  let missionObjective=scanning?'Fly through the amber signal at 44 m':pickupAction;
   if(finished)missionObjective='Everyone secured';
   else if(locked)missionObjective=boss?`Intercept ${bossName}`:`Watch for ${bossName}`;
-  else if(finalOpen)missionObjective=plane?'Final pickup open · Fly through the ring':'Final pickup open · Hover over the beacon';
+  else if(finalOpen&&!scanning)missionObjective=plane?'Final pickup open · Fly through the ring':'Final pickup open · Hover over the beacon';
 
   const crew=PILOTS[game.pilot],hud=$('hud');
   if(hud.dataset.pilot!==game.pilot)hud.dataset.pilot=game.pilot;
@@ -500,8 +522,15 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   const contract=game.contract;
   $('contract-progress').hidden=contract.status==='skipped';
   if(contract.status!=='skipped'){
-    const progress=contract.status==='complete'?`Complete · +${contract.reward}`:`${contract.progress}/${contract.target}`;
-    setText('contract-progress',`Contract · ${contract.title} · ${progress}`);
+    let progress=contract.status==='complete'?`Complete · +${contract.reward}`:`${contract.progress}/${contract.target}`;
+    if(contract.type==='signal-sweep'&&contract.status!=='complete'){
+      const site=game.rescues[contract.siteIndex];
+      const band=game.rescueAltitudeRange(site);
+      if(contract.status==='incomplete')progress='Signal missed · +0';
+      else if(!contract.progress)progress=`Rescue ${contract.number} · Amber ring 40–48 m`;
+      else progress=`Rescue ${contract.number} · ${plane?'Skyhook':'Winch'} ${Math.ceil(band.min)}–${Math.floor(band.max)} m`;
+    }
+    setText('contract-progress',contract.type==='signal-sweep'?`${contract.title} · ${progress}`:`Contract · ${contract.title} · ${progress}`);
   }
   updateWarningHUD();
   const bossVisible=!!boss||bossCountdown>0;$('boss-hud').hidden=!bossVisible;$('hud').classList.toggle('has-boss',bossVisible);
@@ -519,7 +548,14 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
       $('boss-meter').setAttribute('aria-valuenow',String(health));
     }
   }
-  const cue=rescueCue(game,recentPickup,touchMode(),target);
+  let cue=rescueCue(game,recentPickup,touchMode(),target);
+  // An intervening pickup must not direct the pilot down before the survey pass.
+  if(scanning&&!locked&&cue?.kind==='approach')cue=null;
+  if(scanning&&!locked&&target.index===game.contract.siteIndex&&dist(p,target)<60&&!cue){
+    const low=game.contract.height-game.contract.tolerance,high=game.contract.height+game.contract.tolerance;
+    const title=p.y<low?'Climb to the signal':p.y>high?'Descend to the signal':'Cross the amber ring';
+    cue={kind:'approach',title,detail:`Rescue ${game.contract.number} · ${low}–${high} m on the altimeter`};
+  }
   renderRescueCue(cue);
   const guide=flightGuide(game,{touch:touchMode(),enabled:settings.coach,warning:!$('flight-warning').hidden||!!cue});
   $('flight-objective').hidden=!guide;

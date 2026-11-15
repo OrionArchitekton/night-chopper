@@ -32,14 +32,43 @@ export function createRescueContract(mission, aircraft) {
   return { ...objective, reward: CONTRACT_REWARD, status: 'skipped', progress: 0 };
 }
 
+// The signal is suspended above a specific roof. The subsequent pickup still uses
+// the standard winch/skyhook, aircraft-height restrictions and boss gate.
+export function createSignalContract(mission, aircraft) {
+  const siteIndex = mission.mapKind === 'canyon' ? 1 : mission.mapKind === 'snow' ? 0 : -1;
+  if (siteIndex < 0) return null;
+  const number = String(siteIndex + 1).padStart(2, '0');
+  const finish = aircraft === 'airplane' ? 'circle down through its skyhook' : 'descend and winch its survivor';
+  return {
+    type: 'signal-sweep', title: 'Signal sweep', reward: CONTRACT_REWARD, status: 'skipped', progress: 0, target: 2,
+    siteIndex, number, height: 44, tolerance: 4, radius: 11,
+    description: `Climb to 40–48 m on the altimeter. Cross the amber signal over Rescue ${number}, then ${finish}.`
+  };
+}
+
+export function recordSignalPass(contract, player, site) {
+  if (contract.type !== 'signal-sweep' || contract.status !== 'active' || contract.progress !== 0) return false;
+  if (site.status !== 'waiting' || Math.abs(player.y - contract.height) > contract.tolerance ||
+      Math.hypot(player.x - site.x, player.z - site.z) > contract.radius) return false;
+  contract.progress = 1;
+  return true;
+}
+
 export function breakRescueStreak(contract) {
   if (contract.status !== 'active' || contract.type !== 'clean-pair' || !contract.progress) return false;
   contract.progress = 0;
   return true;
 }
 
-export function scoreContractPickup(contract, perfectMovingPickup) {
+export function scoreContractPickup(contract, perfectMovingPickup, siteIndex) {
   if (contract.status !== 'active') return 0;
+  if (contract.type === 'signal-sweep') {
+    if (siteIndex !== contract.siteIndex) return 0;
+    if (contract.progress === 0) {
+      contract.status = 'incomplete';
+      return 0;
+    }
+  }
   if (contract.type === 'perfect-platform' && !perfectMovingPickup) return 0;
   contract.progress++;
   if (contract.progress < contract.target) return 0;

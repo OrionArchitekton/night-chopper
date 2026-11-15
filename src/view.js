@@ -91,6 +91,7 @@ export class FlightView {
   }
   resize(){this.width=innerWidth;this.height=innerHeight;this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();this.renderer.setSize(this.width,this.height,false);}
   clearMissionModels(){
+    disposeModel(this.signalMarker);this.signalMarker=null;
     this.surfacePolish?.userData.dispose();this.surfacePolish=null;disposeModel(this.atmosphere);this.atmosphere=null;this.flightEffects?.userData.reset();
     for(const map of [this.enemyModels,this.pickupModels,this.mapHazardModels,this.bombModels]){map?.forEach(disposeModel);map?.clear();}
     this.rescueModels?.forEach(m=>{disposeModel(m.beacon);disposeModel(m.person);disposeModel(m.skyhook);disposeModel(m.vehicle);disposeModel(m.lock);});this.rescueModels=[];
@@ -231,7 +232,36 @@ export class FlightView {
     this.shake=this.settings.reduceMotion?0:Math.max(0,this.shake-cameraDt*1.6);if(cameraDt>0)this.camera.lookAt(this.look);if(this.shake&&cameraDt>0){this.camera.position.x+=(Math.random()-.5)*this.shake;this.camera.position.y+=(Math.random()-.5)*this.shake;}
     this.camera.updateMatrixWorld();if(!this.menu&&p){this.updateLabels();this.drawRadar();}this.updateParticles(simDt);this.renderSettings.reduceMotion=!!this.settings.reduceMotion;this.flightEffects.userData.update(this.game,this.helicopter,time,simDt,this.renderSettings);this.atmosphere?.userData.update(time,this.menu?this.weatherCenter:p,this.renderSettings);this.renderer.render(this.scene,this.camera);
   }
+  updateSignalMarker(){
+    const game=this.game, contract=game?.contract;
+    const active=!this.menu&&contract?.type==='signal-sweep'&&contract.status==='active'&&!contract.progress;
+    if(active&&!this.signalMarker){
+      // Three stepped rings suggest a radio signal while leaving the center clear.
+      const positions=[];
+      for(const [radius,offset,width] of [[contract.radius,0,.52],[contract.radius-1.2,-1,.20],[contract.radius+1.2,1,.22]]){
+        for(let i=0;i<60;i++){
+          if(i%15>=11)continue;
+          const a=i*Math.PI/30,b=(i+1)*Math.PI/30;
+          const point=(angle,r)=>[Math.cos(angle)*r,offset,Math.sin(angle)*r];
+          positions.push(...point(a,radius-width),...point(b,radius-width),...point(a,radius),
+            ...point(a,radius),...point(b,radius-width),...point(b,radius));
+        }
+      }
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      this.signalMarker=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:'#ffb650',side:THREE.DoubleSide,toneMapped:false}));
+      this.signalMarker.name='signal-sweep-flight-marker';
+      this.dynamic.add(this.signalMarker);
+    }
+    if(!this.signalMarker)return;
+    this.signalMarker.visible=active;
+    if(active){
+      const site=game.rescues[contract.siteIndex];
+      this.signalMarker.position.set(site.x,contract.height,site.z);
+    }
+  }
   updateRescueModels(player,time){
+    this.updateSignalMarker();
     const plane=this.game?.aircraft==='airplane',reduced=this.settings.reduceMotion;
     this.rescueModels.forEach((m,i)=>{
       const r=this.game?.rescues[i]??m.site,waiting=!this.game||r.status==='waiting',locked=!!this.game?.isRescueLocked?.(r);
@@ -276,19 +306,20 @@ export class FlightView {
   }
   updateLabels(){
     const g=this.game,bossHud=document.querySelector('#boss-hud'),bossClearance=bossHud&&!bossHud.hidden?bossHud.getBoundingClientRect().bottom+12:0;
-    this.labels.forEach((label,i)=>{const home=i===g.rescues.length,r=home?g.mission.base:g.rescues[i];const pp=this.project(r.x,home?(r.y||1)+4:g.aircraft==='airplane'?g.pickupAltitude(r)+11:(r.y||1)+4,r.z);const show=(home||r.status==='waiting')&&pp.visible&&pp.x>45&&pp.x<this.width-45&&pp.y>Math.max(145,bossClearance)&&pp.y<this.height-180;
-      const locked=!home&&g.isRescueLocked(r),mode=g.aircraft+':'+(r.platform?.type??'roof')+':'+locked;
-      if(!home&&label.dataset.mode!==mode){label.dataset.mode=mode;label.classList.toggle('rescue-locked',locked);label.innerHTML=locked?'<b>▣</b> LOCKED · DEFEAT BOSS':`<b>${g.aircraft==='airplane'?'◎':'＋'}</b> ${g.aircraft==='airplane'?'SKYHOOK':'RESCUE'} ${String(i+1).padStart(2,'0')}${r.platform?' · '+r.platform.type.toUpperCase():''}`;}
+    const signal=g.contract.type==='signal-sweep'&&g.contract.status==='active'&&!g.contract.progress?g.contract:null;
+    this.labels.forEach((label,i)=>{const scanning=signal?.siteIndex===i;const home=i===g.rescues.length,r=home?g.mission.base:g.rescues[i];const pp=this.project(r.x,scanning?signal.height+2:home?(r.y||1)+4:g.aircraft==='airplane'?g.pickupAltitude(r)+11:(r.y||1)+4,r.z);const show=(home||r.status==='waiting')&&pp.visible&&pp.x>45&&pp.x<this.width-45&&pp.y>Math.max(145,bossClearance)&&pp.y<this.height-180;
+      const locked=!home&&g.isRescueLocked(r),mode=g.aircraft+':'+(r.platform?.type??'roof')+':'+locked+':'+scanning;
+      if(!home&&label.dataset.mode!==mode){label.dataset.mode=mode;label.classList.toggle('rescue-locked',locked);label.innerHTML=scanning&&!locked?`<b>⌁</b> SIGNAL ${signal.number} · ${signal.height} M`:locked?'<b>▣</b> LOCKED · DEFEAT BOSS':`<b>${g.aircraft==='airplane'?'◎':'＋'}</b> ${g.aircraft==='airplane'?'SKYHOOK':'RESCUE'} ${String(i+1).padStart(2,'0')}${r.platform?' · '+r.platform.type.toUpperCase():''}`;}
       label.hidden=!show;if(show)label.style.transform=`translate(${pp.x}px,${pp.y}px) translate(-50%,-100%)`;
     });
     this.hazardLabels.forEach(label=>label.hidden=true);
     for(const h of g.mapHazards??[]){const label=this.hazardLabels.get(h.id);if(!label||h.phase==='idle')continue;const point=this.project(h.x,(h.y??18)+(h.kind==='storm'?16:6),h.z);if(!point.visible||point.x<50||point.x>this.width-50||point.y<Math.max(170,bossClearance)||point.y>this.height-185)continue;const text=h.phase==='warning'?`${h.label} · ${Math.max(0,h.warningRemaining??0).toFixed(1)}s`:(h.activeLabel||(h.kind==='storm'?'LIGHTNING':h.label));if(label.textContent!==text)label.textContent=text;label.hidden=false;label.style.transform=`translate(${point.x}px,${point.y}px) translate(-50%,-100%)`;}
     const mobileWarning=this.width<=700&&document.querySelector('#hud')?.classList.contains('has-flight-warning'),toastVisible=document.querySelector('#toast')?.classList.contains('visible');
     const safeTop=Math.max(110,Math.min(Math.max(bossClearance,mobileWarning?(toastVisible?250:190):155),this.height-190));
-    const target=g.target;const targetY=target.status==='waiting'&&g.aircraft==='airplane'?g.pickupAltitude(target):target.y;const pos=this.project(target.x,targetY,target.z),pointer=document.querySelector('#target-pointer');
+    const target=g.target;const targetY=signal&&target.index===signal.siteIndex?signal.height:target.status==='waiting'&&g.aircraft==='airplane'?g.pickupAltitude(target):target.y;const pos=this.project(target.x,targetY,target.z),pointer=document.querySelector('#target-pointer');
     const outside=pos.x<80||pos.x>this.width-100||pos.y<safeTop+5||pos.y>this.height-185;
     pointer.classList.toggle('boss-target',target.type==='boss');pointer.classList.toggle('rescue-locked',g.isRescueLocked(target));
-    pointer.hidden=!outside;if(outside){const x=clamp(pos.x,55,this.width-140),y=clamp(pos.y,safeTop,this.height-185);pointer.style.left=`${x}px`;pointer.style.top=`${y}px`;const angle=Math.atan2(pos.y-this.height/2,pos.x-this.width/2)+Math.PI/2;pointer.firstElementChild.style.transform=`rotate(${angle}rad)`;pointer.lastElementChild.textContent=`${target.type==='boss'?(g.mission.bossName||'BOSS').toUpperCase():g.finalRescueLocked?'RESCUE LOCKED':g.rescuedCount===g.totalRescues?'HOME':g.aircraft==='airplane'?'SKYHOOK':'RESCUE'} · ${Math.round(dist(g.player,target))} M`;}
+    pointer.hidden=!outside;if(outside){const x=clamp(pos.x,55,this.width-140),y=clamp(pos.y,safeTop,this.height-185);pointer.style.left=`${x}px`;pointer.style.top=`${y}px`;const angle=Math.atan2(pos.y-this.height/2,pos.x-this.width/2)+Math.PI/2;pointer.firstElementChild.style.transform=`rotate(${angle}rad)`;pointer.lastElementChild.textContent=`${target.type==='boss'?(g.mission.bossName||'BOSS').toUpperCase():g.finalRescueLocked?'RESCUE LOCKED':signal&&target.index===signal.siteIndex?'SIGNAL '+signal.number:g.rescuedCount===g.totalRescues?'HOME':g.aircraft==='airplane'?'SKYHOOK':'RESCUE'} · ${Math.round(dist(g.player,target))} M`;}
   }
   drawRadar(){
     const c=this.rctx,w=this.radar.width,h=this.radar.height,g=this.game;const X=x=>(x+113)/226*w,Z=z=>(z+95)/184*h;c.clearRect(0,0,w,h);c.fillStyle='#0d2535';
