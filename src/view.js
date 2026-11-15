@@ -102,7 +102,7 @@ export class FlightView {
   loadWorld(mission){
     this.clearMissionModels();this.mission=mission;
     const winter=mission.weather?.kind==='snow',rescueColor=winter?'#24765d':'#aaf6d0';
-    this.world?.dispose();this.world=createWorld(this.scene,mission);this.surfacePolish=createSurfacePolish(this.world,mission,{compatibility:this.compatibility});this.scene.add(this.surfacePolish);this.currentMission=mission.index;this.flightEffects?.userData.setWorld(mission,this.world);
+    this.world?.dispose();this.world=createWorld(this.scene,mission,{texturedFacades:!this.compatibility});this.surfacePolish=createSurfacePolish(this.world,mission,{compatibility:this.compatibility});this.scene.add(this.surfacePolish);this.currentMission=mission.index;this.flightEffects?.userData.setWorld(mission,this.world);
     this.atmosphere=createAtmosphere(mission,{compatibility:this.compatibility});this.scene.add(this.atmosphere);
     for(const m of this.enemyModels.values())disposeModel(m);for(const m of this.pickupModels.values())disposeModel(m);this.enemyModels.clear();this.pickupModels.clear();
     this.rescueModels?.forEach(m=>{disposeModel(m.beacon);disposeModel(m.person);disposeModel(m.skyhook);});
