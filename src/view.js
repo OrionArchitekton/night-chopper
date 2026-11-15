@@ -4,6 +4,7 @@ import { createSurfacePolish } from './surface-polish.js';
 import { SoftwareRenderer } from './software-renderer.js';
 import { createWorld, createHelicopter, createSurvivor, createBeacon } from './world.js';
 import { createAirplane } from './airplane.js';
+import { createWingmateVisual } from './wingmate-visual.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createFlightEffects } from './flight-effects.js';
 import { getRenderQuality } from './render-quality.js';
@@ -91,6 +92,7 @@ export class FlightView {
   }
   resize(){this.width=innerWidth;this.height=innerHeight;this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();this.renderer.setSize(this.width,this.height,false);}
   clearMissionModels(){
+    disposeModel(this.wingmate);this.wingmate=null;
     disposeModel(this.signalMarker);this.signalMarker=null;
     disposeModel(this.bossSignal);this.bossSignal=null;
     this.surfacePolish?.userData.dispose();this.surfacePolish=null;disposeModel(this.atmosphere);this.atmosphere=null;this.flightEffects?.userData.reset();
@@ -140,8 +142,8 @@ export class FlightView {
     this.selectedAircraft=aircraft;this.selectedPilot=pilot;disposeModel(this.helicopter);const fallback=aircraft==='airplane'?createAirplane(PILOTS[pilot].color):createHelicopter(PILOTS[pilot].color);this.helicopter=this.assets?this.assets.create(aircraft+'-'+pilot,fallback):fallback;this.scene.add(this.helicopter);this.flightEffects?.userData.reset();if(this.helicopter.userData.light)this.helicopter.userData.light.visible=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility;
   }
   setPilot(pilot){this.setAircraft(this.selectedAircraft,pilot);}
-  setGame(game){this.flightEffects?.userData.reset();this.game=game;this.menu=false;if(this.currentMission!==game.stage)this.loadWorld(game.mission);this.setAircraft(game.aircraft,game.pilot);game.setObstacles(this.world.obstacles);this.helicopter.position.set(game.player.x,game.player.y,game.player.z);this.camera.position.set(game.player.x,game.player.y+66,game.player.z+59);this.look.set(game.player.x,6,game.player.z-10);this.helicopter.scale.setScalar(1);this.helicopter.visible=true;this.shake=0;this.frozenTime=null;}
-  setMenu(pilot,stage=0,aircraft=this.selectedAircraft){if(this.bossSignal)this.bossSignal.visible=false;this.flightEffects?.userData.reset();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;this.winchArc.visible=false;this.bulletMesh.count=0;this.particles=[];this.shadow.visible=true;}
+  setGame(game){disposeModel(this.wingmate);this.wingmate=null;this.flightEffects?.userData.reset();this.game=game;this.menu=false;if(this.currentMission!==game.stage)this.loadWorld(game.mission);this.setAircraft(game.aircraft,game.pilot);game.setObstacles(this.world.obstacles);this.helicopter.position.set(game.player.x,game.player.y,game.player.z);this.camera.position.set(game.player.x,game.player.y+66,game.player.z+59);this.look.set(game.player.x,6,game.player.z-10);this.helicopter.scale.setScalar(1);this.helicopter.visible=true;this.shake=0;this.frozenTime=null;}
+  setMenu(pilot,stage=0,aircraft=this.selectedAircraft){disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;this.flightEffects?.userData.reset();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;this.winchArc.visible=false;this.bulletMesh.count=0;this.particles=[];this.shadow.visible=true;}
   aimAt(x,y){
     this.screenPoint.set(x/this.width*2-1,-y/this.height*2+1);
     this.raycaster.setFromCamera(this.screenPoint,this.camera);
@@ -223,6 +225,7 @@ export class FlightView {
       }
       this.winch.visible=!!winchTarget&&winchTarget.progress>0;
       if(this.winch.visible){const q=winchTarget.progress,startY=this.helicopter.position.y-.7,endX=lerp(winchTarget.x,p.x,q),endZ=lerp(winchTarget.z,p.z,q),endY=Math.min(startY-.1,winchTarget.y+1.7+q*(this.helicopter.position.y-winchTarget.y-2.5));v.set(endX-p.x,endY-startY,endZ-p.z);this.winch.position.set((p.x+endX)/2,(startY+endY)/2,(p.z+endZ)/2);this.winch.scale.y=v.length();this.winch.quaternion.setFromUnitVectors(up,v.normalize());}
+      this.updateWingmate(time);
       this.updateRescueModels(p,time);
       this.baseBeacon.visible=true;this.baseBeacon.scale.setScalar(this.settings.reduceMotion?1:1+Math.sin(time*1.8)*.025);
       this.updateEntities(simDt,time);
@@ -232,6 +235,19 @@ export class FlightView {
     if(this.helicopter.userData.propeller)this.helicopter.userData.propeller.rotation.z=time*(p?.boosting?100:72);
     this.shake=this.settings.reduceMotion?0:Math.max(0,this.shake-cameraDt*1.6);if(cameraDt>0)this.camera.lookAt(this.look);if(this.shake&&cameraDt>0){this.camera.position.x+=(Math.random()-.5)*this.shake;this.camera.position.y+=(Math.random()-.5)*this.shake;}
     this.camera.updateMatrixWorld();if(!this.menu&&p){this.updateLabels();this.drawRadar();}this.updateParticles(simDt);this.renderSettings.reduceMotion=!!this.settings.reduceMotion;this.flightEffects.userData.update(this.game,this.helicopter,time,simDt,this.renderSettings);this.atmosphere?.userData.update(time,this.menu?this.weatherCenter:p,this.renderSettings);this.renderer.render(this.scene,this.camera);
+  }
+  updateWingmate(time) {
+    const relay = this.game?.relay;
+    if (!relay?.pose) {
+      disposeModel(this.wingmate);
+      this.wingmate = null;
+      return;
+    }
+    if (!this.wingmate) {
+      this.wingmate = createWingmateVisual(this.assets, relay);
+      this.dynamic.add(this.wingmate);
+    }
+    this.wingmate.userData.update(relay, time, this.settings.reduceMotion);
   }
   updateSignalMarker(){
     const game=this.game, contract=game?.contract;

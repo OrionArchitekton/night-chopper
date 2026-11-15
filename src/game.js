@@ -2,6 +2,7 @@ import { MISSIONS, PILOTS, DIFFICULTIES, UPGRADES, WORLD, clamp, dist, rng } fro
 import { samplePlatform, createMapHazards, sampleMapHazard, distanceToHazardPath } from './mission-dynamics.js';
 import { createRescueContract, createSignalContract, recordSignalPass, breakRescueStreak, scoreContractPickup, finishContract } from './rescue-contract.js';
 
+import { createWingmateRelay, updateWingmateRelay } from './wingmate-relay.js';
 import { getMapLayout } from './map-layouts.js';
 import { CRUISE_ALTITUDE, altitudeLimits, isBlocked, updateAltitude, skyhookAltitude, rescueAltitudeRange, crossesRescueWindow, hazardAtAltitude } from './altitude.js';
 
@@ -27,6 +28,7 @@ export class FlightGame {
     this.layout=getMapLayout(this.mission.mapKind,this.mission.base);
     this.contract=createRescueContract(this.mission,this.aircraft);
     this.signalOffer=createSignalContract(this.mission,this.aircraft);
+    this.relay=createWingmateRelay(this.mission,this.pilot,this.aircraft);
     const difficultyRules=DIFFICULTIES[this.difficulty];
     this.rules={...difficultyRules,enemyHealth:difficultyRules.enemyHealth*(1+this.stage*.12),
       damage:difficultyRules.damage*(1+this.stage*.1),enemyFire:difficultyRules.enemyFire/(1+this.stage*.1)};
@@ -595,7 +597,12 @@ export class FlightGame {
     this.weapons(dt,input);this.updateEnemies(dt);if(this.state!=='playing')return;
     this.updateShots(dt,previousPosition);if(this.state!=='playing')return;
     this.applyMapHazardImpacts(previousPosition);if(this.state!=='playing')return;
-    this.updateRescues(dt,previousPosition);if(this.state==='playing')this.updatePickups(dt);
+    this.updateRescues(dt,previousPosition);
+    if(this.relay){
+      const cue=updateWingmateRelay(this.relay,this,dt);
+      if(cue)this.emit('wingmateJoined',{text:cue});
+    }
+    if(this.state==='playing')this.updatePickups(dt);
   }
   nextMission(upgrade){
     if(this.state!=='complete'||this.stage>=MISSIONS.length-1)return null;
