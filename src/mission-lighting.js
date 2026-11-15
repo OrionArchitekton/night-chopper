@@ -1,0 +1,109 @@
+// Colors are authored in display sRGB. Fog and the bottom of the sky share a
+// color so distant geometry can dissolve into the horizon on either renderer.
+// Key positions are in world space, looking back towards the centre of the map.
+const profiles = {
+  // The quay has amber work lights, with blue water and steel on its shadow side.
+  harbor: {
+    sky: '#101c32', haze: '#3e526a', density: .0052, glow: '#69565b', glowStrength: .30,
+    key: '#ffd3a4', keyPower: 2.5, from: [-88, 74, 42], exposure: .98,
+    overhead: '#acbfd6', bounce: '#5a433e', ambient: 1.32, rim: '#99c8eb', rimPower: .95,
+    stars: .29
+  },
+  canal: {
+    sky: '#0b1631', haze: '#354667', density: .0057, glow: '#56517a', glowStrength: .29,
+    key: '#b9cbf7', keyPower: 2.15, from: [75, 68, -58], exposure: 1.00,
+    overhead: '#96abc9', bounce: '#434059', ambient: 1.22, rim: '#91d3dc', rimPower: 1.05,
+    stars: .34
+  },
+  // Broad cool light catches the top of the aircraft. Low ambient leaves the
+  // roofs dark enough for the stock beacons and warm station windows to carry.
+  islands: {
+    sky: '#081225', haze: '#30435e', density: .0055, glow: '#4c526d', glowStrength: .26,
+    key: '#f4e3cb', keyPower: 2.78, from: [-86, 76, 37], exposure: 1.04,
+    overhead: '#95aece', bounce: '#4d4654', ambient: 1.17, rim: '#b2c9f1', rimPower: 1.26,
+    stars: .48
+  },
+  // Rake the sandstone across and from behind. Front faces on the near wall
+  // stay in cool skylight while the far crest takes on the dusty blue haze.
+  canyon: {
+    sky: '#46768c', haze: '#abb7b6', density: .0053, glow: '#e9c49a', glowStrength: .59,
+    key: '#ffdea9', keyPower: 3.65, from: [-90, 52, -66], exposure: 1.03,
+    overhead: '#b3c9cf', bounce: '#785d53', ambient: 1.08, rim: '#bacbd1', rimPower: .54,
+    stars: 0
+  },
+  snow: {
+    sky: '#273b56', haze: '#90a4b2', density: .0063, glow: '#baabb1', glowStrength: .33,
+    key: '#c6def6', keyPower: 2.05, from: [-78, 51, -80], exposure: 1.00,
+    overhead: '#b7cadc', bounce: '#879caf', ambient: 1.48, rim: '#d3c2c0', rimPower: .55,
+    stars: .06
+  },
+  // A low east key splits the gate faces and reaches across the convoy street.
+  // Keep the fill and exposure down so pale stone leaves room for the tracer.
+  citadel: {
+    sky: '#566986', haze: '#aaa3a3', density: .0061, glow: '#efbd8f', glowStrength: .64,
+    key: '#ffd0a3', keyPower: 3.10, from: [98, 56, -46], exposure: 1.04,
+    overhead: '#b2c0d2', bounce: '#75636a', ambient: 1.16, rim: '#b2bed7', rimPower: .68,
+    stars: .025
+  },
+  rain: {
+    sky: '#283c4a', haze: '#677e87', density: .0075, glow: '#88999b', glowStrength: .30,
+    key: '#cbdfdf', keyPower: 1.84, from: [-62, 84, -62], exposure: 1.03,
+    overhead: '#b5ced2', bounce: '#60767a', ambient: 1.65, rim: '#aac6da', rimPower: .72,
+    stars: 0
+  },
+  wildfire: {
+    sky: '#453945', haze: '#9c7b6d', density: .0067, glow: '#dfa277', glowStrength: .62,
+    key: '#ffc28e', keyPower: 2.85, from: [-91, 51, -62], exposure: 1.00,
+    overhead: '#c5b5b1', bounce: '#88523d', ambient: 1.27, rim: '#a5b4c2', rimPower: .72,
+    stars: 0
+  },
+  glacier: {
+    sky: '#42647c', haze: '#b1c5cd', density: .0056, glow: '#deddd2', glowStrength: .35,
+    key: '#eef7ff', keyPower: 2.6, from: [69, 91, -49], exposure: 1.04,
+    overhead: '#c4dbe7', bounce: '#97b4c3', ambient: 1.44, rim: '#acd7dd', rimPower: .71,
+    stars: 0
+  },
+  volcano: {
+    sky: '#322e43', haze: '#8b757b', density: .0062, glow: '#ca8d74', glowStrength: .56,
+    key: '#ffbea3', keyPower: 2.63, from: [85, 52, -70], exposure: 1.02,
+    overhead: '#b4afc2', bounce: '#86564b', ambient: 1.18, rim: '#a6b4d1', rimPower: .80,
+    stars: 0
+  }
+};
+
+export function applyMissionLighting(view, mapKind) {
+  const p = profiles[mapKind] ?? profiles.harbor;
+  const { scene, renderer, hemisphere, sun, fill, skyMaterial, moon, stars } = view;
+
+  scene.fog.color.set(p.haze);
+  scene.fog.density = p.density;
+  scene.background.set(p.haze);
+  // The Canvas renderer paints its own two-stop sky and water gradients.
+  scene.userData.backgroundPalette = {
+    skyTop: p.sky, skyBottom: p.haze,
+    waterTop: mapKind === 'rain' ? '#153342' : '#102b40',
+    waterBottom: mapKind === 'rain' ? '#234a53' : '#163b4b'
+  };
+
+  renderer.toneMappingExposure = p.exposure;
+  hemisphere.color.set(p.overhead);
+  hemisphere.groundColor.set(p.bounce);
+  hemisphere.intensity = p.ambient;
+  sun.color.set(p.key);
+  sun.intensity = p.keyPower;
+  sun.position.set(...p.from);
+  fill.color.set(p.rim);
+  fill.intensity = p.rimPower;
+  // Fill the side away from the key on tiers that have no cast shadows too.
+  fill.position.set(-p.from[0], 38, -p.from[2]);
+
+  const u = skyMaterial.uniforms;
+  u.zenith.value.set(p.sky);
+  u.horizon.value.set(p.haze);
+  u.glow.value.set(p.glow);
+  u.strength.value = p.glowStrength;
+  u.bearing.value.set(p.from[0], p.from[2]).normalize();
+  moon.position.copy(sun.position).normalize().multiplyScalar(345);
+  moon.material.color.set(p.key);
+  stars.material.opacity = p.stars;
+}

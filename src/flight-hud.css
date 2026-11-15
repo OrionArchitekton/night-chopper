@@ -232,3 +232,9 @@
   color: #fff4df; font: 600 15px/1.25 var(--ui);
 }
 #hud #boss-hud[data-cue]:not([data-cue=""]) #boss-phase { font-size: 11px; }
+
+#world-labels [data-label]::after {
+  left: var(--tick-x); top: var(--tick-y); bottom: auto;
+  width: 5px; height: 1px; transform-origin: left center;
+  transform: rotate(var(--tick-angle));
+}
