@@ -72,10 +72,14 @@ function touchMode(){return input?.coarse??matchMedia('(pointer:coarse)').matche
 function pairedHint(keyboard,touch){return '<span class="keyboard-specific">'+keyboard+'</span><span class="touch-specific">'+touch+'</span>';}
 function syncControlHints(){
   const plane=(game?.aircraft||aircraft)==='airplane',touch=touchMode();
-  $('aircraft-help').textContent=aircraft==='airplane'?(touch?'Stick left/right banks · Up/down changes speed · Fly through green rings':'A / D bank · W / S speed · Fly through green rings'):(touch?'Left stick flies · Let go above green rings to lower the winch':'WASD fly · Release above moving rescues to winch');
-  $('movement-hint').innerHTML=plane?'<kbd>A D</kbd> BANK <kbd>W S</kbd> THROTTLE':'<kbd>W A S D</kbd> FLY';
+  $('aircraft-help').textContent=aircraft==='airplane'?(touch?'Stick banks and changes speed · UP / DOWN control height':'A / D bank · W / S speed · R / F altitude'):(touch?'Left stick flies · UP / DOWN control height · Release stick to winch':'WASD fly · R / F altitude · Release movement to winch');
+  $('movement-hint').innerHTML=(plane?'<kbd>A D</kbd> BANK <kbd>W S</kbd> THROTTLE':'<kbd>W A S D</kbd> FLY')+' <kbd>R F</kbd> ALTITUDE';
   const stickLabel=$('touch-stick').querySelector('span');if(stickLabel)stickLabel.textContent=plane?'BANK + SPEED':'FLY';
-  $('game-canvas').setAttribute('aria-label',touch?(plane?'Airplane flight area. Left stick banks and changes speed. Right buttons fire, launch rockets, boost and shield. Fly through green rescue rings.':'Helicopter flight area. Left stick flies. Release over green rings to winch. Right buttons fire, launch rockets, boost and shield.'):(plane?'Airplane flight area. A and D bank. W and S change speed. Space assists fire. Fly through green rescue rings. Escape pauses.':'Helicopter flight area. WASD flies. Release over green rings to winch. Mouse aims and fires. Space assists fire. Escape pauses.'));
+  const flightArea=plane?'Airplane flight area. Fly through green rescue rings.':'Helicopter flight area. Release movement above green rescue rings to winch.';
+  const movement=plane?(touch?'Use the stick to bank and change speed.':'A and D bank. W and S change speed.'):(touch?'Use the stick to fly.':'WASD flies.');
+  const altitude=touch?'Hold UP to climb or DOWN to descend.':'Hold R to climb or F to descend.';
+  const actions=touch?'Right buttons fire, launch rockets, boost and shield.':'Mouse aims and fires. Space assists fire. Escape pauses.';
+  $('game-canvas').setAttribute('aria-label',[flightArea,movement,altitude,actions].join(' '));
 }
 function chooseQuality(preference){
   settings.quality=preference;qualityController.touch=touchMode();
@@ -249,13 +253,14 @@ function enterMission(next,autoStart=false){
   const control=plane
     ? pairedHint('A / D to bank. W / S to change speed.','Move the stick sideways to bank, up or down to change speed.')
     : pairedHint('Fly with WASD or the arrow keys.','Fly with the left stick.');
+  const height=pairedHint('R climbs. F descends.','Hold UP to climb or DOWN to descend.');
   const rescue=plane?'Fly through the green rings, including moving targets.':'Release movement above a green ring to lower the winch.';
   const personalBest=record
     ? '★'.repeat(record.medal)+' · '+scoreText(record.score)+(record.bestTime?' · '+formatTime(record.bestTime):'')
     : 'Under 3:10 with less than 45 damage';
   $('dialog-content').innerHTML=`
     <ol class="brief-route">
-      <li><b>Rescue ${game.totalRescues} survivors</b><span>${control} ${rescue}</span></li>
+      <li><b>Rescue ${game.totalRescues} survivors</b><span>${control} ${height} ${rescue}</span></li>
       <li><b>Defeat ${missionBoss(m)}</b><span>The boss guards the last survivor. Once the ring opens, return for the final pickup.</span></li>
     </ol>
     ${contractOffer(game.contract)}
@@ -290,9 +295,9 @@ function showManual(paused=false){
   screen=paused?'manual':'manual-menu';
   dialog('A LITTLE COURAGE. A WHOLE SKY.','Flight school',plane?'Your airplane keeps moving. Bank through green skyhook rings, even on moving boats, trains, and convoys.':'Fly above a green rescue ring and let go of movement. Match the moving deck and lower the winch.');
   const keyboard=plane?[['A / D · ← / →','Bank left or right'],['W / S · ↑ / ↓','Speed up or slow down'],['MOUSE + CLICK','Fire in the forward arc'],['SPACE','Assisted fire at a drone ahead']]:[['WASD / ARROWS','Fly in any direction'],['RELEASE MOVEMENT','Match the rescue and lower the winch'],['MOUSE + CLICK','Aim and hold to fire'],['SPACE','Assisted fire at a nearby drone']];
-  keyboard.push(['E / RIGHT CLICK','Launch a guided rocket'],['SHIFT','Boost — recharges when released'],['Q','Shield for 3 seconds'],['ESC / P','Pause the flight'],['M','Toggle sound']);
-  const touch=plane?[['LEFT / RIGHT','Bank with the left stick'],['UP / DOWN','Change speed with the left stick']]:[['LEFT STICK','Fly in any direction'],['LET GO','Match a rescue and lower the winch']];
-  touch.push(['HOLD FIRE',plane?'Assisted shots in front of your plane':'Assisted shots toward nearby drones'],['TAP ROCKET','Launch a guided rocket'],['HOLD BOOST','Speed up — recharges when released'],['TAP SHIELD','3 seconds of protection'],['Ⅱ BUTTON','Pause and open settings']);
+  keyboard.push(['R / F','Climb / descend. Release to level out.'],['E / RIGHT CLICK','Launch a guided rocket'],['SHIFT','Boost — recharges when released'],['Q','Shield for 3 seconds'],['ESC / P','Pause the flight'],['M','Toggle sound']);
+  const touch=plane?[['LEFT / RIGHT','Bank with the left stick'],['STICK UP / DOWN','Change speed with the left stick']]:[['LEFT STICK','Fly in any direction'],['LET GO','Match a rescue and lower the winch']];
+  touch.push(['▲ UP / ▼ DOWN','Hold to climb or descend. Release to level out.'],['HOLD FIRE',plane?'Assisted shots in front of your plane':'Assisted shots toward nearby drones'],['TAP ROCKET','Launch a guided rocket'],['HOLD BOOST','Speed up — recharges when released'],['TAP SHIELD','3 seconds of protection'],['Ⅱ BUTTON','Pause and open settings']);
   const rows=items=>items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('');
   $('dialog-content').innerHTML='<div class="manual-grid keyboard-specific">'+rows(keyboard)+'</div><div class="manual-grid touch-specific">'+rows(touch)+'</div><p class="perfect-tip"><strong>✦ PERFECT RESCUE · +250</strong><span>'+(plane?'Avoid hits and fly through the center of a moving skyhook ring.':'Stay centered above a moving deck. Finish the winch without taking a hit.')+'</span></p><section class="patrol-school" aria-label="Enemy patrol guide"><h3>Know your patrols</h3><div class="patrol-guide"><article data-role="chaser"><span>KEEP MOVING</span><strong>Chaser</strong><p>Fast and close. Turn to face it as you fly.</p></article><article data-role="escort"><span>FLY AROUND IT</span><strong>Shield escort</strong><p>Blue front shield? Attack its side or its recharge gap.</p></article><article data-role="bomber"><span>LEAVE THE RING</span><strong>Bomber</strong><p>An orange ring marks the blast. Fly out before it lands.</p></article></div></section><section class="boss-school"><span>THE LAST RESCUE</span><strong>Boss first. Then bring them home.</strong><p>Every map has a named gunship. The final survivor stays locked until it is defeated. Follow the boss marker, dodge its announced volleys, and use rockets. When the ring turns green, '+(plane?'fly through it':'return and lower the winch')+' to finish.</p></section><div class="flight-record"><span>CHASE YOUR PERSONAL BEST</span><strong>Gold: under 3:10 and less than 45 damage.</strong><small>Silver: less than 160 damage. Every completed rescue mission earns wings. Your best time, score, and medal stay on the map card.</small></div><p class="manual-note"><strong>'+MISSIONS.length+' maps. '+CAMPAIGN_RESCUES+' people to save.</strong> Snow, rain, fire and ash make each route different. Leave marked hazard rings before the warning ends. Boss defeated + everyone rescued = level complete.<br><br>Choose an upgrade between levels. After level '+MISSIONS.length+', the campaign ends until you choose to replay. '+(plane?'Fly over the blue base to repair and reload.':'Hover above the blue H to repair and reload.')+'<br><br>Continue returns you to your current level with saved upgrades. It starts that mission fresh. Back up or restore progress in Settings.</p>';
   action(paused?'BACK TO FLIGHT':'READY FOR TAKEOFF',()=>{if(paused)resume();else{screen='menu';closeDialog();$('launch').focus();}},true);focusDialog();
@@ -487,6 +492,7 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
     oldLabel?.removeAttribute('data-waypoint');
     nextLabel?.setAttribute('data-waypoint','');
   }
+  setText('altitude-value',Math.round(p.y)+' m');
   setText('bearing-kind',finished?'Home':locked?(boss?'Boss':'Final pickup'):(plane?'Skyhook':'Beacon'));
   setText('bearing-value',locked&&!boss?'LOCKED':range>0?`${bearing} · ${range} m`:'HERE');
   $('score').textContent=scoreText(game.score);$('crew-count').textContent=`${game.rescuedCount} / ${game.totalRescues}`;$('flight-timer').textContent=formatTime(game.time);$('aircraft-status').textContent=plane?`AIRPLANE · ${Math.round(Math.hypot(p.vx,p.vz)*3.6)} KM/H`:'HELICOPTER · HOVER RESCUE';$('health').textContent=String(Math.ceil(p.hp/p.maxHp*100));$('hull-fill').style.width=`${p.hp/p.maxHp*100}%`;$('hull-fill').style.background=p.hp<p.maxHp*.3?'#ff885f':'#aff0cc';$('boost-fill').style.width=`${p.energy}%`;$('lives').textContent='◆ '.repeat(game.lives).trim();$('rockets').textContent=String(p.rockets).padStart(2,'0');$('shield-status').textContent=p.shield>0?'ACTIVE':p.shieldCd>0?`${Math.ceil(p.shieldCd)}s`:'READY';$('shield-status').style.color=p.shieldCd>0&&p.shield<=0?'#88a5b8':'#aff0cc';
@@ -513,7 +519,7 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
       $('boss-meter').setAttribute('aria-valuenow',String(health));
     }
   }
-  const cue=rescueCue(game,recentPickup,touchMode());
+  const cue=rescueCue(game,recentPickup,touchMode(),target);
   renderRescueCue(cue);
   const guide=flightGuide(game,{touch:touchMode(),enabled:settings.coach,warning:!$('flight-warning').hidden||!!cue});
   $('flight-objective').hidden=!guide;

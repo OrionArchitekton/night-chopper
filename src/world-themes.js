@@ -111,9 +111,9 @@ export function buildThemeScenery(kind,api){
     }
     // The ore conveyor crosses the ravine below the flight corridor.
     box('metal',4,6,-16,84,.8,3.5);box('black',4,6.45,-16,82,.1,2.5);
-    for(const x of [-34,-6,22,44]){box('metal',x,0,-16,.7,12,2.5);box('orange',x,6.7,-16,1,.5,3.8);}
+    for(const x of [-34,-6,22,44]){box('metal',x,0,-16,.7,12,2.5);box('orange',x,6.7,-16,1,.5,3.8);obstacles.push({x,z:-16,w:.7,d:2.5,h:6});}
     for(let x=-34;x<45;x+=5)box('yellow',x,6.53,-16,.15,.03,2.5);
-    obstacles.push({x:4,z:-16,w:84,d:3.5,h:7});
+    obstacles.push({x:4,z:-16,w:84,d:3.5,bottom:5.6,h:7});
     for(let i=0;i<38;i++){
       const x=-96+rand()*191,z=-79+rand()*151;if(!available(x,z,3,3,0))continue;
       cylinder('tree',x,2.5,z,.24,2.9);
@@ -124,15 +124,17 @@ export function buildThemeScenery(kind,api){
     box('navy',rail.x,rail.y-.3,rail.z,rail.width,.6,rail.length);
     for(const a of [-1,1])box('metal',rail.x+a*1.08,rail.y+.12,rail.z,.13,.13,rail.length);
     for(let z=rail.z-rail.length/2+2;z<rail.z+rail.length/2;z+=4)box('white',rail.x,rail.y+.03,z,3.5,.1,.16);
-    for(let z=-75;z<=69;z+=18){box('metal',rail.x,4,z,1.4,10,1.4);box('teal',rail.x,8.35,z,6.8,.6,1.6);}
+    for(let z=-75;z<=69;z+=18){box('metal',rail.x,4,z,1.4,10,1.4);box('teal',rail.x,8.35,z,6.8,.6,1.6);obstacles.push({x:rail.x,z,w:1.4,d:1.4,h:rail.y});}
     for(const z of rail.stations){
       box('navy',rail.x,8.5,z,11.8,.6,14);
+      obstacles.push({x:rail.x,z,w:11.8,d:14,bottom:8.2,h:9.3});
       for(const side of [-1,1]){
+        obstacles.push({x:rail.x+side*4.2,z,w:3.3,d:13,bottom:9.3,h:12.25});
         box('sidewalk',rail.x+side*3.9,9.15,z,2.2,.3,14);box('teal',rail.x+side*4.2,12.05,z,3.3,.3,13);box('neon',rail.x+side*5.9,12.04,z,.08,.15,12);
         for(const dz of [-4,4])box('metal',rail.x+side*5.5,10.5,z+dz,.2,2.8,.2);
       }
     }
-    obstacles.push({x:rail.x,z:rail.z,w:rail.width,d:rail.length,h:12.25});
+    obstacles.push({x:rail.x,z:rail.z,w:rail.width,d:rail.length,bottom:rail.y-.6,h:rail.y+.19});
     for(const [x,z] of [[-91,-34],[28,-51],[83,-47],[-94,25]]){
       if(!available(x,z,12,12,1))continue;
       box('sidewalk',x,1.2,z,12,.3,12);cylinder('navy',x,2.35,z,4.6,2.6);cylinder('glass',x,3.35,z,4.65,.8);part('sphere','white',x,4,z,4.4,3.3,4.4);
@@ -267,15 +269,17 @@ function buildGlacierScenery(api){
   box('navy',rail.x,rail.y-.3,rail.z,rail.length,.6,rail.width);
   for(const side of [-1,1])box('metal',rail.x,rail.y+.12,rail.z+side*1.08,rail.length,.13,.13);
   for(let x=-90;x<92;x+=4)box('white',x,rail.y+.03,rail.z,.16,.1,3.5);
-  for(let x=-88;x<=88;x+=16){box('metal',x,2.1,rail.z,1.5,13.2,1.5);box('teal',x,8.35,rail.z,1.6,.6,6.8);}
+  for(let x=-88;x<=88;x+=16){box('metal',x,2.1,rail.z,1.5,13.2,1.5);box('teal',x,8.35,rail.z,1.6,.6,6.8);obstacles.push({x,z:rail.z,w:1.5,d:1.5,h:rail.y});}
   for(const x of rail.stations){
     box('navy',x,8.5,rail.z,14,.6,11.8);
+    obstacles.push({x,z:rail.z,w:14,d:11.8,bottom:8.2,h:9.3});
     for(const side of [-1,1]){
+      obstacles.push({x,z:rail.z+side*4.2,w:13,d:3.3,bottom:9.3,h:12.25});
       box('sidewalk',x,9.15,rail.z+side*3.9,14,.3,2.2);box('white',x,12.05,rail.z+side*4.2,13,.3,3.3);box('neon',x,12.04,rail.z+side*5.9,12,.15,.08);
       for(const dx of [-4,4])box('metal',x+dx,10.5,rail.z+side*5.5,.2,2.8,.2);
     }
   }
-  obstacles.push({x:rail.x,z:rail.z,w:rail.length,d:rail.width,h:12.25});
+  obstacles.push({x:rail.x,z:rail.z,w:rail.length,d:rail.width,bottom:rail.y-.6,h:rail.y+.19});
   for(let i=0;i<55;i++){
     const x=-96+rand()*191,z=-79+rand()*151;if(!available(x,z,5,5,0))continue;
     const h=4+rand()*5;part('cone','ice',x,1.05+h/2,z,2.6,h,1.6,rand()*Math.PI);part('cone','white',x,1.05+h*.8,z,1.05,h*.4,.68);

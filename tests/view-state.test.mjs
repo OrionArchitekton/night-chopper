@@ -87,3 +87,25 @@ test('lost-context cleanup releases each shared GPU allocation before restoratio
   assert.equal(releases.filter(x=>x==='geometry-2').length,1);
   lost=false;generation++;FlightView.prototype.restoreGraphics.call(view);geometry.dispose();
 });
+
+test('cursor aiming picks the nearer aircraft along a 3D sightline and otherwise follows pilot height', () => {
+  const camera = new THREE.PerspectiveCamera(47, 1, .2, 700);
+  camera.position.set(0, 60, 60);
+  camera.lookAt(0, 30, 0);
+  camera.updateMatrixWorld();
+  const far = { id: 1, x: 0, y: 25, z: -10, r: 2 };
+  const near = { id: 2, x: 0, y: 35, z: 10, r: 2 };
+  const view = {
+    camera, width: 800, height: 800, screenPoint: new THREE.Vector2(),
+    raycaster: new THREE.Raycaster(), aimPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0)),
+    game: { player: { y: 20 }, enemies: [far, near] }
+  };
+  const aim = () => FlightView.prototype.aimAt.call(view, 400, 400);
+  assert.deepEqual(aim(), { id: 2, x: 0, y: 35, z: 10 });
+  near.dead = true;
+  assert.equal(aim().id, 1);
+  far.dead = true;
+  assert.ok(Math.abs(aim().z + 20) < .001);
+  view.game.player.y = 40;
+  assert.ok(Math.abs(aim().z - 20) < .001);
+});

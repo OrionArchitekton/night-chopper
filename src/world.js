@@ -190,7 +190,8 @@ export function createWorld(scene,mission){
     if(r.bridge){
       radarLand.push(b);const pt=(a,c,h)=>[r.x+(r.axis==='x'?a:c),h,r.z+(r.axis==='z'?a:c)];
       for(const side of [-1,1]){const edge=side*(r.width/2+.35);line(pt(-r.length/2,edge,y+.8),pt(r.length/2,edge,y+.8),.1,'neon');line(pt(-r.length/2+1,edge,y),pt(0,edge,y+4.5),.17,'teal');line(pt(0,edge,y+4.5),pt(r.length/2-1,edge,y),.17,'teal');for(let t=-r.length/2+2;t<r.length/2;t+=6)line(pt(t,edge,y),pt(t,edge,y+.9),.06,'metal');}
-      for(const a of [-r.length*.3,r.length*.3]){const p=pt(a,0,.5);box('edge',p[0],p[1],p[2],1.4,4.6,1.4);}obstacles.push({...b,h:y+4.7});
+      for(const a of [-r.length*.3,r.length*.3]){const p=pt(a,0,.5);box('edge',p[0],p[1],p[2],1.4,4.6,1.4);obstacles.push({x:p[0],z:p[2],w:1.4,d:1.4,h:2.8});}
+      obstacles.push({...b,bottom:y-.62,h:y+4.7});
     }else if(r.axis==='z')for(let t=-r.length/2+10;t<r.length/2;t+=29){const x=r.x+r.width/2+1.1,z=r.z+t;if(inLand(x,z)&&!reserved.some(q=>rectOverlap(x,z,1,1,q,0)))lamp(x,z);}
   }
   for(const a of layout.roads.filter(r=>r.axis==='x'&&!r.bridge))for(const b of layout.roads.filter(r=>r.axis==='z'&&!r.bridge)){
@@ -232,6 +233,7 @@ export function createWorld(scene,mission){
     if(s.platform){rescueSites.push({...s,radius:5,number:i+1,buildingHeight:s.y});return;}
     building(s.x,s.z,13,13,s.y,true);
     if(kind==='islands'){const w=i===3?19:15;box('navy',s.x,s.y-.3,s.z,w,.6,w);for(const a of [-1,1])for(const b of [-1,1])cylinder('metal',s.x+a*(w/2-1),s.y/2,s.z+b*(w/2-1),.55,s.y);for(const a of [-1,1]){box('yellow',s.x+a*(w/2-.2),s.y+.25,s.z,.12,.15,w);box('yellow',s.x,s.y+.25,s.z+a*(w/2-.2),w,.15,.12);}obstacles.push({x:s.x,z:s.z,w,d:w,h:s.y});}
+    if(kind==='harbor'&&i===1)obstacles.push({x:s.x+4.12,z:s.z+4.88,w:4.15,d:2.63,h:s.y+2.46});
     pad(s.x,s.z,s.y,5,'yellow');
     for(const side of [-1,1]){box('metal',s.x+side*6.35,s.y+.22,s.z,.16,.38,12.5);box('metal',s.x,s.y+.22,s.z+side*6.35,12.5,.38,.16);}
     box('utility',s.x-4.8,s.y+.7,s.z+4.8,1.5,1.4,1.5);box('red',s.x-4.8,s.y+1.44,s.z+4.8,.16,.08,.16);
@@ -276,9 +278,11 @@ export function createWorld(scene,mission){
     for(const a of [-1,1]){box('teal',a*13.5,-.08,-5,2.7,.6,158);box('neon',a*14.1,.26,-5,.14,.05,157);}
     for(const [x,z,ry] of [[-4,-37,0],[5,59,Math.PI],[48,0,Math.PI/2]]){const vessel=new THREE.Group();vessel.position.set(x,-.05,z);vessel.rotation.y=ry;group.add(vessel);addMesh(vessel,geom.box,mat.navy,[0,.2,0],[3.7,.8,9]);addMesh(vessel,geom.box,mat.orange,[0,.75,0],[3.2,.3,7.5]);addMesh(vessel,geom.box,mat.white,[0,1.6,1],[2.2,1.5,2.8]);boats.push(vessel);}
     const rail=layout.rail;box('navy',rail.x,rail.y-.3,rail.z,rail.length,.6,3.3);for(const a of [-1,1])box('metal',rail.x,rail.y+.12,rail.z+a*1.08,rail.length,.13,.12);
-    for(let x=-88;x<=88;x+=16){box('metal',x,4.5,rail.z,.75,8.8,1.9);box('navy',x,rail.y-.6,rail.z,3.2,.5,4);}for(let x=-89;x<92;x+=4)box('white',x,rail.y+.03,rail.z,.15,.1,2.7);
-    for(const x of [-69,54]){box('roof',x,rail.y+.15,rail.z,17,.4,6.3);for(const a of [-1,1])for(const b of [-1,1])box('metal',x+a*6,10.65,rail.z+b*2.4,.2,3,.2);box('teal',x,12.2,rail.z,18,.3,6.8);box('neon',x,12.25,rail.z+3.45,15,.16,.09);}
-    obstacles.push({x:rail.x,z:rail.z,w:rail.length,d:3.3,h:12.4});
+    for(let x=-88;x<=88;x+=16){box('metal',x,4.5,rail.z,.75,8.8,1.9);box('navy',x,rail.y-.6,rail.z,3.2,.5,4);obstacles.push({x,z:rail.z,w:.75,d:1.9,h:rail.y});}for(let x=-89;x<92;x+=4)box('white',x,rail.y+.03,rail.z,.15,.1,2.7);
+    for(const x of [-69,54]){box('roof',x,rail.y+.15,rail.z,17,.4,6.3);for(const a of [-1,1])for(const b of [-1,1])box('metal',x+a*6,10.65,rail.z+b*2.4,.2,3,.2);box('teal',x,12.2,rail.z,18,.3,6.8);box('neon',x,12.25,rail.z+3.45,15,.16,.09);
+      obstacles.push({x,z:rail.z,w:18,d:6.8,bottom:rail.y-.05,h:12.4});
+    }
+    obstacles.push({x:rail.x,z:rail.z,w:rail.length,d:3.3,bottom:rail.y-.6,h:rail.y+.19});
     if(!sites.some(s=>s.platform?.type==='train')){
       railTrain=new THREE.Group();railTrain.position.set(-65,rail.y,rail.z);group.add(railTrain);
       for(let i=0;i<3;i++){addMesh(railTrain,geom.box,mat.white,[-i*8,1.05,0],[7.2,1.6,2.1]);addMesh(railTrain,geom.box,mat.glass,[-i*8,1.25,0],[6.7,.65,2.15]);addMesh(railTrain,geom.box,mat.teal,[-i*8,1.92,0],[7.1,.15,2.2]);}
