@@ -6,6 +6,7 @@ import { createWorld, createHelicopter, createSurvivor, createBeacon } from './w
 import { createAirplane } from './airplane.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createFlightEffects } from './flight-effects.js';
+import { applyMissionLighting } from './mission-lighting.js';
 import { getRenderQuality } from './render-quality.js';
 import { createRescuePlatform, createRoleEnemy, createMapHazard, createBombWarning, createBossSignal } from './dynamic-models.js';
 import { MISSIONS, PILOTS, clamp, lerp, dist } from './config.js';
@@ -74,8 +75,40 @@ export class FlightView {
     this.onResize=()=>this.resize();window.addEventListener('resize',this.onResize);
   }
   addSky(){
-    const geo=new THREE.SphereGeometry(550,24,12);const mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{top:{value:new THREE.Color('#07111e')},bottom:{value:new THREE.Color('#294762')}},vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p;uniform vec3 top;uniform vec3 bottom;void main(){float h=clamp(normalize(p).y*1.8,0.,1.);gl_FragColor=vec4(mix(bottom,top,h),1.);}'});this.scene.add(new THREE.Mesh(geo,mat));
-    this.skyMaterial=mat;
+    const geo = new THREE.SphereGeometry(550, 24, 12);
+    // Paint a broad band above the horizon on the key-light side. Evaluate
+    // the gradient on the existing dome vertices; the sky has no animation.
+    this.skyMaterial = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      uniforms: {
+        zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
+        glow: { value: new THREE.Color() }, strength: { value: 0 },
+        bearing: { value: new THREE.Vector2() }
+      },
+      vertexShader: `
+        uniform vec3 zenith, horizon, glow;
+        uniform vec2 bearing;
+        uniform float strength;
+        varying vec3 skyColor;
+        void main() {
+          vec3 dir = normalize(position);
+          float altitude = smoothstep(0.0, 0.74, dir.y);
+          float facing = smoothstep(-0.15, 0.95, dot(dir.xz, bearing));
+          float band = smoothstep(0.0, 0.16, dir.y) * (1.0 - smoothstep(0.16, 0.65, dir.y));
+          skyColor = mix(mix(horizon, zenith, altitude), glow, strength * band * facing);
+          // Ignore camera translation so a climb reveals the actual distant
+          // geometry against a stable horizon.
+          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+          gl_Position.z = gl_Position.w;
+        }`,
+      fragmentShader: `
+        varying vec3 skyColor;
+        void main() {
+          gl_FragColor = vec4(skyColor, 1.0);
+          #include <colorspace_fragment>
+        }`
+    });
+    this.scene.add(new THREE.Mesh(geo, this.skyMaterial));
     const moon=new THREE.Mesh(new THREE.SphereGeometry(7,20,16),new THREE.MeshBasicMaterial({color:'#ffd9a8'}));moon.position.set(-130,120,-260);this.scene.add(moon);this.moon=moon;
     const positions=[];for(let i=0;i<200;i++){const angle=i*2.399;const y=70+(i*31%230);positions.push(Math.cos(angle)*380,y,Math.sin(angle)*380);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));this.stars=new THREE.Points(g,new THREE.PointsMaterial({color:'#a6d4ec',size:.55,sizeAttenuation:true,transparent:true,opacity:.55}));this.scene.add(this.stars);
   }
@@ -124,16 +157,7 @@ export class FlightView {
     for(const [i,d] of (mission.mapHazards??[]).entries()){const id=d.id??`map-${mission.index}-${i}`,model=createMapHazard(d);model.userData.descriptor=d;model.userData.update(initialHazard(d),0,this.settings.reduceMotion);this.mapHazardModels.set(id,model);this.dynamic.add(model);}
     this.labelLayer.innerHTML=mission.sites.map((_,i)=>`<div class="world-label" data-label="${i}"><b>＋</b> RESCUE ${String(i+1).padStart(2,'0')}</div>`).join('')+'<div class="world-label home" data-label="home"><b>H</b> HOME BASE</div>'+(mission.mapHazards??[]).map((d,i)=>`<div class="world-label" data-map-hazard="${d.id??`map-${mission.index}-${i}`}" style="color:#ffcc8d;border-color:#ffbd7560" hidden></div>`).join('');
     this.labels=[...this.labelLayer.querySelectorAll('[data-label]')];this.hazardLabels=new Map([...this.labelLayer.querySelectorAll('[data-map-hazard]')].map(label=>[label.dataset.mapHazard,label]));this.particles=[];
-    const palettes={harbor:['#101c31','#273a55','#ffbf91',1.04],canal:['#101e35','#14283e','#afc6ff',1.28],islands:['#182439','#1b3045','#c5b8ea',1.25],canyon:['#849fa7','#a5a4a0','#ffdeae',1.15],snow:['#23394c','#8095a7','#dceaff',1.07],citadel:['#374650','#7d8585','#ffe1b2',1.3],rain:['#152b38','#4c6975','#bdd7e1',1.02],wildfire:['#302430','#825c51','#ffbe91',1.07],glacier:['#203b51','#7891a1','#e1f6ff',1.16],volcano:['#281c2c','#62413e','#ffb795',1.15]};
-    const [background,fog,sun,exposure]=palettes[mission.mapKind]||palettes.harbor;this.scene.background.set(background);this.scene.fog.color.set(fog);this.sun.color.set(sun);this.renderer.toneMappingExposure=exposure;
-    const canyon=mission.mapKind==='canyon';
-    this.hemisphere.intensity=canyon?1.55:2.2;
-    this.fill.intensity=canyon?.80:1.2;
-    this.sun.position.set(canyon?-103:-65,canyon?67:100,canyon?30:45);
-    const sky={harbor:['#0b1428','#354358',.4],canyon:['#5d879b','#d0bfa7',0],snow:['#21394e','#97b3bf',.08],citadel:['#27374f','#b89985',.08],rain:['#172738','#536b76',0],wildfire:['#342a39','#99624b',0],glacier:['#17334c','#9bb8c5',.05],volcano:['#201528','#9b523d',0]}[mission.mapKind]||['#07111e','#294762',.55];
-    this.scene.fog.density=mission.mapKind==='canyon'?.0045:mission.weather?.kind==='snow'?.0047:mission.weather?.kind==='rain'?.0046:.0038;
-    this.scene.userData.backgroundPalette={skyTop:sky[0],skyBottom:sky[1],waterTop:mission.mapKind==='rain'?'#153342':'#102b40',waterBottom:mission.mapKind==='rain'?'#234a53':'#163b4b'};
-    this.skyMaterial.uniforms.top.value.set(sky[0]);this.skyMaterial.uniforms.bottom.value.set(sky[1]);this.stars.material.opacity=sky[2];this.moon.material.color.set(mission.mapKind==='citadel'?'#ffe6b8':'#ffd9a8');
+    applyMissionLighting(this, mission.mapKind);
   }
   setAircraft(aircraft=this.selectedAircraft,pilot=this.selectedPilot){
     if(this.selectedAircraft===aircraft&&this.selectedPilot===pilot)return;
