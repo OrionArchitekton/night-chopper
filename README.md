@@ -54,6 +54,7 @@ Each map requires its named boss to be defeated. Other patrols can remain in the
 | WASD / arrow keys — helicopter | Move in any direction; release to hover |
 | A / D or left / right — airplane | Bank and turn |
 | W / S or up / down — airplane | Speed up / slow down; forward flight continues |
+| R / F — both aircraft | Hold to climb or descend. Release to level off at the new altitude. |
 | Mouse | Aim; airplane fire stays within ±31.5° of its nose |
 | Left mouse button | Hold to fire |
 | Space | Fire with automatic targeting |
@@ -63,7 +64,7 @@ Each map requires its named boss to be defeated. Other patrols can remain in the
 | Escape / P | Pause |
 | M | Mute / unmute |
 
-Touch controls are available on touch-first devices. The left stick flies the helicopter or banks and changes the airplane's speed; hold FIRE for assisted shots, hold BOOST to accelerate, and tap ROCKET or SHIELD. The stick has a 12% dead zone and gradual response to make small adjustments easier. Shield cooldown and boost charge are visible on the buttons. Flight School and briefings switch to the current input mode, and moving a mouse restores keyboard/mouse help.
+Touch controls are available on touch-first devices. The left stick flies the helicopter or banks and changes the airplane's speed. Hold UP or DOWN to change altitude independently of the stick. Hold FIRE for assisted shots, hold BOOST to accelerate, and tap ROCKET or SHIELD. The stick has a 12% dead zone and gradual response to make small adjustments easier. Shield cooldown and boost charge are visible on the buttons. Flight School and briefings switch to the current input mode, and moving a mouse restores keyboard/mouse help.
 
 Phone controls and menus account for display cutouts and the home indicator. Touch actions have larger hit areas, dialogs remain scrollable, and landscape puts the boss and hazard warning on separate sides of the HUD. Portrait play remains available with a nonblocking suggestion to rotate for a wider view. The top-right fullscreen control expands the game when supported.
 
@@ -127,7 +128,7 @@ Deploy the contents of `dist/` with any static HTTPS server. `index.html` is the
 
 ## Design choices
 
-Both aircraft fly at a controlled altitude while banking and turning in 3D. This keeps the focus on positioning, combat, and rescues. The airplane has continuous forward flight and soft boundary steering, while the helicopter can stop and move sideways. Space provides assisted fire, and Rookie uses gentler damage and enemy health. Survivor locations can be visited in any order.
+Both aircraft start at 18 metres. The helicopter can climb or descend in a stationary hover. The airplane pitches with vertical input, and its climb rate varies with airspeed. The altimeter shows height relative to the world's datum. Terrain, rooftops, and overhead spans limit travel. The chase camera follows your height. Enemy patrols change altitude and their shots can pass above or below you. Descend into the indicated winch range or cross a skyhook ring at its height to collect a survivor. The airplane has continuous forward flight and soft boundary steering, while the helicopter can stop and move sideways. Space provides assisted fire, and Rookie uses gentler damage and enemy health. Survivor locations can be visited in any order.
 
 The helicopter can hover at home for repairs and gradual rocket resupply. Each airplane supply pass restores up to 30 hull, 25 boost energy, and two rockets; leave the base radius before another pass. Early passenger drop-offs remain optional. Enemy reinforcements are capped and never spawn directly over the player. The required gunship arrives once partway through each map, with an inbound warning followed by announced volleys and area attacks. The last survivor stays locked in both aircraft until the boss is defeated; the unlocked final pickup completes the level immediately. Pause, focus loss, visibility changes, and pointer cancellation clear held controls. The next-level countdown pauses while the tab is hidden or unfocused. Terminal screens follow simulation state as well as events, so a missed notification cannot hide completion.
 

@@ -11,7 +11,7 @@ class Element extends EventTarget {
 }
 function setup({coarse=false,...callbacks}={}){
   const win=new EventTarget(),canvas=new Element(),nodes=new Map();
-  for(const name of ['#touch-stick','#touch-fire','#touch-rocket','#touch-boost','#touch-shield'])nodes.set(name,new Element());
+  for(const name of ['#touch-stick','#touch-fire','#touch-rocket','#touch-boost','#touch-shield','#touch-climb','#touch-descend'])nodes.set(name,new Element());
   nodes.set('#touch-stick>div',nodes.get('#touch-stick').firstElementChild);
   globalThis.window=win;globalThis.innerWidth=1280;globalThis.innerHeight=720;
   globalThis.matchMedia=()=>({matches:coarse});globalThis.document={body:{classList:{toggle(){}}},querySelector:s=>nodes.get(s)};
@@ -163,4 +163,33 @@ test('compatibility mouse events from a canvas touch do not fire or switch back 
   event(canvas,'mousedown',{buttons:1,sourceCapabilities:{firesTouchEvents:true}});
   event(win,'mouseup',{buttons:0,sourceCapabilities:{firesTouchEvents:true}});
   assert.equal(input.coarse,true);assert.equal(input.sample().firing,false);
+});
+
+
+test('altitude, steering and fire have independent owners and stop cleanly across pause or blur', () => {
+  const { input, win, nodes, event } = setup();
+  const stick = nodes.get('#touch-stick'), fire = nodes.get('#touch-fire');
+  const climb = nodes.get('#touch-climb'), descend = nodes.get('#touch-descend');
+  const touch = (button, type, id) => event(button, type, { pointerType: 'touch', pointerId: id, clientX: 96, clientY: 56 });
+  touch(stick, 'pointerdown', 1); touch(fire, 'pointerdown', 2);
+  touch(climb, 'pointerdown', 3); touch(climb, 'pointerdown', 4);
+  assert.equal(input.sample().vertical, 1);
+  touch(climb, 'pointerup', 3);
+  assert.equal(input.sample().vertical, 1);
+  touch(descend, 'pointerdown', 5);
+  assert.equal(input.sample().vertical, 0);
+  touch(climb, 'pointercancel', 4);
+  const descending = input.sample();
+  assert.equal(descending.vertical, -1); assert.ok(descending.moveX > 0); assert.equal(descending.firing, true);
+  touch(descend, 'lostpointercapture', 5);
+  assert.equal(input.sample().vertical, 0);
+  event(win, 'keydown', { code: 'KeyR' }); assert.equal(input.sample().vertical, 1);
+  event(win, 'keydown', { code: 'KeyF' }); assert.equal(input.sample().vertical, 0);
+  event(win, 'keyup', { code: 'KeyR' }); assert.equal(input.sample().vertical, -1);
+  input.setEnabled(false); input.setEnabled(true);
+  event(win, 'keydown', { code: 'KeyF', repeat: true });
+  const resumed = input.sample();
+  assert.equal(resumed.vertical, 0); assert.equal(resumed.moveX, 0); assert.equal(resumed.firing, false);
+  touch(climb, 'pointerdown', 6); event(win, 'blur');
+  assert.equal(input.sample().vertical, 0); assert.equal(climb.captures.size, 0);
 });

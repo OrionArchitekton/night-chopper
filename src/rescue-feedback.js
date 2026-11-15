@@ -5,7 +5,7 @@ export function pickupNotice(game, event) {
   return { until: game.time + 1.75, perfect: event.perfect, count: game.rescuedCount };
 }
 
-export function rescueCue(game, pickup, touch) {
+export function rescueCue(game, pickup, touch, waypoint = game.target) {
   if (game.state !== 'playing') return null;
   const { player, rescueRadius, mission } = game;
   const plane = game.aircraft === 'airplane';
@@ -20,6 +20,19 @@ export function rescueCue(game, pickup, touch) {
     return { kind: 'aboard', title, detail, readout: pickup.count + '/' + game.totalRescues };
   }
 
+  const next = nearby || waypoint;
+  if (next?.status === 'waiting' && !game.isRescueLocked(next) && dist(player, next) < 36) {
+    const { min, max } = game.rescueAltitudeRange(next);
+    if (player.y < min || player.y > max) {
+      const climb = player.y < min;
+      const control = touch ? (climb ? 'UP' : 'DOWN') : (climb ? 'R' : 'F');
+      return {
+        kind: 'approach',
+        title: (climb ? 'Climb' : 'Descend') + ' for the ' + (plane ? 'skyhook' : 'winch'),
+        detail: 'Hold ' + control + ' to reach ' + Math.ceil(min) + '–' + Math.floor(max) + ' m'
+      };
+    }
+  }
   const hover = game.hoverTarget;
   if (hover) {
     const relativeSpeed = Math.hypot(player.vx - hover.vx, player.vz - hover.vz);
@@ -41,6 +54,7 @@ export function rescueCue(game, pickup, touch) {
       : { kind: 'approach', title: 'Line up the winch', detail: 'Hover inside the green ring' };
   }
   if (dist(player, mission.base) < (plane ? 12 : 9)) {
+    if (!game.inBaseAltitudeRange()) return { kind: 'base', title: 'Above supply height', detail: touch ? 'Hold DOWN to reach the blue base' : 'Hold F to reach the blue base' };
     if (game.cargo && !plane) return { kind: 'base', title: 'Crew disembarking', detail: 'Optional base stop', value: game.baseProgress };
     if (game.time > 5) return { kind: 'base', title: 'Repairing and rearming', detail: plane ? 'Supply pass' : 'Home base', value: player.hp / player.maxHp };
   }

@@ -6,6 +6,7 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
   const p = game.player, plane = game.aircraft === 'airplane';
   const baseDistance = dist(p, game.mission.base), nearBase = baseDistance < (plane ? 16 : 11);
   if (p.hp < p.maxHp * .32) {
+    if (nearBase && !game.inBaseAltitudeRange()) return { kind: 'repair', icon: '+', title: 'DESCEND TO REPAIR', text: touch ? 'Hold DOWN above the blue base.' : 'Hold F above the blue base.' };
     return { kind: 'repair', icon: '+', title: nearBase ? 'REPAIRING AT BASE' : 'HULL LOW · FIND THE BLUE H', text: nearBase ? (plane ? 'Make another supply pass if you need more hull.' : 'Hover here to repair and reload.') : (plane ? 'Fly over the blue base to repair and reload.' : 'Hover above the blue base to repair and reload.') };
   }
   if (game.finalRescueLocked && game.boss) {

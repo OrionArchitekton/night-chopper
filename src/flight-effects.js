@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from './config.js';
 import { getMapLayout } from './map-layouts.js';
+import { terrainHeight } from './altitude.js';
 import { getRenderQuality } from './render-quality.js';
 
 const POINTS=24,TAU=Math.PI*2;
@@ -29,21 +30,23 @@ export function createFlightEffects(){
   let world=null,mission=null,layout=null,head=-1,count=0,lastSample=-Infinity,lastTime=NaN,lastX=NaN,lastZ=NaN,disposed=false;
   function reset(){head=-1;count=0;lastSample=-Infinity;lastTime=NaN;lastX=NaN;lastZ=NaN;trails.count=wash.count=drift.count=0;}
   function setWorld(nextMission,nextWorld){mission=nextMission;world=nextWorld;layout=getMapLayout(mission.mapKind,mission.base);reset();}
-  function sampleSurface(x,z){
+  function sampleSurface(x,z,aircraftY){
     surface.kind=mission.weather?.kind==='snow'?'snow':(mission.weather?.kind==='ash'||mission.weather?.kind==='embers')?'ash':'dust';surface.y=1.17;surface.maxRadius=0;
     let land=false;
     for(const r of layout.land)if(contains(r,x,z)){land=true;surface.maxRadius=Math.max(surface.maxRadius,clearance(r,x,z));if(r.style==='carrier')surface.y=mission.base.y+.08;}
     if(!land){
       surface.maxRadius=12;
       if(layout.terrain==='lava'){surface.maxRadius=0;return;}
-      if(layout.terrain==='dry'){surface.y=mission.mapKind==='canyon'?-5.94:-4.02;return;}
-      surface.kind='water';surface.y=(layout.waterY??-.75)+.08;
-      if(layout.frozenLagoon&&contains(layout.frozenLagoon,x,z)){surface.kind='snow';surface.y=layout.frozenLagoon.y+.13;surface.maxRadius=clearance(layout.frozenLagoon,x,z);}
+      if(layout.terrain==='dry')surface.y=terrainHeight(layout,mission.base,x,z)+.08;
+      else {
+        surface.kind='water';surface.y=(layout.waterY??-.75)+.08;
+        if(layout.frozenLagoon&&contains(layout.frozenLagoon,x,z)){surface.kind='snow';surface.y=layout.frozenLagoon.y+.13;surface.maxRadius=clearance(layout.frozenLagoon,x,z);}
+      }
     }
     const base=mission.base,homeDistance=Math.hypot(x-base.x,z-base.z);
     if(homeDistance<8){surface.kind='roof';surface.y=base.y+.1;surface.maxRadius=8-homeDistance;}
     for(const o of world.obstacles){
-      if(o.h>15||o.h<surface.y||!contains(o,x,z))continue;
+      if(o.h>aircraftY||o.h<surface.y||!contains(o,x,z))continue;
       // Tall masts, thin bridges and the hollow caldera have no broad flat roof.
       if(o.w<8||o.d<8||(o.w>40&&o.d>40)){surface.maxRadius=0;continue;}
       surface.y=o.h+.12;surface.kind=mission.weather?.kind==='snow'?'snow':'roof';surface.maxRadius=Math.max(0,clearance(o,x,z)-.25);
@@ -85,7 +88,7 @@ export function createFlightEffects(){
   function updateWash(game,model,time,budget){
     const p=game.player;
     if(game.aircraft==='airplane'){wash.count=drift.count=0;return;}
-    sampleSurface(p.x,p.z);
+    sampleSurface(p.x,p.z,model.position.y);
     const height=Math.max(0,model.position.y-surface.y),speed=Math.hypot(p.vx,p.vz);
     const strength=clamp(1-speed/37,0,1)*clamp(1-(height-5)/25,0,1);
     if(strength<.055||surface.maxRadius<1.8){wash.count=drift.count=0;return;}

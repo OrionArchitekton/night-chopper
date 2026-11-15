@@ -2,6 +2,11 @@ import { MISSIONS, PILOTS, DIFFICULTIES, UPGRADES, WORLD, clamp, dist, rng } fro
 import { samplePlatform, createMapHazards, sampleMapHazard, distanceToHazardPath } from './mission-dynamics.js';
 import { createRescueContract, breakRescueStreak, scoreContractPickup, finishContract } from './rescue-contract.js';
 
+import { getMapLayout } from './map-layouts.js';
+import { CRUISE_ALTITUDE, altitudeLimits, isBlocked, updateAltitude, skyhookAltitude, rescueAltitudeRange, crossesRescueWindow, hazardAtAltitude } from './altitude.js';
+
+import { airDistance, elevationTo, setShotVelocity, sphereEntry, worldEntry, flyEnemyHeight } from './air-combat.js';
+
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
 const angleDelta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const turn = (a,b,t) => a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*Math.min(1,t);
@@ -18,6 +23,7 @@ export class FlightGame {
     this.pilot=Object.hasOwn(PILOTS,pilot)?pilot:'niko'; this.difficulty=Object.hasOwn(DIFFICULTIES,difficulty)?difficulty:'rookie';
     this.aircraft=aircraft==='airplane'?'airplane':'helicopter';
     this.stage=clamp(Number.isFinite(stage)?Math.floor(stage):0,0,MISSIONS.length-1); this.mission=MISSIONS[this.stage];
+    this.layout=getMapLayout(this.mission.mapKind,this.mission.base);
     this.contract=createRescueContract(this.mission,this.aircraft);
     const difficultyRules=DIFFICULTIES[this.difficulty];
     this.rules={...difficultyRules,enemyHealth:difficultyRules.enemyHealth*(1+this.stage*.12),
@@ -30,10 +36,11 @@ export class FlightGame {
     this.rescues=this.mission.sites.map((s,i)=>({...s,id:`rescue-${i}`,index:i,status:'waiting',progress:0,vx:0,vz:0,angle:0,attemptDamage:null,
       ...(s.platform?samplePlatform(s.platform,0):{}),previousX:s.platform?.path?.[0]?.x??s.x,previousZ:s.platform?.path?.[0]?.z??s.z}));
     this.mapHazards=createMapHazards(this.mission.mapHazards,this.difficulty,this.stage);this.activeWarning=null;this.wind={x:0,z:0};
-    this.events=[];this.enemies=[];this.shots=[];this.pickups=[];this.hazards=[];this.obstacles=[];this.nextId=1;
+    this.events=[];this.enemies=[];this.shots=[];this.pickups=[];this.hazards=[];this.nextId=1;
+    this.obstacles=this.rescues.filter(site=>!site.platform).map(site=>({x:site.x,z:site.z,w:13.3,d:13.3,h:site.y}));
     this.random=rng(210+this.stage*73);this.spawnClock=10;this.refillClock=0;this.baseProgress=0;this.baseVisit=false;
     this.bossSpawned=false;this.bossDefeated=false;this.bossWarning=0;this.combo=0;this.comboTime=0;
-    this.player={...this.mission.base,y:18,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:100+this.upgrades.armor*40,maxHp:100+this.upgrades.armor*40,
+    this.player={...this.mission.base,y:CRUISE_ALTITUDE,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:100+this.upgrades.armor*40,maxHp:100+this.upgrades.armor*40,
       energy:100,rockets:6+this.upgrades.rockets*4,fireCd:0,rocketCd:0,shieldCd:0,shield:0,invulnerable:3,hitFlash:0};
     this.deployEnemies();
   }
@@ -51,7 +58,13 @@ export class FlightGame {
     if(this.finalRescueLocked&&this.boss)return this.boss;
     return pending[0]||this.mission.base;
   }
-  get hoverTarget(){return this.aircraft==='airplane'?undefined:this.rescues.find(r=>r.status==='waiting'&&!this.isRescueLocked(r)&&dist(this.player,r)<this.rescueRadius);}
+  pickupAltitude(rescue){return skyhookAltitude(rescue);}
+  rescueAltitudeRange(rescue){return rescueAltitudeRange(rescue,this.aircraft==='airplane');}
+  inRescueAltitudeRange(rescue,y=this.player.y){
+    const {min,max}=this.rescueAltitudeRange(rescue);return y>=min&&y<=max;
+  }
+  inBaseAltitudeRange(y=this.player.y){return y>=this.mission.base.y&&y<=22;}
+  get hoverTarget(){return this.aircraft==='airplane'?undefined:this.rescues.find(r=>r.status==='waiting'&&!this.isRescueLocked(r)&&this.inRescueAltitudeRange(r)&&dist(this.player,r)<this.rescueRadius);}
   get stats(){return {time:this.time,score:this.score,kills:this.kills,delivered:this.delivered,perfectRescues:this.missionPerfectRescues,damage:this.damageTaken,medal:this.damageTaken<45&&this.time<190?3:this.damageTaken<160?2:1};}
   emit(type,data={}){this.events.push({type,...data});}
   drainEvents(){const e=this.events;this.events=[];return e;}
@@ -68,7 +81,8 @@ export class FlightGame {
     }
   }
   sheltered(point=this.player){
-    return dist(point,this.mission.base)<=20||this.rescues.some(r=>r.status==='waiting'&&dist(point,r)<=12);
+    const y=point.y??this.player.y;
+    return (this.inBaseAltitudeRange(y)&&dist(point,this.mission.base)<=20)||this.rescues.some(r=>r.status==='waiting'&&this.inRescueAltitudeRange(r,y)&&dist(point,r)<=12);
   }
   updateMapHazards(){
     this.activeWarning=null;let nearest=Infinity;
@@ -76,7 +90,7 @@ export class FlightGame {
     for(const h of this.mapHazards){
       h.previousX=h.x;h.previousZ=h.z;Object.assign(h,sampleMapHazard(h,this.time));
       const distance=distanceToHazardPath(h,this.player);
-      if(h.phase==='idle'||protectedHere||distance>h.r+35)continue;
+      if(h.phase==='idle'||protectedHere||!hazardAtAltitude(h,this.player.y)||distance>h.r+35)continue;
       const instruction=h.kind==='cargo'?'CLEAR THE CARGO SWEEP':h.kind==='traffic'?'WATCH THE CROSSING ROUTE':h.kind==='fire'?'CLEAR THE HEAT RING':h.effect==='snow'?'LEAVE THE WHITEOUT RING':'LEAVE THE STORM RING';
       const text=`${h.label||h.kind.toUpperCase()} · ${instruction}`;
       if(h._noticeCycle!==h.cycle){
@@ -99,7 +113,7 @@ export class FlightGame {
     const wind={x:0,z:0};if(this.sheltered(point))return wind;
     const scale=this.difficulty==='rookie'?.6:this.difficulty==='ace'?1.15:1;
     for(const h of this.mapHazards){
-      if((h.kind!=='storm'&&h.kind!=='fire')||h.phase!=='active'||h._noticeCycle!==h.cycle||this.time<h._safeUntil)continue;
+      if((h.kind!=='storm'&&h.kind!=='fire')||!hazardAtAltitude(h,point.y??this.player.y)||h.phase!=='active'||h._noticeCycle!==h.cycle||this.time<h._safeUntil)continue;
       const distance=dist(point,h);if(distance>h.r)continue;
       const strength=Math.max(0,Number.isFinite(h.wind)?h.wind:0)*scale;
       if(h.kind==='fire'){
@@ -114,12 +128,12 @@ export class FlightGame {
   applyMapHazardImpacts(previousPosition){
     if(this.sheltered())return;
     for(const h of this.mapHazards){
-      if(h.phase!=='active'||h._noticeCycle!==h.cycle||this.time<h._safeUntil||h._hitCycle===h.cycle)continue;
+      if(h.phase!=='active'||h._noticeCycle!==h.cycle||this.time<h._safeUntil||h._hitCycle===h.cycle||!hazardAtAltitude(h,this.player.y))continue;
       const swept=previousPosition&&dist(previousPosition,this.player)<12?segmentDistance(0,0,
         previousPosition.x-h.previousX,previousPosition.z-h.previousZ,this.player.x-h.x,this.player.z-h.z):dist(this.player,h);
       if(swept<h.r+1.5){
         h._hitCycle=h.cycle;this.damage(Number.isFinite(h.damage)?h.damage:22);
-        this.emit('mapImpact',{kind:h.kind,effect:h.effect,x:this.player.x,z:this.player.z,y:18});
+        this.emit('mapImpact',{kind:h.kind,effect:h.effect,x:this.player.x,z:this.player.z,y:this.player.y});
         if(this.state!=='playing')return;
       }
     }
@@ -128,7 +142,7 @@ export class FlightGame {
     if(!['drone','interceptor','boss','chaser','shield','bomber'].includes(type))type='drone';
     const bossHealth=Number.isFinite(this.mission.bossHealth)?Math.max(1,this.mission.bossHealth):750;
     const hp=({boss:bossHealth,interceptor:64,chaser:40,shield:76,bomber:84}[type]||44)*this.rules.enemyHealth;
-    const e={id:this.nextId++,type,x,z,y:18,hp,maxHp:hp,r:type==='boss'?6:type==='bomber'?2.8:2.1,angle:0,age:0,cd:((type==='bomber'?4:2)+this.random()*2)*this.rules.enemyFire,
+    const e={id:this.nextId++,type,x,z,y:18,vy:0,hp,maxHp:hp,r:type==='boss'?6:type==='bomber'?2.8:2.1,angle:0,age:0,cd:((type==='bomber'?4:2)+this.random()*2)*this.rules.enemyFire,
       flash:0,dead:false,phase:0,warning:0,homeX:x,homeZ:z,orbit:this.random()*Math.PI*2};
     if(type==='shield')Object.assign(e,{shieldActive:true,shieldAngle:angleTo(e,this.player),shieldRadius:12,shieldCharge:1,shieldCooldown:0,shieldRecharge:3.5*this.rules.enemyFire,shieldFlash:0});
     if(type==='boss'){e.name=this.bossName;this.bossSpawned=true;this.bossWarning=0;}
@@ -152,18 +166,28 @@ export class FlightGame {
     return type;
   }
   setObstacles(obstacles){this.obstacles=obstacles||[];}
-  isBlocked(x,z,r=2.4){return this.obstacles.some(b=>b.h>this.player.y-1.8&&Math.abs(x-b.x)<b.w/2+r&&Math.abs(z-b.z)<b.d/2+r);}
-  shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null}={}){
+  altitudeLimits(x,z,y=this.player.y,r=2.4){return altitudeLimits(this,x,z,y,r);}
+  isBlocked(x,z,r=2.4,y=this.player.y){return isBlocked(this,x,z,r,y);}
+  shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null,pitch=0}={}){
     const lead=owner.type==='boss'?7:3.2;
-    const s={id:this.nextId++,x:owner.x+Math.sin(angle)*lead,z:owner.z-Math.cos(angle)*lead,y:owner.y||18,angle,
-      vx:Math.sin(angle)*speed,vz:-Math.cos(angle)*speed,speed,life:rocket?3.3:enemy?4:1.0,enemy,rocket,damage,homing,dead:false};
-    this.shots.push(s);return s;
+    const shot={id:this.nextId++,x:owner.x,y:owner.y,z:owner.z,angle,pitch,speed,
+      life:rocket?3.3:enemy?4:1,enemy,rocket,damage,homing,dead:false};
+    setShotVelocity(shot);
+    shot.x+=shot.vx*lead/speed;shot.y+=shot.vy*lead/speed;shot.z+=shot.vz*lead/speed;
+    // A muzzle extending into a wall still has to clear that wall.
+    if(worldEntry(owner,shot,this)<Infinity)shot.dead=true;
+    this.shots.push(shot);return shot;
   }
-  nearestEnemy(max=75,forwardOnly=false){
+  nearestEnemy(max=75,forwardOnly=false,aimAngle=null,aimArc=Infinity){
     let target=null,best=max;
     for(const e of this.enemies){
-      const d=dist(this.player,e);
-      if(e.dead||d>=best||(forwardOnly&&Math.abs(angleDelta(this.player.angle,angleTo(this.player,e)))>PLANE_AIM_ARC))continue;
+      if(e.dead)continue;
+      const d=airDistance(this.player,e);
+      if(d>=best)continue;
+      const bearing=angleTo(this.player,e);
+      if(forwardOnly&&Math.abs(angleDelta(this.player.angle,bearing))>PLANE_AIM_ARC)continue;
+      if(aimAngle!==null&&Math.abs(angleDelta(aimAngle,bearing))>aimArc)continue;
+      if(Math.abs(elevationTo(this.player,e)-(this.player.pitch||0))>Math.PI/3)continue;
       best=d;target=e;
     }
     return target;
@@ -172,36 +196,41 @@ export class FlightGame {
     const p=this.player,plane=this.aircraft==='airplane';
     let angle=Number.isFinite(input.aimX)&&Number.isFinite(input.aimZ)?angleTo(p,{x:input.aimX,z:input.aimZ}):p.angle;
     const fallback=input.autoAim||!(Number.isFinite(input.aimX)&&Number.isFinite(input.aimZ));
-    const target=this.nearestEnemy(72,plane);
+    const cursor=!fallback&&Number.isFinite(input.aimY)?{x:input.aimX,y:input.aimY,z:input.aimZ}:null;
+    const forwardPitch=p.pitch||0;
+    let pitch=cursor?elevationTo(p,cursor):forwardPitch;
+    if(plane)pitch=clamp(pitch,forwardPitch-Math.PI/3,forwardPitch+Math.PI/3);
+    const underCursor=cursor?this.enemies.find(e=>!e.dead&&
+      (input.aimId!=null?e.id===input.aimId:airDistance(cursor,e)<e.r+.5)):null;
+    const directTarget=underCursor&&airDistance(p,underCursor)<85&&
+      (!plane||(Math.abs(angleDelta(p.angle,angleTo(p,underCursor)))<=PLANE_AIM_ARC&&
+      Math.abs(elevationTo(p,underCursor)-forwardPitch)<=Math.PI/3))?underCursor:null;
+    const target=cursor?directTarget:this.nearestEnemy(72,plane,fallback?null:angle,this.rules.aimAssist);
     if(plane&&fallback)angle=p.angle;
-    if(fallback&&target)angle=angleTo(p,target);
-    else if(target){const a=angleTo(p,target),diff=Math.atan2(Math.sin(a-angle),Math.cos(a-angle));if(Math.abs(diff)<this.rules.aimAssist)angle=a;}
+    if(target){angle=angleTo(p,target);pitch=elevationTo(p,target);}
     if(plane)angle=p.angle+clamp(angleDelta(p.angle,angle),-PLANE_AIM_ARC,PLANE_AIM_ARC);
     else if(input.firing||input.rocket||input.aimActive)p.angle=turn(p.angle,angle,dt*12);
     else if(Math.hypot(p.vx,p.vz)>2)p.angle=turn(p.angle,Math.atan2(p.vx,-p.vz),dt*7);
     if(input.firing&&p.fireCd<=0){
-      p.fireCd=.13;const shot=this.shoot(p,angle,{damage:14*(1+.35*this.upgrades.guns)});
-      if(this.upgrades.guns){shot.x+=Math.cos(angle)*.65;shot.z+=Math.sin(angle)*.65;const other=this.shoot(p,angle,{damage:8});other.x-=Math.cos(angle)*.65;other.z-=Math.sin(angle)*.65;}
-      this.emit('fire',{x:p.x,z:p.z});
+      p.fireCd=.13;const shot=this.shoot(p,angle,{pitch,damage:14*(1+.35*this.upgrades.guns)});
+      if(this.upgrades.guns){shot.x+=Math.cos(angle)*.65;shot.z+=Math.sin(angle)*.65;const other=this.shoot(p,angle,{pitch,damage:8});other.x-=Math.cos(angle)*.65;other.z-=Math.sin(angle)*.65;}
+      this.emit('fire',{x:p.x,y:p.y,z:p.z});
     }
     if(input.rocket&&p.rocketCd<=0&&p.rockets>0){
       p.rockets--;p.rocketCd=Math.max(.4,.8-this.upgrades.rockets*.14);
-      let rocketTarget=target;
-      if(!fallback){rocketTarget=null;let best=.62;for(const enemy of this.enemies){
-        if(enemy.dead||dist(p,enemy)>85||(plane&&Math.abs(angleDelta(p.angle,angleTo(p,enemy)))>PLANE_AIM_ARC))continue;
-        const diff=Math.abs(angleDelta(angle,angleTo(p,enemy)));if(diff<best){best=diff;rocketTarget=enemy;}
-      }}
-      this.shoot(p,angle,{rocket:true,damage:95,speed:60,homing:rocketTarget?.id});this.emit('rocket',{x:p.x,z:p.z});
+      const rocketTarget=cursor||fallback?target:this.nearestEnemy(85,plane,angle,.62);
+      this.shoot(p,angle,{pitch:rocketTarget?elevationTo(p,rocketTarget):pitch,rocket:true,damage:95,speed:60,homing:rocketTarget?.id});
+      this.emit('rocket',{x:p.x,y:p.y,z:p.z});
     }
     if(input.shield&&p.shieldCd<=0){p.shield=3.4;p.shieldCd=16;this.emit('shield');
-      for(const s of this.shots)if(s.enemy&&dist(s,p)<32)s.dead=true;
+      for(const s of this.shots)if(s.enemy&&airDistance(s,p)<32)s.dead=true;
     }
   }
   hitEnemy(e,damage,source){
     if(e.dead)return;
     if(source){
-      const shield=this.enemies.filter(other=>!other.dead&&other.type==='shield'&&other.shieldActive&&dist(other,e)<=other.shieldRadius)
-        .sort((a,b)=>dist(a,e)-dist(b,e)).find(other=>{
+      const shield=this.enemies.filter(other=>!other.dead&&other.type==='shield'&&other.shieldActive&&airDistance(other,e)<=other.shieldRadius)
+        .sort((a,b)=>airDistance(a,e)-airDistance(b,e)).find(other=>{
           const incoming=Number.isFinite(source.vx)&&Number.isFinite(source.vz)&&Math.hypot(source.vx,source.vz)>0?
             Math.atan2(-source.vx,source.vz):Number.isFinite(source.x)&&Number.isFinite(source.z)?angleTo(other,source):null;
           return incoming!==null&&Math.abs(angleDelta(other.shieldAngle,incoming))<=1.05;
@@ -209,19 +238,19 @@ export class FlightGame {
       if(shield){
         const blocked=damage*.65;damage-=blocked;shield.shieldCharge=Math.max(0,shield.shieldCharge-blocked/70);shield.shieldFlash=.18;
         if(shield.shieldCharge<=0){shield.shieldActive=false;shield.shieldCooldown=shield.shieldRecharge;}
-        this.emit('shieldBlock',{x:e.x,z:e.z,y:18,shieldId:shield.id,enemyId:e.id,blocked,broken:!shield.shieldActive});
+        this.emit('shieldBlock',{x:e.x,z:e.z,y:e.y,shieldId:shield.id,enemyId:e.id,blocked,broken:!shield.shieldActive});
       }
     }
     e.hp-=damage;e.flash=.12;
     if(e.hp>0)return;e.dead=true;this.kills++;this.totalKills++;this.combo++;this.comboTime=5;
     const points=({boss:3500,bomber:230,shield:220,chaser:175}[e.type]||150)*Math.min(4,1+Math.floor(this.combo/3));this.score+=points;
-    this.emit('explosion',{x:e.x,z:e.z,y:18,big:e.type==='boss',points});
+    this.emit('explosion',{x:e.x,z:e.z,y:e.y,big:e.type==='boss',points});
     if(e.type==='boss'){
       const unlocked=!!this.mission.boss&&this.totalRescues-this.rescuedCount===1;
       this.bossDefeated=true;this.bossWarning=0;this.hazards=[];this.shots=this.shots.filter(s=>!s.enemy);
       this.emit('bossDown',{bossName:this.bossName,unlocked,text:`${this.bossName.toUpperCase()} DOWN. ${unlocked?'Final rescue unlocked.':'Keep rescuing — the route is clear.'}`});
     }
-    else if(this.random()<.48)this.pickups.push({id:this.nextId++,x:e.x,z:e.z,y:18,kind:this.random()<.55?'repair':'rocket',life:24});
+    else if(this.random()<.48)this.pickups.push({id:this.nextId++,x:e.x,z:e.z,y:e.y,kind:this.random()<.55?'repair':'rocket',life:24});
   }
   damage(amount){
     const p=this.player;if(this.state!=='playing'||p.invulnerable>0||p.shield>0)return;
@@ -231,7 +260,7 @@ export class FlightGame {
     if(p.hp>0)return;
     this.lives--;this.emit('explosion',{x:p.x,z:p.z,y:p.y,big:true});
     if(this.lives<=0){finishContract(this.contract);this.state='defeat';this.emit('lose');return;}
-    Object.assign(p,{...this.mission.base,y:18,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,invulnerable:5,shield:0});
+    Object.assign(p,{...this.mission.base,y:18,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,invulnerable:5,shield:0});
     this.shots=this.shots.filter(s=>!s.enemy);this.hazards=[];
     this.emit('respawn',{text:'Replacement aircraft ready. Your rescued crew is safe.'});
   }
@@ -239,19 +268,28 @@ export class FlightGame {
     const p=this.player;
     for(const e of this.enemies){
       if(e.dead)continue;e.age+=dt;e.cd-=dt;e.flash=Math.max(0,e.flash-dt);const d=dist(e,p);
+      e.previousPosition={x:e.x,y:e.y,z:e.z};
+      let escort=null;
+      if(e.type==='shield'){
+        escort=this.enemies.filter(other=>other!==e&&!other.dead&&other.type!=='shield'&&other.type!=='boss')
+          .sort((a,b)=>airDistance(e,a)-airDistance(e,b))[0];
+      }
+      const limits=this.altitudeLimits(e.x,e.z,e.y,e.r);
+      flyEnemyHeight(e,p,d,dt,limits.min,limits.max,escort);
+      const shotPitch=elevationTo(e,p);
       if(e.type==='boss'){
         e.phase=e.hp<e.maxHp*.5?1:0;const a=angleTo(e,p);e.angle=turn(e.angle,a,dt*2);
         // A slow strafing orbit leaves a readable safe path between volleys.
         const desired=42,velocity=(d>desired?5:d<26?-4:0);
         const nextX=clamp(e.x+Math.sin(a)*velocity*dt+Math.cos(a)*Math.sin(e.age*.7)*3*dt,WORLD.minX+8,WORLD.maxX-8);
         const nextZ=clamp(e.z-Math.cos(a)*velocity*dt+Math.sin(a)*Math.sin(e.age*.7)*3*dt,WORLD.minZ+8,WORLD.maxZ-8);
-        if(!this.isBlocked(nextX,e.z,6))e.x=nextX;
-        if(!this.isBlocked(e.x,nextZ,6))e.z=nextZ;
+        if(!this.isBlocked(nextX,e.z,6,e.y))e.x=nextX;
+        if(!this.isBlocked(e.x,nextZ,6,e.y))e.z=nextZ;
         if(e.cd<.85&&e.warning===0){e.warning=.85;this.emit('bossTell',{bossName:this.bossName,text:`${this.bossName.toUpperCase()}: ${e.phase?'DODGE THE CROSS-FIRE':'VOLLEY INCOMING'}`});}
         if(e.cd<=0){
           const spread=this.stage===0?[-.2,0,.2]:this.stage===1?[-.28,-.14,0,.14,.28]:e.phase?[-.46,-.3,-.15,0,.15,.3,.46]:[-.28,-.14,0,.14,.28];
-          for(const v of spread)this.shoot(e,a+v,{enemy:true,speed:e.phase?37:31,damage:18});
-          if(e.phase&&this.stage>=2){this.hazards.push({id:this.nextId++,kind:'boss',x:p.x+p.vx*.35,z:p.z+p.vz*.35,y:18,r:10,age:0,delay:1.7,life:2.2,hit:false,damage:28});}
+          for(const v of spread)this.shoot(e,a+v,{pitch:shotPitch,enemy:true,speed:e.phase?37:31,damage:18});
+          if(e.phase&&this.stage>=2){this.hazards.push({id:this.nextId++,kind:'boss',x:p.x+p.vx*.35,z:p.z+p.vz*.35,y:p.y,r:10,age:0,delay:1.7,life:2.2,hit:false,damage:28});}
           e.cd=(e.phase?2.25:2.9)*this.rules.enemyFire;e.warning=0;this.emit('enemyFire');
         }
         e.x=clamp(e.x,WORLD.minX+8,WORLD.maxX-8);e.z=clamp(e.z,WORLD.minZ+8,WORLD.maxZ-8);
@@ -262,12 +300,11 @@ export class FlightGame {
           if(e.shieldCooldown<=0){e.shieldActive=true;e.shieldCharge=1;}
         }else e.shieldCharge=Math.min(1,e.shieldCharge+dt*.04);
         e.shieldAngle+=clamp(angleDelta(e.shieldAngle,angleTo(e,p)),-dt*.65,dt*.65);e.angle=e.shieldAngle;
-        const ally=this.enemies.filter(other=>other!==e&&!other.dead&&other.type!=='shield'&&other.type!=='boss').sort((a,b)=>dist(e,a)-dist(e,b))[0];
-        const follow=ally?{x:ally.x-Math.sin(e.shieldAngle)*6,z:ally.z+Math.cos(e.shieldAngle)*6}:p;
+        const follow=escort?{x:escort.x-Math.sin(e.shieldAngle)*6,z:escort.z+Math.cos(e.shieldAngle)*6}:p;
         const move=dist(e,follow)>5?6:0,course=angleTo(e,follow);
         e.x+=Math.sin(course)*move*dt;e.z-=Math.cos(course)*move*dt;
         if((this.time>6||this.stage>0)&&e.cd<=0&&d<58&&dist(p,this.mission.base)>20&&Math.abs(angleDelta(e.shieldAngle,angleTo(e,p)))<.7){
-          this.shoot(e,e.shieldAngle,{enemy:true,speed:25,damage:10});e.cd=4.2*this.rules.enemyFire;this.emit('enemyFire');
+          this.shoot(e,e.shieldAngle,{pitch:shotPitch,enemy:true,speed:25,damage:10});e.cd=4.2*this.rules.enemyFire;this.emit('enemyFire');
         }
         e.x=clamp(e.x,WORLD.minX+4,WORLD.maxX-4);e.z=clamp(e.z,WORLD.minZ+4,WORLD.maxZ-4);
       } else if(e.type==='chaser'||e.type==='bomber'){
@@ -280,20 +317,19 @@ export class FlightGame {
           e.x+=Math.sin(a)*move*dt+Math.cos(a)*Math.sin(e.age*.8+e.orbit)*(chaser?2:4)*dt;
           e.z-=Math.cos(a)*move*dt-Math.sin(a)*Math.sin(e.age*.8+e.orbit)*(chaser?2:4)*dt;
           if(e.cd<=0&&chaser&&d<58&&dist(p,this.mission.base)>20){
-            this.shoot(e,angleTo(e,{x:p.x+p.vx*.2,z:p.z+p.vz*.2}),{enemy:true,speed:36,damage:12});
+            this.shoot(e,angleTo(e,{x:p.x+p.vx*.2,z:p.z+p.vz*.2}),{pitch:shotPitch,enemy:true,speed:36,damage:12});
             e.cd=2.8*this.rules.enemyFire;this.emit('enemyFire');
           }else if(e.cd<=0&&!chaser&&d<72&&!this.sheltered(p)){
             const target={x:clamp(p.x+p.vx*.55,WORLD.minX+10,WORLD.maxX-10),z:clamp(p.z+p.vz*.55,WORLD.minZ+10,WORLD.maxZ-10)};
             if(!this.sheltered(target)&&this.hazards.filter(h=>h.kind==='bomb'&&!h.hit).length<4){
               const delay=this.difficulty==='rookie'?2.6:this.difficulty==='ace'?1.9:2.2;
-              this.hazards.push({id:this.nextId++,kind:'bomb',sourceId:e.id,...target,y:18,r:9,age:0,delay,life:delay+.55,hit:false,damage:22});
-              this.emit('bombWarning',{...target,r:9,remaining:delay,text:'BOMBER RUN · LEAVE THE ORANGE CIRCLE'});
+              this.hazards.push({id:this.nextId++,kind:'bomb',sourceId:e.id,...target,y:p.y,r:9,age:0,delay,life:delay+.55,hit:false,damage:22});
+              this.emit('bombWarning',{...target,y:p.y,r:9,remaining:delay,text:'BOMBER RUN · LEAVE THE ORANGE CIRCLE'});
               e.cd=6.8*this.rules.enemyFire;
             }else e.cd=.8;
           }
         }else{e.x+=Math.cos(e.age*.25+e.orbit)*dt*2;e.z+=Math.sin(e.age*.25+e.orbit)*dt*2;e.angle=turn(e.angle,e.age*.25+e.orbit,dt);}
         e.x=clamp(e.x,WORLD.minX+4,WORLD.maxX-4);e.z=clamp(e.z,WORLD.minZ+4,WORLD.maxZ-4);
-        if(d<4)this.damage(10);
       } else {
         const a=angleTo(e,p); const active=d<60&&(this.time>6||this.stage>0);
         if(active){
@@ -301,10 +337,18 @@ export class FlightGame {
           const move=d>29?s:d<20?-s*.65:0;
           e.x+=Math.sin(a)*move*dt+Math.cos(a)*Math.sin(e.age+e.orbit)*3*dt;
           e.z-=Math.cos(a)*move*dt-Math.sin(a)*Math.sin(e.age+e.orbit)*3*dt;
-          if(e.cd<=0&&d<62&&dist(p,this.mission.base)>13){this.shoot(e,a,{enemy:true,speed:e.type==='interceptor'?35:28,damage:14});e.cd=(e.type==='interceptor'?2.2:3.4)*this.rules.enemyFire;this.emit('enemyFire');}
+          if(e.cd<=0&&d<62&&dist(p,this.mission.base)>13){this.shoot(e,a,{pitch:shotPitch,enemy:true,speed:e.type==='interceptor'?35:28,damage:14});e.cd=(e.type==='interceptor'?2.2:3.4)*this.rules.enemyFire;this.emit('enemyFire');}
         }else{e.x+=Math.cos(e.age*.25+e.orbit)*dt*2;e.z+=Math.sin(e.age*.25+e.orbit)*dt*2;e.angle=turn(e.angle,e.age*.25+e.orbit,dt);}
         e.x=clamp(e.x,WORLD.minX+4,WORLD.maxX-4);e.z=clamp(e.z,WORLD.minZ+4,WORLD.maxZ-4);
-        if(d<4)this.damage(10);
+      }
+      if(e.type!=='boss'){
+        if(this.isBlocked(e.x,e.z,e.r,e.y)){
+          const {x,z}=e.previousPosition;
+          if(!this.isBlocked(x,e.z,e.r,e.y))e.x=x;
+          else if(!this.isBlocked(e.x,z,e.r,e.y))e.z=z;
+          else {e.x=x;e.z=z;}
+        }
+        if(e.type!=='shield'&&airDistance(e,p)<4)this.damage(10);
       }
     }
     this.enemies=this.enemies.filter(e=>!e.dead);
@@ -317,30 +361,59 @@ export class FlightGame {
       this.spawnClock=Math.max(5,13-this.stage*1.5);
     }
   }
-  updateShots(dt){
+  updateShots(dt,previousPlayer=this.player){
     const p=this.player;
     for(const s of this.shots){
-      if(s.dead)continue;s.life-=dt;if(s.life<=0){s.dead=true;continue;}
-      if(s.rocket&&s.homing){const target=this.enemies.find(e=>e.id===s.homing&&!e.dead);if(target){s.angle=turn(s.angle,angleTo(s,target),dt*5);s.vx=Math.sin(s.angle)*s.speed;s.vz=-Math.cos(s.angle)*s.speed;}}
-      const ox=s.x,oz=s.z;s.x+=s.vx*dt;s.z+=s.vz*dt;
-      if(s.enemy){
-        if(segmentDistance(p.x,p.z,ox,oz,s.x,s.z)<(p.shield>0?5:2.5)){s.dead=true;if(p.shield<=0)this.damage(s.damage);else this.emit('shieldHit',{x:s.x,z:s.z});}
-      }else {
-        let victim=null,first=Infinity;const dx=s.x-ox,dz=s.z-oz,length2=dx*dx+dz*dz;
-        for(const e of this.enemies){
-          if(e.dead)continue;const radius=e.r+(s.rocket?1.8:.7),fx=ox-e.x,fz=oz-e.z,c=fx*fx+fz*fz-radius*radius;
-          let entry=Infinity;if(c<=0)entry=0;else if(length2>0){const b=2*(fx*dx+fz*dz),disc=b*b-4*length2*c;if(disc>=0){const t=(-b-Math.sqrt(disc))/(2*length2);if(t>=0&&t<=1)entry=t;}}
-          if(entry<first){first=entry;victim=e;}
-        }
-        if(victim){s.dead=true;s.x=ox+dx*first;s.z=oz+dz*first;
-          const incoming={x:ox,z:oz,vx:s.vx,vz:s.vz};
-          if(s.rocket){for(const other of this.enemies)if(!other.dead&&dist(other,s)<13)this.hitEnemy(other,s.damage*(other===victim?1:.65),other===victim?incoming:{x:s.x,z:s.z});this.emit('explosion',{x:s.x,z:s.z,y:18,big:false});}
-          else this.hitEnemy(victim,s.damage,incoming);
+      if(s.dead)continue;
+      const step=Math.min(dt,s.life);
+      s.life-=dt;
+      if(s.rocket&&s.homing){
+        const target=this.enemies.find(e=>e.id===s.homing&&!e.dead);
+        if(target){
+          s.angle=turn(s.angle,angleTo(s,target),step*5);
+          s.pitch=turn(s.pitch,elevationTo(s,target),step*5);
+          setShotVelocity(s);
         }
       }
+      const start={x:s.x,y:s.y,z:s.z};
+      s.x+=s.vx*step;s.y+=s.vy*step;s.z+=s.vz*step;
+      let first=worldEntry(start,s,this),victim=null;
+      if(s.enemy){
+        const t=sphereEntry(start,s,p,previousPlayer,p.shield>0?5:2.5);
+        if(t<first){first=t;victim=p;}
+      }else {
+        for(const e of this.enemies){
+          if(e.dead)continue;
+          const t=sphereEntry(start,s,e,e.previousPosition||e,e.r+(s.rocket?1.8:.7));
+          if(t<first){first=t;victim=e;}
+        }
+      }
+      if(first!==Infinity){
+        s.dead=true;
+        s.x=start.x+(s.x-start.x)*first;s.y=start.y+(s.y-start.y)*first;s.z=start.z+(s.z-start.z)*first;
+        if(victim===p){
+          if(p.shield<=0)this.damage(s.damage);
+          else this.emit('shieldHit',{x:s.x,y:s.y,z:s.z});
+        }else if(s.rocket){
+          for(const e of this.enemies){
+            if(e.dead)continue;
+            if(e===victim)this.hitEnemy(e,s.damage,s);
+            else if(airDistance(e,s)<13&&worldEntry(s,e,this)===Infinity)this.hitEnemy(e,s.damage*.65,s);
+          }
+          this.emit('explosion',{x:s.x,y:s.y,z:s.z,big:false});
+        }else if(victim)this.hitEnemy(victim,s.damage,s);
+      }
+      if(s.life<=0)s.dead=true;
     }
     this.shots=this.shots.filter(s=>!s.dead);
-    for(const h of this.hazards){h.age+=dt;if(h.age>=h.delay&&!h.hit){h.hit=true;if(dist(p,h)<h.r&&(h.kind!=='bomb'||!this.sheltered(p)))this.damage(h.damage??28);this.emit('explosion',{x:h.x,z:h.z,y:18,big:false,kind:h.kind});}}
+    for(const h of this.hazards){
+      h.age+=dt;
+      if(h.age>=h.delay&&!h.hit){
+        h.hit=true;
+        if(airDistance(p,h)<h.r&&(h.kind!=='bomb'||!this.sheltered(p)))this.damage(h.damage??28);
+        this.emit('explosion',{x:h.x,y:h.y,z:h.z,big:false,kind:h.kind});
+      }
+    }
     this.hazards=this.hazards.filter(h=>h.age<h.life);
   }
   deliverCargo(){
@@ -369,12 +442,13 @@ export class FlightGame {
       if(r.status!=='waiting')continue;
       // Recheck after each pickup so overlapping/swept targets cannot bypass the gate.
       if(this.isRescueLocked(r)){r.progress=0;r.attemptDamage=null;continue;}
-      const relativeSpeed=Math.hypot(p.vx-r.vx,p.vz-r.vz),slow=relativeSpeed<8;
+      const relativeSpeed=Math.hypot(p.vx-r.vx,p.vz-r.vz),slow=relativeSpeed<8&&Math.abs(p.vy)<3;
       // A swept pass catches a fast aircraft without treating a respawn across
       // the map as a flight through every intervening rescue beacon.
-      const crossed=plane&&previousPosition&&dist(previousPosition,p)<12&&
-        segmentDistance(0,0,previousPosition.x-(r.previousX??r.x),previousPosition.z-(r.previousZ??r.z),p.x-r.x,p.z-r.z)<this.rescueRadius;
-      if((dist(p,r)<this.rescueRadius||crossed)&&(plane||slow)){
+      const inside=dist(p,r)<this.rescueRadius&&this.inRescueAltitudeRange(r);
+      const crossed=plane&&!inside&&previousPosition&&dist(previousPosition,p)<12&&
+        crossesRescueWindow(previousPosition,p,r,this.rescueAltitudeRange(r),this.rescueRadius);
+      if((inside||crossed)&&(plane||slow)){
         if(r.progress<=0)r.attemptDamage=this.damageTaken;
         r.progress=plane?1:Math.min(1,r.progress+dt/1.8);
         if(r.progress>=1){
@@ -401,7 +475,7 @@ export class FlightGame {
     }
     for(const r of this.rescues)if(this.isRescueLocked(r)){r.progress=0;r.attemptDamage=null;}
     const slow=Math.hypot(p.vx,p.vz)<8;
-    const nearBase=dist(p,this.mission.base)<(plane?12:9);
+    const nearBase=this.inBaseAltitudeRange()&&dist(p,this.mission.base)<(plane?12:9);
     if(plane){
       if(nearBase&&!this.baseVisit){
         p.hp=Math.min(p.maxHp,p.hp+30);p.energy=Math.min(100,p.energy+25);p.rockets=Math.min(this.maxRockets,p.rockets+2);
@@ -429,7 +503,7 @@ export class FlightGame {
   bossSpawnPosition(){
     const safe=point=>Number.isFinite(point.x)&&Number.isFinite(point.z)&&
       point.x>=WORLD.minX+8&&point.x<=WORLD.maxX-8&&point.z>=WORLD.minZ+8&&point.z<=WORLD.maxZ-8&&
-      dist(point,this.player)>=28&&!this.isBlocked(point.x,point.z,6);
+      dist(point,this.player)>=28&&!this.isBlocked(point.x,point.z,6,18);
     for(let i=0;i<16;i++){
       const angle=Math.PI/4+i*Math.PI/8;
       const point={x:clamp(this.player.x+Math.sin(angle)*52,WORLD.minX+8,WORLD.maxX-8),
@@ -444,12 +518,13 @@ export class FlightGame {
     return null;
   }
   updatePickups(dt){
-    for(const item of this.pickups){item.life-=dt;if(dist(item,this.player)<7){if(item.kind==='repair')this.player.hp=Math.min(this.player.maxHp,this.player.hp+30);else this.player.rockets=Math.min(this.maxRockets,this.player.rockets+2);item.life=0;this.score+=50;this.emit('pickup',{x:item.x,z:item.z,kind:item.kind});}}
+    for(const item of this.pickups){item.life-=dt;if(airDistance(item,this.player)<7){if(item.kind==='repair')this.player.hp=Math.min(this.player.maxHp,this.player.hp+30);else this.player.rockets=Math.min(this.maxRockets,this.player.rockets+2);item.life=0;this.score+=50;this.emit('pickup',{x:item.x,z:item.z,kind:item.kind});}}
     this.pickups=this.pickups.filter(p=>p.life>0);
   }
   updateFlight(dt,input){
     const p=this.player,plane=this.aircraft==='airplane';
     p.vx-=p.windX||0;p.vz-=p.windZ||0;
+    updateAltitude(this,input.vertical,dt);
     let mx=Number.isFinite(input.moveX)?clamp(input.moveX,-1,1):0,mz=Number.isFinite(input.moveZ)?clamp(input.moveZ,-1,1):0;
     const n=Math.hypot(mx,mz);if(!plane&&n>1){mx/=n;mz/=n;}
     const moving=plane||n>.1,boost=!!input.boost&&p.energy>2&&moving;
@@ -458,7 +533,7 @@ export class FlightGame {
     if(plane){
       const throttle=mz>0?1-.42*mz:1-.28*mz;
       p.throttle+=(throttle-p.throttle)*(1-Math.exp(-4*dt));
-      const desiredSpeed=this.speed*p.throttle*(boost?1.55:1);
+      const desiredSpeed=this.speed*p.throttle*(boost?1.55:1)-p.vy*.22;
       const speed=(Math.hypot(p.vx,p.vz)||this.speed)+(desiredSpeed-(Math.hypot(p.vx,p.vz)||this.speed))*(1-Math.exp(-4*dt));
       const maxTurn=boost?1.55:1.8;
       // Start a gentle turn before the edge. At the boundary the assist wins
@@ -474,7 +549,7 @@ export class FlightGame {
       p.vx=Math.sin(p.angle)*speed;p.vz=-Math.cos(p.angle)*speed;
     }else{
       const speed=this.speed*(boost?1.8:1),smoothing=1-Math.exp(-9*dt);
-      const platform=n<=.1?this.rescues.find(r=>r.status==='waiting'&&!this.isRescueLocked(r)&&r.platform&&dist(p,r)<this.rescueRadius):null;
+      const platform=n<=.1?this.rescues.find(r=>r.status==='waiting'&&!this.isRescueLocked(r)&&r.platform&&this.inRescueAltitudeRange(r)&&dist(p,r)<this.rescueRadius):null;
       let targetX=mx*speed,targetZ=mz*speed;p.winchAssist=!!platform;
       if(platform){
         const dx=platform.x-p.x,dz=platform.z-p.z,length=Math.hypot(dx,dz),correction=Math.min(4,length*1.6);
@@ -485,18 +560,22 @@ export class FlightGame {
     }
     const wind=this.windAt(p);p.windX=wind.x;p.windZ=wind.z;p.vx+=wind.x;p.vz+=wind.z;
     const nx=clamp(p.x+p.vx*dt,WORLD.minX,WORLD.maxX),nz=clamp(p.z+p.vz*dt,WORLD.minZ,WORLD.maxZ);
-    if(!this.isBlocked(nx,p.z))p.x=nx;else{p.vx*=-.25;this.damage(12);}
+    if(!this.isBlocked(nx,p.z))p.x=nx;
+    else{
+      const lives=this.lives;p.vx*=-.25;this.damage(12);
+      if(this.lives!==lives)return;
+    }
     if(!this.isBlocked(p.x,nz))p.z=nz;else{p.vz*=-.25;this.damage(12);}
   }
   tick(dt,input={}){
     if(this.state!=='playing'||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(dt,.05);this.time+=dt;const p=this.player;
     for(const key of ['fireCd','rocketCd','shieldCd','shield','invulnerable','hitFlash'])p[key]=Math.max(0,p[key]-dt);
     this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;
-    const previousPosition={x:p.x,z:p.z};
+    const previousPosition={x:p.x,y:p.y,z:p.z};
     this.updateMovingRescues();this.updateMapHazards();
     this.updateFlight(dt,input);if(this.state!=='playing')return;
     this.weapons(dt,input);this.updateEnemies(dt);if(this.state!=='playing')return;
-    this.updateShots(dt);if(this.state!=='playing')return;
+    this.updateShots(dt,previousPosition);if(this.state!=='playing')return;
     this.applyMapHazardImpacts(previousPosition);if(this.state!=='playing')return;
     this.updateRescues(dt,previousPosition);if(this.state==='playing')this.updatePickups(dt);
   }
