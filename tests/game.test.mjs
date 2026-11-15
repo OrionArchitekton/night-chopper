@@ -102,20 +102,22 @@ test('optional deliveries persist and the unlocked final pickup completes immedi
   assert.equal(g.score, score, 'completed missions must not repeatedly award the extraction bonus');
 });
 
-test('the boss arrives once, locks the last survivor, and must fall before the final pickup wins', () => {
+test('Tempest arrives once at the final rescue and must fall before the last pickup wins', () => {
   const g = game({ stage: MISSIONS.length - 1 });
-  const trigger = Math.min(g.totalRescues - 1, Math.max(2, Math.ceil(g.totalRescues / 2)));
-  let warnings = 0;
-  for (let index = 0; index < trigger; index++) warnings += collect(g, index).filter(e => e.type === 'bossIncoming').length;
-  assert.equal(warnings, 1);
+  for (let index = 0; index < g.totalRescues - 2; index++) {
+    const early = collect(g, index);
+    assert.ok(!early.some(e => e.type === 'bossIncoming'));
+    assert.equal(g.bossSpawned, false);
+  }
+  const warning = collect(g, g.totalRescues - 2);
+  assert.equal(warning.filter(e => e.type === 'bossIncoming').length, 1);
   assert.equal(g.bossSpawned, true);
   assert.equal(g.boss, undefined, 'the warning must precede the boss');
   const events = advance(g, 3.1);
   assert.equal(events.filter(e => e.type === 'bossSpawn').length, 1);
   assert.equal(g.enemies.filter(e => e.type === 'boss').length, 1);
   const boss = g.boss;
-  assert.ok(g.rescues.includes(g.target), 'the mission marker should continue to lead toward a rescue');
-  for (let index = trigger; index < g.totalRescues - 1; index++) collect(g, index);
+  assert.equal(g.target, boss, 'the mission marker should now point to Tempest');
   const final = g.rescues.at(-1);
   place(g, final);
   const blockedEvents = advance(g, 2.1);

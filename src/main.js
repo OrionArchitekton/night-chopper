@@ -5,6 +5,7 @@ import './hangar.css';
 import './flight-hud.css';
 import './sortie-dialog.css';
 import { FlightGame } from './game.js';
+import { laneContains } from './nc27-boss-encounters.js';
 import { FlightView } from './view.js';
 import { FlightInput } from './input.js';
 import { AudioEngine } from './audio.js';
@@ -457,6 +458,31 @@ function renderRescueCue(cue) {
     $('winch-fill').style.width = percent + '%';
   }
 }
+// The boss card stays visible when the boss or the end of its lane is off-screen.
+function updateBossCue(encounter, player, locked, phaseLabel) {
+  let instruction = locked ? 'Final pickup locked' : 'Defeat to open the final pickup';
+  let label = phaseLabel;
+  let cue = '';
+  if (encounter?.lane && (encounter.phase === 'tell' || encounter.phase === 'strike')) {
+    const lane = encounter.lane;
+    const rising = lane.escape === 'up';
+    const action = rising ? 'Climb' : 'Dive';
+    const safeHeight = rising ? Math.floor(lane.y + lane.halfHeight) + 1 : Math.ceil(lane.y - lane.halfHeight) - 1;
+    const escaped = !laneContains(lane, player);
+    const beat = encounter.beat === 'shift' ? 'Height shift' : 'Sweep';
+    label = encounter.phase === 'strike' ? 'Pulse' : `${beat} · ${encounter.remaining.toFixed(1)}s`;
+    instruction = escaped ? 'Clear · stay outside the lane' : `${action} to ${safeHeight} m or turn out`;
+    cue = encounter.phase;
+  } else if (encounter?.coreOpen) {
+    label = `Core open · ${encounter.remaining.toFixed(1)}s`;
+    instruction = 'Fire for bonus damage';
+    cue = 'open';
+  }
+  $('boss-hud').dataset.cue = cue;
+  setText('boss-instruction', instruction);
+  setText('boss-phase', label);
+}
+
 function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss=game.boss;
   const plane=game.aircraft==='airplane',finished=game.rescuedCount===game.totalRescues,remaining=game.totalRescues-game.rescuedCount,locked=!!game.finalRescueLocked,bossName=game.bossName||missionBoss(game.mission);
   const moving=platformName(target);
@@ -508,8 +534,7 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   if(bossVisible){
     $('boss-hud').dataset.state=boss?'active':'inbound';
     setText('boss-name',bossName);
-    setText('boss-instruction',locked?'Final pickup locked':'Defeat to open the final pickup');
-    setText('boss-phase',boss?`Phase ${boss.phase+1}`:`Inbound · ${bossCountdown}s`);
+    updateBossCue(boss?.encounter, p, locked, boss ? `Phase ${boss.phase + 1}` : `Inbound · ${bossCountdown}s`);
     $('boss-meter').hidden=!boss;
     $('boss-health').hidden=!boss;
     if(boss){
@@ -521,7 +546,7 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   }
   const cue=rescueCue(game,recentPickup,touchMode(),target);
   renderRescueCue(cue);
-  const guide=flightGuide(game,{touch:touchMode(),enabled:settings.coach,warning:!$('flight-warning').hidden||!!cue});
+  const guide=flightGuide(game,{touch:touchMode(),enabled:settings.coach,warning:!$('flight-warning').hidden||(!!boss && !!$('boss-hud').dataset.cue)||!!cue});
   $('flight-objective').hidden=!guide;
   if(guide){$('flight-objective').dataset.kind=guide.kind;setGuideIcon(guide.kind);setText('guide-title',guide.title);setText('guide-text',guide.text);}
   $('touch-rocket').dataset.ready=String(p.rockets>0);
@@ -542,7 +567,8 @@ function handleEvents(){for(const e of game.drainEvents()){
   if(e.type==='bossIncoming'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} INBOUND · DEFEAT TO UNLOCK THE FINAL RESCUE`,5000,'boss');
   }else if(e.type==='bossSpawn'){
-    toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} HAS ARRIVED · FOLLOW THE BOSS MARKER`,3500,'boss');
+    if (!game.boss?.encounter) toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} HAS ARRIVED · FOLLOW THE BOSS MARKER`,3500,'boss');
+    else $('toast').classList.remove('visible');
   }else if(e.type==='bossDown'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);

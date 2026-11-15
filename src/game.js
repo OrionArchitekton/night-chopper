@@ -6,6 +6,7 @@ import { getMapLayout } from './map-layouts.js';
 import { CRUISE_ALTITUDE, altitudeLimits, isBlocked, updateAltitude, skyhookAltitude, rescueAltitudeRange, crossesRescueWindow, hazardAtAltitude } from './altitude.js';
 
 import { airDistance, elevationTo, setShotVelocity, sphereEntry, worldEntry, flyEnemyHeight } from './air-combat.js';
+import { createBossEncounter, moveEncounterHeight, updateBossEncounter } from './nc27-boss-encounters.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
 const angleDelta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -145,7 +146,7 @@ export class FlightGame {
     const e={id:this.nextId++,type,x,z,y:18,vy:0,hp,maxHp:hp,r:type==='boss'?6:type==='bomber'?2.8:2.1,angle:0,age:0,cd:((type==='bomber'?4:2)+this.random()*2)*this.rules.enemyFire,
       flash:0,dead:false,phase:0,warning:0,homeX:x,homeZ:z,orbit:this.random()*Math.PI*2};
     if(type==='shield')Object.assign(e,{shieldActive:true,shieldAngle:angleTo(e,this.player),shieldRadius:12,shieldCharge:1,shieldCooldown:0,shieldRecharge:3.5*this.rules.enemyFire,shieldFlash:0});
-    if(type==='boss'){e.name=this.bossName;this.bossSpawned=true;this.bossWarning=0;}
+    if(type==='boss'){e.name=this.bossName;e.encounter=createBossEncounter(e.name);this.bossSpawned=true;this.bossWarning=0;}
     this.enemies.push(e);return e;
   }
   deployEnemies(){
@@ -241,6 +242,7 @@ export class FlightGame {
         this.emit('shieldBlock',{x:e.x,z:e.z,y:e.y,shieldId:shield.id,enemyId:e.id,blocked,broken:!shield.shieldActive});
       }
     }
+    if(e.encounter?.coreOpen)damage*=1.7;
     e.hp-=damage;e.flash=.12;
     if(e.hp>0)return;e.dead=true;this.kills++;this.totalKills++;this.combo++;this.comboTime=5;
     const points=({boss:3500,bomber:230,shield:220,chaser:175}[e.type]||150)*Math.min(4,1+Math.floor(this.combo/3));this.score+=points;
@@ -275,7 +277,8 @@ export class FlightGame {
           .sort((a,b)=>airDistance(e,a)-airDistance(e,b))[0];
       }
       const limits=this.altitudeLimits(e.x,e.z,e.y,e.r);
-      flyEnemyHeight(e,p,d,dt,limits.min,limits.max,escort);
+      if(e.encounter?.targetHeight!=null)moveEncounterHeight(e,limits,dt);
+      else flyEnemyHeight(e,p,d,dt,limits.min,limits.max,escort);
       const shotPitch=elevationTo(e,p);
       if(e.type==='boss'){
         e.phase=e.hp<e.maxHp*.5?1:0;const a=angleTo(e,p);e.angle=turn(e.angle,a,dt*2);
@@ -283,14 +286,18 @@ export class FlightGame {
         const desired=42,velocity=(d>desired?5:d<26?-4:0);
         const nextX=clamp(e.x+Math.sin(a)*velocity*dt+Math.cos(a)*Math.sin(e.age*.7)*3*dt,WORLD.minX+8,WORLD.maxX-8);
         const nextZ=clamp(e.z-Math.cos(a)*velocity*dt+Math.sin(a)*Math.sin(e.age*.7)*3*dt,WORLD.minZ+8,WORLD.maxZ-8);
-        if(!this.isBlocked(nextX,e.z,6,e.y))e.x=nextX;
-        if(!this.isBlocked(e.x,nextZ,6,e.y))e.z=nextZ;
-        if(e.cd<.85&&e.warning===0){e.warning=.85;this.emit('bossTell',{bossName:this.bossName,text:`${this.bossName.toUpperCase()}: ${e.phase?'DODGE THE CROSS-FIRE':'VOLLEY INCOMING'}`});}
-        if(e.cd<=0){
-          const spread=this.stage===0?[-.2,0,.2]:this.stage===1?[-.28,-.14,0,.14,.28]:e.phase?[-.46,-.3,-.15,0,.15,.3,.46]:[-.28,-.14,0,.14,.28];
-          for(const v of spread)this.shoot(e,a+v,{pitch:shotPitch,enemy:true,speed:e.phase?37:31,damage:18});
-          if(e.phase&&this.stage>=2){this.hazards.push({id:this.nextId++,kind:'boss',x:p.x+p.vx*.35,z:p.z+p.vz*.35,y:p.y,r:10,age:0,delay:1.7,life:2.2,hit:false,damage:28});}
-          e.cd=(e.phase?2.25:2.9)*this.rules.enemyFire;e.warning=0;this.emit('enemyFire');
+        if(!e.encounter?.coreOpen&&!this.isBlocked(nextX,e.z,6,e.y))e.x=nextX;
+        if(!e.encounter?.coreOpen&&!this.isBlocked(e.x,nextZ,6,e.y))e.z=nextZ;
+        if(e.encounter){
+          updateBossEncounter(this,e,dt);
+        }else{
+          if(e.cd<.85&&e.warning===0){e.warning=.85;this.emit('bossTell',{bossName:this.bossName,text:`${this.bossName.toUpperCase()}: ${e.phase?'DODGE THE CROSS-FIRE':'VOLLEY INCOMING'}`});}
+          if(e.cd<=0){
+            const spread=this.stage===0?[-.2,0,.2]:this.stage===1?[-.28,-.14,0,.14,.28]:e.phase?[-.46,-.3,-.15,0,.15,.3,.46]:[-.28,-.14,0,.14,.28];
+            for(const v of spread)this.shoot(e,a+v,{pitch:shotPitch,enemy:true,speed:e.phase?37:31,damage:18});
+            if(e.phase&&this.stage>=2){this.hazards.push({id:this.nextId++,kind:'boss',x:p.x+p.vx*.35,z:p.z+p.vz*.35,y:p.y,r:10,age:0,delay:1.7,life:2.2,hit:false,damage:28});}
+            e.cd=(e.phase?2.25:2.9)*this.rules.enemyFire;e.warning=0;this.emit('enemyFire');
+          }
         }
         e.x=clamp(e.x,WORLD.minX+8,WORLD.maxX-8);e.z=clamp(e.z,WORLD.minZ+8,WORLD.maxZ-8);
       } else if(e.type==='shield'){
@@ -495,7 +502,9 @@ export class FlightGame {
   }
   prepareBossEncounter(){
     if(!this.mission.boss||this.bossDefeated||this.bossSpawned||!this.totalRescues)return;
-    const trigger=Math.min(this.totalRescues-1,Math.max(2,Math.ceil(this.totalRescues/2)));
+    // Tempest's paired attack guards the final extraction on Stormbreak.
+    const trigger=this.bossName==='Tempest' ? this.totalRescues-1 :
+      Math.min(this.totalRescues-1,Math.max(2,Math.ceil(this.totalRescues/2)));
     if(this.rescuedCount<trigger)return;
     this.bossSpawned=true;this.bossWarning=3;
     this.emit('bossIncoming',{bossName:this.bossName,remaining:3,text:`${this.bossName.toUpperCase()} INBOUND. Defeat the boss to unlock the final rescue.`});
