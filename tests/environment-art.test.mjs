@@ -80,8 +80,10 @@ for (const mission of missions) {
 }
 
 test('only the assigned environments gain artwork', () => {
-  const other = MISSIONS.filter(mission => !active.includes(mission.mapKind));
-  assert.ok(other.length > 0);
+  // Citadel adds collision-backed architecture and has its own flight-contract tests.
+  const assigned = new Set([...active, 'citadel']);
+  const other = MISSIONS.filter(mission => !assigned.has(mission.mapKind));
+  other.push({ ...MISSIONS[0], mapKind: 'unassigned' });
   for (const mission of other) {
     const world = createWorld(new THREE.Scene(), mission);
     assert.equal(createEnvironmentArt(world, mission), null);

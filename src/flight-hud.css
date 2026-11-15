@@ -221,3 +221,14 @@
   #hud #rescue-strip { gap: 5px; font-size: 8px; }
   #hud .target-bearing { padding-left: 5px; }
 }
+
+#hud #boss-hud[data-cue="tell"], #hud #boss-hud[data-cue="strike"] {
+  border-left-color: #ffaf50;
+  background: #302522f5;
+}
+#hud #boss-hud[data-cue="open"] { border-left-color: #9dffe5; background: #12332ff5; }
+#hud #boss-hud[data-cue="open"] #boss-phase { color: #a8f6dc; }
+#hud #boss-hud[data-cue]:not([data-cue=""]) #boss-instruction {
+  color: #fff4df; font: 600 15px/1.25 var(--ui);
+}
+#hud #boss-hud[data-cue]:not([data-cue=""]) #boss-phase { font-size: 11px; }
