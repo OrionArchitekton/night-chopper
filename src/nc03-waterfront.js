@@ -1,4 +1,5 @@
 import { finishBasinWater } from './district-water.js';
+import { buildRainfallSpillway } from './rainfall-spillway.js';
 import { BASIN_OUTFALLS } from './district-weather.js';
 import { buildHarborBerth } from './harbor-berth.js';
 import { buildHarborOffices, buildHarborFreightYard, buildHarborElevator } from './harbor-district.js';
@@ -269,6 +270,7 @@ function rainBasin(art,world) {
     art.box('#bdad83',x,8.85,-107.5,1.8,.42,.2,'glow');
     art.quad('#88a8a4',[x+2,-.55,-104.3],[x+12,-.55,-104.2],[x+11,4.4,-109],[x+3,4.4,-109],'wet');
   }
+  buildRainfallSpillway(art);
   const material=world.group.getObjectByName('Animated open water')?.material;
   if (material){
     material.uniforms.uDeep.value.set('#183642');
