@@ -32,6 +32,7 @@ function authoredShell(kind, x, z, site) {
 // followed by east, north and west. Leave their supporting windows in place.
 function authoredFace(kind, face, x, z, rescue) {
   if (face === 0) {
+    if (kind === 'harbor' && rescue && x === -44 && z === 8) return true;
     if (kind === 'canyon') return true;
     if (rescue && ['islands','snow','volcano'].includes(kind)) return true;
     if (kind === 'canal' && z === 23 && [-69,-57,-36].includes(x)) return true;

@@ -42,7 +42,7 @@ test('hand-clad landmarks keep their walls and fixed rescues keep their roof fre
     const { x, y, z } = MISSIONS[5].sites[i];
     assert.equal(citadel.add(x,z,13,13,y,true), 0);
   }
-  assert.equal(harbor.add(-44,8,13,13,7,true), 15);
+  assert.equal(harbor.add(-44,8,13,13,7,true), 14, 'the medic bay owns the street-facing wall');
   const group = new THREE.Group();
   harbor.attach(group);
   const { geometry, material } = group.children[0];

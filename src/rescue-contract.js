@@ -93,6 +93,13 @@ export function scoreContractPickup(contract, perfectMovingPickup, siteIndex) {
     if (siteIndex === contract.siteIndex) contract.progress = 1;
     return 0;
   }
+  if (contract.type === 'rescue-approach') {
+    if (siteIndex !== contract.siteIndex) return 0;
+    if (contract.progress < contract.gates.length) {
+      contract.status = 'incomplete';
+      return 0;
+    }
+  }
   if (contract.type === 'signal-sweep') {
     if (siteIndex !== contract.siteIndex) return 0;
     if (contract.progress === 0) {

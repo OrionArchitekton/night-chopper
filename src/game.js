@@ -3,6 +3,7 @@ import { FROSTLINE_CAR, CABLE_PYLONS, cablePose } from './frostline-cable.js';
 import { samplePlatform, createMapHazards, sampleMapHazard, distanceToHazardPath } from './mission-dynamics.js';
 import { createRescueContract, createSignalContract, createEvacuationContract, recordSignalPass, breakRescueStreak, scoreContractPickup, scoreContractDelivery, finishContract } from './rescue-contract.js';
 
+import { createRescueApproach, nextApproachGate, flyApproachGate } from './rescue-approach.js';
 import { createWingmateRelay, updateWingmateRelay } from './wingmate-relay.js';
 import { getMapLayout } from './map-layouts.js';
 import { CRUISE_ALTITUDE, altitudeLimits, isBlocked, updateAltitude, skyhookAltitude, rescueAltitudeRange, crossesRescueWindow, hazardAtAltitude } from './altitude.js';
@@ -29,6 +30,7 @@ export class FlightGame {
     this.stage=clamp(Number.isFinite(stage)?Math.floor(stage):0,0,MISSIONS.length-1); this.mission=MISSIONS[this.stage];
     this.layout=getMapLayout(this.mission.mapKind,this.mission.base);
     this.contract=createRescueContract(this.mission,this.aircraft);
+    this.approachOffer=createRescueApproach(this.mission,this.aircraft);
     this.signalOffer=createSignalContract(this.mission,this.aircraft);
     this.evacuationOffer=createEvacuationContract(this.mission,this.aircraft);
     this.relay=createWingmateRelay(this.mission,this.pilot,this.aircraft);
@@ -65,6 +67,9 @@ export class FlightGame {
     const evacuation=this.contract.type==='critical-evacuation'&&this.contract.status==='active';
     if(evacuation&&this.contract.progress===1)return this.mission.base;
     if(this.finalRescueLocked&&this.boss)return this.boss;
+    if(this.contract.type==='rescue-approach'&&this.contract.status==='active'&&!this.finalRescueLocked){
+      return nextApproachGate(this.contract)||this.rescues[this.contract.siteIndex];
+    }
     if(evacuation)return this.rescues[this.contract.siteIndex];
     if(this.contract.type==='signal-sweep'&&this.contract.status==='active')return this.rescues[this.contract.siteIndex];
     if(!this.finalRescueLocked&&this.cableRescue?.status==='waiting')return this.cableRescue;
@@ -82,6 +87,9 @@ export class FlightGame {
   get stats(){return {time:this.time,score:this.score,kills:this.kills,delivered:this.delivered,perfectRescues:this.missionPerfectRescues,damage:this.damageTaken,medal:this.damageTaken<45&&this.time<190?3:this.damageTaken<160?2:1};}
   emit(type,data={}){this.events.push({type,...data});}
   drainEvents(){const e=this.events;this.events=[];return e;}
+  chooseApproachContract(){
+    if(this.state==='briefing')this.contract=this.approachOffer;
+  }
   chooseSignalContract(){
     if(this.state==='briefing'&&this.signalOffer)this.contract=this.signalOffer;
   }
@@ -302,7 +310,7 @@ export class FlightGame {
       this.contract.replacementAtBase=true;
     }
     this.shots=this.shots.filter(s=>!s.enemy);this.hazards=[];
-    if(this.contract.type==='signal-sweep'&&this.contract.status==='active')this.contract.progress=0;
+    if(['signal-sweep','rescue-approach'].includes(this.contract.type)&&this.contract.status==='active')this.contract.progress=0;
     this.emit('respawn',{text:'Replacement aircraft ready. Your rescued crew is safe.'});
   }
   updateEnemies(dt,previousPlayer=this.player){
@@ -497,6 +505,12 @@ export class FlightGame {
     if(this.state!=='playing')return;
     this.prepareBossEncounter();
     const p=this.player,plane=this.aircraft==='airplane';
+    if(!this.finalRescueLocked&&flyApproachGate(this.contract,p)){
+      const next=nextApproachGate(this.contract);
+      this.emit('approachGate',{gate:this.contract.progress,text:next
+        ? `First gate cleared · ${next.label} at ${next.y} m`
+        : `Approach complete · ${plane?'skyhook':'winch'} Rescue ${this.contract.number}`});
+    }
     if(this.contract.type==='signal-sweep'&&recordSignalPass(this.contract,p,this.rescues[this.contract.siteIndex])){
       this.emit('signalAcquired',{text:`Signal acquired · descend to Rescue ${this.contract.number}`});
     }

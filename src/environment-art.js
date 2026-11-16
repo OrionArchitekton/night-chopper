@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { buildDistrictLandmarks } from './district-landmarks.js';
+import { buildTerrainLandmarks } from './terrain-landmarks.js';
 import { applyEnvironmentSurfaces } from './environment-surfaces.js';
 import { buildWaterfrontArt } from './nc03-waterfront.js';
 import { buildHighlandsArt } from './nc03-highlands.js';
@@ -94,7 +96,10 @@ export function createEnvironmentArt(world, mission) {
     transform.scale.set(width, length, depth);
     transformedBox(color, style, tier);
   }
-  const releaseBuild = build({ tri, quad, box, beam }, world, mission);
+  const art = { tri, quad, box, beam };
+  const releaseBuild = build(art, world, mission);
+  buildDistrictLandmarks(art, world, mission);
+  buildTerrainLandmarks(art, world, mission);
   applyEnvironmentSurfaces(world, mission.mapKind);
 
   const group = new THREE.Group();

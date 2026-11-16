@@ -1,3 +1,5 @@
+import { setReflectionLight } from './flight-glazing.js';
+
 // Colors are authored in display sRGB. Fog and the bottom of the sky share a
 // color so distant geometry can dissolve into the horizon on either renderer.
 // Key positions are in world space, looking back towards the centre of the map.
@@ -75,6 +77,7 @@ export function applyMissionLighting(view, mapKind) {
   const p = profiles[mapKind] ?? profiles.harbor;
   const { scene, renderer, hemisphere, sun, fill, skyMaterial, moon, stars } = view;
 
+  if (view.assets?.reflection) setReflectionLight(view.assets.reflection, p);
   scene.fog.color.set(p.haze);
   scene.fog.density = p.density;
   scene.background.set(p.haze);
