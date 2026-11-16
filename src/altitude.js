@@ -26,6 +26,7 @@ export function terrainHeight(layout, base, x, z, radius = 0) {
 function movingDeckOverlaps(site, x, z, radius) {
   const dx = x - site.x, dz = z - site.z;
   const { type, path, loop } = site.platform;
+  if(type==='gondola')return Math.abs(dx)<site.platform.halfWidth+radius && Math.abs(dz)<site.platform.halfLength+radius;
   // Trains and non-looping convoys back up with their body facing along the first track segment.
   const fixed = type === 'train' || (type === 'convoy' && !loop);
   const heading = fixed && path?.length > 1 ? Math.atan2(path[1].x - path[0].x, path[0].z - path[1].z) : site.angle;
@@ -37,6 +38,7 @@ function movingDeckOverlaps(site, x, z, radius) {
 }
 
 function deckBottom(site) {
+  if(site.platform.type==='gondola')return site.y-site.platform.depth;
   return site.platform.type === 'train' ? site.y - 2.6 : -Infinity;
 }
 
@@ -52,7 +54,8 @@ export function altitudeLimits(game, x, z, y, radius) {
   for (const site of game.rescues) {
     if (!site.platform || !movingDeckOverlaps(site, x, z, radius)) continue;
     const underside = deckBottom(site) - HULL_CLEARANCE;
-    if (y <= underside + EPSILON) max = Math.min(max, underside);
+    const belowMovingCar=site.platform.type==='gondola' && y < site.y-site.platform.depth/2;
+    if (y <= underside + EPSILON || belowMovingCar) max = Math.min(max, underside);
     else min = Math.max(min, site.y + HULL_CLEARANCE);
   }
   return { min, max, surface: min - HULL_CLEARANCE };
@@ -101,7 +104,9 @@ export function rescueAltitudeRange(site, plane) {
 
 /** Clip the swept pass to the hook's vertical window before measuring distance to its moving center. */
 export function crossesRescueWindow(start, end, site, range, radius) {
-  const startY = start.y ?? end.y, dy = end.y - startY;
+  // Measure the swept hook relative to the car's deck at both ends of this tick.
+  const deckShift = site.platform?.type === 'gondola' ? site.y - (site.previousY ?? site.y) : 0;
+  const startY = (start.y ?? end.y) + deckShift, dy = end.y - startY;
   let entry = 0, exit = 1;
   if (dy) {
     const a = (range.min - startY) / dy, b = (range.max - startY) / dy;

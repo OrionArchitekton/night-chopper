@@ -1,4 +1,5 @@
 import { MISSIONS, PILOTS, DIFFICULTIES, UPGRADES, WORLD, clamp, dist, rng } from './config.js';
+import { FROSTLINE_CAR, CABLE_PYLONS, cablePose } from './frostline-cable.js';
 import { samplePlatform, createMapHazards, sampleMapHazard, distanceToHazardPath } from './mission-dynamics.js';
 import { createRescueContract, createSignalContract, recordSignalPass, breakRescueStreak, scoreContractPickup, finishContract } from './rescue-contract.js';
 
@@ -62,6 +63,7 @@ export class FlightGame {
     const pending=this.rescues.filter(r=>r.status==='waiting').sort((a,b)=>dist(this.player,a)-dist(this.player,b));
     if(this.finalRescueLocked&&this.boss)return this.boss;
     if(this.contract.type==='signal-sweep'&&this.contract.status==='active')return this.rescues[this.contract.siteIndex];
+    if(!this.finalRescueLocked&&this.cableRescue?.status==='waiting')return this.cableRescue;
     return pending[0]||this.mission.base;
   }
   pickupAltitude(rescue){return skyhookAltitude(rescue);}
@@ -77,6 +79,13 @@ export class FlightGame {
   chooseSignalContract(){
     if(this.state==='briefing'&&this.signalOffer)this.contract=this.signalOffer;
   }
+  enableCableRescue(){
+    if(this.state!=='briefing'||this.mission.mapKind!=='snow'||this.cableRescue)return;
+    const site=this.rescues[FROSTLINE_CAR.siteIndex], pose=cablePose(0);
+    this.cableRescue=site;
+    Object.assign(site,pose,{platform:FROSTLINE_CAR,previousY:pose.y,previousX:pose.x,previousZ:pose.z});
+    this.setObstacles(this.obstacles);
+  }
   acceptContract(){
     if(this.state==='briefing')this.contract.status='active';
   }
@@ -86,7 +95,10 @@ export class FlightGame {
   updateMovingRescues(){
     for(const r of this.rescues){
       r.previousX=r.x;r.previousZ=r.z;
-      if(r.platform)Object.assign(r,samplePlatform(r.platform,this.time));
+      if(r===this.cableRescue){
+        r.previousY=r.y;
+        Object.assign(r,cablePose(this.time));
+      }else if(r.platform)Object.assign(r,samplePlatform(r.platform,this.time));
     }
   }
   sheltered(point=this.player){
@@ -175,7 +187,10 @@ export class FlightGame {
     if(type==='bomber'&&this.enemies.filter(e=>e.type==='bomber'&&!e.dead).length>=(this.stage>1?2:1))type='interceptor';
     return type;
   }
-  setObstacles(obstacles){this.obstacles=obstacles||[];}
+  setObstacles(obstacles){
+    const stock=obstacles||[];
+    this.obstacles=this.cableRescue?[...stock.filter(o=>!CABLE_PYLONS.includes(o)),...CABLE_PYLONS]:stock;
+  }
   altitudeLimits(x,z,y=this.player.y,r=2.4){return altitudeLimits(this,x,z,y,r);}
   isBlocked(x,z,r=2.4,y=this.player.y){return isBlocked(this,x,z,r,y);}
   shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null,pitch=0}={}){
@@ -465,7 +480,7 @@ export class FlightGame {
       if(r.status!=='waiting')continue;
       // Recheck after each pickup so overlapping/swept targets cannot bypass the gate.
       if(this.isRescueLocked(r)){r.progress=0;r.attemptDamage=null;continue;}
-      const relativeSpeed=Math.hypot(p.vx-r.vx,p.vz-r.vz),slow=relativeSpeed<8&&Math.abs(p.vy)<3;
+      const relativeSpeed=Math.hypot(p.vx-r.vx,p.vz-r.vz),slow=relativeSpeed<8&&Math.abs(p.vy-(r.vy??0))<3;
       // A swept pass catches a fast aircraft without treating a respawn across
       // the map as a flight through every intervening rescue beacon.
       const inside=dist(p,r)<this.rescueRadius&&this.inRescueAltitudeRange(r);

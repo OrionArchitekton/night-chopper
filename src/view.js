@@ -6,6 +6,7 @@ import { framePortraitHangar } from './portrait-hangar.js';
 import { SoftwareRenderer } from './software-renderer.js';
 import { createWorld, createHelicopter, createSurvivor, createBeacon } from './world.js';
 import { createAirplane } from './airplane.js';
+import { createFrostlineCable } from './frostline-cable-visual.js';
 import { createInterceptor, poseInterceptor, createInterceptorLabels, positionInterceptorLabels } from './interceptor-visual.js';
 import { createWingmateVisual } from './wingmate-visual.js';
 import { createAtmosphere } from './atmosphere.js';
@@ -130,6 +131,7 @@ export class FlightView {
   }
   resize(){this.width=innerWidth;this.height=innerHeight;this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();this.renderer.setSize(this.width,this.height,false);}
   clearMissionModels(){
+    disposeModel(this.cableway);this.cableway=null;
     disposeModel(this.wingmate);this.wingmate=null;
     disposeModel(this.signalMarker);this.signalMarker=null;
     disposeModel(this.bossSignal);this.bossSignal=null;
@@ -321,6 +323,13 @@ export class FlightView {
   }
   updateRescueModels(player,time){
     this.updateSignalMarker();
+    const cabin=this.game?.cableRescue;
+    if(cabin){
+      if(!this.cableway){this.cableway=createFrostlineCable();this.dynamic.add(this.cableway);}
+      this.cableway.userData.cabin.position.set(cabin.x,cabin.y,cabin.z);
+    }else if(this.cableway){
+      disposeModel(this.cableway);this.cableway=null;
+    }
     const plane=this.game?.aircraft==='airplane',reduced=this.settings.reduceMotion;
     this.rescueModels.forEach((m,i)=>{
       const r=this.game?.rescues[i]??m.site,waiting=!this.game||r.status==='waiting',locked=!!this.game?.isRescueLocked?.(r);

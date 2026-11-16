@@ -1,3 +1,5 @@
+import { buildAfterlightLifeboatStation } from './afterlight-lifeboat-station.js';
+
 // An offshore generating station ties the separate rescue platforms together.
 // Cable profiles, transformers and machine halls are static, batched scenery.
 function taper(art, x, z, levels, sides, colors, tier='all') {
@@ -135,6 +137,7 @@ function facade({ box }, site) {
 }
 
 export function buildAfterlightPower(art, world, mission) {
+  buildAfterlightLifeboatStation(art, mission);
   // The feeder follows the southern island shores. It leaves the northern
   // convoy lane and each rooftop's winch/skyhook cylinder clear.
   feeder(art,[[-50,-30],[-5,-45],[33,-38]]);
