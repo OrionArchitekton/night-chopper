@@ -6,6 +6,8 @@ import { framePortraitHangar } from './portrait-hangar.js';
 import { SoftwareRenderer } from './software-renderer.js';
 import { createWorld, createHelicopter, createSurvivor, createBeacon } from './world.js';
 import { createAirplane } from './airplane.js';
+import { createFrostlineCable } from './frostline-cable-visual.js';
+import { createInterceptor, poseInterceptor, createInterceptorLabels, positionInterceptorLabels } from './interceptor-visual.js';
 import { createWingmateVisual } from './wingmate-visual.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createFlightEffects } from './flight-effects.js';
@@ -129,6 +131,7 @@ export class FlightView {
   }
   resize(){this.width=innerWidth;this.height=innerHeight;this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();this.renderer.setSize(this.width,this.height,false);}
   clearMissionModels(){
+    disposeModel(this.cableway);this.cableway=null;
     disposeModel(this.wingmate);this.wingmate=null;
     disposeModel(this.signalMarker);this.signalMarker=null;
     disposeModel(this.bossSignal);this.bossSignal=null;
@@ -162,6 +165,7 @@ export class FlightView {
     if(this.baseBeacon)disposeModel(this.baseBeacon);this.baseBeacon=createBeacon(winter?'#3d6f9f':'#a9d9ff',7.5);this.baseBeacon.position.set(mission.base.x,mission.base.y+.2,mission.base.z);this.dynamic.add(this.baseBeacon);
     for(const [i,d] of (mission.mapHazards??[]).entries()){const id=d.id??`map-${mission.index}-${i}`,model=createMapHazard(d);model.userData.descriptor=d;model.userData.update(initialHazard(d),0,this.settings.reduceMotion);this.mapHazardModels.set(id,model);this.dynamic.add(model);}
     this.labelLayer.innerHTML=mission.sites.map((_,i)=>`<div class="world-label" data-label="${i}"><b>＋</b> RESCUE ${String(i+1).padStart(2,'0')}</div>`).join('')+'<div class="world-label home" data-label="home"><b>H</b> HOME BASE</div>'+(mission.mapHazards??[]).map((d,i)=>`<div class="world-label" data-map-hazard="${d.id??`map-${mission.index}-${i}`}" style="color:#ffcc8d;border-color:#ffbd7560" hidden></div>`).join('');
+    this.interceptorLabels = createInterceptorLabels(this.labelLayer);
     this.labels=[...this.labelLayer.querySelectorAll('[data-label]')];this.hazardLabels=new Map([...this.labelLayer.querySelectorAll('[data-map-hazard]')].map(label=>[label.dataset.mapHazard,label]));this.particles=[];
     applyMissionLighting(this, mission.mapKind);
   }
@@ -171,7 +175,12 @@ export class FlightView {
   }
   setPilot(pilot){this.setAircraft(this.selectedAircraft,pilot);}
   setGame(game){disposeModel(this.wingmate);this.wingmate=null;this.flightEffects?.userData.reset();this.game=game;this.menu=false;if(this.currentMission!==game.stage)this.loadWorld(game.mission);this.setAircraft(game.aircraft,game.pilot);game.setObstacles(this.world.obstacles);this.helicopter.position.set(game.player.x,game.player.y,game.player.z);this.camera.position.set(game.player.x,game.player.y+66,game.player.z+59);this.look.set(game.player.x,6,game.player.z-10);this.helicopter.scale.setScalar(1);this.helicopter.visible=true;this.shake=0;this.frozenTime=null;}
-  setMenu(pilot,stage=0,aircraft=this.selectedAircraft){disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;this.flightEffects?.userData.reset();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;this.winchArc.visible=false;this.projectiles.clear();this.particles=[];this.shadow.visible=true;}
+  setMenu(pilot,stage=0,aircraft=this.selectedAircraft){
+    if (this.interceptorLabels) {
+      this.interceptorLabels.warning.hidden = true;
+      this.interceptorLabels.nearMiss.hidden = true;
+    }
+    disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;this.flightEffects?.userData.reset();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;this.winchArc.visible=false;this.projectiles.clear();this.particles=[];this.shadow.visible=true;}
   aimAt(x,y){
     this.screenPoint.set(x/this.width*2-1,-y/this.height*2+1);
     this.raycaster.setFromCamera(this.screenPoint,this.camera);
@@ -314,6 +323,13 @@ export class FlightView {
   }
   updateRescueModels(player,time){
     this.updateSignalMarker();
+    const cabin=this.game?.cableRescue;
+    if(cabin){
+      if(!this.cableway){this.cableway=createFrostlineCable();this.dynamic.add(this.cableway);}
+      this.cableway.userData.cabin.position.set(cabin.x,cabin.y,cabin.z);
+    }else if(this.cableway){
+      disposeModel(this.cableway);this.cableway=null;
+    }
     const plane=this.game?.aircraft==='airplane',reduced=this.settings.reduceMotion;
     this.rescueModels.forEach((m,i)=>{
       const r=this.game?.rescues[i]??m.site,waiting=!this.game||r.status==='waiting',locked=!!this.game?.isRescueLocked?.(r);
@@ -334,9 +350,24 @@ export class FlightView {
   }
   updateEntities(dt,time){
     const g=this.game;const existing=new Set();
-    for(const e of g.enemies){if(e.dead)continue;existing.add(e.id);let mesh=this.enemyModels.get(e.id);if(mesh&&mesh.userData.enemyType!==e.type){disposeModel(mesh);mesh=null;}if(!mesh){mesh=e.type==='boss'&&this.assets?this.assets.create('boss-'+bossVisual(g.stage),createRoleEnemy(e.type)):createRoleEnemy(e.type);mesh.userData.baseScale=mesh.scale.x;this.enemyModels.set(e.id,mesh);this.dynamic.add(mesh);}
+    for (const e of g.enemies) {
+      if (e.dead) continue;
+      existing.add(e.id);
+      let mesh = this.enemyModels.get(e.id);
+      if (mesh && mesh.userData.enemyType !== e.type) {
+        disposeModel(mesh);
+        mesh = null;
+      }
+      if (!mesh) {
+        mesh = e.type === 'interceptor' ? createInterceptor() : createRoleEnemy(e.type);
+        if (e.type === 'boss' && this.assets) mesh = this.assets.create('boss-' + bossVisual(g.stage), mesh);
+        mesh.userData.baseScale = mesh.scale.x;
+        this.enemyModels.set(e.id, mesh);
+        this.dynamic.add(mesh);
+      }
       mesh.visible=true;mesh.position.set(e.x,e.y+(this.settings.reduceMotion?0:Math.sin(time*2+e.id)*.16),e.z);mesh.rotation.y=-e.angle;
       mesh.rotation.z=this.settings.reduceMotion||e.type==='shield'?0:Math.sin(time+e.id)*.04;mesh.scale.setScalar(mesh.userData.baseScale*(e.flash>0&&e.type!=='shield'?1.05:1));
+      if (e.type === 'interceptor') poseInterceptor(mesh, e, this.settings.reduceMotion);
       if(mesh.userData.rotor)mesh.userData.rotor.rotation.y=time*45;
       if(mesh.userData.rotors)mesh.userData.rotors.forEach((r,i)=>r.rotation.y=time*(i%2?-50:50));
       mesh.userData.update?.(e,time,this.settings.reduceMotion);mesh.userData.animate?.(time,this.settings.reduceMotion,e.flash);
@@ -364,6 +395,7 @@ export class FlightView {
     const g=this.game,bossHud=document.querySelector('#boss-hud'),bossClearance=bossHud&&!bossHud.hidden?bossHud.getBoundingClientRect().bottom+12:0;
     const signal=g.contract.type==='signal-sweep'&&g.contract.status==='active'&&!g.contract.progress?g.contract:null;
     positionRescueLabels(this, signal, bossClearance);
+    positionInterceptorLabels(this);
     this.hazardLabels.forEach(label=>label.hidden=true);
     for(const h of g.mapHazards??[]){const label=this.hazardLabels.get(h.id);if(!label||h.phase==='idle')continue;const point=this.project(h.x,(h.y??18)+(h.kind==='storm'?16:6),h.z);if(!point.visible||point.x<50||point.x>this.width-50||point.y<Math.max(170,bossClearance)||point.y>this.height-185)continue;const text=h.phase==='warning'?`${h.label} · ${Math.max(0,h.warningRemaining??0).toFixed(1)}s`:(h.activeLabel||(h.kind==='storm'?'LIGHTNING':h.label));if(label.textContent!==text)label.textContent=text;label.hidden=false;label.style.transform=`translate(${point.x}px,${point.y}px) translate(-50%,-100%)`;}
     const mobileWarning=this.width<=700&&document.querySelector('#hud')?.classList.contains('has-flight-warning'),toastVisible=document.querySelector('#toast')?.classList.contains('visible');

@@ -1,6 +1,7 @@
 import { rng } from './config.js';
 import { getMapLayout } from './map-layouts.js';
 import { buildFrostlineRail } from './nc14-frostline.js';
+import { buildWildfireCanyon } from './wildfire-canyon.js';
 import { buildPolarCrown } from './nc14-polar.js';
 
 // Coordinates are local to a horizontal footprint. Winding faces the flight camera.
@@ -213,6 +214,7 @@ function charredGroves(art, mission) {
 }
 
 function wildfire(art, mission) {
+  buildWildfireCanyon(art);
   // The burn scar runs below the cinder terraces, under the bridge deck.
   // The warmer material is confined to fissures and never occupies the flight corridor.
   burnSeam(art, [[-23, -38], [-25, -29], [-17, -23], [-23, -15], [-18, -8], [-22, 2], [-16, 10], [-24, 20], [-15, 27], [-12, 46]], 5.4);

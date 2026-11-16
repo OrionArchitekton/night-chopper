@@ -1,3 +1,5 @@
+import { WORLD } from './config.js';
+import { buildGlacierApproach } from './nc32-glacier-cut.js';
 import { getMapLayout } from './map-layouts.js';
 
 // Local coordinates run along the moving platform's centerline. The truss is
@@ -143,6 +145,7 @@ export function buildPolarCrown(art, world, mission) {
   const train = mission.sites.find(site => site.platform?.type === 'train');
   const layout = getMapLayout(world.mapKind, mission.base);
   crownCrossing(art, train.platform.path, layout.rail);
+  buildGlacierApproach(art, layout.rail, train.platform, WORLD);
 
   icefall(art,-40,1,[[-49,3.2,2.2],[-43,7,5.8],[-38,5.6,4.7],[-32,3,2.3],[-27,4.7,2.4],
     [-19,9.4,6.9],[-11,6.5,8.2],[-6,8.4,5.9],[4,5,6.4],[12,9,7.7],[23,7.3,4.2],[35,3.4,3.6]]);

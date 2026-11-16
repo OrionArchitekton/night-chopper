@@ -25,7 +25,7 @@ let graphicsRecovery='ready',recoveryAudioHold=false,transition=null,entrySnapsh
 let recentPickup = null;
 const handledResults=new WeakSet();
 const CAMPAIGN_RESCUES=MISSIONS.reduce((total,mission)=>total+mission.sites.length,0);
-const PLATFORM_NAMES={boat:'boat',train:'train',convoy:'convoy'};
+const PLATFORM_NAMES={boat:'boat',train:'train',convoy:'convoy',gondola:'gondola'};
 const WEATHER_NAMES={rain:'RAIN',snow:'SNOW',embers:'EMBERS',ash:'ASHFALL'};
 const FIELD_GUIDE={
   harbor:{label:'SWINGING CARGO',hint:'Keep clear of the marked cargo sweep above the docks.'},
@@ -229,13 +229,20 @@ function contractOffer(flight){
   const selector=flight.signalOffer?`<label class="contract-choice">Offered contract
     <select id="contract-choice"><option value="signal-sweep">Signal sweep</option><option value="standard">${flight.contract.title}</option></select></label>`:'';
 
-  return `${selector}<label class="contract-offer">
+  const cable=flight.mission.mapKind==='snow'?`<label class="contract-offer">
+    <input id="cable-route" type="checkbox"><span><strong>Cable car rescue · Rescue 03</strong>
+    <small>Fly east from base to the red cabin. Its roof climbs from 13 to 36 m and waits six seconds at each stop. Match its height to winch or cross its ring.</small></span></label>`:'';
+  return `${cable}${selector}<label class="contract-offer">
     <input id="accept-contract" type="checkbox" aria-labelledby="contract-offer-title" aria-describedby="contract-terms">
     <span><strong id="contract-offer-title">Accept optional contract · ${contract.title}</strong>
     <small id="contract-terms">${contract.description} Earn +${contract.reward} once this flight.</small></span>
   </label>`;
 }
 function bindContractChoice(flight, holdCountdown){
+  if(holdCountdown){
+    $('cable-route')?.addEventListener('focus',holdCountdown);
+    $('cable-route')?.addEventListener('change',holdCountdown);
+  }
   const select=$('contract-choice');
   if(!flight.signalOffer||!select)return;
   if(holdCountdown)select.addEventListener('focus',holdCountdown);
@@ -247,6 +254,7 @@ function bindContractChoice(flight, holdCountdown){
   });
 }
 function applyContractChoice(flight){
+  if($('cable-route')?.checked)flight.enableCableRescue();
   if(flight.signalOffer&&$('contract-choice')?.value==='signal-sweep')flight.chooseSignalContract();
   if($('accept-contract').checked)flight.acceptContract();
 }
@@ -517,6 +525,10 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   const finalOpen=remaining===1&&game.bossDefeated;
   const scanning=game.contract.type==='signal-sweep'&&game.contract.status==='active'&&!game.contract.progress;
   let missionObjective=scanning?'Fly through the amber signal at 44 m':pickupAction;
+  if(moving==='gondola'&&!locked&&!scanning){
+    const h=plane?Math.round(game.pickupAltitude(target)):Math.round(target.y);
+    missionObjective=`Cable car · ${target.phase} · ${plane?'ring':'roof'} ${h} m`;
+  }
   if(finished)missionObjective='Everyone secured';
   else if(locked)missionObjective=boss?`Intercept ${bossName}`:`Watch for ${bossName}`;
   else if(finalOpen&&!scanning)missionObjective=plane?'Final pickup open · Fly through the ring':'Final pickup open · Hover over the beacon';

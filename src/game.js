@@ -1,4 +1,5 @@
 import { MISSIONS, PILOTS, DIFFICULTIES, UPGRADES, WORLD, clamp, dist, rng } from './config.js';
+import { FROSTLINE_CAR, CABLE_PYLONS, cablePose } from './frostline-cable.js';
 import { samplePlatform, createMapHazards, sampleMapHazard, distanceToHazardPath } from './mission-dynamics.js';
 import { createRescueContract, createSignalContract, recordSignalPass, breakRescueStreak, scoreContractPickup, finishContract } from './rescue-contract.js';
 
@@ -7,6 +8,7 @@ import { getMapLayout } from './map-layouts.js';
 import { CRUISE_ALTITUDE, altitudeLimits, isBlocked, updateAltitude, skyhookAltitude, rescueAltitudeRange, crossesRescueWindow, hazardAtAltitude } from './altitude.js';
 
 import { airDistance, elevationTo, setShotVelocity, sphereEntry, worldEntry, flyEnemyHeight } from './air-combat.js';
+import { deployHarborInterceptor, moveInterceptor, resolveInterceptorPass } from './interceptor-pass.js';
 import { createBossEncounter, moveEncounterHeight, updateBossEncounter } from './nc27-boss-encounters.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
@@ -61,6 +63,7 @@ export class FlightGame {
     const pending=this.rescues.filter(r=>r.status==='waiting').sort((a,b)=>dist(this.player,a)-dist(this.player,b));
     if(this.finalRescueLocked&&this.boss)return this.boss;
     if(this.contract.type==='signal-sweep'&&this.contract.status==='active')return this.rescues[this.contract.siteIndex];
+    if(!this.finalRescueLocked&&this.cableRescue?.status==='waiting')return this.cableRescue;
     return pending[0]||this.mission.base;
   }
   pickupAltitude(rescue){return skyhookAltitude(rescue);}
@@ -76,6 +79,13 @@ export class FlightGame {
   chooseSignalContract(){
     if(this.state==='briefing'&&this.signalOffer)this.contract=this.signalOffer;
   }
+  enableCableRescue(){
+    if(this.state!=='briefing'||this.mission.mapKind!=='snow'||this.cableRescue)return;
+    const site=this.rescues[FROSTLINE_CAR.siteIndex], pose=cablePose(0);
+    this.cableRescue=site;
+    Object.assign(site,pose,{platform:FROSTLINE_CAR,previousY:pose.y,previousX:pose.x,previousZ:pose.z});
+    this.setObstacles(this.obstacles);
+  }
   acceptContract(){
     if(this.state==='briefing')this.contract.status='active';
   }
@@ -85,7 +95,10 @@ export class FlightGame {
   updateMovingRescues(){
     for(const r of this.rescues){
       r.previousX=r.x;r.previousZ=r.z;
-      if(r.platform)Object.assign(r,samplePlatform(r.platform,this.time));
+      if(r===this.cableRescue){
+        r.previousY=r.y;
+        Object.assign(r,cablePose(this.time));
+      }else if(r.platform)Object.assign(r,samplePlatform(r.platform,this.time));
     }
   }
   sheltered(point=this.player){
@@ -161,6 +174,7 @@ export class FlightGame {
     // Later patrols add spaced lighter aircraft. Two bombers remain the cap.
     const roles=this.stage===0?['drone','chaser','drone','shield']:this.stage===1?['chaser','shield','drone','bomber','interceptor']:['chaser','shield','bomber','chaser','interceptor','bomber','drone','interceptor','chaser','drone','interceptor','chaser','drone'];
     for(let i=0;i<this.mission.enemies;i++){
+      if(this.stage===0&&i===0){deployHarborInterceptor(this);continue;}
       let [x,z]=positions[i%positions.length];const type=roles[i%roles.length];
       if(type==='shield'&&this.enemies.length){const ally=this.enemies.at(-1);x=ally.x-7;z=ally.z+7;}
       this.spawnEnemy(x,z,type);
@@ -173,7 +187,10 @@ export class FlightGame {
     if(type==='bomber'&&this.enemies.filter(e=>e.type==='bomber'&&!e.dead).length>=(this.stage>1?2:1))type='interceptor';
     return type;
   }
-  setObstacles(obstacles){this.obstacles=obstacles||[];}
+  setObstacles(obstacles){
+    const stock=obstacles||[];
+    this.obstacles=this.cableRescue?[...stock.filter(o=>!CABLE_PYLONS.includes(o)),...CABLE_PYLONS]:stock;
+  }
   altitudeLimits(x,z,y=this.player.y,r=2.4){return altitudeLimits(this,x,z,y,r);}
   isBlocked(x,z,r=2.4,y=this.player.y){return isBlocked(this,x,z,r,y);}
   shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null,pitch=0}={}){
@@ -274,8 +291,8 @@ export class FlightGame {
     if(this.contract.type==='signal-sweep'&&this.contract.status==='active')this.contract.progress=0;
     this.emit('respawn',{text:'Replacement aircraft ready. Your rescued crew is safe.'});
   }
-  updateEnemies(dt){
-    const p=this.player;
+  updateEnemies(dt,previousPlayer=this.player){
+    const p=this.player, lives=this.lives;
     for(const e of this.enemies){
       if(e.dead)continue;e.age+=dt;e.cd-=dt;e.flash=Math.max(0,e.flash-dt);const d=dist(e,p);
       e.previousPosition={x:e.x,y:e.y,z:e.z};
@@ -285,7 +302,9 @@ export class FlightGame {
           .sort((a,b)=>airDistance(e,a)-airDistance(e,b))[0];
       }
       const limits=this.altitudeLimits(e.x,e.z,e.y,e.r);
-      if(e.encounter?.targetHeight!=null)moveEncounterHeight(e,limits,dt);
+      const movingPhase=e.pass?.phase;
+      if(e.pass)moveInterceptor(this,e,dt,limits);
+      else if(e.encounter?.targetHeight!=null)moveEncounterHeight(e,limits,dt);
       else flyEnemyHeight(e,p,d,dt,limits.min,limits.max,escort);
       const shotPitch=elevationTo(e,p);
       if(e.type==='boss'){
@@ -345,7 +364,7 @@ export class FlightGame {
           }
         }else{e.x+=Math.cos(e.age*.25+e.orbit)*dt*2;e.z+=Math.sin(e.age*.25+e.orbit)*dt*2;e.angle=turn(e.angle,e.age*.25+e.orbit,dt);}
         e.x=clamp(e.x,WORLD.minX+4,WORLD.maxX-4);e.z=clamp(e.z,WORLD.minZ+4,WORLD.maxZ-4);
-      } else {
+      } else if(!e.pass){
         const a=angleTo(e,p); const active=d<60&&(this.time>6||this.stage>0);
         if(active){
           e.angle=turn(e.angle,a,dt*2.5);const s=e.type==='interceptor'?11:7;
@@ -363,7 +382,8 @@ export class FlightGame {
           else if(!this.isBlocked(e.x,z,e.r,e.y))e.z=z;
           else {e.x=x;e.z=z;}
         }
-        if(e.type!=='shield'&&airDistance(e,p)<4)this.damage(10);
+        if(e.pass)resolveInterceptorPass(this,e,this.lives===lives?previousPlayer:p,movingPhase);
+        else if(e.type!=='shield'&&airDistance(e,p)<4)this.damage(10);
       }
     }
     this.enemies=this.enemies.filter(e=>!e.dead);
@@ -460,7 +480,7 @@ export class FlightGame {
       if(r.status!=='waiting')continue;
       // Recheck after each pickup so overlapping/swept targets cannot bypass the gate.
       if(this.isRescueLocked(r)){r.progress=0;r.attemptDamage=null;continue;}
-      const relativeSpeed=Math.hypot(p.vx-r.vx,p.vz-r.vz),slow=relativeSpeed<8&&Math.abs(p.vy)<3;
+      const relativeSpeed=Math.hypot(p.vx-r.vx,p.vz-r.vz),slow=relativeSpeed<8&&Math.abs(p.vy-(r.vy??0))<3;
       // A swept pass catches a fast aircraft without treating a respawn across
       // the map as a flight through every intervening rescue beacon.
       const inside=dist(p,r)<this.rescueRadius&&this.inRescueAltitudeRange(r);
@@ -593,8 +613,9 @@ export class FlightGame {
     this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;
     const previousPosition={x:p.x,y:p.y,z:p.z};
     this.updateMovingRescues();this.updateMapHazards();
+    const flightLives=this.lives;
     this.updateFlight(dt,input);if(this.state!=='playing')return;
-    this.weapons(dt,input);this.updateEnemies(dt);if(this.state!=='playing')return;
+    this.weapons(dt,input);this.updateEnemies(dt,this.lives===flightLives?previousPosition:p);if(this.state!=='playing')return;
     this.updateShots(dt,previousPosition);if(this.state!=='playing')return;
     this.applyMapHazardImpacts(previousPosition);if(this.state!=='playing')return;
     this.updateRescues(dt,previousPosition);

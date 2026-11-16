@@ -1,3 +1,5 @@
+import { buildCalderaWorks } from './stormbreak-works.js';
+
 // The last mission's geothermal station is built into the existing flight map.
 // Exterior terraces stop clear of the playable convoy lane. All scenery inside
 // the map stays below the cruiseline; the fixed rescue roofs remain unobstructed.
@@ -185,8 +187,10 @@ function coolLava(material, core) {
 
 export function buildStormbreak(art, world, mission) {
   crater(art);
-  const crown = [[-185,25,5],[-139,34,2],[-112,25,5],[-95,37,4],[-82,28,0],[-65,47,3],[-51,39,4],
-    [-39,26,0],[-26,30,3],[-12,46,1],[3,57,3],[15,45,7],[32,32,1],[45,38,3],[57,29,2],
+  // Set the north wall back behind the transfer hall. The toes of the cut and
+  // both transitions stay outside the flight boundary, even at the lowest altitude.
+  const crown = [[-185,25,5],[-139,34,2],[-112,25,5],[-95,37,19],[-82,28,15],[-65,47,18],[-51,39,19],
+    [-39,26,15],[-26,30,18],[-12,46,16],[3,57,7],[15,45,7],[32,32,1],[45,38,3],[57,29,2],
     [75,45,4],[92,53,5],[107,35,0],[122,29,5],[152,41,6],[183,23,8]];
   escarpment(art,crown,(s,h,d)=>[s,h,-89-d]);
   for (const side of [-1,1])
@@ -196,6 +200,7 @@ export function buildStormbreak(art, world, mission) {
     basaltFan(art,x,z,lean,count);
   for (const [i,site] of mission.sites.entries()) if (!site.platform) evacuationStation(art, site, i%3===0);
   commandPost(art);
+  buildCalderaWorks(art, mission);
   for (const k of ['box:lava','cylinder:lava','box:lavaCore','cylinder:lavaCore']) {
     coolLava(world.group.getObjectByName(k)?.material, k.endsWith('Core'));
   }
