@@ -26,9 +26,9 @@ const profiles = {
   // Rake the sandstone across and from behind. Front faces on the near wall
   // stay in cool skylight while the far crest takes on the dusty blue haze.
   canyon: {
-    sky: '#46768c', haze: '#abb7b6', density: .0053, glow: '#e9c49a', glowStrength: .59,
-    key: '#ffdea9', keyPower: 3.65, from: [-90, 52, -66], exposure: 1.03,
-    overhead: '#b3c9cf', bounce: '#785d53', ambient: 1.08, rim: '#bacbd1', rimPower: .54,
+    sky: '#5189a2', haze: '#a6bdc6', density: .0050, glow: '#ebcb9d', glowStrength: .44,
+    key: '#ffe3b9', keyPower: 3.35, from: [-95, 57, -30], exposure: 1.04,
+    overhead: '#bfd1df', bounce: '#887267', ambient: 1.28, rim: '#b7ccd4', rimPower: .46,
     stars: 0
   },
   snow: {

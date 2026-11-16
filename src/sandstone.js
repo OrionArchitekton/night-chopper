@@ -84,28 +84,51 @@ export function loadBasinRock(THREE, world, rock) {
   for (const mat of materials) {
     const previousHook = mat.onBeforeCompile;
     const previousKey = mat.customProgramCacheKey();
-    mat.customProgramCacheKey = () => previousKey + '/copper-basin-albedo';
+    mat.customProgramCacheKey = () => previousKey + '/basin-world-rock-3';
     mat.onBeforeCompile = function(shader, renderer) {
       previousHook.call(this, shader, renderer);
-      shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
-        #include <uv_vertex>
+      // Project from the fragment's world position. Choosing a projection
+      // per vertex stretches an entire texture through triangles on a fold.
+      const varyings = 'varying vec3 basinP;\nvarying vec3 basinN;\n';
+      shader.vertexShader = varyings + shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        vec4 basinVertex = vec4(transformed, 1.0);
+        vec3 basinNormal = normal;
+        #ifdef USE_INSTANCING
+          basinVertex = instanceMatrix * basinVertex;
+          basinNormal = mat3(instanceMatrix) * basinNormal;
+        #endif
+        basinP = (modelMatrix * basinVertex).xyz;
+        basinN = normalize(mat3(modelMatrix) * basinNormal);
+      `);
+      shader.fragmentShader = varyings + shader.fragmentShader.replace('#include <map_fragment>', `
         #ifdef USE_MAP
-          vec4 stoneWorld = vec4(position, 1.0);
-          #ifdef USE_INSTANCING
-            stoneWorld = instanceMatrix * stoneWorld;
+          vec3 weights = pow(abs(normalize(basinN)), vec3(5.0));
+          weights /= max(dot(weights, vec3(1.0)), .0001);
+          // Independent offsets break up repeated features at projection seams.
+          vec3 grain = texture2D(map, basinP.zy * vec2(.112,.128) + vec2(.23,.41)).rgb * weights.x
+                     + texture2D(map, basinP.xz * .094 + vec2(.57,.18)).rgb * weights.y
+                     + texture2D(map, basinP.xy * vec2(.112,.128)).rgb * weights.z;
+          float relief = dot(grain, vec3(.27,.58,.15));
+          vec3 tint = clamp(grain * vec3(2.64,3.39,4.65), .22, 1.95);
+          diffuseColor.rgb *= mix(vec3(1.0), tint, ${mat === rock ? '.78' : mat === building ? '.23' : '.37'});
+        #endif
+      `);
+      if (mat === rock) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+          #include <normal_fragment_maps>
+          #ifdef USE_MAP
+            // Reuse the filtered mineral sample for shallow relief. Fade the
+            // perturbation in the distance, where fine grooves fall below a pixel.
+            vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+            vec3 sx = cross(dy, normal), sy = cross(normal, dx);
+            float det = dot(dx, sx);
+            vec3 tilt = (sx * dFdx(relief) + sy * dFdy(relief)) * sign(det) / max(abs(det), .00001);
+            float strength = .65 * (1.0 - smoothstep(45.0,145.0,length(vViewPosition)));
+            normal = normalize(normal - tilt * strength / max(1.0, length(tilt)));
           #endif
-          vec3 q = (modelMatrix * stoneWorld).xyz;
-          vec3 n = abs(normal);
-          vMapUv = n.y > .65 ? q.xz * .050 :
-              vec2(n.x > n.z ? q.z : q.x, q.y) * .055;
-        #endif
-      `);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
-        #ifdef USE_MAP
-          vec3 sediment = texture2D(map, vMapUv).rgb;
-          diffuseColor.rgb *= mix(vec3(1.), clamp(sediment * 3.4, .15, 1.75), ${mat===rock?'0.49':mat===building?'0.23':'0.4'});
-        #endif
-      `);
+        `);
+      }
     };
   }
   image.onload = () => {

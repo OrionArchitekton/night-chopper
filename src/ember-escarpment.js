@@ -12,10 +12,9 @@ const HORIZON = [
   [5,71],[33,98],[49,106],[67,78],[85,84],[116,123],[142,117],[159,81],
   [182,97],[201,103],[236,69],[267,92],[300,81]
 ];
-const STEPS = [0,.065,.13,.21,.3,.38,.46,.54,.625,.71,.78,.85,.92,1];
 const PALETTES = {
-  near: ['#986143','#9d714d','#ae8666','#98735b','#7e6457','#a47e5c','#b49a79'],
-  far: ['#526974','#617981','#597481','#6c838a','#7d9498','#748a95','#85999c']
+  near: ['#827b79','#96877b','#a6998b','#b3a28c','#c0ab90','#cbb492','#d5bda1'],
+  far: ['#596e79','#667b88','#738793','#80919b','#899ba6','#93a5ac','#a3afaf']
 };
 
 function sampleContour(x, contour) {
@@ -29,47 +28,57 @@ function rough(x, z) {
     + .19*Math.cos(x*.574+z*.301);
 }
 
-export function buildEscarpment(art, distant) {
-  const contour=distant?HORIZON:NEAR;
-  const palette=distant?PALETTES.far:PALETTES.near;
-  const step=distant?6:3;
-  const bands=distant?[0,.12,.27,.44,.63,.77,.89,1]:STEPS;
-  const start=distant?-205:-112, depth=distant?78:63;
-  const rows=[];
-  for(let x=-300;x<=300;x+=step){
-    const crest=sampleContour(x,contour);
-    // Nearer spurs dip into the valley and leave shadowed gullies between rocks.
-    const front=start-(distant?6:9)*Math.sin(x*.044+.72)-(distant?3:5)*Math.cos(x*.104);
-    const line=[];
-    for(let k=0;k<bands.length;k++){
-      const f=bands[k];
-      const ribs = .5+.5*Math.cos(x*(distant?.082:.144)+f*4.8+1.5*Math.sin(x*.071+f*2));
-      const gully = Math.pow(ribs,3) * Math.sin(Math.PI*f);
-      const inset = distant?0:(k===5||k===8||k===11?2.7:0);
-      const px=x+(k===0||k===bands.length-1?0:step*.20*rough(x,k));
-      const pz=front-depth*f+gully*(distant?9:16)+inset;
-      const grit=rough(x,pz);
-      const py=-13+(crest+13)*Math.pow(f,distant?.93:.77)+gully*crest*.16+grit*(distant?2.2:1.65);
-      line.push([px,py,pz]);
-    }
-    // A rear face closes the ridge when seen from high or from either side.
-    line.push([x,crest*.63-9,front-depth*1.43]);
-    rows.push(line);
+// The near faces cut back at the base of hard beds. Drainage cuts fork
+// downhill and stay continuous across adjacent sections of the mesh.
+function benchOffset(t) {
+  const phase = t - Math.floor(t);
+  if (phase < .16) return phase / .16;
+  return Math.pow((1 - phase) / .84, 1.6);
+}
+function ridgePoint(x, f, distant) {
+  const base = sampleContour(x, distant ? HORIZON : NEAR);
+  const crest = base + 2.2 * Math.sin(x*.26) + 1.4 * Math.cos(x*.41+.7);
+  const folds = Math.sin(x * .037 + .9) + .41 * Math.sin(x * .095);
+  const channelX = x + 7.5 * Math.sin(f * 3.7 + x * .021) + 2 * Math.sin(f * 8.6 + x * .061);
+  const joint = Math.pow(.5 + .5 * Math.cos(channelX * .174 + Math.sin(x * .043)), 2.8);
+  const tributary = Math.pow(.5 + .5 * Math.cos(channelX * .29 + f * 2.7), 4);
+  const notch = (joint + .42 * tributary) * Math.sin(Math.PI * f);
+  const grit = rough(x * .71, f * 31);
+  if (distant) {
+    const z = -204 - folds * 13 - 82 * f - notch * 10;
+    return [x, -15 + (crest + 21) * f + grit * (1 + 2.8 * f) - notch * 6.5, z];
   }
-  for(let i=1;i<rows.length;i++){
-    const a=rows[i-1], b=rows[i];
-    for(let k=0;k<a.length-1;k++){
-      const slope=(b[k][1]-a[k][1])/step;
-      const level=k/(a.length-2);
-      const exposure=(distant?.42:.38)+.23*Math.tanh(-slope*.65)+.14*level
-        +.12*rough(a[k][0]*.21,a[k][2]*.16);
-      const color=palette[Math.min(palette.length-1, Math.max(0,Math.floor(exposure*palette.length)))];
-      if((k+i)%2===0)art.quad(color,a[k],b[k],b[k+1],a[k+1],'sandstone');
-      else {
-        art.tri(color,a[k],b[k],a[k+1],'sandstone');
-        art.tri(color,b[k],b[k+1],a[k+1],'sandstone');
+  const toe = -113 - 6.4 * folds - 2 * Math.sin(x * .23);
+  const shoulder = .81 * f + .19 * Math.sqrt(f);
+  const ledge = benchOffset(f * 5.1 + folds * .18);
+  const z = toe - 57 * f + Math.sin(Math.PI * f) * (9 * folds - 10.2 * notch + 2.7 * ledge + grit);
+  const y = -14 + (crest + 14) * shoulder + 2.5 * grit * f - notch * (crest * .115);
+  return [x, y, z];
+}
+
+export function buildEscarpment(art, distant) {
+  const palette = distant ? PALETTES.far : PALETTES.near;
+  const step = distant ? 5 : 2.5;
+  const count = distant ? 10 : 22;
+  let previous;
+  for (let x = -300; x <= 300; x += step) {
+    const row = [];
+    for (let k = 0; k <= count; k++) row.push(ridgePoint(x, k / count, distant));
+    const [cx, cy, cz] = row[count];
+    row.push([cx, cy * .62 - 9, cz - (distant ? 54 : 36)]);
+    if (previous) {
+      for (let k = 0; k <= count; k++) {
+        const face = previous[k], next = row[k], upper = previous[k + 1];
+        const inset = (next[2] - face[2]) / step;
+        const lip = (upper[2] - face[2]) / Math.max(1, upper[1] - face[1]);
+        const shelf = Math.max(0, Math.min(1, -lip * .55));
+        const exposure = .36 + .18 * Math.tanh(inset) + .23 * shelf
+          + .11 * k / count + .055 * rough(x * .4, k * .7);
+        const tone = palette[Math.max(0, Math.min(palette.length - 1, Math.floor(exposure * palette.length)))];
+        art.quad(tone, face, next, row[k + 1], upper, 'sandstone');
       }
     }
+    previous = row;
   }
 }
 
