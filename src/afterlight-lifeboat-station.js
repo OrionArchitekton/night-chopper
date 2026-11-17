@@ -1,51 +1,88 @@
-// The rescue roof and collision edges belong to the mission. The boathouse sits
-// below the slab, while the basalt headlands stay outside the flight boundary.
+// The stock slab and its corner columns carry the rescue pad. The two sheds
+// open west to the carrier, with the larger boat bay facing the launch rails.
 function boathouse(art, site) {
   const { x, y: roof, z } = site;
   const { box, quad, tri, beam } = art;
-  const face = z + 7.05;
-  const wall = '#4d5d66', iron = '#394855', brick = '#a46c55';
-  box(wall, x, roof / 2, face, 14.75, roof - .28, .18);
-  box('#b4ada0', x, 1.55, face + .10, 14.7, .7, .18);
-  box('#bca88b', x, roof - .57, face + .1, 14.86, .62, .3);
-  // Wide folding doors and their high transoms make the boat launch legible
-  // at chase distance. The single open bay contains the bow of a rescue boat.
-  for (const [index, dx] of [-4.65, 0, 4.65].entries()) {
-    const cx = x + dx;
-    box(iron, cx, 3.57, face + .13, 4.25, 4.21, .10);
-    box(index === 1 ? '#f3d29a' : '#cfae84', cx, 6.26, face + .12, 4.2, 1.05, .10, 'glow');
-    box(iron, cx, 6.26, face + .19, .10, 1.1, .09);
-    for (const side of [-1, 1]) {
-      box(brick, cx + side * 2.18, 4.32, face + .17, .27, 5.9, .21);
+  const rear = x - 7.14;
+  const nose = x - 10.12;
+  const floor = 1.34;
+  const steel = '#304351', timber = '#a27c5c';
+  const north = z - 8.3, divide = z - 1.50, south = z + 8.68;
+  const slip = z + 3.53;
+
+  // The opaque stock building starts behind this wall. Nothing spans the
+  // mouths between the footings and the eaves, on either graphics preset.
+  box('#63544a', rear, 3.88, z, .18, 5.63, 14.64);
+  box('#ada294', (rear+nose)/2, 1.20, z, rear-nose+.54, .28, 16.94);
+  for (const [lo, hi, paint] of [[north, divide, '#ae895e'], [divide, south, '#d1a476']]) {
+    const mid = (lo+hi)/2;
+    box('#3e4648', rear-.12, 4.18, mid, .12, 3.22, hi-lo-.71);
+    box(paint, rear-.20, 4.51, mid, .09, 2.12, hi-lo-1.18, 'glow');
+    box('#5a514a', rear-.28, 4.51, mid+.85, .12, 2.16, .21);
+    box('#756250', rear-.17, 2.43, mid, .12, 1.00, hi-lo-.82);
+  }
+
+  // A low zinc lean-to ends against the taller, red gable. The gable has
+  // open sky under its pitched lip instead of a triangular painted face.
+  const sheds = [
+    { mouth: nose+.60, lo: north-.29, hi: divide+.17, eave: 4.48, crest: 5.94,
+      peak: divide+.17, colors: ['#758b91'] },
+    { mouth: nose-.22, lo: divide-.19, hi: south+.34, eave: 4.92, crest: roof-.69,
+      peak: slip+.37, colors: ['#b9674b', '#854b40'] }
+  ];
+  for (const { mouth, lo, hi, eave, crest, peak, colors } of sheds) {
+    const ridge = [mouth-.36, crest, peak];
+    const outerEdges = [[lo, colors[0]]];
+    if (peak < hi) outerEdges.push([hi, colors[1]]);
+    for (const [edge, color] of outerEdges) {
+      const lip = [mouth, eave, edge], heel = [rear+.8, eave+.04, edge];
+      quad(color, lip, heel, [rear+.8, crest+.04, peak], ridge);
+      beam('#d9b89a', lip, ridge, .25);
+      beam(steel, lip, heel, .25);
     }
-    if (index !== 1) {
-      box('#748184', cx, 3.48, face + .19, 3.69, 3.86, .10);
-      for (const h of [2.16, 2.94, 3.72, 4.50]) {
-        box('#47565c', cx, h, face + .26, 3.65, .08, .04, 'solid', 'high');
-      }
+    beam(steel, ridge, [rear+.80, crest+.04, peak], .28);
+  }
+
+  for (const [edge, top] of [[north, 4.51], [divide, 5.64], [south, 4.91]]) {
+    const post = edge === north ? nose+.93 : nose+.12;
+    box('#83796a', post, 1.48, edge, 1.03, .74, 1.08);
+    box(steel, post, (top+floor)/2, edge, .73, top-floor, .77);
+    box('#53616a', (rear+post)/2, top-.11, edge, rear-post+.26, .39, .58);
+    beam(steel,[post,top-1.06,edge],[post+1.1,top-.06,edge],.28);
+  }
+  // The collar tie is behind the lip, so a moving pilot sees the dark frame
+  // cross the warm inner wall. The bow and keel sit in this open volume.
+  box(steel, nose+.38, 4.92, slip, .33, .32, south-divide);
+  beam(timber,[nose+.4,4.98,slip],[nose+.4,6.97,slip+.37],.23);
+  for (const side of [-1,1])
+    beam(steel,[nose+.35,4.11,slip+side*4.64],[nose+.35,4.94,slip+side*3.65],.30);
+
+  // A hauled-out lifeboat with a rising stem, hard chine and cream gunwale.
+  const stations = [[nose-.38,.06,2.72], [nose+.38,.83,2.56],
+    [nose+1.52,1.16,2.49], [rear-.39,1.12,2.46]];
+  for (let i=1;i<stations.length;i++) {
+    const [a,wa,ya]=stations[i-1], [b,wb,yb]=stations[i];
+    for (const side of [-1,1]) {
+      const pa=(h,w)=>[a,h,slip+side*w], pb=(h,w)=>[b,h,slip+side*w];
+      quad('#713e36',pa(1.67,wa*.40),pb(1.67,wb*.40),pb(yb-.29,wb),pa(ya-.29,wa));
+      quad('#d2764c',pa(ya-.29,wa),pb(yb-.29,wb),pb(yb,wb),pa(ya,wa));
+      quad('#dfcaa8',pa(ya,wa),pb(yb,wb),pb(yb,wb*.81),pa(ya,wa*.81));
+      quad('#6d716c',pa(ya,wa*.81),pb(yb,wb*.81),pb(yb,0),pa(ya,0));
     }
   }
-  const prow = [x, 2.48, face + 1.03];
-  const port = [x - 1.56, 3.03, face + .31], starboard = [x + 1.56, 3.03, face + .31];
-  tri('#d98648', port, starboard, prow);
-  tri('#5e3535', [x-1.56,2.5,face+.31],port,prow);
-  tri('#9a5040', starboard,[x+1.56,2.5,face+.31],prow);
-  box('#e4d8b2', x, 3.36, face + .32, 1.55, .65, .38);
-  box('#88a9b5', x, 3.4, face + .53, 1.21, .34, .04);
-  // A glazed wall facing the carrier and its sheltered
-  // walkway along the west wall identify the same building during the turn.
-  const west = x - 6.86;
-  box('#91634f', west, 4.24, z, .21, 6.4, 13.1);
-  box('#a5aaa4', west-.1, 2.04, z, .16, 1.55, 13.3);
-  for (const dz of [-4.5, -1.55, 1.55, 4.5]) {
-    box('#36494e', west-.17, 4.69, z+dz, .10, 1.9, 2.51);
-    box('#dec695', west-.24, 4.69, z+dz, .08, 1.51, 2.18, 'glow');
+  box('#c1b9a1', rear-1.02, 2.85, slip, .88, .77, 1.35);
+  box('#465764', rear-1.48, 2.90, slip, .07, .43, 1.13);
+
+  // Quieter return elevations wrap around the south corner under the pad.
+  // The power district omits its stock six-window gallery on this site.
+  const face = z+7.07;
+  box('#8a6d5b', x, 4.10, face, 14.84, 5.98, .18);
+  box('#65706e', x, 1.63, face+.12, 14.9, .99, .19);
+  for (const offset of [-4.8,-1.35,2.1]) {
+    box(steel, x+offset, 4.76, face+.14, 2.88, 2.02, .15);
+    box('#b69d7e', x+offset, 4.76, face+.23, 2.43, 1.59, .06, 'glow');
   }
-  quad('#757e7c',[west+.13,6.17,z-6.58],[west+.13,6.17,z+6.58],
-    [west-.82,5.82,z+6.58],[west-.82,5.82,z-6.58]);
-  for (const dz of [-5.8,-2.1,2.1,5.8]) {
-    beam(iron,[west-.12,5.17,z+dz],[west-.74,5.82,z+dz],.11);
-  }
+  box('#b3a58e',x,6.24,face+.19,14.96,.29,.62);
 }
 
 function serviceDeck({ box, beam }, site) {

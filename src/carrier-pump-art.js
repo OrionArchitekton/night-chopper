@@ -51,27 +51,18 @@ function carrier(art, base) {
   }
 }
 
+const quayOffset = -26.25;
+const quayLamps = [-3.7, 6.5];
+
 function wharf(art, site) {
   const { box, quad, beam } = art;
-  const x = site.x, z = site.z;
-  // The pilot approaches from the west. Put the lit upper watch gallery
-  // below the original rescue roof and leave the whole winch cylinder open.
-  const west = x-7.42;
-  box('#58646c',west,4.48,z,.36,6.01,14.43);
-  box('#373e45',west-.20,5.80,z,.10,2.84,14.0);
-  const panes=['#795e47','#b79469','#d6ab74','#b98e60','#746a5c','#a99073'];
-  for (let i=0;i<panes.length;i++) {
-    const v=z-5.85+i*2.33;
-    box(panes[i],west-.265,5.84,v,.06,1.77,2.07,'glow');
-    box('#313d46',west-.32,6.18,v,.07,.1,2.03,'solid','high');
-    if(i===1||i===4) box('#625747',west-.32,5.32,v,.08,.56,1.02);
-  }
-  box('#c1b5a1',west-.22,7.33,z,.91,.36,14.55);
-  box('#79848a',west-.25,4.60,z,.92,.22,14.43);
+  const { x, z } = site;
   // A low tidal quay at the west end of the original boathouse island.
   // Its material changes from salt-darkened footing to precast coping.
-  const pier=x-26.25;
+  const pier=x+quayOffset;
   for(let i=0;i<7;i++) {
+    // The two missing coping blocks are the mouth of the launch slip.
+    if (i === 3 || i === 4) continue;
     const a=z-5.5+i*2.58;
     box(i%3 ? '#717b7e':'#88908d',pier,.11,a,1.31,2.05,2.53);
     box('#a8a697',pier,1.21,a,1.47,.24,2.56);
@@ -80,7 +71,21 @@ function wharf(art, site) {
       box('#866c5b',pier-.87,.58,a,.12,.20,.5);
     }
   }
-  for (const v of [z-3.7,z+6.5]) {
+  // The cradle rails lead out of the large boat bay and down through the
+  // break in the coping. Their seaward end disappears below the waterline.
+  const slip = z+3.53, toe = pier-5.35, crest = pier+.48, station = x-8.02;
+  const width = 2.53;
+  quad('#858a84',[station,1.37,slip-width],[station,1.37,slip+width],
+    [crest,1.26,slip+width],[crest,1.26,slip-width]);
+  quad('#5f7475',[crest,1.26,slip-width],[crest,1.26,slip+width],
+    [toe,-1.02,slip+width],[toe,-1.02,slip-width]);
+  for (const side of [-1,1]) {
+    const v = slip + side * .92;
+    beam('#525951',[station,1.45,v],[crest,1.34,v],.16);
+    beam('#737b74',[crest,1.34,v],[toe,-.94,v],.16);
+  }
+  for (const offset of quayLamps) {
+    const v = z+offset;
     beam(steel,[pier+.52,1.25,v],[pier+.52,3.45,v],.16);
     box('#8a918c',pier+.52,3.46,v,1.04,.25,1.16);
     box(amber,pier+.52,3.33,v,.77,.12,.88,'glow');
@@ -138,8 +143,7 @@ function eastShore(art) {
   }
   coast(-97,117,148,17,[4,13,17,28,21,24,32,35,25,21,30,22,27,14,18,9,4],true);
   coast(-42,103,119,13,[2,7,10,16,11,8,12,10,7,8,13,17,13,11,6,3],false);
-  // The far rescue station is offset to the left of the pilot. A lower
-  // stone quay, lamp pools and stepped watch floor keep human scale at night.
+  // The freight buildings on the opposite shore frame the working harbor.
   for(const [z,length,height] of [[-12,14,6],[5,13,8],[23,17,12.7],[48,14,5],[71,10,4.3]]) {
     const x=115.9;
     box('#626969',x,1.20,z,9.9,3.4,length+3.8);
@@ -174,7 +178,6 @@ function eastShore(art) {
         box('#a6a391',wall-.84,12.18,z+v,.98,.38,.84);
       }
       box('#9a795c',wall-.18,12.08,z, .18,1.01,length-.9);
-      wallMark(art,'05',(u,y)=>[wall-.35,8.44+y,z-3.52+u],3.24);
     } else if(z===48 || z===5) {
       const eave=height+2.87, peak=eave+1.64;
       const roof=(dx,h,v)=>[x+1+dx,h,z+v];
@@ -195,15 +198,22 @@ export function buildCarrierWaterfront(art, world, mission) {
   eastShore(art);
   const water=world.group.getObjectByName('Animated open water')?.material;
   if (!water) return;
-  // Broken local specular reflections follow the real animated water normal.
-  // The two finite pools come from the starboard edge and the boathouse lamps.
+  // Each existing quay lamp breaks into a short, widening reflection to
+  // seaward. Both highlights follow the same animated normal as the carrier.
+  const site = mission.sites[4];
+  const quayX = (site.x+quayOffset+.52).toFixed(2);
+  const [northLamp, southLamp] = quayLamps.map(dz=>(site.z+dz).toFixed(2));
   water.fragmentShader=water.fragmentShader.replace('gl_FragColor=vec4(col,1.);',`
-    vec2 dockOffset=vWorldPos.xz-vec2(-13.25,45.3);
     vec2 shipOffset=vWorldPos.xz-vec2(-61.9,34.0);
-    float dockPool=exp(-dot(dockOffset,dockOffset*vec2(.0018,.005)));
     float shipPool=exp(-dot(shipOffset,shipOffset*vec2(.006,.00065)));
     float ripple=smoothstep(.06,.31,abs(n.x*.9+n.z*.33));
-    col+=vec3(.38,.20,.085)*ripple*(dockPool+.59*shipPool);
+    col+=vec3(.38,.20,.085)*ripple*(.59*shipPool);
+    float offshore=${quayX}-vWorldPos.x;
+    float shoreFade=1.-smoothstep(2.,15.,offshore);
+    float width=1.25+.18*max(0.,offshore);
+    float across=min(abs(vWorldPos.z-${northLamp}),abs(vWorldPos.z-${southLamp}));
+    float lampPool=(1.-smoothstep(.15,width,across))*shoreFade*step(0.,offshore);
+    col+=vec3(.48,.27,.105)*lampPool*ripple;
     gl_FragColor=vec4(col,1.);
   `);
 }
