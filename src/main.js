@@ -5,6 +5,7 @@ import './hangar.css';
 import './flight-hud.css';
 import './sortie-dialog.css';
 import { FlightGame } from './game.js';
+import { blackoutBossCue, drawBlackoutCue } from './blackout-ring.js';
 import { laneContains } from './nc27-boss-encounters.js';
 import { FlightView } from './view.js';
 import { FlightInput } from './input.js';
@@ -23,6 +24,7 @@ const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),selectedMission=0,game=null,view,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
 let graphicsRecovery='ready',recoveryAudioHold=false,transition=null,entrySnapshot=null;
 let recentPickup = null;
+let blackoutMarker = null;
 const handledResults=new WeakSet();
 const CAMPAIGN_RESCUES=MISSIONS.reduce((total,mission)=>total+mission.sites.length,0);
 const PLATFORM_NAMES={boat:'boat',train:'train',convoy:'convoy',gondola:'gondola'};
@@ -512,11 +514,15 @@ function renderRescueCue(cue) {
   }
 }
 // The boss card stays visible when the boss or the end of its lane is off-screen.
-function updateBossCue(encounter, player, locked, phaseLabel) {
+function updateBossCue(boss, player, locked, phaseLabel) {
+  const encounter = boss?.encounter;
+  const ring = boss?.blackoutRing && blackoutBossCue(boss, player);
   let instruction = locked ? 'Final pickup locked' : 'Defeat to open the final pickup';
   let label = phaseLabel;
   let cue = '';
-  if (encounter?.lane && (encounter.phase === 'tell' || encounter.phase === 'strike')) {
+  if (ring) {
+    ({ instruction, label, cue } = ring);
+  } else if (encounter?.lane && (encounter.phase === 'tell' || encounter.phase === 'strike')) {
     const lane = encounter.lane;
     const rising = lane.escape === 'up';
     const action = rising ? 'Climb' : 'Dive';
@@ -615,7 +621,7 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   if(bossVisible){
     $('boss-hud').dataset.state=boss?'active':'inbound';
     setText('boss-name',bossName);
-    updateBossCue(boss?.encounter, p, locked, boss ? `Phase ${boss.phase + 1}` : `Inbound · ${bossCountdown}s`);
+    updateBossCue(boss, p, locked, boss ? `Phase ${boss.phase + 1}` : `Inbound · ${bossCountdown}s`);
     $('boss-meter').hidden=!boss;
     $('boss-health').hidden=!boss;
     if(boss){
@@ -696,6 +702,13 @@ function frame(now){
   if(game?.state==='defeat'&&screen!=='defeat')showDefeat();
   updateTransition(now);
   audio.update(dt);view.update(dt,now/1000);
+  const blackout = game?.stage === 2 && game.state === 'playing' ? game.boss : null;
+  if (blackout?.blackoutRing) {
+    blackoutMarker = drawBlackoutCue(blackoutMarker, view, blackout, game.time, settings.reduceMotion);
+  } else if (blackoutMarker) {
+    blackoutMarker.remove();
+    blackoutMarker = null;
+  }
   const fallback=qualityController.observe(rawFrameMs,game?.state==='playing');if(fallback)view.setQuality(fallback);
   if(import.meta.env.DEV){$('game-canvas').dataset.renderMs=(performance.now()-frameStarted).toFixed(1);$('game-canvas').dataset.frameDt=dt.toFixed(3);$('game-canvas').dataset.renderer=view.compatibility?'software':'webgl';}uiClock+=dt;if(uiClock>.075){uiClock=0;updateHUD();}
   $('damage-vignette').style.opacity=game?.player.hitFlash>0?String(game.player.hitFlash*(settings.reduceMotion ? .35 : 1.4)):'0';if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0;}

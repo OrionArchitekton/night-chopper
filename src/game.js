@@ -10,6 +10,7 @@ import { CRUISE_ALTITUDE, altitudeLimits, isBlocked, updateAltitude, skyhookAlti
 
 import { airDistance, elevationTo, setShotVelocity, sphereEntry, worldEntry, flyEnemyHeight } from './air-combat.js';
 import { deployHarborInterceptor, moveInterceptor, resolveInterceptorPass } from './interceptor-pass.js';
+import { advanceBlackoutRing, interruptBlackoutRing } from './blackout-ring.js';
 import { createBossEncounter, moveEncounterHeight, updateBossEncounter } from './nc27-boss-encounters.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
@@ -375,7 +376,10 @@ export class FlightGame {
             if(e.phase&&this.stage>=2){this.hazards.push({id:this.nextId++,kind:'boss',x:p.x+p.vx*.35,z:p.z+p.vz*.35,y:p.y,r:10,age:0,delay:1.7,life:2.2,hit:false,damage:28});}
             e.cd=(e.phase?2.25:2.9)*this.rules.enemyFire;e.warning=0;this.emit('enemyFire');
           }
-          if(e.phase&&d<78){
+          const signatureInRange = e.phase && d < 78;
+          if (this.stage === 2 && e.name === 'Blackout') {
+            if (advanceBlackoutRing(this, e, dt, signatureInRange)) this.triggerBossSignature(e, a, shotPitch, p);
+          } else if(signatureInRange){
             e.abilityCd=(e.abilityCd??4.2*this.rules.enemyFire)-dt;
             if(e.abilityCd<=.75&&!e.abilityTell){
               e.abilityTell=true;e.warning=Math.max(e.warning,.75);
@@ -499,6 +503,7 @@ export class FlightGame {
         }else if(victim&&(victim.kind==='fuel'||victim.kind==='capacitor')){
           this.detonateDestructible(victim,s);
         }else if(s.rocket){
+          if (victim && !s.wingmate) interruptBlackoutRing(this, victim);
           for(const e of this.enemies){
             if(e.dead)continue;
             if(e===victim)this.hitEnemy(e,s.damage,s);
