@@ -106,7 +106,7 @@ export const MISSIONS = [
       {id:'forest-fire-west',kind:'fire',label:'FOREST HEAT BUILDUP',activeLabel:'THERMAL BURST',center:{x:-50,z:-40},drift:{x:2,z:2},driftRate:.045,r:11,delay:6,warning:3.6,active:3,rest:11,damage:24,wind:3.2},
       {id:'forest-fire-east',kind:'fire',label:'FOREST HEAT BUILDUP',activeLabel:'THERMAL BURST',center:{x:40,z:23},drift:{x:3,z:3},driftRate:.05,r:10.5,delay:15,warning:3.6,active:3,rest:11,damage:24,wind:3.2}
     ],
-    description:'Track a supply convoy through charred forest and cinder terraces. Rescue nine lookout teams, avoid the warned thermal bursts, and defeat Firebrand.',
+    description:'Pick up Rescue 10 on the east-road tender early and its crew can cool one crossing. Watch for steam as you rescue the nine lookout teams and take on Firebrand.',
     terrain:'BURNED FOREST + CONVOY',threat:'CRITICAL',enemies:11,boss:true,bossName:'Firebrand',bossHealth:880
   },
   {

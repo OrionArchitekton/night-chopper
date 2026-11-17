@@ -1,6 +1,7 @@
 import { MISSIONS, PILOTS, DIFFICULTIES, UPGRADES, WORLD, clamp, dist, rng } from './config.js';
 import { FROSTLINE_CAR, CABLE_PYLONS, cablePose } from './frostline-cable.js';
 import { samplePlatform, createMapHazards, sampleMapHazard, distanceToHazardPath } from './mission-dynamics.js';
+import { updateTenderCrossing } from './wildfire-tender-crossing.js';
 import { createRescueContract, createSignalContract, createEvacuationContract, recordSignalPass, breakRescueStreak, scoreContractPickup, scoreContractDelivery, finishContract } from './rescue-contract.js';
 
 import { createRescueApproach, nextApproachGate, flyApproachGate } from './rescue-approach.js';
@@ -130,9 +131,14 @@ export class FlightGame {
     const protectedHere=this.sheltered(),grace=this.difficulty==='rookie'?1.6:this.difficulty==='ace'?1.05:1.25;
     for(const h of this.mapHazards){
       h.previousX=h.x;h.previousZ=h.z;Object.assign(h,sampleMapHazard(h,this.time));
+      if(this.mission.mapKind==='wildfire'&&h.id==='forest-fire-east'){
+        const notice=updateTenderCrossing(h,this.rescues[9],this.time);
+        if(notice)this.emit('tenderCrossing',notice);
+      }
       const distance=distanceToHazardPath(h,this.player);
       if(h.phase==='idle'||protectedHere||!hazardAtAltitude(h,this.player.y)||distance>h.r+35)continue;
-      const instruction=h.kind==='cargo'?'CLEAR THE CARGO SWEEP':h.kind==='traffic'?'WATCH THE CROSSING ROUTE':h.kind==='fire'?'CLEAR THE HEAT RING':h.effect==='snow'?'LEAVE THE WHITEOUT RING':'LEAVE THE STORM RING';
+      const rekindling=h.tenderCrossing?.phase==='spent'&&h.cycle===h.tenderCrossing.cycle+1;
+      const instruction=rekindling?'EAST FIRE RETURNS · CLEAR THE RING':h.kind==='cargo'?'CLEAR THE CARGO SWEEP':h.kind==='traffic'?'WATCH THE CROSSING ROUTE':h.kind==='fire'?'CLEAR THE HEAT RING':h.effect==='snow'?'LEAVE THE WHITEOUT RING':'LEAVE THE STORM RING';
       const text=`${h.label||h.kind.toUpperCase()} · ${instruction}`;
       if(h._noticeCycle!==h.cycle){
         h._noticeCycle=h.cycle;h._safeUntil=this.time+grace;
