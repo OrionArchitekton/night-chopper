@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createEnvironmentArt } from './environment-art.js';
+import { createWorldRemaster } from './world-remaster.js';
 /** Cosmetic roof detail and wet-surface ripples; never contributes obstacles. */
 export function createSurfacePolish(world,mission,{compatibility=false}={}){
  const root=new THREE.Group();root.name='GP01 surface treatments';const snow=mission.weather?.kind==='snow',wet=mission.weather?.kind==='rain',hot=['wildfire','volcano'].includes(mission.mapKind);
@@ -12,8 +13,10 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
  // Canvas2D lacks vertex-color shading. Keep its established GP01 scene intact.
  const environment=compatibility?null:createEnvironmentArt(world,mission);
  if(environment)root.add(environment);
+ const remaster=compatibility?null:createWorldRemaster(world,mission);
+ if(remaster)root.add(remaster);
  const roads=(world.roads?.segments||[]).slice(0,24);let disposed=false;
- root.userData={update(time,settings){environment?.userData.update(settings);const low=settings.quality==='low';roofs.count=low?Math.min(n,16):n;rings.visible=wet&&!settings.reduceMotion&&!low;rings.count=rings.visible?roads.length:0;
- if(rings.visible){for(let i=0;i<roads.length;i++){const r=roads[i],t=(time*.65+i*.618)%1;dummy.position.set((r.x1+r.x2)/2,1.13,(r.z1+r.z2)/2);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.setScalar(.25+t*1.8);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);}rings.instanceMatrix.needsUpdate=true;}},dispose(){if(disposed)return;disposed=true;environment?.userData.dispose();roofs.dispose();rings.dispose();geo.dispose();mat.dispose();rings.geometry.dispose();rings.material.dispose();root.removeFromParent();root.clear();}};
+ root.userData={update(time,settings){environment?.userData.update(settings);remaster?.userData.update(time,settings);const low=settings.quality==='low';roofs.count=low?Math.min(n,16):n;rings.visible=wet&&!settings.reduceMotion&&!low;rings.count=rings.visible?roads.length:0;
+ if(rings.visible){for(let i=0;i<roads.length;i++){const r=roads[i],t=(time*.65+i*.618)%1;dummy.position.set((r.x1+r.x2)/2,1.13,(r.z1+r.z2)/2);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.setScalar(.25+t*1.8);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);}rings.instanceMatrix.needsUpdate=true;}},dispose(){if(disposed)return;disposed=true;environment?.userData.dispose();remaster?.userData.dispose();roofs.dispose();rings.dispose();geo.dispose();mat.dispose();rings.geometry.dispose();rings.material.dispose();root.removeFromParent();root.clear();}};
  root.userData.update(0,{quality:'high'});return root;
 }
