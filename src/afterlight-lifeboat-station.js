@@ -1,8 +1,9 @@
 // The stock slab and its corner columns carry the rescue pad. The two sheds
 // open west to the carrier, with the larger boat bay facing the launch rails.
+import { landmarkSurface } from './landmark-materials.js';
 function boathouse(art, site) {
   const { x, y: roof, z } = site;
-  const { box, quad, tri, beam } = art;
+  const { box, quad, tri, beam } = landmarkSurface(art,'painted-metal');
   const rear = x - 7.14;
   const nose = x - 10.12;
   const floor = 1.34;
@@ -12,14 +13,14 @@ function boathouse(art, site) {
 
   // The opaque stock building starts behind this wall. Nothing spans the
   // mouths between the footings and the eaves, on either graphics preset.
-  box('#63544a', rear, 3.88, z, .18, 5.63, 14.64);
-  box('#ada294', (rear+nose)/2, 1.20, z, rear-nose+.54, .28, 16.94);
+  box('#63544a', rear, 3.88, z, .18, 5.63, 14.64,'timber');
+  box('#ada294', (rear+nose)/2, 1.20, z, rear-nose+.54, .28, 16.94,'concrete');
   for (const [lo, hi, paint] of [[north, divide, '#ae895e'], [divide, south, '#d1a476']]) {
     const mid = (lo+hi)/2;
     box('#3e4648', rear-.12, 4.18, mid, .12, 3.22, hi-lo-.71);
     box(paint, rear-.20, 4.51, mid, .09, 2.12, hi-lo-1.18, 'glow');
-    box('#5a514a', rear-.28, 4.51, mid+.85, .12, 2.16, .21);
-    box('#756250', rear-.17, 2.43, mid, .12, 1.00, hi-lo-.82);
+    box('#5a514a', rear-.28, 4.51, mid+.85, .12, 2.16, .21,'timber');
+    box('#756250', rear-.17, 2.43, mid, .12, 1.00, hi-lo-.82,'timber');
   }
 
   // A low zinc lean-to ends against the taller, red gable. The gable has
@@ -37,25 +38,25 @@ function boathouse(art, site) {
     for (const [edge, color] of outerEdges) {
       const lip = [mouth, eave, edge], heel = [rear+.8, eave+.04, edge];
       quad(color, lip, heel, [rear+.8, crest+.04, peak], ridge);
-      beam('#d9b89a', lip, ridge, .25);
-      beam(steel, lip, heel, .25);
+      beam('#d9b89a', lip, ridge, .25,'timber');
+      beam(steel, lip, heel, .25,'steel');
     }
-    beam(steel, ridge, [rear+.80, crest+.04, peak], .28);
+    beam(steel, ridge, [rear+.80, crest+.04, peak], .28,'steel');
   }
 
   for (const [edge, top] of [[north, 4.51], [divide, 5.64], [south, 4.91]]) {
     const post = edge === north ? nose+.93 : nose+.12;
-    box('#83796a', post, 1.48, edge, 1.03, .74, 1.08);
-    box(steel, post, (top+floor)/2, edge, .73, top-floor, .77);
-    box('#53616a', (rear+post)/2, top-.11, edge, rear-post+.26, .39, .58);
-    beam(steel,[post,top-1.06,edge],[post+1.1,top-.06,edge],.28);
+    box('#83796a', post, 1.48, edge, 1.03, .74, 1.08,'concrete');
+    box(steel, post, (top+floor)/2, edge, .73, top-floor, .77,'steel');
+    box('#53616a', (rear+post)/2, top-.11, edge, rear-post+.26, .39, .58,'steel');
+    beam(steel,[post,top-1.06,edge],[post+1.1,top-.06,edge],.28,'steel');
   }
   // The collar tie is behind the lip, so a moving pilot sees the dark frame
   // cross the warm inner wall. The bow and keel sit in this open volume.
-  box(steel, nose+.38, 4.92, slip, .33, .32, south-divide);
-  beam(timber,[nose+.4,4.98,slip],[nose+.4,6.97,slip+.37],.23);
+  box(steel, nose+.38, 4.92, slip, .33, .32, south-divide,'steel');
+  beam(timber,[nose+.4,4.98,slip],[nose+.4,6.97,slip+.37],.23,'timber');
   for (const side of [-1,1])
-    beam(steel,[nose+.35,4.11,slip+side*4.64],[nose+.35,4.94,slip+side*3.65],.30);
+    beam(steel,[nose+.35,4.11,slip+side*4.64],[nose+.35,4.94,slip+side*3.65],.30,'steel');
 
   // A hauled-out lifeboat with a rising stem, hard chine and cream gunwale.
   const stations = [[nose-.38,.06,2.72], [nose+.38,.83,2.56],
@@ -76,8 +77,8 @@ function boathouse(art, site) {
   // Quieter return elevations wrap around the south corner under the pad.
   // The power district omits its stock six-window gallery on this site.
   const face = z+7.07;
-  box('#8a6d5b', x, 4.10, face, 14.84, 5.98, .18);
-  box('#65706e', x, 1.63, face+.12, 14.9, .99, .19);
+  box('#8a6d5b', x, 4.10, face, 14.84, 5.98, .18,'timber');
+  box('#65706e', x, 1.63, face+.12, 14.9, .99, .19,'concrete');
   for (const offset of [-4.8,-1.35,2.1]) {
     box(steel, x+offset, 4.76, face+.14, 2.88, 2.02, .15);
     box('#b69d7e', x+offset, 4.76, face+.23, 2.43, 1.59, .06, 'glow');
@@ -85,7 +86,8 @@ function boathouse(art, site) {
   box('#b3a58e',x,6.24,face+.19,14.96,.29,.62);
 }
 
-function serviceDeck({ box, beam }, site) {
+function serviceDeck(art, site) {
+  const {box,beam}=landmarkSurface(art,'concrete');
   const { x, y, z }=site;
   const face=z+8.72;
   box('#45575d',x,5.7,face,17.45,5.9,.32);
@@ -98,11 +100,12 @@ function serviceDeck({ box, beam }, site) {
   }
   for(const dx of [-7.88,-3.92,0,3.92,7.88]){
     box('#c09c78',x+dx,y-2.19,face+.29,.27,3.4,.36);
-    beam('#697b7d',[x+dx,1.12,face+.17],[x+dx+1.38,3.04,face+.17],.21);
+    beam('#697b7d',[x+dx,1.12,face+.17],[x+dx+1.38,3.04,face+.17],.21,'steel');
   }
 }
 
-function southernBreakwater({ quad, tri }, site) {
+function southernBreakwater(art, site) {
+  const {quad,tri}=landmarkSurface(art,'stone');
   const width=42, start=site.x-18, z=site.z+17.25;
   const dry=['#89939b','#a0a6a5','#7f8a90','#b5aaa0'];
   const sections=Array.from({length:19},(_,i)=>{

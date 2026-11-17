@@ -267,6 +267,9 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       uSunColor:{value:new THREE.Color('#ffd3a4')},
       uSkyColor:{value:new THREE.Color('#101c32')},
       uHorizonColor:{value:new THREE.Color('#3e526a')},
+      uReflectionMap:{value:null},
+      uReflectionMatrix:{value:new THREE.Matrix4()},
+      uReflectionStrength:{value:0},
       uWashPos:{value:new THREE.Vector3(0,0,0)},
       uImpactPos:{value:new THREE.Vector4(0,0,-999,0)},
       uShoreTex:{value:shoreTex},
@@ -275,8 +278,11 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
     vertexShader:`
       varying vec3 vPos;
       varying vec3 vWorldPos;
+      uniform mat4 uReflectionMatrix;
+      varying vec4 vReflectionCoord;
       void main(){
         vPos=position;
+        vReflectionCoord=uReflectionMatrix*vec4(position,1.);
         vec4 worldPos=modelMatrix*vec4(position,1.);
         vWorldPos=worldPos.xyz;
         gl_Position=projectionMatrix*viewMatrix*worldPos;
@@ -289,12 +295,15 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       uniform vec3 uSunColor;
       uniform vec3 uSkyColor;
       uniform vec3 uHorizonColor;
+      uniform sampler2D uReflectionMap;
+      uniform float uReflectionStrength;
       uniform vec3 uWashPos;
       uniform vec4 uImpactPos;
       uniform sampler2D uShoreTex;
       uniform vec4 uBoatPos;
       varying vec3 vPos;
       varying vec3 vWorldPos;
+      varying vec4 vReflectionCoord;
       float waveH(vec2 p,float t){
         float w1=sin(p.x*.15+p.y*.06+t*.82+sin(p.y*.13-p.x*.05+t*.42)*1.3);
         float w2=sin(p.y*.22-p.x*.09-t*.71);
@@ -310,7 +319,9 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float h0=waveH(p,t);
         float hx=waveH(p+vec2(e,0.),t)-h0;
         float hy=waveH(p+vec2(0.,e),t)-h0;
-        vec3 n=normalize(vec3(-hx*1.4,1.,-hy*1.4));
+        // The plane's local Y becomes negative world Z after its rotation.
+        // Keep the height gradient in the same coordinate frame as the light.
+        vec3 n=normalize(vec3(-hx*.72/e,1.,hy*.72/e));
         vec2 suv=vec2((vWorldPos.x+140.)/280.,(vWorldPos.z+120.)/240.);
         float inMap=step(0.,suv.x)*step(suv.x,1.)*step(0.,suv.y)*step(suv.y,1.);
         float shore=mix(1.,texture2D(uShoreTex,clamp(suv,0.,1.)).r,inMap);
@@ -350,24 +361,37 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
           n=normalize(n+vec3(dir.x*band*.65,0.,dir.y*band*.65));
         }
         vec3 V=normalize(cameraPosition-vWorldPos);
-        float fresnel=pow(1.-clamp(dot(n,V),0.,1.),3.2);
+        float fresnel=.02+.98*pow(1.-clamp(dot(n,V),0.,1.),5.);
         vec3 R=reflect(-V,n);
         float skyGrad=smoothstep(-0.05,.55,R.y);
         vec3 skyRef=mix(uHorizonColor,uSkyColor,skyGrad);
+        // A clipped reflected scene supplies the real quay/ship/window shapes
+        // on High. Every other tier retains the analytic sky without a pass.
+        // The reflected target is linear HDR; tone mapping happens once below.
+        if(uReflectionStrength>.001&&vReflectionCoord.w>.001){
+          vec2 reflectionUv=vReflectionCoord.xy/vReflectionCoord.w;
+          vec2 bend=n.xz*.012/max(.35,abs(V.y));
+          vec2 sampleUv=reflectionUv+bend;
+          vec2 edge=smoothstep(vec2(.015),vec2(.075),sampleUv)
+                   *(1.-smoothstep(vec2(.925),vec2(.985),sampleUv));
+          float valid=edge.x*edge.y*uReflectionStrength;
+          vec3 reflected=texture2D(uReflectionMap,clamp(sampleUv,.001,.999)).rgb;
+          skyRef=mix(skyRef,reflected,valid);
+        }
         float wave=.5+.5*h0;
         float crest=smoothstep(.66,1.02,wave);
         float lane=sin(p.x*.019+p.y*.023)*.5+.5;
-        vec3 base=mix(uDeep,uLight,.24+wave*.25+lane*.1+shallow*.28);
-        base+=mix(uLight,vec3(.45,.78,.86),.5)*crest*.32;
-        vec3 col=mix(base,skyRef,clamp(.16+fresnel*.76,0.,.86));
+        vec3 base=mix(uDeep,uLight,.24+wave*.075+lane*.035+shallow*.18);
+        base+=uLight*crest*.045;
+        vec3 col=mix(base,skyRef,clamp(.12+fresnel*.86,0.,.94));
         vec3 L=normalize(uSunDir);
         vec3 H=normalize(L+V);
-        float spec=pow(max(dot(n,H),0.),240.)*1.35+pow(max(dot(n,H),0.),56.)*.3+pow(max(dot(n,H),0.),16.)*.07;
+        float spec=pow(max(dot(n,H),0.),240.)*.85+pow(max(dot(n,H),0.),64.)*.12;
         col+=uSunColor*spec;
         // Shoreline lap rings and surf edge
         float shoreRipple=(1.-smoothstep(.02,.24,shore))*max(0.,sin(shore*36.-t*2.8));
         float shoreEdge=1.-smoothstep(.008,.075,shore);
-        col=mix(col,mix(uLight,vec3(.82,.95,.98),.65),clamp(shoreEdge*.45+shoreRipple*.18,0.,.65));
+        col=mix(col,mix(uLight,vec3(.82,.95,.98),.52),clamp(shoreEdge*.25+shoreRipple*.10,0.,.36));
         if(boatWake>.01)col=mix(col,vec3(.82,.94,.98),clamp(boatWake*.45,0.,.55));
         if(uWashPos.z>.01&&washD<18.){
           float foam=pow(max(0.,sin(washD*2.3-t*14.)),4.)*(1.-smoothstep(1.,18.,washD))*uWashPos.z*.32;
@@ -376,6 +400,7 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float farMist=smoothstep(105.,265.,length(cameraPosition.xz-vWorldPos.xz));
         col=mix(col,uHorizonColor,farMist*.9);
         gl_FragColor=vec4(col,1.);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
     side:THREE.DoubleSide

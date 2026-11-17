@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createLandmarkMaterialLibrary, isLandmarkSurface } from './landmark-materials.js';
 import { buildDistrictLandmarks } from './district-landmarks.js';
 import { buildTerrainLandmarks } from './terrain-landmarks.js';
 import { applyEnvironmentSurfaces } from './environment-surfaces.js';
@@ -61,11 +63,12 @@ export function createEnvironmentArt(world, mission) {
 
   const batches = new Map();
   const colors = new Map();
+  const landmarkMaterials = createLandmarkMaterialLibrary(mission.mapKind);
   const start = new THREE.Vector3(), delta = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const transform = new THREE.Object3D(), point = new THREE.Vector3();
   function tri(color, a, b, c, style = 'solid', tier = 'all') {
     const key = style + '/' + tier;
-    if (!batches.has(key)) batches.set(key, { style, tier, positions: [], colors: [] });
+    if (!batches.has(key)) batches.set(key, { style, tier, positions: [], colors: [], normalOverrides: [] });
     if (!colors.has(color)) colors.set(color, new THREE.Color(color));
     const batch = batches.get(key), rgb = colors.get(color);
     batch.positions.push(...a, ...b, ...c);
@@ -83,6 +86,29 @@ export function createEnvironmentArt(world, mission) {
   function box(color, x, y, z, w, h, d, style, tier, yaw = 0) {
     transform.position.set(x, y, z);
     transform.rotation.set(0, yaw, 0);
+    // A real, shallow edge radius inside the original footprint catches the
+    // key light. Thin trim/beams and unclassified natural geometry are intact.
+    // Build in metres before rotating: nonuniform scaling must not stretch a
+    // concrete coping's bevel into a rounded metre-wide architectural corner.
+    if(isLandmarkSurface(style)&&Math.min(w,h,d)>=.38&&Math.max(w,h,d)>=1.5){
+      const radius=Math.min(.075,Math.min(w,h,d)*.075);
+      const rounded=new RoundedBoxGeometry(w,h,d,1,radius);
+      const p=rounded.getAttribute('position'),n=rounded.getAttribute('normal');
+      transform.scale.set(1,1,1);transform.updateMatrix();
+      const first=batches.get(style+'/'+(tier??'all'))?.positions.length??0;
+      const normals=[];
+      for(let i=0;i<p.count;i+=3){
+        const vertices=[];
+        for(let j=0;j<3;j++){
+          point.fromBufferAttribute(p,i+j).applyMatrix4(transform.matrix);vertices.push(point.toArray());
+          point.fromBufferAttribute(n,i+j).applyQuaternion(transform.quaternion).normalize();normals.push(point.x,point.y,point.z);
+        }
+        tri(color,...vertices,style,tier);
+      }
+      batches.get(style+'/'+(tier??'all')).normalOverrides.push({offset:first,values:normals});
+      rounded.dispose();
+      return;
+    }
     transform.scale.set(w, h, d);
     transformedBox(color, style, tier);
   }
@@ -105,19 +131,27 @@ export function createEnvironmentArt(world, mission) {
   const group = new THREE.Group();
   group.name = 'Environment art / ' + mission.mapKind;
   const materials = new Map();
-  for (const { style, tier, positions, colors } of batches.values()) {
+  for (const { style, tier, positions, colors, normalOverrides } of batches.values()) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
+    for(const {offset,values} of normalOverrides)geometry.attributes.normal.array.set(values,offset);
+    if(isLandmarkSurface(style)){
+      // Three's map plumbing expects UVs; the concrete shader itself samples
+      // in world space so it remains correctly scaled on every orientation.
+      const uv=new Float32Array(positions.length/3*2);
+      for(let i=0,j=0;i<positions.length;i+=3,j+=2){uv[j]=positions[i]*.25;uv[j+1]=positions[i+2]*.25;}
+      geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    }
     if (style === 'sandstone') softenSandstoneNormals(geometry);
     geometry.computeBoundingSphere();
-    if (!materials.has(style)) materials.set(style, materialFor(style));
+    if (!materials.has(style)) materials.set(style, landmarkMaterials.get(style)??materialFor(style));
     const mesh = new THREE.Mesh(geometry, materials.get(style));
     mesh.name = style + '/' + tier;
     mesh.userData.tier = tier;
-    mesh.castShadow = style === 'solid' && tier === 'all';
-    mesh.receiveShadow = style === 'solid' || style === 'wet';
+    mesh.castShadow = (style === 'solid'||isLandmarkSurface(style)) && tier === 'all';
+    mesh.receiveShadow = style === 'solid' || style === 'wet'||isLandmarkSurface(style);
     group.add(mesh);
   }
   const releaseRock = mission.mapKind === 'canyon' ? loadBasinRock(THREE, world, materials.get('sandstone')) : null;
@@ -135,11 +169,15 @@ export function createEnvironmentArt(world, mission) {
       mesh.visible = tier === 'all' || (!low && (tier !== 'motion' || !reduced));
     }
   };
+  let disposed=false;
   group.userData.dispose = () => {
+    if(disposed)return;
+    disposed=true;
     releaseBuild?.();
     releaseRock?.();
     for (const mesh of group.children) mesh.geometry.dispose();
-    for (const material of materials.values()) material.dispose();
+    for (const [style,material] of materials)if(!isLandmarkSurface(style))material.dispose();
+    landmarkMaterials.dispose();
     materials.clear();
     group.clear();
     group.removeFromParent();

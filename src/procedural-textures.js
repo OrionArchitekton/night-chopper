@@ -30,12 +30,16 @@ function tileableFbm(u, v, baseFreq, octaves, seed) {
   return sum / norm;
 }
 
-function heightToNormalData(heights, size, strength = 2.4) {
+function heightToNormalData(heights, size, strength = 2.4, tileSize = size) {
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
-    const ym = (y - 1 + size) % size, yp = (y + 1) % size;
+    const tileY = Math.floor(y / tileSize) * tileSize;
+    const ym = tileSize === size ? (y - 1 + size) % size : Math.max(tileY, y - 1);
+    const yp = tileSize === size ? (y + 1) % size : Math.min(tileY + tileSize - 1, y + 1);
     for (let x = 0; x < size; x++) {
-      const xm = (x - 1 + size) % size, xp = (x + 1) % size;
+      const tileX = Math.floor(x / tileSize) * tileSize;
+      const xm = tileSize === size ? (x - 1 + size) % size : Math.max(tileX, x - 1);
+      const xp = tileSize === size ? (x + 1) % size : Math.min(tileX + tileSize - 1, x + 1);
       const dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
       const dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
       let nx = -dx, ny = -dy, nz = 1;
@@ -77,143 +81,129 @@ function buildGrayTexture(values, size, { repeat = 1 } = {}) {
 }
 
 /**
- * Generates pixel-aligned PBR textures (normal, roughness, emissive) matching the
- * exact 4x4 tile UV layout used by building-facades.js.
+ * Physical channels for the authored facade atlas. Coordinates below are the
+ * 120px content area from dev/building-art/atlas.py, including its 4px extruded
+ * gutter. Texture rows run bottom-up, while the source art runs top-down.
+ * Keeping those coordinate systems aligned prevents the reflected highlights
+ * from inventing ridges and glowing mullions beside the painted features.
  */
 export function createFacadePbrMaps(kind = 'harbor') {
-  const size = 512;
-  const cell = size / 4;
+  const size = 512, cell = 128, gutter = 4, content = 120;
   const heights = new Float32Array(size * size);
   const rough = new Float32Array(size * size);
+  const metal = new Float32Array(size * size);
   const emissive = new Uint8Array(size * size * 4);
-
-  const warm = kind === 'citadel' ? [255, 208, 132]
-    : kind === 'canal' ? [146, 240, 255]
-    : kind === 'snow' || kind === 'glacier' ? [255, 214, 152]
-    : kind === 'volcano' || kind === 'wildfire' ? [255, 186, 114]
-    : [255, 216, 146];
-  const coolGlass = kind === 'canal' ? [38, 86, 108] : [28, 50, 72];
+  const warm = kind === 'canal' ? [218, 232, 213]
+    : kind === 'snow' || kind === 'glacier' ? [255, 215, 159]
+    : kind === 'volcano' || kind === 'wildfire' ? [255, 194, 132]
+    : [255, 222, 174];
+  const inRect = (x, y, l, t, r, b) => x >= l && x <= r && y >= t && y <= b;
+  const near = (v, center, width = 1) => Math.abs(v - center) <= width;
 
   for (let py = 0; py < size; py++) {
-    // flipY = false on DataTexture: v = 0 is row 0 (bottom), v = 1 is row size-1 (top).
-    // Tile row 0 (tiles 0..3) sits at v in [0.75, 1.0], i.e., tileRow = 3 - Math.floor(py / cell).
     const tileRow = 3 - Math.floor(py / cell);
-    const ly = (py % cell) / cell;
+    const y = Math.max(0, Math.min(content - 1, cell - 1 - py % cell - gutter));
     for (let px = 0; px < size; px++) {
-      const tileCol = Math.floor(px / cell);
-      const tileId = tileRow * 4 + tileCol;
-      const lx = (px % cell) / cell;
+      const tileId = tileRow * 4 + Math.floor(px / cell);
+      const x = Math.max(0, Math.min(content - 1, px % cell - gutter));
       const idx = py * size + px;
-      const grain = hash2(px, py, tileId + 17) * 0.08;
-      let h = 0.5 + grain;
-      let r = 0.78;
-      let er = 0, eg = 0, eb = 0;
+      const grain = (hash2(x, y, tileId + 17) - .5) * .025;
+      let h = .5 + grain, r = .78, m = 0, light = 0;
 
       if (tileId === 0) {
-        // Siding: crisp corrugated cladding ribs + vertical panel joint
-        const seam = Math.abs(lx - 0.5) < 0.018;
-        h = (seam ? 0.25 : 0.52) + Math.sin(ly * Math.PI * 24) * 0.24 + grain * 0.5;
-        r = seam ? 0.82 : 0.64;
+        // The art's corrugations are VERTICAL, one rib every ten content pixels.
+        const rib = ((x - 1) % 10 + 10) % 10;
+        h = (rib < 2 ? .34 : rib === 2 ? .64 : .52) + grain;
+        r = .57 + .05 * hash2(Math.floor(x / 10), 0, 71);
+        m = .04; // Coated steel behaves as paint, not bare metal.
       } else if (tileId === 1) {
-        // Brick: staggered masonry mortar grooves with per-brick shade variation
-        const brickY = ly * 10;
-        const rowI = Math.floor(brickY);
-        const brickX = (lx * 5) + (rowI % 2) * 0.5;
-        const fy = brickY - rowI, fx = brickX - Math.floor(brickX);
-        const mortar = fy < 0.12 || fx < 0.07;
-        h = mortar ? 0.20 : 0.74 + hash2(Math.floor(brickX), rowI, 31) * 0.16 + grain;
-        r = mortar ? 0.94 : 0.80;
+        const row = Math.floor(y / 15);
+        const bx = ((x - (row % 2) * 17) % 34 + 34) % 34;
+        const by = y % 15;
+        const mortar = bx < 1 || bx > 32 || by < 1 || by > 13;
+        h = (mortar ? .33 : .58) + grain;
+        r = mortar ? .94 : .83;
       } else if (tileId === 2) {
-        // Architectural cladding panels with chamfered bevel seams
-        const seam = Math.abs(lx - 0.5) < 0.024 || Math.abs(ly - 0.5) < 0.024 || lx < 0.032 || lx > 0.968 || ly < 0.032 || ly > 0.968;
-        const rivet = (Math.abs(lx - 0.08) < 0.015 || Math.abs(lx - 0.92) < 0.015) && (Math.abs(ly - 0.08) < 0.015 || Math.abs(ly - 0.92) < 0.015);
-        h = seam ? 0.24 : rivet ? 0.86 : 0.70 + grain * 0.45;
-        r = seam ? 0.86 : rivet ? 0.32 : 0.48;
+        const seam = near(x, 0) || near(x, 59) || near(x, 119) || near(y, 15, .5) || near(y, 80, .5);
+        const rivet = [3,62,118].some(rx => near(x,rx)) && [10,43,108].some(ry => near(y,ry));
+        h = (seam ? .34 : rivet ? .67 : .53) + grain;
+        r = seam ? .82 : .60;
+        m = rivet ? .52 : .03;
       } else if (tileId === 3) {
-        // Concrete plinth with expansion joints & pitted aggregate
-        const seam = Math.abs(ly - 0.5) < 0.02 || lx < 0.025 || lx > 0.975;
-        h = (seam ? 0.28 : 0.56) + tileableFbm(lx, ly, 12, 3, 43) * 0.24;
-        r = 0.9;
+        h = .5 + grain * 1.8;
+        r = .91;
       } else if (tileId === 4) {
-        // Standing-seam zinc roof
-        const rib = Math.abs((lx * 8) % 1 - 0.5) > 0.43;
-        h = rib ? 0.88 : 0.44 + grain * 0.4;
-        r = rib ? 0.28 : 0.38;
+        const rib = ((x - 3) % 24 + 24) % 24;
+        h = (rib < 3 ? .60 : .50) + grain * .4;
+        if (near(y, 38, .5) || near(y, 95, .5)) h -= .06;
+        r = .65 + .06 * hash2(Math.floor(x / 24), 0, 87);
+        m = .38; // Salt-oxidized zinc; a broad highlight instead of polished glare.
       } else if (tileId === 5) {
-        // Gravel tar roof
-        h = 0.45 + tileableFbm(lx, ly, 20, 3, 89) * 0.34;
-        r = 0.92;
-      } else if (tileId === 6 || tileId === 11) {
-        // Shutter / louver slats
-        h = 0.28 + Math.abs(Math.sin(ly * Math.PI * 16)) * 0.58;
-        r = 0.44;
-      } else if (tileId === 8) {
-        // Window glass with outer frame, twin mullions & interior sky sheen
-        const outer = lx < 0.07 || lx > 0.93 || ly < 0.07 || ly > 0.93;
-        const mullion = Math.abs(lx - 0.5) < 0.028 || Math.abs(ly - 0.54) < 0.028;
-        const frame = outer || mullion;
-        h = frame ? 0.82 : 0.28;
-        r = frame ? 0.54 : 0.12;
-        if (!frame) {
-          const band = 0.58 + 0.36 * Math.sin(ly * Math.PI * 3.0 + lx * 0.8);
-          er = Math.round(coolGlass[0] * band);
-          eg = Math.round(coolGlass[1] * band);
-          eb = Math.round(coolGlass[2] * band);
+        const seam = near(x,32) || near(x,76) || (x < 33 && near(y,72));
+        h = (seam ? .40 : .53) + grain * 2.2;
+        r = .94;
+      } else if (tileId === 6) {
+        const slat = ((y - 2) % 9 + 9) % 9;
+        const rail = inRect(x,y,1,0,4,119) || inRect(x,y,115,0,118,119);
+        h = rail ? .70 : slat < 3 ? .35 : slat === 3 ? .64 : .54;
+        r = .56;
+        m = .04;
+      } else if (tileId === 8 || tileId === 9) {
+        // Match two glazed panes and the low transverse rail in the color atlas.
+        const pane = (inRect(x,y,4,4,56,113) || inRect(x,y,62,4,115,113)) && !(y >= 84 && y <= 88);
+        h = pane ? .35 : .64;
+        r = pane ? .19 : .65;
+        m = 0;
+        if (tileId === 9 && pane) {
+          const blinds = y >= 6 && y < 41 && (y - 6) % 7 < 2;
+          light = (blinds ? .20 : 1) * (.92 - .34 * y / content);
         }
-      } else if (tileId === 9) {
-        // Lit interior window with Venetian blind silhouettes, drapes & warm room gradient
-        const outer = lx < 0.07 || lx > 0.93 || ly < 0.07 || ly > 0.93;
-        const mullion = Math.abs(lx - 0.5) < 0.028 || Math.abs(ly - 0.54) < 0.028;
-        const frame = outer || mullion;
-        h = frame ? 0.82 : 0.26;
-        r = frame ? 0.58 : 0.16;
-        if (!frame) {
-          const paneSeed = hash2(lx > 0.5 ? 1 : 0, ly > 0.54 ? 1 : 0, 211);
-          const blinds = ly > 0.72 ? 0.42 + 0.16 * Math.sin(ly * Math.PI * 34) : 1.0;
-          const drape = (lx < 0.18 || lx > 0.82) ? 0.62 : 1.0;
-          const glowBoost = (0.72 + paneSeed * 0.36) * blinds * drape;
-          er = Math.min(255, Math.round(warm[0] * glowBoost));
-          eg = Math.min(255, Math.round(warm[1] * glowBoost));
-          eb = Math.min(255, Math.round(warm[2] * glowBoost));
-        }
+        // Unlit glass reflects the environment; it does not emit blue light.
+      } else if (tileId === 11) {
+        const slat = ((y - 5) % 13 + 13) % 13;
+        const edge = x < 4 || x > 115;
+        h = edge ? .58 : slat < 6 ? .66 - slat * .025 : .30;
+        r = .57;
+        m = .08;
       } else if (tileId === 12) {
-        // Entry doorway with warm glazed transom & recessed kickplate
-        const transom = ly > 0.72 && ly < 0.88 && lx > 0.16 && lx < 0.84;
-        const border = lx < 0.11 || lx > 0.89 || ly > 0.91;
-        const kick = ly < 0.12 && !border;
-        h = border ? 0.84 : kick ? 0.68 : 0.32;
-        r = transom ? 0.16 : kick ? 0.3 : 0.52;
-        if (transom) {
-          er = Math.round(warm[0] * 0.82);
-          eg = Math.round(warm[1] * 0.82);
-          eb = Math.round(warm[2] * 0.82);
-        }
+        const glass = inRect(x,y,29,18,86,48);
+        const frame = inRect(x,y,5,5,114,115) && !inRect(x,y,9,9,110,111);
+        const handle = inRect(x,y,85,67,99,71);
+        const kick = inRect(x,y,12,101,110,113);
+        h = glass ? .34 : frame ? .64 : handle ? .74 : .52;
+        r = glass ? .20 : handle ? .32 : kick ? .52 : .68;
+        m = handle ? .65 : kick ? .36 : .02;
       } else if (tileId === 13) {
-        // Roof fan housing (circular louver blades & shroud ring)
-        const dx = lx - 0.5, dy = ly - 0.5, dist = Math.hypot(dx, dy);
-        const angle = Math.atan2(dy, dx);
-        h = dist > 0.42 ? 0.84 : dist < 0.12 ? 0.76 : 0.28 + 0.48 * Math.sin(angle * 7 + dist * 6);
-        r = 0.40;
+        const radius = Math.hypot(x - 60, y - 60);
+        const shroud = radius > 48 && radius < 53;
+        const hub = radius < 7;
+        const grille = [19,32,44].some(v => Math.abs(radius - v) < .8);
+        h = shroud || grille || hub ? .65 : radius < 49 ? .29 : .52;
+        r = shroud || hub ? .43 : .72;
+        m = .38;
+      } else if (tileId === 14) {
+        const edge = inRect(x,y,12,15,106,106) && !inRect(x,y,16,19,102,102);
+        h = edge ? .35 : .54 + grain;
+        r = .65;
+        m = .04;
       } else {
-        // Paint / stripe / hatch / freight doors
-        const seam = Math.abs(lx - 0.5) < 0.025 || ly < 0.05 || ly > 0.95;
-        h = seam ? 0.32 : 0.62 + grain;
-        r = 0.62;
+        // Painted trim, hazard stripe, and freight marks are flat painted faces.
+        h = .52 + grain * .5;
+        r = .65;
+        m = .02;
       }
-
       heights[idx] = h;
       rough[idx] = r;
+      metal[idx] = m;
       const e4 = idx * 4;
-      emissive[e4] = er;
-      emissive[e4 + 1] = eg;
-      emissive[e4 + 2] = eb;
+      for (let channel = 0; channel < 3; channel++) emissive[e4 + channel] = Math.round(warm[channel] * light);
       emissive[e4 + 3] = 255;
     }
   }
-
   return {
-    normalMap: makeTexture(heightToNormalData(heights, size, 2.3), size),
+    normalMap: makeTexture(heightToNormalData(heights, size, 1.65, cell), size),
     roughnessMap: buildGrayTexture(rough, size),
+    metalnessMap: buildGrayTexture(metal, size),
     emissiveMap: makeTexture(emissive, size, { srgb: true })
   };
 }
@@ -230,7 +220,12 @@ export function createSurfacePbrMaps(kind = 'asphalt', size = 128, repeat = 1) {
       const u = x / size;
       const idx = y * size + x;
       let h = 0.5, r = 0.75;
-      if (kind === 'asphalt') {
+      if (kind === 'concrete') {
+        const mineral = tileableFbm(u, v, 12, 3, 401);
+        const pore = hash2(x, y, 409);
+        h = .52 + mineral * .10 - (pore > .95 ? .12 : 0);
+        r = .82 + mineral * .10;
+      } else if (kind === 'asphalt') {
         const coarse = tileableFbm(u, v, 8, 3, 19);
         const grit = hash2(x, y, 53) * 0.28;
         h = coarse * 0.55 + grit;

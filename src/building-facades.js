@@ -84,18 +84,20 @@ function facadeMesh(kind = 'harbor') {
     geometry.computeBoundingSphere();
     const night = ['harbor', 'canal', 'islands'].includes(kind);
     const dusk = ['snow', 'rain', 'volcano', 'wildfire'].includes(kind);
-    const { normalMap, roughnessMap, emissiveMap } = createFacadePbrMaps(kind);
+    const { normalMap, roughnessMap, metalnessMap, emissiveMap } = createFacadePbrMaps(kind);
     const material=new THREE.MeshStandardMaterial({
       vertexColors:true,
       roughness:1.0,
-      metalness:.14,
+      metalness:1.0,
+      metalnessMap,
       normalMap,
-      normalScale: new THREE.Vector2(.85, .85),
+      normalScale: new THREE.Vector2(.7, .7),
       roughnessMap,
       emissive: new THREE.Color('#ffffff'),
       emissiveMap,
       emissiveIntensity: night ? 1.18 : dusk ? 0.78 : 0.46
     });
+    material.userData.authoredPhysicalFinish = true;
     if (typeof Image !== 'undefined') {
       const atlas=new THREE.TextureLoader().load(new URL('./textures/building-facades.webp',import.meta.url).href);
       atlas.colorSpace=THREE.SRGBColorSpace;
