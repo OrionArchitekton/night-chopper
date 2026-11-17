@@ -292,6 +292,7 @@ function enterMission(next,autoStart=false){
   markMissionStarted(progress,next.aircraft,next.difficulty,next.stage);persist();
   entrySnapshot={score:next.score,totalRescued:next.totalRescued,totalKills:next.totalKills,perfectRescues:next.perfectRescues||0};
   screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setGame(game);audio.setAircraft(game.aircraft);resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false});
+  $('hud').dataset.mapKind=game.mission.mapKind;
   document.body.classList.toggle('airplane-mode',game.aircraft==='airplane');syncControlHints();
   const m=game.mission,plane=game.aircraft==='airplane',guide=fieldGuide(m),record=campaign().records[m.index];
   if(autoStart){beginFlying();updateHUD();return;}

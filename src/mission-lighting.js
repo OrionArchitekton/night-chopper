@@ -6,14 +6,14 @@ import { setReflectionLight } from './flight-glazing.js';
 const profiles = {
   // The quay has amber work lights, with blue water and steel on its shadow side.
   harbor: {
-    sky: '#101c32', haze: '#3e526a', density: .0052, glow: '#69565b', glowStrength: .30,
-    key: '#ffd3a4', keyPower: 2.5, from: [-88, 74, 42], exposure: .98,
-    overhead: '#acbfd6', bounce: '#5a433e', ambient: 1.32, rim: '#99c8eb', rimPower: .95,
+    sky: '#172238', haze: '#766568', density: .0052, glow: '#c88d68', glowStrength: .58,
+    key: '#ffd2a4', keyPower: 2.42, from: [96, 48, -57], exposure: .98,
+    overhead: '#b4bfd2', bounce: '#674b40', ambient: 1.33, rim: '#b5cfee', rimPower: 1.14,
     stars: .29
   },
   canal: {
-    sky: '#0b1631', haze: '#354667', density: .0057, glow: '#56517a', glowStrength: .29,
-    key: '#b9cbf7', keyPower: 2.15, from: [75, 68, -58], exposure: 1.00,
+    sky: '#101b38', haze: '#465e80', density: .0060, glow: '#677490', glowStrength: .36,
+    key: '#c5d7ed', keyPower: 2.20, from: [67, 62, -81], exposure: 1.00,
     overhead: '#96abc9', bounce: '#434059', ambient: 1.22, rim: '#91d3dc', rimPower: 1.05,
     stars: .34
   },

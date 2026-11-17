@@ -1,5 +1,5 @@
 import { buildEscarpment, buildHeadlands } from './ember-escarpment.js';
-import { buildCliffTown } from './ember-cliff-town.js';
+import { buildCliffTown, buildDryingTerraces } from './ember-cliff-town.js';
 import { terraceDetails, northernLookout, oreSpan, faceMonuments, spanRailings } from './ember-settlement.js';
 // The playable roads, rescue heights and collision footprints belong to the
 // mission. The eroded faces below those mesas and the ridges beyond them are art.
@@ -128,6 +128,7 @@ export function buildEmberBasin(art,world) {
   }
   northernLookout(art);
   buildCliffTown(art);
+  buildDryingTerraces(art);
   oreSpan(art);
   faceMonuments(art,world.obstacles);
   spanRailings(art,world.roads);

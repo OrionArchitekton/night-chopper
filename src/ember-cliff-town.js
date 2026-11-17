@@ -107,3 +107,33 @@ export function buildCliffTown(art) {
   for (const [x,y,z,s] of [[2,9.6,-115,.95],[5,9.6,-120,1.1],[-80,13,-117,.91],[-60,5,-99,.93],
     [-53,5,-101,1.16],[49,3.6,-98,1.03],[47,3.6,-99,.80],[40,3.6,-104,.91]]) olive(art,x,y,z,s);
 }
+
+// The drying terraces step up from the lip behind Rescue 03. Open galleries
+// reveal their depth while the belfry and the aqueduct stay visible either side.
+export function buildDryingTerraces(art) {
+  for (const [x, z, floor, width] of [[-17,-98,5.2,13],[-11,-107,10.5,15],[-18,-117,16,11]]) {
+    const front = z + 3.6;
+    const roof = floor + 3.4;
+    art.box('#a98265',x,floor/2-1,z,width+2,floor+2,9,'sandstone');
+    terraceFoot(art,x,floor,z,width+2,9);
+    art.box('#c4a88b',x,floor+1.6,z-.7,width,3.2,4.5);
+    art.box('#d6be98',x,roof+.10,z-.6,width+.45,.4,5.1);
+    const rim = width/2-.45;
+    for (const side of [-1,1]) {
+      art.box('#af8e72',x+side*rim,roof+.48,z-.6,.34,.5,4.8);
+      art.box('#544c41',x+side*width*.27,floor+1.13,z+1.61,1.05,2.24,.15);
+    }
+    // A shaded veranda in front of a solid upper storey. Timber rail and the
+    // alternating lengths of sun-bleached cloth show individual dwelling scale.
+    art.box('#9b8064',x,floor+.16,front-.82,width+.9,.32,3.55);
+    art.box('#715d4a',x,roof-.48,front+.39,width+.5,.25,.28);
+    for(const u of [-rim,0,rim]) art.box('#715849',x+u,floor+1.62,front+.33,.22,2.93,.22);
+    for(const side of [-1,1]){
+      const xa=x+(side<0?-rim-.25:.09), xb=x+(side<0?-.12:rim+.25);
+      const lip=front+.47+(side<0?.22:0);
+      art.quad(side<0?'#a46148':'#cfb88e',[xa,roof+.09,z+1.64],[xb,roof+.09,z+1.64],
+        [xb,roof-.30,lip],[xa,roof-.30,lip]);
+      art.box('#b69c78',(xa+xb)*.5,floor+.90,lip-.12,xb-xa,.13,.14);
+    }
+  }
+}

@@ -213,7 +213,57 @@ function charredGroves(art, mission) {
   }
 }
 
+// Gravel shoulders, hose turnouts and check logs follow the actual east road.
+// Only the shoulder flares: the truck's wheel tracks run straight through.
+function convoyFireRoad(art, mission) {
+  const truck = mission.sites.find(site=>site.platform?.type==='convoy');
+  const road = getMapLayout(mission.mapKind,mission.base).roads.find(r=>r.axis==='z' && r.x===truck.x);
+  const {x, y, width} = road, edge = width / 2;
+  const [south,north] = truck.platform.path.map(p=>p.z);
+  const breaks = [north-6,north+1,-42,-34,-23,-12,-3,7,15,22,29,41,south,south+8];
+  for (const sign of [-1,1]) {
+    // The prepared hardstand is on the east. Ragged patches of ash break the
+    // opposite verge, leaving the existing cross street at z=-48 exposed.
+    function edgeAt(z,i) {
+      const flare=sign===1 ? Math.max(0,1-Math.abs(z-18)/16)*6.6 : 0;
+      return [x+sign*(edge+1.05+flare+(i%3)*.53),1.08,z];
+    }
+    for(let i=1;i<breaks.length;i++) {
+      const a=breaks[i-1], b=breaks[i];
+      if(a< -45 && b> -51) continue;
+      const inner=z=>[x+sign*(edge+.69),1.11,z];
+      const outerA=edgeAt(a,i-1),outerB=edgeAt(b,i);
+      art.quad(i%3?'#a1805d':'#b18d64',inner(a),inner(b),outerB,outerA);
+      art.tri('#6d604f',outerA,outerB,[outerA[0]+sign*(.95+i%2),1.075,a+.43*(b-a)]);
+      // Worn tyre bands flank the existing lane paint and continue below the truck.
+      const rut=x+sign*1.19;
+      art.quad('#68594b',[rut-.19,y+.029,a],[rut+.18,y+.029,a],
+        [rut+.25,y+.029,b],[rut-.24,y+.029,b]);
+    }
+    for (const z of [-38,-18,1,32,48]) {
+      const sx=x+sign*(edge+1.0);
+      art.box('#443c34',sx,1.40,z,.36,.69,.52);
+      art.box('#e6d5ab',sx,1.70,z,.39,.20,.55);
+    }
+  }
+
+  // Two charged hose beds sit in the turnout. The pale canvas folds and tarred
+  // ends read across the truck; the equipment stays below axle height.
+  for(const [dx,z,length] of [[7.1,15.1,6.0],[8.7,20,4.3]]) {
+    art.box('#403a36',x+dx,1.20,z,1.33,.3,length);
+    art.box('#bc9a66',x+dx,1.42,z,1.09,.31,length-.32);
+    for(let dz=-length/2+.65;dz<length/2;dz+=.82)
+      art.box('#665343',x+dx,1.59,z+dz,1.11,.07,.13,'solid','high');
+  }
+  for (const [z,len] of [[-26,8.1],[-12,5.2],[7,6.2],[39,7.3]]) {
+    const outer=x-edge-2.05;
+    art.beam('#3e3533',[outer,1.32,z],[outer-.70,1.45,z+len],.59);
+    art.beam('#87705a',[outer-.02,1.56,z+.25],[outer-.71,1.69,z+len-.21],.14);
+  }
+}
+
 function wildfire(art, mission) {
+  convoyFireRoad(art,mission);
   buildWildfireCanyon(art);
   // The burn scar runs below the cinder terraces, under the bridge deck.
   // The warmer material is confined to fissures and never occupies the flight corridor.

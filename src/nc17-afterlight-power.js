@@ -1,3 +1,4 @@
+import { buildCarrierWaterfront } from './carrier-pump-art.js';
 import { buildAfterlightLifeboatStation } from './afterlight-lifeboat-station.js';
 
 // An offshore generating station ties the separate rescue platforms together.
@@ -137,6 +138,7 @@ function facade({ box }, site) {
 }
 
 export function buildAfterlightPower(art, world, mission) {
+  buildCarrierWaterfront(art, world, mission);
   buildAfterlightLifeboatStation(art, mission);
   // The feeder follows the southern island shores. It leaves the northern
   // convoy lane and each rooftop's winch/skyhook cylinder clear.

@@ -72,9 +72,10 @@ export function finishSandstone(material) {
 // its materials, so disconnect them before disposing the mission's texture.
 export function loadBasinRock(THREE, world, rock) {
   if (!rock || typeof Image === 'undefined') return () => {};
-  const surfaceBatches = ['box:ground', 'box:valley', 'box:building', 'box:edge'];
+  const surfaceBatches = ['box:ground', 'box:valley', 'box:building', 'box:edge', 'Copper ridge shoulder'];
   const surfaces = surfaceBatches.map(name => world.group.getObjectByName(name)?.material).filter(Boolean);
   const materials = [rock, ...surfaces];
+  const shoulder = world.group.getObjectByName('Copper ridge shoulder')?.material;
   const building = world.group.getObjectByName('box:building')?.material;
   const image = new Image();
   const texture = new THREE.Texture();
@@ -111,10 +112,10 @@ export function loadBasinRock(THREE, world, rock) {
                      + texture2D(map, basinP.xy * vec2(.112,.128)).rgb * weights.z;
           float relief = dot(grain, vec3(.27,.58,.15));
           vec3 tint = clamp(grain * vec3(2.64,3.39,4.65), .22, 1.95);
-          diffuseColor.rgb *= mix(vec3(1.0), tint, ${mat === rock ? '.78' : mat === building ? '.23' : '.37'});
+          diffuseColor.rgb *= mix(vec3(1.0), tint, ${mat === rock || mat === shoulder ? '.78' : mat === building ? '.23' : '.37'});
         #endif
       `);
-      if (mat === rock) {
+      if (mat === rock || mat === shoulder) {
         shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
           #include <normal_fragment_maps>
           #ifdef USE_MAP

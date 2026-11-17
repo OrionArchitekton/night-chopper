@@ -19,6 +19,7 @@ import { createFlightEffects } from './flight-effects.js';
 import { applyMissionLighting } from './mission-lighting.js';
 import { getRenderQuality } from './render-quality.js';
 import { createRescuePlatform, createRoleEnemy, createMapHazard, createBombWarning, createBossSignal } from './dynamic-models.js';
+import { hasWorkingDeck } from './moving-rescue-vehicles.js';
 import { positionRescueLabels } from './rescue-labels.js';
 import { createVfxManager, createSearchlightCone } from './vfx.js';
 import { MISSIONS, PILOTS, clamp, lerp, dist } from './config.js';
@@ -255,10 +256,15 @@ export class FlightView {
     this.atmosphere=createAtmosphere(mission,{compatibility:this.compatibility});this.scene.add(this.atmosphere);
     for(const m of this.enemyModels.values())disposeModel(m);for(const m of this.pickupModels.values())disposeModel(m);this.enemyModels.clear();this.pickupModels.clear();
     this.rescueModels?.forEach(m=>{disposeModel(m.beacon);disposeModel(m.person);disposeModel(m.skyhook);});
+    this.deckCrew=null;
+    this.deckCrewIndex=-1;
     this.rescueModels=mission.sites.map((site,i)=>{
       const beacon=createBeacon(rescueColor,5.5);beacon.position.set(site.x,site.y+.2,site.z);this.dynamic.add(beacon);
-      const person=createSurvivor();person.position.set(site.x,site.y+.3,site.z);this.dynamic.add(person);
-      const vehicle=site.platform?createRescuePlatform(site.platform.type):null;
+      const workingDeck=hasWorkingDeck(site.platform?.type,mission.mapKind);
+      const person=createSurvivor(workingDeck);
+      if(workingDeck){this.deckCrew=person;this.deckCrewIndex=i;}
+      person.position.set(site.x,site.y+.3,site.z);this.dynamic.add(person);
+      const vehicle=site.platform?createRescuePlatform(site.platform.type,mission.mapKind):null;
       if(vehicle){vehicle.position.set(site.x,site.y,site.z);vehicle.userData.trackAngle=trackHeading(site);vehicle.rotation.y=-vehicle.userData.trackAngle;this.dynamic.add(vehicle);}
       const skyhook=new THREE.Group();
       const ring=new THREE.Mesh(new THREE.TorusGeometry(8.4,winter?.17:.12,5,36),new THREE.MeshBasicMaterial({color:winter?'#1d755f':'#aff8d2'}));skyhook.add(ring);
@@ -390,6 +396,7 @@ export class FlightView {
         }
         this.cameraTarget.set(dx,dy,dz);
         this.lookTarget.set(p.x+fx*14+p.vx*.14,p.y+.6,p.z+fz*14+p.vz*.14);
+        if(portrait && this.deckCrew)this.frameMovingPickup(p,fx,fz);
       }else{
         const behind=61,height=portrait?80:65;
         this.cameraTarget.set(p.x+p.vx*.18,p.y+height,p.z+behind+p.vz*.1);
@@ -440,7 +447,7 @@ export class FlightView {
       if(close&&p&&!this.settings.reduceMotion)this.camera.rotateZ(-clamp((p.bank||0)*.14,-.09,.09));
     }
     if((this.shake||this.camRecoil)&&cameraDt>0){const amp=this.shake+this.camRecoil*.45;this.camera.position.x+=(Math.random()-.5)*amp;this.camera.position.y+=(Math.random()-.5)*amp;}
-    this.camera.updateMatrixWorld();if(!this.menu&&p){this.projectiles.update(this.game.shots, this.camera, this.height);this.updateLabels();this.drawRadar();}
+    this.camera.updateMatrixWorld();if(!this.menu&&p){this.sizeDeckCrew();this.projectiles.update(this.game.shots, this.camera, this.height);this.updateLabels();this.drawRadar();}
     this.updateParticles(simDt);this.vfx?.update(simDt,this.camera);
     this.renderSettings.reduceMotion=!!this.settings.reduceMotion;this.flightEffects.userData.update(this.game,this.helicopter,time,simDt,this.renderSettings);this.atmosphere?.userData.update(time,this.menu?this.weatherCenter:p,this.renderSettings);
     drawFlightFrame(this);
@@ -486,6 +493,29 @@ export class FlightView {
       const site=gate||game.rescues[contract.siteIndex];
       this.signalMarker.position.set(site.x,gate?.y??contract.height,site.z);
     }
+  }
+  frameMovingPickup(p,fx,fz){
+    const deck=this.game.rescues[this.deckCrewIndex];
+    if(deck.status!=='waiting' || this.game.isRescueLocked(deck))return;
+    const dx=deck.x-p.x,dz=deck.z-p.z,range=Math.hypot(dx,dz);
+    if(range>=52)return;
+    if(this.game.contract.status==='active' && this.game.target!==deck && this.game.hoverTarget!==deck)return;
+    // Ease the look point down the lane so the real deck stays above the touch
+    // controls. Preserve the pilot's heading; never turn to follow a car behind.
+    const ahead=clamp((dx*fx+dz*fz+12)/9,0,1);
+    const weight=clamp((52-range)/27,0,1)*ahead;
+    this.lookTarget.x+=weight*clamp(deck.x+fx*2+deck.vx*.36-this.lookTarget.x,-18,18);
+    this.lookTarget.z+=weight*clamp(deck.z+fz*2+deck.vz*.36-this.lookTarget.z,-18,18);
+    this.lookTarget.y+=weight*clamp(deck.y+1.2-this.lookTarget.y,-20,6);
+  }
+  sizeDeckCrew(){
+    const person=this.deckCrew;
+    if(!person?.visible)return;
+    // Keep the actual passenger readable in CSS pixels as the pilot climbs.
+    // Cap the size at long range and return to physical scale in the close camera.
+    const {x,y,z}=person.position, foot=this.project(x,y,z), head=this.project(x,y+1.9,z);
+    const height=Math.hypot(head.x-foot.x,head.y-foot.y);
+    person.scale.setScalar(clamp(16/Math.max(height,.1),1.3,2.8));
   }
   updateRescueModels(player,time){
     this.updateSignalMarker();

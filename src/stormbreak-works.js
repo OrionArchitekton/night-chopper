@@ -192,8 +192,159 @@ function transferHall(art, pad) {
   }
 }
 
+// A pair of insulated penstocks follows the outside of the crater, from the
+// west end of the existing intake to the turbine throat. Everything here sits
+// inside the stock 61 m crater obstacle and below its 10.1 m crest.
+function rimPenstocks(art) {
+  const jacket = '#c1b6a1', seam = '#685a50', pier = '#79756f';
+  for (const lane of [0, 1]) {
+    const x = -28.92 + lane * 2.68;
+    const line = [[-25.1 + lane * 2.7, 5.65, 10.3],
+      [-25.1 + lane * 2.7, 5.65, 8.4], [x + .76, 5.68, 7.35],
+      [x, 5.86, 6.17], [x, 6.64, -5.44], [x, 6.34, -12.8],
+      [x, 5.82, -19.8], [x + .78, 5.6, -21.4], [x + 2.07, 5.6, -22.85]];
+    pipe(art, line, 1.07, lane ? '#a69b8c' : jacket);
+    for (const [z, y] of [[4.7, 5.96], [-3.4, 6.50], [-11.2, 6.40], [-17.3, 6.01]]) {
+      pipe(art, [[x, y, z + .14], [x, y, z - .14]], 1.16, seam);
+      art.box(pier, x, (y - .94) * .5, z, 1.35, y - .94, 1.54);
+    }
+  }
+  // Inclined concrete cheeks around an open, recessed intake mouth. The thin
+  // amber header is distinct from hazard rings on the playfield.
+  const front = -21.8, back = -31.8, left = -29.95, right = -17.4;
+  art.box('#43494b', (left + right) * .5, 4.03, back + 2.5, right - left, 7.9, 5.0);
+  for (const edge of [left, right - 1.35]) {
+    const upper = edge + 1.35;
+    art.quad('#928878', [edge, .8, front], [edge, 7.8, front - 1.8],
+      [edge, 9.52, back], [edge, .8, back]);
+    art.quad('#aca28e', [edge, 7.8, front - 1.8], [upper, 7.8, front - 1.8],
+      [upper, 9.52, back], [edge, 9.52, back]);
+    art.quad('#625d59', [edge, .8, front], [upper, .8, front],
+      [upper, 7.8, front - 1.8], [edge, 7.8, front - 1.8]);
+  }
+  art.box('#b3a68a', -23.67, 8.51, -28.55, 12.65, 1.22, 5.8);
+  art.box('#dba86b', -23.7, 7.91, -25.71, 10.48, .32, .27, 'glow');
+  // A forked headwall and the circular extractor cowls read from above
+  // during the 44-to-28 m drop. Both fit below the original 10.1 m limit.
+  for (const [fan, x] of [-26.59, -20.76].entries()) {
+    const z = -31.3, r = 2.47, well = 9.23;
+    art.box('#534e4a', x, 8.28, z, 5.69, 1.3, 7.84);
+    art.box('#9f907d', x, 8.93, z, 5.81, .38, 7.94);
+    for (let i = 0; i < 14; i++) {
+      const a = i * Math.PI / 7, b = (i + 1) * Math.PI / 7;
+      const at = (angle, radius, y) => [x + radius * Math.cos(angle), y, z + radius * Math.sin(angle)];
+      art.tri('#343c40', [x, well, z], at(a, r, well), at(b, r, well));
+      art.quad('#756a60', at(a, r, well), at(b, r, well), at(b, r, 9.76), at(a, r, 9.76));
+      art.quad('#cbb99d', at(a, r, 9.76), at(b, r, 9.76), at(b, r * .89, 9.79), at(a, r * .89, 9.79));
+      if (i % 2 === 0) {
+        const shift = fan * .23;
+        art.quad('#a5a293', at(a + shift, .48, 9.50), at(a + shift + .48, .52, 9.50),
+          at(a + shift + .84, 2.04, 9.36), at(a + shift + .36, 1.91, 9.46));
+      }
+    }
+    art.box('#a98d6b', x, 9.51, z, .92, .39, .93);
+    art.box('#d8a164', x, 9.19, z - 3.37, 4.84, .10, .32);
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = -28.62 + i * 1.22;
+    art.beam(i % 2 ? '#68645b' : '#817767', [x, 2.14, -24.12], [x, 7.45, -26.35], .22);
+  }
+}
+
+// The two north towers are visible ahead at the Crater Rim gate. Run their
+// returns down the cliff to the existing headframe, entirely beyond z = -91.
+function northReturn(art) {
+  const shell = '#b1a892', joint = '#675c56', concrete = '#887e70';
+  for (const [lane, x] of [-40.2, -36.8].entries()) {
+    const upstream = x + 5.0, top = 20.7 - lane * .4;
+    const foot = x - 6.5;
+    pipe(art, [[upstream, top, -116.3], [upstream, top, -111],
+      [upstream - 1.25, top - .54, -108.4], [x, 13.9, -102.7],
+      [foot + 1.1, 7.2, -95.8], [foot, 7, -94.9], [foot, 7, -93.9]], 1.41, shell);
+    for (const [mix, z, y] of [[.2, -101.32, 12.56], [.72, -97.73, 9.08]]) {
+      const cx = x - 5.4 * mix;
+      pipe(art, [[cx + .11, y + .14, z - .14], [cx - .11, y - .14, z + .14]], 1.5, joint);
+    }
+  }
+  art.box(concrete, -32.9, 14.4, -116.1, 12.1, 12.5, 7.1);
+  art.box('#4e4c48', -32.9, 21.07, -116.1, 13.23, 1.04, 8.05);
+  art.box('#9a8871', -44.8, 3.88, -95.42, 8.4, 6.46, 3.3);
+}
+
+// The turn to Rescue 02 faces the western escarpment. Embed a pressure gallery
+// in that wall with two sloping mains and a row of deep, lit service bays.
+// Its closest footing is west of the world's x = -107 limit.
+function westPressureGallery(art) {
+  // The cliff face is on the east. The gallery narrows and steps back up the
+  // slope, so the basalt crest remains visible behind the working roof.
+  const face = -114.25, center = -35.8;
+  const p = (depth, y, along) => [face - (depth < 0 ? depth * .58 : depth), y, center + along];
+  const box = (c, depth, y, along, d, h, w, style, tier) =>
+    art.box(c, ...p(depth, y, along), d, h, w, style, tier);
+  const stone = '#a09581', dark = '#393d41', steel = '#746f67', copper = '#ad7f59';
+  box('#827a6e', 1.48, 3.21, 0, 8.7, 12, 39.4);
+  for (const z of [-16.1, -8.8, -1.5, 5.8, 13.1]) {
+    box('#9b9181', -3.66, 3.45, z, 2.44, 8.83, 1.84);
+    box('#a89a83', -3.61, 7.82, z, 3.0, .60, 2.39);
+  }
+  box('#9b8f79', -.45, 7.49, -.4, 4.8, 1.24, 40.7);
+  box(dark, 5.3, 11.6, -.4, 7.1, 6.6, 37.25);
+  box(stone, 1.2, 15.09, -.4, 10.45, .93, 39.4);
+  box('#5e6261', 7.48, 17.97, -4.5, 8.16, 5.4, 25.2);
+  box('#b5af9b', 7.39, 20.95, -4.5, 9.05, .65, 26.7);
+  for (let i = 0; i < 5; i++) {
+    const along = -14.6 + i * 7.15;
+    box('#302f30', 1.56, 11.53, along, .24, 4.31, 5.43);
+    box('#deb683', 1.41, 12.72, along, .15, 1.24, 4.57, 'glow');
+    box('#996d53', 1.42, 10.3, along, .16, 2.02, 4.8);
+    box(steel, 1.12, 11.79, along, .44, 4.09, .29);
+    // Thick thrust piers are raked toward the field, as in a gravity dam.
+    const a = along - 3.04;
+    art.beam(stone, p(-3.37, 5.45, a), p(-1.54, 14.9, a), 1.50, 'solid', 'all', 1.72);
+    box('#b5a78d', -3.09, 7.3, a, 2.42, .52, 2.33);
+  }
+  for (const along of [-13.6, -8.0, -2.4, 3.2]) {
+    box('#333b3c', 3.34, 18.28, along, .25, 2.14, 4.68);
+    box('#bd9a72', 3.16, 18.48, along, .20, .97, 4.0, 'glow');
+  }
+  // Recessed rock-side doorway and landing make the far plant read as a
+  // building with floors. The fluid lines sweep to its field-side apron.
+  box(steel, -2.12, 8.96, 0, 4.57, .58, 39.16);
+  for (const along of [12.6, 18.8, 25.0]) {
+    box('#625d56', -2.27, 2.92, along, 3.45, 9.3, 1.42);
+    box('#9b9180', -2.14, 7.57, along, 4.0, .59, 1.78);
+  }
+  box('#746a5d', -3.26, .56, 29.65, 4.15, 8.9, 11.33);
+  box(stone, -3.24, 5.14, 29.65, 4.4, .49, 11.65);
+  // The two pale anchor blocks meet the return elbows and run below grade.
+  // Their dark bolted cover plates are readable between the field-side piers.
+  for (const along of [28.3, 32.8]) {
+    box('#aa9d87', -4.45, 2.03, along, 3.22, 6.8, 2.96);
+    box('#625e58', -6.6, 3.44, along, .25, 2.04, 2.0);
+    box('#d1bba0', -4.64, 5.5, along, 3.45, .51, 3.29);
+  }
+  for (const z of [6.8, 11.3]) {
+    pipe(art, [p(6.1, 17.21, z - 1.3), p(4.6, 17.21, z),
+      p(1.98, 16.9, z + 2.32), p(-1.5, 13.56, z + 6.3),
+      p(-4.78, 7.07, z + 14.35), p(-5.5, 5.79, z + 17.1),
+      p(-5.5, 5.79, z + 20.2), p(-5.5, 4.53, z + 21.5),
+      p(-5.5, 1.3, z + 21.5)], 1.39, '#b8b0a1');
+    for (const [depth, y, along] of [[.23, 15.2, z + 4.32], [-3.1, 10.4, z + 10.2]]) {
+      pipe(art, [p(depth + .1, y + .16, along - .20),
+        p(depth - .1, y - .16, along + .20)], 1.5, copper);
+    }
+  }
+  for (const a of [-15, -7.8, -.6, 6.6, 13.8]) {
+    box('#82776a', -2.7, 10.15, a, .13, 2.02, .15, 'solid', 'high');
+  }
+  box('#ae9d83', -2.7, 11.1, -.6, .14, .14, 29.0, 'solid', 'high');
+}
+
 export function buildCalderaWorks(art, mission) {
   intake(art);
+  rimPenstocks(art);
+  northReturn(art);
+  westPressureGallery(art);
   roadCrossing(art);
   valveYard(art);
   transferHall(art, mission.sites[0]);

@@ -91,7 +91,7 @@ test('complete moving vehicle footprints stay supported through route corners an
     const layout = getMapLayout(mission.mapKind, mission.base);
     assert.equal(mission.sites.filter(s => s.platform).length, 1);
     for (const site of mission.sites.filter(s => s.platform)) {
-      const platform = site.platform, model = createRescuePlatform(platform.type), vertices = bodyVertices(model), cache = new Map();
+      const platform = site.platform, model = createRescuePlatform(platform.type, mission.mapKind), vertices = bodyVertices(model), cache = new Map();
       const [a, b] = platform.path, fixedHeading = Math.atan2(b.x - a.x, -(b.z - a.z));
       let sawReverse = false;
       try {
@@ -176,5 +176,29 @@ test('repeated ten-map changes release mesh buffers, geometry, materials and tex
     assert.equal(world.group.parent, null);
     assert.equal(disposed.size, resources.size, `${mission.name}: every attached resource must be released`);
     for (const count of disposed.values()) assert.equal(count, 1, 'repeated dispose must be idempotent');
+  }
+});
+
+test('deck signal follows the wheels in both directions on each working route', () => {
+  for (const [stage,outbound,returning] of [[4,'NORTH','SOUTH'],[7,'NORTH','SOUTH'],[8,'EAST','WEST']]) {
+    const mission = MISSIONS[stage];
+    const {platform} = mission.sites.find(site => site.platform);
+    const [a,b] = platform.path;
+    const train = createRescuePlatform(platform.type, mission.mapKind);
+    const heading = Math.atan2(b.x-a.x, a.z-b.z);
+    train.userData.trackAngle = heading;
+    train.rotation.y = -heading;
+    const endTime = Math.hypot(b.x-a.x,b.z-a.z)/platform.speed;
+    try {
+      const board = train.children.find(child => child.isGroup);
+      for (const reducedMotion of [false,true]) {
+        for (const [t,text,angle] of [[endTime-.01,outbound,0],[endTime+.01,returning,Math.PI]]) {
+          train.userData.update(samplePlatform(platform,t),t,reducedMotion);
+          assert.equal(train.userData.travelDirection,text);
+          assert.equal(board.rotation.y,angle);
+          assert.equal(train.rotation.y,-heading);
+        }
+      }
+    } finally { train.userData.dispose(); }
   }
 });

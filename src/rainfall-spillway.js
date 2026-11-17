@@ -1,3 +1,5 @@
+import { buildBasinIntakes } from './carrier-pump-art.js';
+
 // The west boat leg runs north at x=-31. A pair of screw lifts marks its
 // west bank; the operator's station looks down the channel from the next
 // block. The big water staircase starts beyond the north flight limit.
@@ -173,6 +175,7 @@ function crestWorks(art) {
 }
 
 export function buildRainfallSpillway(art) {
+  buildBasinIntakes(art);
   bankLifts(art);
   pumpStation(art);
   spillChannels(art);

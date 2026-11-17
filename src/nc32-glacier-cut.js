@@ -115,9 +115,70 @@ function snowGallery(art, point) {
   }
 }
 
+// Offsets from the western train endpoint. The north face follows the far
+// shoulder of the service road. The shorter south lip ends before the trestle,
+// so that the open span comes into view as the last car clears the cut.
+// Each row is [along track, side offset, length, depth, crest elevation].
+const westCut = [
+  [-5.6, -21.5, 7.3, 5.4, 8.1], [1, -21.8, 5.8, 6.0, 13.1],
+  [7.2, -21.4, 5.9, 5.2, 11.8], [14.1, -22.0, 7.4, 5.8, 9.2],
+  [20.0, -21.9, 4.4, 4.9, 6.1], [25.4, -21.3, 5.8, 4.2, 3.8],
+  [-6.4, 15.4, 5.9, 4.0, 8.0], [-1.0, 14.7, 4.7, 3.6, 9.6],
+  [4.5, 14.4, 5.9, 2.9, 6.2], [10.3, 14.4, 5.2, 3.0, 4.1],
+  [17.4, 15.5, 4.0, 3.3, 2.8]
+];
+
+const cutFloor = 1.05;
+
+// The solid core is visible in every renderer, including the Canvas fallback.
+// The shell adds at most 0.35 m of relief. No collider spans a gap in the cut.
+export function buildRailCutCores(box, obstacles, west) {
+  for (const [along, offset, w, d, h] of westCut) {
+    const x = west.x + along, z = west.z + offset;
+    box('ice', x, (cutFloor + h) / 2, z, w, h - cutFloor, d);
+    obstacles.push({ x, z, w, d, h, kind: 'rail-cut' });
+  }
+}
+
+function exposedRailIce(art, west) {
+  for (const [index, [along, offset, width, depth, height]] of westCut.entries()) {
+    const x = west.x + along, z = west.z + offset;
+    const rise = height - cutFloor;
+    const top = height + .04;
+    const left = x - width / 2, right = x + width / 2;
+    const near = z - depth / 2, far = z + depth / 2;
+    for (const side of [-1, 1]) {
+      const face = z + side * depth / 2;
+      const at = (u, fraction, relief) =>
+        [left + u * width, cutFloor + fraction * rise, face + side * relief];
+      const lean = .36 + (index % 3) * .10;
+      const p = at(0, 0, .05), q = at(1, 0, .05);
+      const a = at(0, .24, .07), b = at(lean, .38, .31), c = at(1, .30, .08);
+      const d = at(0, .54, .13), e = at(lean - .12, .62, .22), f = at(1, .61, .13);
+      const lip = at(0, 1, .10), peak = at(lean + .19, 1, .16), tip = at(1, 1, .08);
+      // Dark till, compressed ice and the freshly sheared pale upper face.
+      art.quad('#445868', p, q, c, a);
+      art.tri('#64747b', a, b, c);
+      art.quad('#497e93', a, b, e, d);
+      art.quad('#6f9fa9', b, c, f, e);
+      art.quad('#73bac7', d, e, peak, lip);
+      art.quad('#a5d2d4', e, f, tip, peak);
+      art.tri('#c5e1de', e, peak, at(lean + .12, .98, .20));
+    }
+    // A diagonal melt fracture on top is visible from a climbing chase camera.
+    art.quad('#d7e6e7', [left,top,near], [right,top,near],
+      [right,top,far], [left,top,far]);
+    art.tri('#abcbd1', [left,top+.02,near], [left+width*.52,top+.02,near],
+      [right-.4,top+.02,far]);
+    art.tri('#577e88', [left+width*.48,top+.04,near], [left+width*.53,top+.04,near],
+      [right-.4,top+.04,far], 'solid', 'high');
+  }
+}
+
 export function buildGlacierApproach(art, rail, train, bounds) {
   maintenanceWalk(art, rail, train);
   const [west,east] = train.path;
+  exposedRailIce(art, west);
   const mouth = west.x + (east.x-west.x)*.31;
   // d is measured away from the back of the flight volume. Leave room for
   // aircraft overhang even at the closest toe and the first gallery bent.

@@ -1,3 +1,5 @@
+import { alpinePass, gateLantern, sentryWalk } from './citadel-crown-pass.js';
+
 // The west gate straddles the existing southwest radial. All playable masonry
 // is stepped in rectangular courses so its collision and visible roofs agree.
 const stone = {
@@ -72,7 +74,7 @@ function ashlar(art,x,z,w,d,bottom,top) {
   }
 }
 
-function gatehouse(art, block) {
+function gatehouse(art, block, reserve) {
   const center=-32.8, z=23.4;
   const westX=center-15.6, eastX=center+14;
   const westZ=z+1.25; // Staggered abutment clears the infirmary steps and radial.
@@ -82,20 +84,19 @@ function gatehouse(art, block) {
     block('gate-pier',stone.field,x,towerZ,6.6,6.2,3,22);
     ashlar(art,x,towerZ,6.6,6.2,3,21.7);
     block('gate-cornice',stone.ledge,x,towerZ,7.2,6.8,21.6,22.4);
-    block('gate-upper',stone.bronze,x,towerZ,6.4,6.0,22.4,25.4);
-    block('gate-coping',stone.ledge,x,towerZ,7.1,6.8,25.4,25.9);
-    block('gate-lantern',stone.roof,x,towerZ,4.7,4.6,25.9,west?29.7:27.2);
     const crown=west?29.7:27.2;
-    block('gate-copper-roof',stone.patina,x,towerZ,5.3,5.1,crown,crown+.5);
-    block('gate-cap',stone.bronze,x,towerZ,3.2,3.4,crown+.5,crown+1.25);
-    if(west)block('gate-finial',stone.honey,x,towerZ,1.1,1.1,crown+1.25,crown+2.3);
+    reserve('gate-upper',x,towerZ,6.4,6.0,22.4,25.4);
+    reserve('gate-coping',x,towerZ,7.1,6.8,25.4,25.9);
+    reserve('gate-lantern',x,towerZ,4.7,4.6,25.9,crown);
+    reserve('gate-copper-roof',x,towerZ,5.3,5.1,crown,crown+.5);
+    reserve('gate-cap',x,towerZ,3.2,3.4,crown+.5,crown+1.25);
+    if(west)reserve('gate-finial',x,towerZ,1.1,1.1,crown+1.25,crown+2.3);
+    gateLantern(art,x,towerZ,west);
     for(const sign of [-1,1]){
       for(const dx of [-1.45,1.45]) {
         lancet(art,x+dx,14.0,towerZ+sign*3.1,1.65,4.5,dx<0,'all',sign);
-        lancet(art,x+dx,22.7,towerZ+sign*3.0,1.25,2.32,true,'all',sign);
       }
       lancet(art,x,3.18,towerZ+sign*3.1,3.45,5.55,false,'all',sign);
-      if(west)lancet(art,x,26.2,towerZ+sign*2.3,2.3,3.05,true,'all',sign);
       // Pomegranate-red split banners are narrow against the gate's stone.
       for(const dx of [-2.4,2.4]){
         const bz=towerZ+sign*3.19;
@@ -103,12 +104,8 @@ function gatehouse(art, block) {
       }
     }
   }
-  block('gate-bridge',stone.honey,center-.8,z,29.6,3,21,24.25);
-  for(const side of [-1,1]){
-    const face=z+side*1.5;
-    for(let i=-4;i<=4;i++)lancet(art,-32.8+i*2.23,21.3,face,1.7,2.37,false,'all',side);
-    art.box(stone.ledge,center-.8,24.04,face+side*.035,29.4,.34,.08);
-  }
+  reserve('gate-bridge',center-.8,z,29.6,3,21,24.25);
+  sentryWalk(art,center-.8,z);
   for(const sign of [-1,1]){
     block('gate-corbel',stone.plinth,-32.8+sign*9.9,z,2.1,3,19.2,21);
     block('gate-corbel',stone.field,-32.8+sign*8.58,z,1.04,3,20.2,21);
@@ -298,11 +295,13 @@ function finishTown(world) {
 
 export function buildDawnCitadel(art, world, mission) {
   const solids=[];
+  const reserve=(nc26,x,z,w,d,bottom,h)=>solids.push({nc26,x,z,w,d,bottom,h});
   const block=(nc26,color,x,z,w,d,bottom,h)=>{
     art.box(color,x,(bottom+h)/2,z,w,h-bottom,d);
-    solids.push({nc26,x,z,w,d,bottom,h});
+    reserve(nc26,x,z,w,d,bottom,h);
   };
-  gatehouse(art,block);
+  gatehouse(art,block,reserve);
+  alpinePass(art);
   rescueTerrace(art,block,world.rescueSites[0],false);
   rescueTerrace(art,block,world.rescueSites[7],true);
   // The merchants face the convoy from beyond its 25 m reserved strip.

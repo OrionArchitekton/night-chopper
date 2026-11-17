@@ -1,4 +1,6 @@
+import { fitFloodBoat } from './carrier-pump-art.js';
 import * as THREE from 'three';
+import { hasWorkingDeck, buildWorkingVehicle } from './moving-rescue-vehicles.js';
 import { createDrone } from './world.js';
 const TAU=Math.PI*2,UP=new THREE.Vector3(0,1,0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -55,8 +57,12 @@ function loftSections(stations){
 }
 
 /** Origin is the live pickup's roof/deck datum. */
-export function createRescuePlatform(type='boat'){
+export function createRescuePlatform(type='boat',mapKind){
  const k=kit('Moving rescue '+type),root=k.root;
+ if(hasWorkingDeck(type,mapKind)){
+  Object.assign(root.userData,{platformType:type,deckY:0});
+  return k.finish(buildWorkingVehicle(k,type,mapKind));
+ }
  const navy=k.paint('#233c50'),hullDark=k.paint('#162837'),cream=k.paint('#e2ede0'),green=k.paint('#3d8d75'),glow=k.light('#a5f7cf'),glass=k.paint('#4d99af',.2),black=k.paint('#132732'),metal=k.paint('#90b2b5'),orange=k.paint('#df8954'),amber=k.light('#ffd07a');
  navy.flatShading=false;navy.roughness=.38;navy.metalness=.26;
  cream.flatShading=false;cream.roughness=.42;
@@ -98,6 +104,7 @@ export function createRescuePlatform(type='boat'){
   k.cyl(metal,[0,3.62,-3.2],[.055,.65,.055]);
   k.box(glow,[0,3.98,-3.2],[1.2,.12,.16]);
   k.ball(amber,[0,4.16,-3.2],[.14,.14,.14]);
+  if(mapKind==='rain')fitFloodBoat(k,{orange,cream,metal,black});
   rescueMark(k,green,glow,3.7,1.9);
   wake=new THREE.Group();root.add(wake);
   const foam=k.light('#b7e6ee',.34),crest=k.light('#e3faff',.22);

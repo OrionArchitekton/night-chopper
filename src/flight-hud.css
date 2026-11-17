@@ -202,6 +202,14 @@
   #rescue-value { font-size: 12px; }
 }
 
+/* A single-line skyhook instruction leaves the Polar train passenger visible
+   during the portrait descent. Keep the touch controls and font size in place. */
+@media (orientation: portrait) and (max-width: 760px) {
+  .touch.airplane-mode #hud[data-map-kind="glacier"] #rescue-progress[data-kind="approach"] {
+    width: min(324px, calc(100vw - 36px));
+  }
+}
+
 #flight-altitude { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #altitude-value { color: #d6e7ed; }
 .touch .touch-buttons { grid-template-columns: 48px 56px 74px; }

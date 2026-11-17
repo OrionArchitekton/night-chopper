@@ -1,3 +1,4 @@
+import { buildQuayFreight } from './quay-rail-art.js';
 import { finishBasinWater } from './district-water.js';
 import { buildRainfallSpillway } from './rainfall-spillway.js';
 import { BASIN_OUTFALLS } from './district-weather.js';
@@ -129,6 +130,7 @@ function harbor(art, world) {
   buildHarborBerth(art);
   buildHarborFreightYard(art);
   buildHarborElevator(art);
+  buildQuayFreight(art);
   const signalHouse = world.rescueSites.find(site => site.number === 2 && !site.platform);
   if (signalHouse) buildHarborSignalHouse(art, signalHouse);
   portCrane(art,116,14,1);
