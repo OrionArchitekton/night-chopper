@@ -34,11 +34,13 @@ function marker(view, rescue, index, scanning, hover) {
     ? game.pickupAltitude(rescue) + 11 : (rescue.y || 1) + 4;
   const point = view.project(rescue.x, y, rescue.z);
   if (home) return {anchor: point, cue: bounds([point], 3)};
-  const body = view.rescueModels[index].person.position;
-  const head = view.project(body.x, body.y + 1.65, body.z);
+  const person = view.rescueModels[index].person, body = person.position;
+  const height = person === view.deckCrew ? 1.95*person.scale.y : 1.65;
+  const head = view.project(body.x, body.y + height, body.z);
   const lifting = game.aircraft === 'helicopter' && rescue.progress > 0;
   const anchor = lifting ? head : point;
   const points = [anchor, head, point];
+  if(person === view.deckCrew) points.push(view.project(body.x,body.y,body.z));
   if (game.aircraft === 'helicopter' && !scanning) {
     points.push(view.project(rescue.x, rescue.y + 6.5, rescue.z)); // locator diamond
   }
@@ -86,14 +88,15 @@ export function positionRescueLabels(view, signal, bossClearance) {
       return;
     }
     const locked = !home && g.isRescueLocked(rescue);
-    const mode = [g.aircraft, rescue.platform?.type, locked, scanning].join('/');
+    const direction = !home && view.rescueModels[i].vehicle?.userData.travelDirection;
+    const mode = [g.aircraft, rescue.platform?.type, direction, locked, scanning].join('/');
     if (!home && label.dataset.mode !== mode) {
       label.dataset.mode = mode;
       label.classList.toggle('rescue-locked', locked);
       const plane = g.aircraft === 'airplane', number = String(i + 1).padStart(2, '0');
       label.innerHTML = scanning && !locked ? `<b>⌁</b> SIGNAL ${signal.number} · ${signal.height} M`
         : locked ? '<b>▣</b> LOCKED · DEFEAT BOSS'
-        : `<b>${plane ? '◎' : '＋'}</b> ${plane ? 'SKYHOOK' : 'RESCUE'} ${number}${rescue.platform ? ' · ' + rescue.platform.type.toUpperCase() : ''}`;
+        : `<b>${plane ? '◎' : '＋'}</b> ${plane ? 'SKYHOOK' : 'RESCUE'} ${number}${rescue.platform ? ' · ' + rescue.platform.type.toUpperCase() : ''}${direction ? ' ' + direction : ''}`;
       label._measureWidth = null;
     }
     const priority = rescue === hover ? 0 : rescue.progress > 0 ? 1 : rescue === target ? 2 : 3;

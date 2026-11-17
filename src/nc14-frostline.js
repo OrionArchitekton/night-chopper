@@ -1,3 +1,5 @@
+import { getMapLayout } from './map-layouts.js';
+
 // Frostline is a working railway through a mica-schist cut. All geometry is
 // static and goes into the environment's existing vertex-colour batches.
 function railBed(art, x, from, to, y) {
@@ -36,6 +38,33 @@ function plateGirder(art, x, crossing, deck) {
       art.box('#3f4a50', sx + side * .27, deck - .93, z, .035, .76, .32);
     }
   }
+}
+
+// Field instruments on the two edges of the existing road bridge. Their
+// feet and tops stay in the bridge collider and the track stays open above.
+function samplingBay(art, x, crossing, roadY) {
+  const near = crossing + 2.4, far = crossing - 2.5;
+  const base = roadY + .18;
+  // A red enclosed logging booth and a pale survey boom face one another.
+  // The narrowed waist leaves daylight under the boom at pickup height.
+  const booth = x + 13;
+  art.box('#343e48',booth,base+.20,near,7.6,.40,1.55);
+  art.box('#ab3b31',booth,base+1.36,near,6.8,1.95,1.38);
+  art.box('#f4e8d0',booth,base+2.42,near,7.4,.22,1.62);
+  for(const z of [near-.70,near+.70]){
+    art.box('#37474d',booth-.35,base+1.59,z,4.95,.93,.09);
+    for(const dx of [-1.91,-.33,1.25])
+      art.box('#efbc7d',booth+dx,base+1.60,z+Math.sign(z-near)*.06,1.36,.67,.07,'glow');
+  }
+  for(const dx of [9,17.2]) {
+    art.box('#354453',x+dx,base+.24,far,2.4,.48,1.37);
+    art.beam('#a34d39',[x+dx-.85,base+.48,far],[x+dx,base+3.56,far],.34);
+    art.beam('#dba763',[x+dx+.85,base+.48,far],[x+dx,base+3.56,far],.36);
+  }
+  art.box('#435562',x+13,base+3.61,far,10.8,.36,.47);
+  art.box('#e6bb70',x+15.3,base+3.50,far,1.5,.75,.82);
+  art.beam('#48515a',[x+15.3,base+3.12,far],[x+15.3,base+.89,far],.12);
+  art.box('#72969d',x+15.3,base+.69,far,.88,.4,.8);
 }
 
 function instrumentDome(art, x, z) {
@@ -181,9 +210,12 @@ export function buildFrostlineRail(art, world, mission, rail) {
   const south = Math.max(start.z,end.z), north = Math.min(start.z,end.z);
   // Extend the passenger's route to both ends of the existing station deck.
   railBed(art,x,rail.z-rail.length/2,rail.z+rail.length/2,rail.y);
-  const bridge = world.roads.segments.find(road => road.bridge && road.z1 === road.z2
-    && x >= Math.min(road.x1,road.x2) && x <= Math.max(road.x1,road.x2));
-  if (bridge) plateGirder(art,x,bridge.z1,rail.y);
+  const bridge = getMapLayout(mission.mapKind,mission.base).roads.find(road => road.bridge
+    && road.axis==='x' && Math.abs(x-road.x)<=road.length/2);
+  if (bridge) {
+    plateGirder(art,x,bridge.z,rail.y);
+    samplingBay(art,x,bridge.z,bridge.y);
+  }
   fieldLaboratory(art,x,Math.max(...rail.stations));
   cutting(art,x,1,[
     [north-3,8.8,1.8,6.5], [north+5,8.3,7.4,6.9], [north+11,6.7,10.3,8.4],

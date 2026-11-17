@@ -1,3 +1,4 @@
+import { buildCarrierWaterfront } from './carrier-pump-art.js';
 import { buildAfterlightLifeboatStation } from './afterlight-lifeboat-station.js';
 
 // An offshore generating station ties the separate rescue platforms together.
@@ -137,6 +138,7 @@ function facade({ box }, site) {
 }
 
 export function buildAfterlightPower(art, world, mission) {
+  buildCarrierWaterfront(art, world, mission);
   buildAfterlightLifeboatStation(art, mission);
   // The feeder follows the southern island shores. It leaves the northern
   // convoy lane and each rooftop's winch/skyhook cylinder clear.
@@ -151,7 +153,9 @@ export function buildAfterlightPower(art, world, mission) {
   transformer(art,-81,-44);
   transformer(art,-72.5,-44);
   transformer(art,-63.8,-44);
-  for (const site of mission.sites.filter(s=>!s.platform))facade(art,site);
+  for (const site of mission.sites) {
+    if (!site.platform && site !== mission.sites[4]) facade(art, site);
+  }
   // Repeating warm enamel bands distinguish the paired exhaust stacks from
   // the stock lighthouse. Their profile stays below cruise altitude.
   for(const [x,z] of [[-57.6,-35],[-57.6,-39.4]]){

@@ -1,17 +1,19 @@
+import { setReflectionLight } from './flight-glazing.js';
+
 // Colors are authored in display sRGB. Fog and the bottom of the sky share a
 // color so distant geometry can dissolve into the horizon on either renderer.
 // Key positions are in world space, looking back towards the centre of the map.
 const profiles = {
   // The quay has amber work lights, with blue water and steel on its shadow side.
   harbor: {
-    sky: '#101c32', haze: '#3e526a', density: .0052, glow: '#69565b', glowStrength: .30,
-    key: '#ffd3a4', keyPower: 2.5, from: [-88, 74, 42], exposure: .98,
-    overhead: '#acbfd6', bounce: '#5a433e', ambient: 1.32, rim: '#99c8eb', rimPower: .95,
+    sky: '#172238', haze: '#766568', density: .0052, glow: '#c88d68', glowStrength: .58,
+    key: '#ffca98', keyPower: 2.68, from: [96, 42, -57], exposure: .98,
+    overhead: '#aabbd2', bounce: '#745444', ambient: 1.28, rim: '#b1d4ee', rimPower: 1.34, env: .55,
     stars: .29
   },
   canal: {
-    sky: '#0b1631', haze: '#354667', density: .0057, glow: '#56517a', glowStrength: .29,
-    key: '#b9cbf7', keyPower: 2.15, from: [75, 68, -58], exposure: 1.00,
+    sky: '#101b38', haze: '#465e80', density: .0060, glow: '#677490', glowStrength: .36,
+    key: '#c5d7ed', keyPower: 2.20, from: [67, 62, -81], exposure: 1.00,
     overhead: '#96abc9', bounce: '#434059', ambient: 1.22, rim: '#91d3dc', rimPower: 1.05,
     stars: .34
   },
@@ -19,16 +21,16 @@ const profiles = {
   // roofs dark enough for the stock beacons and warm station windows to carry.
   islands: {
     sky: '#081225', haze: '#30435e', density: .0055, glow: '#4c526d', glowStrength: .26,
-    key: '#f4e3cb', keyPower: 2.78, from: [-86, 76, 37], exposure: 1.04,
-    overhead: '#95aece', bounce: '#4d4654', ambient: 1.17, rim: '#b2c9f1', rimPower: 1.26,
+    key: '#c9e0ff', keyPower: 2.85, from: [-86, 68, 37], exposure: 1.04,
+    overhead: '#a0b8d5', bounce: '#594853', ambient: 1.18, rim: '#f4bd97', rimPower: 1.44, env: .56,
     stars: .48
   },
   // Rake the sandstone across and from behind. Front faces on the near wall
   // stay in cool skylight while the far crest takes on the dusty blue haze.
   canyon: {
-    sky: '#46768c', haze: '#abb7b6', density: .0053, glow: '#e9c49a', glowStrength: .59,
-    key: '#ffdea9', keyPower: 3.65, from: [-90, 52, -66], exposure: 1.03,
-    overhead: '#b3c9cf', bounce: '#785d53', ambient: 1.08, rim: '#bacbd1', rimPower: .54,
+    sky: '#5189a2', haze: '#a6bdc6', density: .0050, glow: '#ebcb9d', glowStrength: .44,
+    key: '#ffe3b9', keyPower: 3.35, from: [-95, 57, -30], exposure: 1.04,
+    overhead: '#bfd1df', bounce: '#887267', ambient: 1.28, rim: '#b7ccd4', rimPower: .46,
     stars: 0
   },
   snow: {
@@ -71,10 +73,37 @@ const profiles = {
   }
 };
 
-export function applyMissionLighting(view, mapKind) {
-  const p = profiles[mapKind] ?? profiles.harbor;
-  const { scene, renderer, hemisphere, sun, fill, skyMaterial, moon, stars } = view;
+const studio = {
+  overhead: '#e4f0ff', bounce: '#c5a991', ambient: 1.12, haze: '#506475',
+  key: '#ffecd1', keyPower: 2.5, from: [-3, 6, -4], exposure: 1.1,
+  rim: '#b1defc', rimPower: 2.3, fillFrom: [4, 2, 4], env: .52
+};
 
+// Models in the inspector use the same key, fill, exposure and canopy uniforms as flight.
+export function applyObjectLighting(view, kind) {
+  const p = kind === 'studio' ? studio : profiles[kind] ?? profiles.harbor;
+  const { scene, renderer, hemisphere, sun, fill } = view;
+  if (view.assets?.reflection) setReflectionLight(view.assets.reflection, p);
+  renderer.toneMappingExposure = p.exposure;
+  scene.environmentIntensity = p.env ?? (p.stars > .2 ? .48 : .62);
+  hemisphere.color.set(p.overhead);
+  hemisphere.groundColor.set(p.bounce);
+  hemisphere.intensity = p.ambient;
+  sun.color.set(p.key);
+  sun.intensity = p.keyPower;
+  sun.position.set(...p.from);
+  fill.color.set(p.rim);
+  fill.intensity = p.rimPower;
+  // Fill the side away from the key on tiers that have no cast shadows too.
+  if (p.fillFrom) fill.position.set(...p.fillFrom);
+  else fill.position.set(-p.from[0], 38, -p.from[2]);
+
+  return p;
+}
+
+export function applyMissionLighting(view, mapKind) {
+  const p = applyObjectLighting(view, mapKind);
+  const { scene, sun, skyMaterial, moon, stars } = view;
   scene.fog.color.set(p.haze);
   scene.fog.density = p.density;
   scene.background.set(p.haze);
@@ -85,23 +114,10 @@ export function applyMissionLighting(view, mapKind) {
     waterBottom: mapKind === 'rain' ? '#234a53' : '#163b4b'
   };
 
-  renderer.toneMappingExposure = p.exposure;
-  scene.environmentIntensity = p.env ?? (p.stars > .2 ? .48 : .62);
   if (view.bloomPass) {
     view.bloomPass.strength = p.bloom ?? (p.stars > .2 ? .44 : .34);
     view.bloomPass.threshold = p.stars > .2 ? .88 : .96;
   }
-  hemisphere.color.set(p.overhead);
-  hemisphere.groundColor.set(p.bounce);
-  hemisphere.intensity = p.ambient;
-  sun.color.set(p.key);
-  sun.intensity = p.keyPower;
-  sun.position.set(...p.from);
-  fill.color.set(p.rim);
-  fill.intensity = p.rimPower;
-  // Fill the side away from the key on tiers that have no cast shadows too.
-  fill.position.set(-p.from[0], 38, -p.from[2]);
-
   const u = skyMaterial.uniforms;
   u.zenith.value.set(p.sky);
   u.horizon.value.set(p.haze);

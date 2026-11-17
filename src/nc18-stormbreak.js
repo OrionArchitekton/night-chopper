@@ -78,6 +78,65 @@ function escarpment(art, profile, at) {
   }
 }
 
+// A continuous cut for the pressure gallery. The lower shelves support the
+// concrete footings and the upper terraces pull back behind the monitor roof.
+// The original distant ridge remains above it on the western horizon.
+function westCut(art) {
+  const beds = [['#635858', '#5d5352', '#6c5d57'], ['#75675e', '#6c615b', '#807065'],
+    ['#5e5857', '#665b58', '#6a5c59'], ['#847463', '#79695c', '#897a6b'],
+    ['#6b5e58', '#655952', '#71635d'], ['#887967', '#77695f', '#91806d'],
+    ['#615960', '#6a5d60', '#615657'], ['#7e7066', '#71655e', '#827268'],
+    ['#72635f', '#786a60', '#6f6260'], ['#6e6062', '#786a68', '#706266'],
+    ['#655960', '#6e6064', '#6d5b5d'], ['#5b525b', '#645760', '#60535b']];
+  const profiles = [];
+  for (let i = 0; i <= 50; i++) {
+    const z = -108 + i * 4.6;
+    const fold = 1.25 * Math.sin(z * .111) + .73 * Math.cos(z * .224);
+    const shoulder = 2.3 * Math.sin(z * .052 + .3) + 1.5 * Math.cos(z * .147);
+    const peak = 32 + 7 * Math.cos(z * .089) + 3.2 * Math.sin(z * .196) + shoulder;
+    const lip = -110.5 - .73 * Math.sin(z * .085) - .42 * Math.cos(z * .29);
+    const notch = .5 + .5 * Math.cos(z * .173 + .42 * Math.sin(z * .21));
+    const ledge = 1.0 + .6 * Math.sin(z * .106) + .25 * Math.sin(z * .3);
+    const at = (d, y, k = 0) => [lip - d, y, z + k];
+    // Wide treads between scarps make each bed catch a different angle of
+    // light. The discontinuous outcrops and ledges replace the pointed fins.
+    profiles.push([at(0, -3.55), at(.14, 1.6 + fold * .44),
+      at(1.28, 2.02 + fold * .44, .18), at(1.66, 4.84 + fold * .63, .14),
+      at(3.28, 5.24 + fold * .65, -.18), at(3.77 + notch * .69, 7.19 + .82 * ledge + fold * .52, -.12),
+      at(4.90 + ledge * 1.39, 7.50 + .89 * ledge + fold * .50, .42), at(7.31, 11.34 + fold * .67 + shoulder * .21, .38),
+      at(9.1 + 2.3 * ledge, 11.80 + fold * .76 + shoulder * .23, -.16),
+      at(15.83, 17.44 + shoulder + fold * .65, -.31),
+      at(20.46, 18.30 + shoulder + fold * .72, -.13),
+      at(28.28 + shoulder, peak, shoulder * .33), at(47.22, 12.54 + shoulder)]);
+  }
+  for (let i = 0; i < profiles.length - 1; i++) {
+    const a = profiles[i], b = profiles[i + 1];
+    for (let row = 0; row + 1 < a.length; row++) {
+      const palette = beds[row], variation = Math.sin(i * .55 + row * .73) + .58 * Math.cos(i * 1.91 - row * .24);
+      const shade = variation < -.52 ? 0 : variation > .64 ? 2 : 1;
+      art.quad(palette[shade], a[row], b[row], b[row + 1], a[row + 1]);
+    }
+    if (i % 4 === 1 || i % 7 === 2) {
+      // Detached blocks at the base of the cut retain a flat bedding plane.
+      // Inset their backs into the slope and bury the bottom edges in scree.
+      const z = a[0][2] + 1.3, x = Math.min(-110.28, a[0][0] - .06);
+      const width = 2.8 + 1.0 * Math.sin(i), h = 1.94 + 1.23 * Math.cos(i * 1.43);
+      const u = [x, h, z - width], v = [x + .36, h - .29, z + width],
+        w = [x - 2.61, h + .57, z + width * .86], k = [x - 2.48, h + .32, z - width * .78];
+      art.quad('#776b60', u, v, w, k);
+      art.quad('#665d59', u, [x + .75, -2.8, z - width * 1.15],
+        [x + .52, -2.8, z + width * 1.1], v);
+    }
+    // Broken seams end at joints; keep the face darker than the crew marker.
+    if (i % 4 !== 0) {
+      const along = (section, f) => section[4].map((v, k) => v + f * (section[5][k] - v));
+      const p = along(a, .37), q = along(b, .29);
+      p[0] += .04; q[0] += .04;
+      art.quad('#9b8672', p, q, [q[0], q[1] + .16, q[2]], [p[0], p[1] + .21, p[2]]);
+    }
+  }
+}
+
 function basaltFan(art, x, z, lean, count) {
   // Vertical polygonal joints distinguish the basalt cliffs from piled scree.
   for (let i = 0; i < count; i++) {
@@ -193,9 +252,9 @@ export function buildStormbreak(art, world, mission) {
     [-39,26,15],[-26,30,18],[-12,46,16],[3,57,7],[15,45,7],[32,32,1],[45,38,3],[57,29,2],
     [75,45,4],[92,53,5],[107,35,0],[122,29,5],[152,41,6],[183,23,8]];
   escarpment(art,crown,(s,h,d)=>[s,h,-89-d]);
-  for (const side of [-1,1])
-    escarpment(art,[[-94,31,5],[-76,38,2],[-55,26,4],[-34,39,2],[-15,31,1],[8,22,6],
-      [27,33,0],[47,23,3],[64,28,4],[84,18,1],[112,10,8]],(s,h,d)=>[side*(105+d),h,s]);
+  westCut(art);
+  escarpment(art,[[-94,31,5],[-76,38,2],[-55,26,4],[-34,39,2],[-15,31,1],[8,22,6],
+      [27,33,0],[47,23,3],[64,28,4],[84,18,1],[112,10,8]],(s,h,d)=>[105+d,h,s]);
   for (const [x,z,lean,count] of [[-48,22,.16,9],[35,-24,-.45,7],[-40,-39,.38,9],[6,30,-.36,10]])
     basaltFan(art,x,z,lean,count);
   for (const [i,site] of mission.sites.entries()) if (!site.platform) evacuationStation(art, site, i%3===0);

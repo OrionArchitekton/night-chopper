@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { finishFlightGlass, makeFlightReflection } from './flight-glazing.js';
+import { finishBossMaterial } from './boss-finishes.js';
 export const MODEL_KEYS=['helicopter-niko','helicopter-kyrie','airplane-niko','airplane-kyrie','boss-gunship','boss-storm','boss-interceptor'];
 export const bossVisual=stage=>['gunship','interceptor','storm','gunship','storm','interceptor','storm','gunship','storm','interceptor'][stage]||'gunship';
 const axis=new THREE.Vector3(0,1,0),spin=new THREE.Quaternion(),hitColor=new THREE.Color('#ffac78');
 function disposeTree(root){const g=new Set(),m=new Set();root.traverse(o=>{if(o.geometry)g.add(o.geometry);for(const a of Array.isArray(o.material)?o.material:o.material?[o.material]:[])m.add(a);});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose());}
 /** Cache owns geometry/template materials. Each live visual owns only cloned materials. */
 export class GP01Assets {
- constructor(load=url=>new GLTFLoader().loadAsync(url)){this.load=load;this.pending=new Map();this.templates=new Map();this.disposed=false;this.failures=new Set();}
+ constructor(load=url=>new GLTFLoader().loadAsync(url)){this.reflection=makeFlightReflection();this.load=load;this.pending=new Map();this.templates=new Map();this.disposed=false;this.failures=new Set();}
  get(key){if(!MODEL_KEYS.includes(key))return Promise.reject(new Error('Unknown GP01 model'));if(!this.pending.has(key))this.pending.set(key,this.load('/gp01/'+key+'.glb').then(g=>{if(this.disposed){disposeTree(g.scene);throw Error('Disposed GP01 cache');}this.templates.set(key,g.scene);return g.scene;}).catch(e=>{this.failures.add(key);return null;}));return this.pending.get(key);}
  preload(){return Promise.all(MODEL_KEYS.map(k=>this.get(k)));}
  create(key,fallback){
@@ -22,7 +24,7 @@ export class GP01Assets {
   root.userData.ready=this.get(key).then(template=>{
    if(dead||!template){if(!dead)root.userData.status='fallback';return false;}
    const model=template.clone(true),clones=new Map();
-   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const convert=m=>{if(!clones.has(m)){const n=m.clone();n.roughness=Math.max(.18,n.roughness);n.metalness=Math.min(.7,n.metalness);if(n.userData.previewSurfaceKind===5||/glass/i.test(n.name)){n.roughness=.16;n.metalness=.35;}clones.set(m,n);}return clones.get(m);};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}
+   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const convert=m=>{if(!clones.has(m)){const n=m.clone();n.roughness=Math.max(.18,n.roughness);n.metalness=Math.min(.7,n.metalness);if(key.startsWith('boss'))finishBossMaterial(n,key,this.reflection);else if(n.userData.previewSurfaceKind===5||/glass/i.test(n.name)){n.roughness=.16;n.metalness=.35;finishFlightGlass(n,this.reflection);}clones.set(m,n);}return clones.get(m);};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}
     if(/^(main-rotor|tail-rotor|propeller|boss-rotor)/.test(o.name))rotors.push({node:o,rest:o.quaternion.clone(),speed:/main|boss/.test(o.name)?48:65});
    });
    materials=[...clones.values()];materials.forEach(m=>saved.push(m.emissive?.clone()));

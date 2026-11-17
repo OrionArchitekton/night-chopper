@@ -46,6 +46,33 @@ export function createSignalContract(mission, aircraft) {
   };
 }
 
+export function createEvacuationContract(mission, aircraft) {
+  if (mission.mapKind !== 'harbor') return null;
+  const passenger = 'Mara Vale';
+  const transfer = aircraft === 'airplane'
+    ? 'make a supply pass over the blue H'
+    : 'hover over the blue H until she disembarks';
+  return {
+    type: 'critical-evacuation', title: 'Critical evacuation', passenger,
+    siteIndex: 0, site: 'South Quay roof · Rescue 01',
+    reward: CONTRACT_REWARD, status: 'skipped', progress: 0, target: 2,
+    description: `Harbor medic ${passenger} is on the South Quay roof at Rescue 01. Bring her back before the last pickup. At base, ${transfer} at 22 m or lower.`
+  };
+}
+
+// Called only for an aboard passenger becoming safe at the service pad.
+export function scoreContractDelivery(contract, siteIndex) {
+  if (contract.type !== 'critical-evacuation' || contract.status !== 'active' ||
+      contract.progress !== 1 || contract.siteIndex !== siteIndex) return 0;
+  if (contract.replacementAtBase) {
+    finishContract(contract);
+    return 0;
+  }
+  contract.progress = contract.target;
+  contract.status = 'complete';
+  return contract.reward;
+}
+
 export function recordSignalPass(contract, player, site) {
   if (contract.type !== 'signal-sweep' || contract.status !== 'active' || contract.progress !== 0) return false;
   if (site.status !== 'waiting' || Math.abs(player.y - contract.height) > contract.tolerance ||
@@ -62,6 +89,17 @@ export function breakRescueStreak(contract) {
 
 export function scoreContractPickup(contract, perfectMovingPickup, siteIndex) {
   if (contract.status !== 'active') return 0;
+  if (contract.type === 'critical-evacuation') {
+    if (siteIndex === contract.siteIndex) contract.progress = 1;
+    return 0;
+  }
+  if (contract.type === 'rescue-approach') {
+    if (siteIndex !== contract.siteIndex) return 0;
+    if (contract.progress < contract.gates.length) {
+      contract.status = 'incomplete';
+      return 0;
+    }
+  }
   if (contract.type === 'signal-sweep') {
     if (siteIndex !== contract.siteIndex) return 0;
     if (contract.progress === 0) {

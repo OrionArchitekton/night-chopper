@@ -9,6 +9,9 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
     if (nearBase && !game.inBaseAltitudeRange()) return { kind: 'repair', icon: '+', title: 'DESCEND TO REPAIR', text: touch ? 'Hold DOWN above the blue base.' : 'Hold F above the blue base.' };
     return { kind: 'repair', icon: '+', title: nearBase ? 'REPAIRING AT BASE' : 'HULL LOW · FIND THE BLUE H', text: nearBase ? (plane ? 'Make another supply pass if you need more hull.' : 'Hover here to repair and reload.') : (plane ? 'Fly over the blue base to repair and reload.' : 'Hover above the blue base to repair and reload.') };
   }
+  if (game.contract?.type === 'critical-evacuation' && game.contract.status === 'active' && game.contract.progress === 1) {
+    return { kind: 'repair', icon: '+', title: 'RETURN TO BASE', text: plane ? 'Fly through the blue H at 22 m or lower.' : 'Hover over the blue H at 22 m or lower.' };
+  }
   if (game.finalRescueLocked && game.boss) {
     return { kind: 'boss', icon: '◇', title: 'BOSS FIRST · FINAL RESCUE LOCKED', text: touch ? 'Use ROCKET. Tap SHIELD when a volley closes in.' : 'E launches rockets. Q shields incoming volleys.' };
   }

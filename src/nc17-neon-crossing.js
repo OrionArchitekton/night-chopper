@@ -1,3 +1,4 @@
+import { buildRailCrossing } from './quay-rail-art.js';
 // All structures share the mission's shaded/illuminated vertex batches.
 // The viaduct stays below the train deck, the station roofs outside its path.
 function canalSpan({ box, quad, beam }, z, railY) {
@@ -156,6 +157,7 @@ export function buildNeonCrossing(art, world, mission) {
   const train = mission.sites.find(site => site.platform?.type === 'train');
   const z=train.platform.path[0].z, railY=train.y-2.2;
   canalSpan(art,z,railY);
+  buildRailCrossing(art,z,railY);
   station(art,-69,z,railY,true);
   station(art,54,z,railY,false);
   stationApproach(art,-66,z);

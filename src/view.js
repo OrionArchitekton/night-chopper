@@ -19,6 +19,8 @@ import { createFlightEffects } from './flight-effects.js';
 import { applyMissionLighting } from './mission-lighting.js';
 import { getRenderQuality } from './render-quality.js';
 import { createRescuePlatform, createRoleEnemy, createMapHazard, createBombWarning, createBossSignal } from './dynamic-models.js';
+import { poseSurvivor } from './rescue-crew.js';
+import { hasWorkingDeck } from './moving-rescue-vehicles.js';
 import { positionRescueLabels } from './rescue-labels.js';
 import { createVfxManager, createSearchlightCone } from './vfx.js';
 import { MISSIONS, PILOTS, clamp, lerp, dist } from './config.js';
@@ -31,6 +33,23 @@ function detectSoftwareRenderer(renderer){
     const info=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
     return /swiftshader|llvmpipe|software|mesa offscreen/i.test(String(info||''));
   }catch{return false;}
+}
+function usesBloom(view) {
+  return Boolean(view.composer && view.bloomPass?.enabled && !view.compatibility && !view.isSoftwareGl);
+}
+function drawFlightFrame(view) {
+  if (usesBloom(view)) view.composer.render();
+  else view.renderer.render(view.scene, view.camera);
+}
+function disposePostProcessing(view) {
+  // EffectComposer owns its two targets and copy pass. The application owns
+  // the passes it adds. Three r180 omits the luminosity material in bloom.dispose().
+  view.bloomPass?.materialHighPassFilter.dispose();
+  view.bloomPass?.dispose();
+  view.outputPass?.dispose();
+  view.renderPass?.dispose();
+  view.composer?.dispose();
+  view.renderPass = view.bloomPass = view.outputPass = view.composer = null;
 }
 function createDestructibleMesh(kind='fuel'){
   const group=new THREE.Group();
@@ -129,9 +148,10 @@ export class FlightView {
   }
   initPostProcessing(){
     if(this.compatibility||this.isSoftwareGl||this.composer||!this.renderer?.capabilities)return;
+    let target;
     try{
       const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
-      const target=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:4});
+      target=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:4});
       this.composer=new EffectComposer(this.renderer,target);
       this.renderPass=new RenderPass(this.scene,this.camera);
       this.bloomPass=new UnrealBloomPass(new THREE.Vector2(w,h),.36,.46,.92);
@@ -139,8 +159,10 @@ export class FlightView {
       this.composer.addPass(this.renderPass);
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(this.outputPass);
-    }catch{
-      this.composer=null;this.bloomPass=null;
+    }catch(error){
+      if (!this.composer) target?.dispose();
+      disposePostProcessing(this);
+      if (this.restoreWithBloom) throw error;
     }
   }
   addSky(){
@@ -235,10 +257,15 @@ export class FlightView {
     this.atmosphere=createAtmosphere(mission,{compatibility:this.compatibility});this.scene.add(this.atmosphere);
     for(const m of this.enemyModels.values())disposeModel(m);for(const m of this.pickupModels.values())disposeModel(m);this.enemyModels.clear();this.pickupModels.clear();
     this.rescueModels?.forEach(m=>{disposeModel(m.beacon);disposeModel(m.person);disposeModel(m.skyhook);});
+    this.deckCrew=null;
+    this.deckCrewIndex=-1;
     this.rescueModels=mission.sites.map((site,i)=>{
       const beacon=createBeacon(rescueColor,5.5);beacon.position.set(site.x,site.y+.2,site.z);this.dynamic.add(beacon);
-      const person=createSurvivor();person.position.set(site.x,site.y+.3,site.z);this.dynamic.add(person);
-      const vehicle=site.platform?createRescuePlatform(site.platform.type):null;
+      const workingDeck=hasWorkingDeck(site.platform?.type,mission.mapKind);
+      const person=createSurvivor(workingDeck,{compatibility:this.compatibility,variant:mission.index+i,medic:mission.mapKind==='harbor'&&i===0});
+      if(workingDeck){this.deckCrew=person;this.deckCrewIndex=i;}
+      person.position.set(site.x,site.y+.3,site.z);this.dynamic.add(person);
+      const vehicle=site.platform?createRescuePlatform(site.platform.type,mission.mapKind):null;
       if(vehicle){vehicle.position.set(site.x,site.y,site.z);vehicle.userData.trackAngle=trackHeading(site);vehicle.rotation.y=-vehicle.userData.trackAngle;this.dynamic.add(vehicle);}
       const skyhook=new THREE.Group();
       const ring=new THREE.Mesh(new THREE.TorusGeometry(8.4,winter?.17:.12,5,36),new THREE.MeshBasicMaterial({color:winter?'#1d755f':'#aff8d2'}));skyhook.add(ring);
@@ -370,6 +397,7 @@ export class FlightView {
         }
         this.cameraTarget.set(dx,dy,dz);
         this.lookTarget.set(p.x+fx*14+p.vx*.14,p.y+.6,p.z+fz*14+p.vz*.14);
+        if(portrait && this.deckCrew)this.frameMovingPickup(p,fx,fz);
       }else{
         const behind=61,height=portrait?80:65;
         this.cameraTarget.set(p.x+p.vx*.18,p.y+height,p.z+behind+p.vz*.1);
@@ -420,11 +448,10 @@ export class FlightView {
       if(close&&p&&!this.settings.reduceMotion)this.camera.rotateZ(-clamp((p.bank||0)*.14,-.09,.09));
     }
     if((this.shake||this.camRecoil)&&cameraDt>0){const amp=this.shake+this.camRecoil*.45;this.camera.position.x+=(Math.random()-.5)*amp;this.camera.position.y+=(Math.random()-.5)*amp;}
-    this.camera.updateMatrixWorld();if(!this.menu&&p){this.projectiles.update(this.game.shots, this.camera, this.height);this.updateLabels();this.drawRadar();}
+    this.camera.updateMatrixWorld();if(!this.menu&&p){this.sizeDeckCrew();this.projectiles.update(this.game.shots, this.camera, this.height);this.updateLabels();this.drawRadar();}
     this.updateParticles(simDt);this.vfx?.update(simDt,this.camera);
     this.renderSettings.reduceMotion=!!this.settings.reduceMotion;this.flightEffects.userData.update(this.game,this.helicopter,time,simDt,this.renderSettings);this.atmosphere?.userData.update(time,this.menu?this.weatherCenter:p,this.renderSettings);
-    if(this.composer&&this.bloomPass?.enabled&&!this.compatibility&&!this.isSoftwareGl)this.composer.render();
-    else this.renderer.render(this.scene,this.camera);
+    drawFlightFrame(this);
   }
   updateWingmate(time) {
     const relay = this.game?.relay;
@@ -441,7 +468,8 @@ export class FlightView {
   }
   updateSignalMarker(){
     const game=this.game, contract=game?.contract;
-    const active=!this.menu&&contract?.type==='signal-sweep'&&contract.status==='active'&&!contract.progress;
+    const gate=contract?.type==='rescue-approach'&&contract.status==='active'&&!game.finalRescueLocked?contract.gates[contract.progress]:null;
+    const active=!this.menu&&(!!gate||contract?.type==='signal-sweep'&&contract.status==='active'&&!contract.progress);
     if(active&&!this.signalMarker){
       // Three stepped rings suggest a radio signal while leaving the center clear.
       const positions=[];
@@ -463,9 +491,32 @@ export class FlightView {
     if(!this.signalMarker)return;
     this.signalMarker.visible=active;
     if(active){
-      const site=game.rescues[contract.siteIndex];
-      this.signalMarker.position.set(site.x,contract.height,site.z);
+      const site=gate||game.rescues[contract.siteIndex];
+      this.signalMarker.position.set(site.x,gate?.y??contract.height,site.z);
     }
+  }
+  frameMovingPickup(p,fx,fz){
+    const deck=this.game.rescues[this.deckCrewIndex];
+    if(deck.status!=='waiting' || this.game.isRescueLocked(deck))return;
+    const dx=deck.x-p.x,dz=deck.z-p.z,range=Math.hypot(dx,dz);
+    if(range>=52)return;
+    if(this.game.contract.status==='active' && this.game.target!==deck && this.game.hoverTarget!==deck)return;
+    // Ease the look point down the lane so the real deck stays above the touch
+    // controls. Preserve the pilot's heading; never turn to follow a car behind.
+    const ahead=clamp((dx*fx+dz*fz+12)/9,0,1);
+    const weight=clamp((52-range)/27,0,1)*ahead;
+    this.lookTarget.x+=weight*clamp(deck.x+fx*2+deck.vx*.36-this.lookTarget.x,-18,18);
+    this.lookTarget.z+=weight*clamp(deck.z+fz*2+deck.vz*.36-this.lookTarget.z,-18,18);
+    this.lookTarget.y+=weight*clamp(deck.y+1.2-this.lookTarget.y,-20,6);
+  }
+  sizeDeckCrew(){
+    const person=this.deckCrew;
+    if(!person?.visible)return;
+    // Keep the actual passenger readable in CSS pixels as the pilot climbs.
+    // Cap the size at long range and return to physical scale in the close camera.
+    const {x,y,z}=person.position, foot=this.project(x,y,z), head=this.project(x,y+1.9,z);
+    const height=Math.hypot(head.x-foot.x,head.y-foot.y);
+    person.scale.setScalar(clamp(16/Math.max(height,.1),1.3,2.8));
   }
   updateRescueModels(player,time){
     this.updateSignalMarker();
@@ -488,7 +539,7 @@ export class FlightView {
       m.beacon.position.set(r.x,r.y+.2,r.z);m.beacon.visible=!this.menu&&waiting;m.beacon.scale.setScalar(reduced?1:1+Math.sin(time*2+i)*.025);
       const q=player&&!plane&&waiting?(r.progress??0):0;
       m.person.position.set(player?lerp(r.x,player.x,q):r.x,r.y+.3+q*(this.helicopter.position.y-r.y-2.5),player?lerp(r.z,player.z,q):r.z);m.person.visible=waiting;
-      if(m.person.userData.arm)m.person.userData.arm.rotation.z=reduced?0:Math.sin(time*4+i)*.16;
+      poseSurvivor(m.person,player,r,locked,reduced,time,i);
       m.skyhook.position.set(r.x,ringY,r.z);m.skyhook.visible=!this.menu&&plane&&waiting;
       if(player&&m.skyhook.visible)m.skyhook.rotation.y=Math.atan2(player.x-r.x,player.z-r.z);
       const length=Math.max(.1,ringY-r.y);m.skyhook.userData.tether.scale.y=length;m.skyhook.userData.tether.position.y=-length/2;
@@ -505,7 +556,7 @@ export class FlightView {
         mesh = null;
       }
       if (!mesh) {
-        mesh = e.type === 'interceptor' ? createInterceptor() : createRoleEnemy(e.type);
+        mesh = e.type === 'interceptor' ? createInterceptor(this.compatibility) : createRoleEnemy(e.type,this.compatibility);
         if (e.type === 'boss' && this.assets) mesh = this.assets.create('boss-' + bossVisual(g.stage), mesh);
         mesh.userData.baseScale = mesh.scale.x;
         this.enemyModels.set(e.id, mesh);
@@ -516,7 +567,7 @@ export class FlightView {
       if (e.type === 'interceptor') poseInterceptor(mesh, e, this.settings.reduceMotion);
       if(mesh.userData.rotor)mesh.userData.rotor.rotation.y=time*45;
       if(mesh.userData.rotors)mesh.userData.rotors.forEach((r,i)=>r.rotation.y=time*(i%2?-50:50));
-      mesh.userData.update?.(e,time,this.settings.reduceMotion);mesh.userData.animate?.(time,this.settings.reduceMotion,e.flash);
+      mesh.userData.update?.(e,time,this.settings.reduceMotion,g.hazards);mesh.userData.animate?.(time,this.settings.reduceMotion,e.flash);
       mesh.traverse(o=>{if(o.userData?.warningLight&&o.material)o.material.color.set(e.warning>0?'#fff5c7':'#ff674b');});
     }
     for(const [id,m]of this.enemyModels)if(!existing.has(id)){disposeModel(m);this.enemyModels.delete(id);}
@@ -558,7 +609,7 @@ export class FlightView {
     const target=g.target;const targetY=signal&&target.index===signal.siteIndex?signal.height:target.status==='waiting'&&g.aircraft==='airplane'?g.pickupAltitude(target):target.y;const pos=this.project(target.x,targetY,target.z),pointer=document.querySelector('#target-pointer');
     const outside=pos.x<80||pos.x>this.width-100||pos.y<safeTop+5||pos.y>this.height-185;
     pointer.classList.toggle('boss-target',target.type==='boss');pointer.classList.toggle('rescue-locked',g.isRescueLocked(target));
-    pointer.hidden=!outside;if(outside){const x=clamp(pos.x,55,this.width-140),y=clamp(pos.y,safeTop,this.height-185);pointer.style.left=`${x}px`;pointer.style.top=`${y}px`;const angle=Math.atan2(pos.y-this.height/2,pos.x-this.width/2)+Math.PI/2;pointer.firstElementChild.style.transform=`rotate(${angle}rad)`;pointer.lastElementChild.textContent=`${target.type==='boss'?(g.mission.bossName||'BOSS').toUpperCase():g.finalRescueLocked?'RESCUE LOCKED':signal&&target.index===signal.siteIndex?'SIGNAL '+signal.number:g.rescuedCount===g.totalRescues?'HOME':g.aircraft==='airplane'?'SKYHOOK':'RESCUE'} · ${Math.round(dist(g.player,target))} M`;}
+    pointer.hidden=!outside;if(outside){const x=clamp(pos.x,55,this.width-140),y=clamp(pos.y,safeTop,this.height-185);pointer.style.left=`${x}px`;pointer.style.top=`${y}px`;const angle=Math.atan2(pos.y-this.height/2,pos.x-this.width/2)+Math.PI/2;pointer.firstElementChild.style.transform=`rotate(${angle}rad)`;pointer.lastElementChild.textContent=`${target.type==='boss'?(g.mission.bossName||'BOSS').toUpperCase():target===g.mission.base?'HOME':g.finalRescueLocked?'RESCUE LOCKED':signal&&target.index===signal.siteIndex?'SIGNAL '+signal.number:target.type==='approach-gate'?'GATE '+(g.contract.progress+1):g.aircraft==='airplane'?'SKYHOOK':'RESCUE'} · ${Math.round(dist(g.player,target))} M`;}
   }
   drawRadar(){
     const c=this.rctx,w=this.radar.width,h=this.radar.height,g=this.game;const X=x=>(x+113)/226*w,Z=z=>(z+95)/184*h;c.clearRect(0,0,w,h);c.fillStyle='#0d2535';
@@ -567,6 +618,8 @@ export class FlightView {
     for(const r of this.world.roads?.segments||[]){c.beginPath();c.moveTo(X(r.x1),Z(r.z1));c.lineTo(X(r.x2),Z(r.z2));c.stroke();}
     for(const b of this.world.obstacles){if(b.h>18){c.fillStyle='#a1bac43c';c.fillRect(X(b.x-b.w/2),Z(b.z-b.d/2),b.w/226*w,b.d/184*h);}}
     for(const hazard of g.mapHazards??[]){if(hazard.phase==='idle')continue;c.save();c.strokeStyle=hazard.phase==='active'?'#ffad82':'#ffd38a';c.fillStyle=c.strokeStyle;c.lineWidth=1.3;if(hazard.kind==='traffic'&&hazard.path?.length>1){c.globalAlpha=.4;c.beginPath();c.moveTo(X(hazard.path[0].x),Z(hazard.path[0].z));c.lineTo(X(hazard.path[1].x),Z(hazard.path[1].z));c.stroke();}c.globalAlpha=.65;c.beginPath();c.arc(X(hazard.x),Z(hazard.z),Math.max(2,hazard.r/226*w),0,Math.PI*2);c.stroke();c.globalAlpha=.09;c.fill();c.restore();}
+    const gate=g.contract.type==='rescue-approach'&&g.contract.status==='active'&&!g.finalRescueLocked?g.contract.gates[g.contract.progress]:null;
+    if(gate){c.strokeStyle='#ffb650';c.lineWidth=2;c.beginPath();c.arc(X(gate.x),Z(gate.z),5,0,Math.PI*2);c.stroke();}
     const base=g.mission.base;c.strokeStyle='#a5d7ff';c.strokeRect(X(base.x)-4,Z(base.z)-4,8,8);
     for(const d of g.destructibles??[]){if(d.dead)continue;c.fillStyle='#ff9d4f';c.fillRect(X(d.x)-2,Z(d.z)-2,4,4);}
     for(const r of g.rescues)if(r.status==='waiting'){const locked=g.isRescueLocked(r);c.fillStyle=locked?'#ffc477':'#b0f9d0';if(locked){c.strokeStyle='#ffc477';c.lineWidth=1.2;c.strokeRect(X(r.x)-3,Z(r.z)-4.5,6,4);c.fillRect(X(r.x)-4,Z(r.z)-1,8,6);}else{c.beginPath();c.arc(X(r.x),Z(r.z),3.1,0,Math.PI*2);c.fill();}if(r===g.target){c.strokeStyle=locked?'#ffc47788':'#b0f9d055';c.beginPath();c.arc(X(r.x),Z(r.z),6+(this.settings.reduceMotion?0:Math.sin(this.time*3)),0,Math.PI*2);c.stroke();}}
@@ -597,7 +650,8 @@ export class FlightView {
       });
     });
     geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());
-    this.composer?.dispose();this.composer=null;this.bloomPass=null;this.renderPass=null;this.outputPass=null;
+    this.restoreWithBloom ||= usesBloom(this);
+    disposePostProcessing(this);
     this.envRT?.dispose();this.envRT=null;this.envMap=null;if(this.scene.environment)this.scene.environment=null;
     this.pmremGenerator?.dispose();this.pmremGenerator=null;
     this.sun.shadow.map?.dispose();this.sun.shadow.map=null;
@@ -615,17 +669,40 @@ export class FlightView {
     this.renderer.resetState();
     this.initEnvironment?.();
     this.initPostProcessing?.();
+    // The new environment target and bloom pass need the active district's settings.
+    if (this.mission?.mapKind) applyMissionLighting(this, this.mission.mapKind);
     this.setQuality(this.qualityLevel);
-    const stats=this.renderer.info.render,previousFrame=stats.frame;
-    this.renderer.render(this.scene,this.camera);
+    const composed = usesBloom(this);
+    if (this.restoreWithBloom && !composed) return false;
+    const info = this.renderer.info, stats = info.render;
+    const previousFrame = stats.frame;
+    const previousCalls = info.autoReset === false ? stats.calls : 0;
+    // On High the last draw belongs to OutputPass. Check the retained scene
+    // before bloom draws its fullscreen quads, then let the output pass finish.
+    const afterScene = this.scene.onAfterRender;
+    let sceneFrame = 0;
+    if (composed) {
+      this.scene.onAfterRender = function (...args) {
+        if (stats.calls > previousCalls) sceneFrame = stats.frame;
+        afterScene.apply(this, args);
+      };
+    }
+    try {
+      drawFlightFrame(this);
+    } finally {
+      if (composed) this.scene.onAfterRender = afterScene;
+    }
     const error=gl.getError();
     if(error!==gl.NO_ERROR)throw new Error(`First restored draw reported WebGL error 0x${error.toString(16)}`);
-    return !gl.isContextLost()&&stats.frame>previousFrame&&stats.calls>0;
+    const drawn = !gl.isContextLost() && stats.frame > previousFrame && stats.calls > previousCalls &&
+      (!composed || (sceneFrame > previousFrame && stats.frame > sceneFrame));
+    if (drawn) this.restoreWithBloom = false;
+    return drawn;
   }
   dispose(){
     if(this.disposed)return;this.disposed=true;window.removeEventListener('resize',this.onResize);
     this.clearMissionModels();this.vfx?.dispose();this.vfx=null;if(this.searchlightCone){this.searchlightCone.geometry.dispose();this.searchlightCone.material.dispose();this.searchlightCone.removeFromParent();this.searchlightCone=null;}
-    this.composer?.dispose();this.composer=null;this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;
+    disposePostProcessing(this);this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;
     this.world?.dispose();this.world=null;disposeModel(this.flightEffects);this.flightEffects=null;disposeModel(this.helicopter);this.assets?.dispose();disposeModel(this.scene);this.scene.clear();this.renderer.dispose();this.labelLayer.innerHTML='';
   }
 

@@ -131,7 +131,7 @@ test('squad extraction awards multi-passenger bonus and reloads supplies cleanly
   g.cargo = 2;
   g.player.hp = 50;
   g.player.rockets = 2;
-  g.deliverCargo();
+  g.updateRescues(1.25);
   const ev = g.drainEvents().find(e => e.type === 'delivery');
   assert.equal(ev.count, 2);
   assert.equal(ev.squadBonus, 150);

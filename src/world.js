@@ -1,6 +1,9 @@
+import { createSurvivor as createFlightSurvivor } from './rescue-crew.js';
 import * as THREE from 'three';
+import { addEmberShoulder } from './ember-shoulder.js';
 import { createBuildingFacades } from './building-facades.js';
 import { getMapLayout } from './map-layouts.js';
+import { buildRailCutCores } from './nc32-glacier-cut.js';
 import { configureWorldTheme, themeBuildingColors, buildThemeLand, buildThemeScenery } from './world-themes.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
 
@@ -117,14 +120,26 @@ export function createDrone(kind='drone') {
   group.userData={rotors,rotor:rotors[0],forward:'-Z',dispose:()=>disposeGroup(group)};return group;
 }
 
-export function createSurvivor(){
-  const group=new THREE.Group();group.name='Rooftop survivor';const box=new THREE.BoxGeometry(1,1,1),pants=solid('#233c60'),vest=solid('#ffd76e'),skin=solid('#dca57f'),shoe=solid('#0e2036');
+// Canvas2D uses material colors and a low-polygon silhouette for its CPU renderer.
+export function createSurvivor(workingDeck=false, options={}){
+  if (!options.compatibility) return createFlightSurvivor(workingDeck, options);
+  const group=new THREE.Group();group.name='Rooftop survivor';const box=new THREE.BoxGeometry(1,1,1),pants=solid('#233c60'),vest=workingDeck?glow('#ff8a32',.5):solid('#ffd76e'),skin=solid('#dca57f'),shoe=solid('#0e2036');
   for(const s of [-1,1]){addMesh(group,box,pants,[s*.16,.34,0],[.23,.6,.25]);addMesh(group,box,shoe,[s*.16,.08,-.06],[.27,.14,.4]);}
   addMesh(group,box,vest,[0,.94,0],[.7,.7,.36]);addMesh(group,box,glow('#fff0b6',.4),[0,.93,-.188],[.63,.11,.025]);
   addMesh(group,new THREE.SphereGeometry(.25,8,6),skin,[0,1.57,0]);
   addMesh(group,new THREE.SphereGeometry(.26,8,6,0,TAU,0,Math.PI/2),solid('#263c4e'),[0,1.65,.015]);
   rod(group,[-.34,1.1,0],[-.55,.66,0],.13,skin);
   const arm=new THREE.Group();arm.position.set(.32,1.18,0);group.add(arm);rod(arm,[0,0,0],[.2,.55,0],.12,skin);addMesh(arm,new THREE.SphereGeometry(.13,6,4),skin,[.2,.61,0]);
+  if(workingDeck){
+    // Helmet, life jacket and raised signal mitt read from all chase angles.
+    const tape=glow('#fff09b',.5);
+    addMesh(group,box,tape,[0,.99,0],[.72,.14,.41]);
+    addMesh(group,box,vest,[-.43,.94,0],[.24,.40,.34]);
+    addMesh(group,box,vest,[.47,1.43,0],[.23,.46,.31]);
+    addMesh(group,new THREE.SphereGeometry(.24,8,6),tape,[0,1.73,0],[1.18,.64,1.18]);
+    addMesh(arm,box,tape,[.22,.64,0],[.28,.27,.22]);
+    group.scale.setScalar(1.3);
+  }
   group.userData={arm,dispose:()=>disposeGroup(group)};return group;
 }
 
@@ -465,6 +480,11 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   if(kind==='harbor'||kind==='canal')for(let i=0;i<36;i++){const x=-230+i*11+rand()*4,z=-150-rand()*38,h=10+rand()*36;box('navy',x,h/2-1,z,6+rand()*8,h,6+rand()*9);if(i%3===0)box('red',x,h-.9,z,.22,.18,.22);}
   const carEntries=[],trafficRoads=layout.roads.filter(r=>r.axis==='x'&&!r.bridge&&r.length>40);
   for(let i=0;i<(layout.trafficCount??(kind==='islands'?0:14));i++){const r=trafficRoads[i%trafficRoads.length],x=r.x+(rand()-.5)*(r.length-5),z=r.z+(i%2?1.5:-1.5),direction=i%2?1:-1;const bodyIndex=box('white',x,1.76,z,2.7,.66,1.3,0,['#db926a','#78a6ac','#9ab7bb','#526e80'][i%4]);const cabinIndex=box('glass',x-.18*direction,2.18,z,1.32,.42,1.12);const lampIndex=box('warm',x+direction*1.38,1.72,z,.07,.14,1.04);const tailIndex=box('red',x-direction*1.38,1.74,z,.07,.13,.98);carEntries.push({x,z,direction,speed:3+rand()*3,bodyIndex,cabinIndex,lampIndex,tailIndex,min:r.x-r.length/2+2,max:r.x+r.length/2-2});}
+  if(kind==='canyon')addEmberShoulder(group,obstacles);
+  if(kind==='glacier'){
+    const train=sites.find(site=>site.platform?.type==='train');
+    if(train)buildRailCutCores(box,obstacles,train.platform.path[0]);
+  }
   facades?.attach(group);
   // Freeze static matrices; keep car batches dynamic.
   const meshByKey=new Map();

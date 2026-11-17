@@ -1,14 +1,17 @@
 import { MISSIONS, PILOTS, DIFFICULTIES, UPGRADES, WORLD, clamp, dist, rng } from './config.js';
 import { FROSTLINE_CAR, CABLE_PYLONS, cablePose } from './frostline-cable.js';
 import { samplePlatform, createMapHazards, sampleMapHazard, distanceToHazardPath } from './mission-dynamics.js';
-import { createRescueContract, createSignalContract, recordSignalPass, breakRescueStreak, scoreContractPickup, finishContract } from './rescue-contract.js';
+import { updateTenderCrossing } from './wildfire-tender-crossing.js';
+import { createRescueContract, createSignalContract, createEvacuationContract, recordSignalPass, breakRescueStreak, scoreContractPickup, scoreContractDelivery, finishContract } from './rescue-contract.js';
 
+import { createRescueApproach, nextApproachGate, flyApproachGate } from './rescue-approach.js';
 import { createWingmateRelay, updateWingmateRelay } from './wingmate-relay.js';
 import { getMapLayout } from './map-layouts.js';
 import { CRUISE_ALTITUDE, altitudeLimits, isBlocked, updateAltitude, skyhookAltitude, rescueAltitudeRange, crossesRescueWindow, hazardAtAltitude } from './altitude.js';
 
 import { airDistance, elevationTo, setShotVelocity, sphereEntry, worldEntry, flyEnemyHeight } from './air-combat.js';
 import { deployHarborInterceptor, moveInterceptor, resolveInterceptorPass } from './interceptor-pass.js';
+import { advanceBlackoutRing, interruptBlackoutRing } from './blackout-ring.js';
 import { createBossEncounter, moveEncounterHeight, updateBossEncounter } from './nc27-boss-encounters.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
@@ -29,7 +32,9 @@ export class FlightGame {
     this.stage=clamp(Number.isFinite(stage)?Math.floor(stage):0,0,MISSIONS.length-1); this.mission=MISSIONS[this.stage];
     this.layout=getMapLayout(this.mission.mapKind,this.mission.base);
     this.contract=createRescueContract(this.mission,this.aircraft);
+    this.approachOffer=createRescueApproach(this.mission,this.aircraft);
     this.signalOffer=createSignalContract(this.mission,this.aircraft);
+    this.evacuationOffer=createEvacuationContract(this.mission,this.aircraft);
     this.relay=createWingmateRelay(this.mission,this.pilot,this.aircraft);
     const difficultyRules=DIFFICULTIES[this.difficulty];
     this.rules={...difficultyRules,enemyHealth:difficultyRules.enemyHealth*(1+this.stage*.12),
@@ -63,7 +68,13 @@ export class FlightGame {
   isRescueLocked(rescue){return this.finalRescueLocked&&rescue?.status==='waiting';}
   get target(){
     const pending=this.rescues.filter(r=>r.status==='waiting').sort((a,b)=>dist(this.player,a)-dist(this.player,b));
+    const evacuation=this.contract.type==='critical-evacuation'&&this.contract.status==='active';
+    if(evacuation&&this.contract.progress===1)return this.mission.base;
     if(this.finalRescueLocked&&this.boss)return this.boss;
+    if(this.contract.type==='rescue-approach'&&this.contract.status==='active'&&!this.finalRescueLocked){
+      return nextApproachGate(this.contract)||this.rescues[this.contract.siteIndex];
+    }
+    if(evacuation)return this.rescues[this.contract.siteIndex];
     if(this.contract.type==='signal-sweep'&&this.contract.status==='active')return this.rescues[this.contract.siteIndex];
     if(!this.finalRescueLocked&&this.cableRescue?.status==='waiting')return this.cableRescue;
     return pending[0]||this.mission.base;
@@ -74,12 +85,20 @@ export class FlightGame {
     const {min,max}=this.rescueAltitudeRange(rescue);return y>=min&&y<=max;
   }
   inBaseAltitudeRange(y=this.player.y){return y>=this.mission.base.y&&y<=22;}
+  get baseRadius(){return this.aircraft==='airplane'?12:9;}
+  get inBaseServiceZone(){return this.inBaseAltitudeRange()&&dist(this.player,this.mission.base)<this.baseRadius;}
   get hoverTarget(){return this.aircraft==='airplane'?undefined:this.rescues.find(r=>r.status==='waiting'&&!this.isRescueLocked(r)&&this.inRescueAltitudeRange(r)&&dist(this.player,r)<this.rescueRadius);}
   get stats(){return {time:this.time,score:this.score,kills:this.kills,delivered:this.delivered,perfectRescues:this.missionPerfectRescues,damage:this.damageTaken,medal:this.damageTaken<45&&this.time<190?3:this.damageTaken<160?2:1};}
   emit(type,data={}){this.events.push({type,...data});}
   drainEvents(){const e=this.events;this.events=[];return e;}
+  chooseApproachContract(){
+    if(this.state==='briefing')this.contract=this.approachOffer;
+  }
   chooseSignalContract(){
     if(this.state==='briefing'&&this.signalOffer)this.contract=this.signalOffer;
+  }
+  chooseEvacuationContract(){
+    if(this.state==='briefing'&&this.evacuationOffer)this.contract=this.evacuationOffer;
   }
   enableCableRescue(){
     if(this.state!=='briefing'||this.mission.mapKind!=='snow'||this.cableRescue)return;
@@ -112,9 +131,14 @@ export class FlightGame {
     const protectedHere=this.sheltered(),grace=this.difficulty==='rookie'?1.6:this.difficulty==='ace'?1.05:1.25;
     for(const h of this.mapHazards){
       h.previousX=h.x;h.previousZ=h.z;Object.assign(h,sampleMapHazard(h,this.time));
+      if(this.mission.mapKind==='wildfire'&&h.id==='forest-fire-east'){
+        const notice=updateTenderCrossing(h,this.rescues[9],this.time);
+        if(notice)this.emit('tenderCrossing',notice);
+      }
       const distance=distanceToHazardPath(h,this.player);
       if(h.phase==='idle'||protectedHere||!hazardAtAltitude(h,this.player.y)||distance>h.r+35)continue;
-      const instruction=h.kind==='cargo'?'CLEAR THE CARGO SWEEP':h.kind==='traffic'?'WATCH THE CROSSING ROUTE':h.kind==='fire'?'CLEAR THE HEAT RING':h.effect==='snow'?'LEAVE THE WHITEOUT RING':'LEAVE THE STORM RING';
+      const rekindling=h.tenderCrossing?.phase==='spent'&&h.cycle===h.tenderCrossing.cycle+1;
+      const instruction=rekindling?'EAST FIRE RETURNS · CLEAR THE RING':h.kind==='cargo'?'CLEAR THE CARGO SWEEP':h.kind==='traffic'?'WATCH THE CROSSING ROUTE':h.kind==='fire'?'CLEAR THE HEAT RING':h.effect==='snow'?'LEAVE THE WHITEOUT RING':'LEAVE THE STORM RING';
       const text=`${h.label||h.kind.toUpperCase()} · ${instruction}`;
       if(h._noticeCycle!==h.cycle){
         h._noticeCycle=h.cycle;h._safeUntil=this.time+grace;
@@ -315,8 +339,13 @@ export class FlightGame {
     this.lives--;this.emit('explosion',{x:p.x,z:p.z,y:p.y,big:true});
     if(this.lives<=0){finishContract(this.contract);this.state='defeat';this.emit('lose');return;}
     Object.assign(p,{...this.mission.base,y:18,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,invulnerable:5,shield:0});
+    // Replacement aircraft appear on the pad with the stock cargo intact.
+    // An automatic handoff there is not a flown return.
+    if(this.contract.type==='critical-evacuation'&&this.contract.status==='active'&&this.contract.progress===1){
+      this.contract.replacementAtBase=true;
+    }
     this.shots=this.shots.filter(s=>!s.enemy);this.hazards=[];
-    if(this.contract.type==='signal-sweep'&&this.contract.status==='active')this.contract.progress=0;
+    if(['signal-sweep','rescue-approach'].includes(this.contract.type)&&this.contract.status==='active')this.contract.progress=0;
     this.emit('respawn',{text:'Replacement aircraft ready. Your rescued crew is safe.'});
   }
   updateEnemies(dt,previousPlayer=this.player){
@@ -353,7 +382,10 @@ export class FlightGame {
             if(e.phase&&this.stage>=2){this.hazards.push({id:this.nextId++,kind:'boss',x:p.x+p.vx*.35,z:p.z+p.vz*.35,y:p.y,r:10,age:0,delay:1.7,life:2.2,hit:false,damage:28});}
             e.cd=(e.phase?2.25:2.9)*this.rules.enemyFire;e.warning=0;this.emit('enemyFire');
           }
-          if(e.phase&&d<78){
+          const signatureInRange = e.phase && d < 78;
+          if (this.stage === 2 && e.name === 'Blackout') {
+            if (advanceBlackoutRing(this, e, dt, signatureInRange)) this.triggerBossSignature(e, a, shotPitch, p);
+          } else if(signatureInRange){
             e.abilityCd=(e.abilityCd??4.2*this.rules.enemyFire)-dt;
             if(e.abilityCd<=.75&&!e.abilityTell){
               e.abilityTell=true;e.warning=Math.max(e.warning,.75);
@@ -477,6 +509,7 @@ export class FlightGame {
         }else if(victim&&(victim.kind==='fuel'||victim.kind==='capacitor')){
           this.detonateDestructible(victim,s);
         }else if(s.rocket){
+          if (victim && !s.wingmate) interruptBlackoutRing(this, victim);
           for(const e of this.enemies){
             if(e.dead)continue;
             if(e===victim)this.hitEnemy(e,s.damage,s);
@@ -533,15 +566,25 @@ export class FlightGame {
     }
     this.emit('enemyFire');
   }
+  awardContract(reward){
+    if(!reward)return;
+    this.score+=reward;
+    this.emit('contractComplete',{reward,text:`Contract complete · +${reward}`});
+  }
   deliverCargo(){
-    if(this.cargo<=0)return;
+    if(this.state!=='playing'||this.cargo<=0||!this.inBaseServiceZone)return;
+    if(this.aircraft==='airplane'?this.baseVisit:this.baseProgress<1||Math.hypot(this.player.vx,this.player.vz)>=8)return;
     const count=this.cargo,squadBonus=count>=2?(count-1)*150:0;
     this.delivered+=count;this.score+=count*500+squadBonus;this.cargo=0;this.baseProgress=0;
     if(count>=2){
       this.player.hp=Math.min(this.player.maxHp,this.player.hp+Math.min(25,count*8));
       this.player.rockets=Math.min(this.maxRockets,this.player.rockets+1);
     }
-    for(const r of this.rescues)if(r.status==='aboard')r.status='safe';
+    for(const r of this.rescues){
+      if(r.status!=='aboard')continue;
+      r.status='safe';
+      this.awardContract(scoreContractDelivery(this.contract,r.index));
+    }
     this.emit('delivery',{count,squadBonus,text:count>=2?`SQUAD EXTRACTION ×${count} · +${squadBonus} BONUS`:`${count} ${count===1?'PERSON':'PEOPLE'} HOME SAFE.`});
   }
   completeMission(){
@@ -560,6 +603,12 @@ export class FlightGame {
     if(this.state!=='playing')return;
     this.prepareBossEncounter();
     const p=this.player,plane=this.aircraft==='airplane';
+    if(!this.finalRescueLocked&&flyApproachGate(this.contract,p)){
+      const next=nextApproachGate(this.contract);
+      this.emit('approachGate',{gate:this.contract.progress,text:next
+        ? `First gate cleared · ${next.label} at ${next.y} m`
+        : `Approach complete · ${plane?'skyhook':'winch'} Rescue ${this.contract.number}`});
+    }
     if(this.contract.type==='signal-sweep'&&recordSignalPass(this.contract,p,this.rescues[this.contract.siteIndex])){
       this.emit('signalAcquired',{text:`Signal acquired · descend to Rescue ${this.contract.number}`});
     }
@@ -586,13 +635,9 @@ export class FlightGame {
           r.status='aboard';this.cargo++;this.score+=700;this.totalRescued++;
           if(perfect){this.score+=250;this.perfectRescues++;this.missionPerfectRescues++;}
           p.hp=Math.min(p.maxHp,p.hp+15);p.invulnerable=Math.max(p.invulnerable,1.2);
-          this.emit('rescue',{x:r.x,z:r.z,y:r.y,perfect,platform:r.platform?.type,text:this.rescuedCount===this.totalRescues?
+          this.emit('rescue',{x:r.x,z:r.z,y:r.y,siteIndex:r.index,perfect,platform:r.platform?.type,text:this.rescuedCount===this.totalRescues?
             `ALL ${this.totalRescues} RESCUED. Mission complete.`:`${perfect?'PERFECT PICKUP +250 · ':''}${this.rescuedCount} OF ${this.totalRescues} RESCUED. Next beacon marked.`});
-          const reward=scoreContractPickup(this.contract,perfect&&(r.vx!==0||r.vz!==0),r.index);
-          if(reward){
-            this.score+=reward;
-            this.emit('contractComplete',{reward,text:`Contract complete · +${reward}`});
-          }
+          this.awardContract(scoreContractPickup(this.contract,perfect&&(r.vx!==0||r.vz!==0),r.index));
           if(this.rescuedCount===this.totalRescues){this.completeMission();return;}
           this.prepareBossEncounter();
         }
@@ -600,7 +645,8 @@ export class FlightGame {
     }
     for(const r of this.rescues)if(this.isRescueLocked(r)){r.progress=0;r.attemptDamage=null;}
     const slow=Math.hypot(p.vx,p.vz)<8;
-    const nearBase=this.inBaseAltitudeRange()&&dist(p,this.mission.base)<(plane?12:9);
+    const nearBase=this.inBaseServiceZone;
+    if(this.contract.replacementAtBase&&dist(p,this.mission.base)>=this.baseRadius)this.contract.replacementAtBase=false;
     if(plane){
       if(nearBase&&!this.baseVisit){
         p.hp=Math.min(p.maxHp,p.hp+30);p.energy=Math.min(100,p.energy+25);p.rockets=Math.min(this.maxRockets,p.rockets+2);
