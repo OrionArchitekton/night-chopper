@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { applyObjectLighting } from '../../src/mission-lighting.js';
 import { GP01Assets } from '../../src/gp01-assets.js';
 import { createOrdinaryAirframe } from '../../src/ordinary-airframes.js';
 import { createSurvivor, poseSurvivor } from '../../src/rescue-crew.js';
@@ -22,32 +23,38 @@ const subjects = [
 const select = document.querySelector('#models');
 const status = document.querySelector('#status');
 for (const [id,label] of subjects) select.add(new Option(label,id));
+const lighting = document.querySelector('#lighting');
+const params = new URLSearchParams(location.search);
+if (subjects.some(([id]) => id === params.get('model'))) select.value = params.get('model');
+if ([...lighting.options].some(option => option.value === params.get('light'))) lighting.value = params.get('light');
 async function start() {
   const canvas = document.querySelector('canvas');
   const renderer = new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.setClearColor(0,0);
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.1;
   const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(37,1,.01,250);
   const room=new RoomEnvironment(), prefilter=new THREE.PMREMGenerator(renderer);
   const reflection=prefilter.fromScene(room,.04);
   scene.environment=reflection.texture;
-  scene.environmentIntensity=.52;
   room.dispose();prefilter.dispose();
-  scene.add(new THREE.HemisphereLight(0xe4f0ff,0xc5a991,1.12));
-  function light(color,intensity,x,y,z) {
-    const lamp=new THREE.DirectionalLight(color,intensity);
-    lamp.position.set(x,y,z);scene.add(lamp);
-  }
-  light(0xffecd1,2.5,-3,6,-4);
-  light(0xb1defc,2.3,4,2,4);
+  const hemisphere = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight();
+  scene.add(hemisphere, sun, fill);
   const controls=new OrbitControls(camera,canvas);
   controls.enablePan=false;
   const cache = new GP01Assets();
   let current, key, detail=false, serial=0;
   const bounds=new THREE.Box3(), center=new THREE.Vector3(), size=new THREE.Vector3();
   function paint(){renderer.render(scene,camera);}
+  const rig = {scene, renderer, hemisphere, sun, fill, assets: cache};
+  function changeLight() {
+    const profile = applyObjectLighting(rig, lighting.value);
+    canvas.closest('.stage').style.background = `radial-gradient(ellipse at center, ${profile.haze}, ${profile.sky || '#233341'})`;
+    canvas.dataset.light = lighting.value;
+    paint();
+  }
+  lighting.addEventListener('change', changeLight);
+  changeLight();
   controls.addEventListener('change',paint);
   function frame() {
     if(!current)return;

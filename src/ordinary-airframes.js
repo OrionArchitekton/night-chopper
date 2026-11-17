@@ -1,12 +1,20 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { finishes, setPartFinish, usePartFinish } from './batched-finish.js';
 
 // Keep immutable CPU shapes in the factory. Each flight instance owns its renderer
 // registrations, including when the aircraft disappears during context recovery.
 const templates = new Map();
 const TAU = 2 * Math.PI, HALF = Math.PI / 2;
-const colors = { steel: '#91a1ac', ceramic: '#d5d2bd', vent: '#202e38', seam: '#43515d',
+const colors = { steel: '#b3c2c7', ceramic: '#e0d9c1', vent: '#202c33', seam: '#3d505c',
   scout: '#848c90', rust: '#a04f3e', escort: '#5f8192', ochre: '#bd8650', red: '#b45247' };
+
+function airframeFinish(color) {
+  if (color === colors.steel) return finishes.alloy;
+  if (color === colors.ceramic) return finishes.ceramic;
+  if (color === colors.vent || color === colors.seam) return finishes.graphite;
+  return finishes.enamel;
+}
 
 function shapeBank() {
   const groups = { hull: [], glass: [], lamps: [], moving: [] };
@@ -20,7 +28,21 @@ function shapeBank() {
     const count = g.getAttribute('position').count;
     const colors = new Float32Array(count * 3);
     tint.set(color);
-    for (let i=0;i<count;i++) tint.toArray(colors,i*3);
+    if (layer === 'glass') {
+      // A laminated canopy has a dark lower skirt and a clear blue upper pane.
+      // Baking the tint against the dome normals keeps it stable at chase size.
+      const skirt = new THREE.Color('#0d2938'), crown = new THREE.Color('#5391a4');
+      const normal = g.attributes.normal;
+      for (let i = 0; i < count; i++) {
+        const height = THREE.MathUtils.smoothstep(normal.getY(i), -.12, .86);
+        tint.lerpColors(skirt, crown, height).toArray(colors, i * 3);
+      }
+    } else {
+      for (let i = 0; i < count; i++) tint.toArray(colors, i * 3);
+    }
+    if (layer === 'hull' || layer === 'moving') {
+      setPartFinish(g, airframeFinish(color));
+    }
     g.setAttribute('color',new THREE.BufferAttribute(colors,3));
     groups[layer].push(g);
   }
@@ -75,8 +97,12 @@ function buildSaucer(s, escort) {
   for(let i=0;i<8;i++){
     const a=(i+.5)*TAU/8;
     sector(colors.seam,a,.72,.51,.958,.027);
-    const plates=escort?['#7296a1','#537787','#81939b','#557781']:['#77828a','#b29c85','#87939a','#727e85'];
-    sector(plates[i%4],a,.665,.55,.94,.042);
+    // Matched plates run across the nose and tail. The scout's orange service
+    // covers mark the two outboard ducts; the escort carries blue armour there.
+    const plates=escort
+      ? ['#345568','#6a91a2','#6a91a2','#a2b5b5','#a2b5b5','#6a91a2','#6a91a2','#345568']
+      : ['#516573','#b76e39','#bec7c5','#62737b','#62737b','#bec7c5','#b76e39','#516573'];
+    sector(plates[i],a,.665,.55,.94,.042);
     sector(i===3||i===4?colors.ochre:colors.steel,a,.57,.88,.92,.054);
     if(i%2===1)for(let j=0;j<3;j++)sector(colors.vent,a-.19+j*.12,.045,.65,.82,.061);
   }
@@ -157,12 +183,13 @@ export function createOrdinaryAirframe(type, compatibility=false) {
   }
   const root=new THREE.Group(), parts={};
   const surface={
-    hull:{roughness:.59,metalness:.32},glass:{roughness:.18,metalness:.40},
+    hull:{roughness:.59,metalness:.32},glass:{roughness:.16,metalness:.08},
     moving:{roughness:.66,metalness:.30}
   };
   for(const [name,template] of Object.entries(templates.get(type))){
     const mat=name==='lamps'?new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}):
       new THREE.MeshStandardMaterial({...surface[name],vertexColors:true});
+    if (!compatibility && template.hasAttribute('partFinish')) usePartFinish(mat);
     // The Canvas painter has one color per material and ignores vertex colors.
     // Give each material the corresponding broad tone on that renderer.
     if(compatibility&&name!=='lamps'){

@@ -7,8 +7,8 @@ const profiles = {
   // The quay has amber work lights, with blue water and steel on its shadow side.
   harbor: {
     sky: '#172238', haze: '#766568', density: .0052, glow: '#c88d68', glowStrength: .58,
-    key: '#ffd2a4', keyPower: 2.42, from: [96, 48, -57], exposure: .98,
-    overhead: '#b4bfd2', bounce: '#674b40', ambient: 1.33, rim: '#b5cfee', rimPower: 1.14,
+    key: '#ffca98', keyPower: 2.68, from: [96, 42, -57], exposure: .98,
+    overhead: '#aabbd2', bounce: '#745444', ambient: 1.28, rim: '#b1d4ee', rimPower: 1.34, env: .55,
     stars: .29
   },
   canal: {
@@ -21,8 +21,8 @@ const profiles = {
   // roofs dark enough for the stock beacons and warm station windows to carry.
   islands: {
     sky: '#081225', haze: '#30435e', density: .0055, glow: '#4c526d', glowStrength: .26,
-    key: '#f4e3cb', keyPower: 2.78, from: [-86, 76, 37], exposure: 1.04,
-    overhead: '#95aece', bounce: '#4d4654', ambient: 1.17, rim: '#b2c9f1', rimPower: 1.26,
+    key: '#c9e0ff', keyPower: 2.85, from: [-86, 68, 37], exposure: 1.04,
+    overhead: '#a0b8d5', bounce: '#594853', ambient: 1.18, rim: '#f4bd97', rimPower: 1.44, env: .56,
     stars: .48
   },
   // Rake the sandstone across and from behind. Front faces on the near wall
@@ -73,11 +73,37 @@ const profiles = {
   }
 };
 
-export function applyMissionLighting(view, mapKind) {
-  const p = profiles[mapKind] ?? profiles.harbor;
-  const { scene, renderer, hemisphere, sun, fill, skyMaterial, moon, stars } = view;
+const studio = {
+  overhead: '#e4f0ff', bounce: '#c5a991', ambient: 1.12, haze: '#506475',
+  key: '#ffecd1', keyPower: 2.5, from: [-3, 6, -4], exposure: 1.1,
+  rim: '#b1defc', rimPower: 2.3, fillFrom: [4, 2, 4], env: .52
+};
 
+// Models in the inspector use the same key, fill, exposure and canopy uniforms as flight.
+export function applyObjectLighting(view, kind) {
+  const p = kind === 'studio' ? studio : profiles[kind] ?? profiles.harbor;
+  const { scene, renderer, hemisphere, sun, fill } = view;
   if (view.assets?.reflection) setReflectionLight(view.assets.reflection, p);
+  renderer.toneMappingExposure = p.exposure;
+  scene.environmentIntensity = p.env ?? (p.stars > .2 ? .48 : .62);
+  hemisphere.color.set(p.overhead);
+  hemisphere.groundColor.set(p.bounce);
+  hemisphere.intensity = p.ambient;
+  sun.color.set(p.key);
+  sun.intensity = p.keyPower;
+  sun.position.set(...p.from);
+  fill.color.set(p.rim);
+  fill.intensity = p.rimPower;
+  // Fill the side away from the key on tiers that have no cast shadows too.
+  if (p.fillFrom) fill.position.set(...p.fillFrom);
+  else fill.position.set(-p.from[0], 38, -p.from[2]);
+
+  return p;
+}
+
+export function applyMissionLighting(view, mapKind) {
+  const p = applyObjectLighting(view, mapKind);
+  const { scene, sun, skyMaterial, moon, stars } = view;
   scene.fog.color.set(p.haze);
   scene.fog.density = p.density;
   scene.background.set(p.haze);
@@ -88,23 +114,10 @@ export function applyMissionLighting(view, mapKind) {
     waterBottom: mapKind === 'rain' ? '#234a53' : '#163b4b'
   };
 
-  renderer.toneMappingExposure = p.exposure;
-  scene.environmentIntensity = p.env ?? (p.stars > .2 ? .48 : .62);
   if (view.bloomPass) {
     view.bloomPass.strength = p.bloom ?? (p.stars > .2 ? .44 : .34);
     view.bloomPass.threshold = p.stars > .2 ? .88 : .96;
   }
-  hemisphere.color.set(p.overhead);
-  hemisphere.groundColor.set(p.bounce);
-  hemisphere.intensity = p.ambient;
-  sun.color.set(p.key);
-  sun.intensity = p.keyPower;
-  sun.position.set(...p.from);
-  fill.color.set(p.rim);
-  fill.intensity = p.rimPower;
-  // Fill the side away from the key on tiers that have no cast shadows too.
-  fill.position.set(-p.from[0], 38, -p.from[2]);
-
   const u = skyMaterial.uniforms;
   u.zenith.value.set(p.sky);
   u.horizon.value.set(p.haze);

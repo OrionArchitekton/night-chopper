@@ -2,6 +2,7 @@ import { fitFloodBoat } from './carrier-pump-art.js';
 import * as THREE from 'three';
 import { hasWorkingDeck, buildWorkingVehicle } from './moving-rescue-vehicles.js';
 import { createOrdinaryAirframe } from './ordinary-airframes.js';
+import { finishes } from './batched-finish.js';
 import { createDrone } from './world.js';
 const TAU=Math.PI*2,UP=new THREE.Vector3(0,1,0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -11,7 +12,7 @@ function kit(name){
  const root=new THREE.Group();root.name=name;
  const geometries=new Set(),materials=new Set(),cache=new Map();
  const geometry=(key,make)=>{if(!cache.has(key))cache.set(key,make());return cache.get(key);};
- const paint=(color,emissive=0)=>{const m=new THREE.MeshStandardMaterial({color,roughness:.5,metalness:.2,flatShading:true,...(emissive?{emissive:color,emissiveIntensity:emissive}:{})});materials.add(m);return m;};
+ const paint=(color,emissive=0,[roughness,metalness]=[.5,.2])=>{const m=new THREE.MeshStandardMaterial({color,roughness,metalness,flatShading:true,...(emissive?{emissive:color,emissiveIntensity:emissive}:{})});materials.add(m);return m;};
  const light=(color,opacity=1)=>{const m=new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,side:THREE.DoubleSide,depthWrite:opacity===1});materials.add(m);return m;};
  function mesh(g,m,p=[0,0,0],s=[1,1,1],r=[0,0,0],parent=root){const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);o.rotation.set(...r);o.castShadow=!m.transparent;o.receiveShadow=true;parent.add(o);geometries.add(g);materials.add(m);return o;}
  const box=(m,p,s,r,parent)=>mesh(geometry('box',()=>new THREE.BoxGeometry(1,1,1)),m,p,s,r,parent);
@@ -64,9 +65,12 @@ export function createRescuePlatform(type='boat',mapKind){
   Object.assign(root.userData,{platformType:type,deckY:0});
   return k.finish(buildWorkingVehicle(k,type,mapKind));
  }
- const navy=k.paint('#233c50'),hullDark=k.paint('#162837'),cream=k.paint('#e2ede0'),green=k.paint('#3d8d75'),glow=k.light('#a5f7cf'),glass=k.paint('#4d99af',.2),black=k.paint('#132732'),metal=k.paint('#90b2b5'),orange=k.paint('#df8954'),amber=k.light('#ffd07a');
- navy.flatShading=false;navy.roughness=.38;navy.metalness=.26;
- cream.flatShading=false;cream.roughness=.42;
+ const navy=k.paint('#274459',0,finishes.enamel), hullDark=k.paint('#182935',0,finishes.graphite);
+ const cream=k.paint('#e5e6d6',0,finishes.enamel), green=k.paint('#398a74',0,finishes.enamel);
+ const glass=k.paint('#467d91',.10,finishes.glass), black=k.paint('#18282e',0,finishes.rubber);
+ const metal=k.paint('#abc2c0',0,finishes.alloy), orange=k.paint('#de8750',0,finishes.enamel);
+ const glow=k.light('#a5f7cf'), amber=k.light('#ffd07a');
+ navy.flatShading=false; cream.flatShading=false;
  let wake=null,reverseMaterial=null;
  if(type==='boat'){
   // Multi-station flared V-hull fitting strictly inside [-3.2..3.2] x [-7.4..6.2]
@@ -80,7 +84,7 @@ export function createRescuePlatform(type='boat',mapKind){
   // Waterline rub-rail & non-slip rescue deck
   const belt=[[0,-7.4],[3.19,-4.5],[3.19,6.15],[-3.19,6.15],[-3.19,-4.5]];
   k.mesh(prism(belt,-.34,-.08),orange);
-  k.mesh(prism([[0,-7.05],[2.92,-4.35],[2.92,5.95],[-2.92,5.95],[-2.92,-4.35]],-.02,.04),cream);
+  k.mesh(prism([[0,-7.05],[2.92,-4.35],[2.92,5.95],[-2.92,5.95],[-2.92,-4.35]],-.02,.04),k.paint('#657974',0,finishes.nonskid));
   // Sculpted forward pilothouse + brow visor + aft observation deck
   k.mesh(prism([[-2.05,-5.15],[2.05,-5.15],[2.2,-2.15],[-2.2,-2.15]],.04,1.35),cream);
   k.mesh(prism([[-1.78,-4.92],[1.78,-4.92],[1.92,-2.35],[-1.92,-2.35]],1.35,2.05),cream);

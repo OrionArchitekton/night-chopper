@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { finishFlightGlass, makeFlightReflection } from './flight-glazing.js';
+import { finishBossMaterial } from './boss-finishes.js';
 export const MODEL_KEYS=['helicopter-niko','helicopter-kyrie','airplane-niko','airplane-kyrie','boss-gunship','boss-storm','boss-interceptor'];
 export const bossVisual=stage=>['gunship','interceptor','storm','gunship','storm','interceptor','storm','gunship','storm','interceptor'][stage]||'gunship';
 const axis=new THREE.Vector3(0,1,0),spin=new THREE.Quaternion(),hitColor=new THREE.Color('#ffac78');
@@ -23,7 +24,7 @@ export class GP01Assets {
   root.userData.ready=this.get(key).then(template=>{
    if(dead||!template){if(!dead)root.userData.status='fallback';return false;}
    const model=template.clone(true),clones=new Map();
-   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const convert=m=>{if(!clones.has(m)){const n=m.clone();n.roughness=Math.max(.18,n.roughness);n.metalness=Math.min(.7,n.metalness);if(n.userData.previewSurfaceKind===5||/glass/i.test(n.name)){n.roughness=.16;n.metalness=.35;if(!key.startsWith('boss'))finishFlightGlass(n,this.reflection);}clones.set(m,n);}return clones.get(m);};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}
+   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const convert=m=>{if(!clones.has(m)){const n=m.clone();n.roughness=Math.max(.18,n.roughness);n.metalness=Math.min(.7,n.metalness);if(key.startsWith('boss'))finishBossMaterial(n,key,this.reflection);else if(n.userData.previewSurfaceKind===5||/glass/i.test(n.name)){n.roughness=.16;n.metalness=.35;finishFlightGlass(n,this.reflection);}clones.set(m,n);}return clones.get(m);};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}
     if(/^(main-rotor|tail-rotor|propeller|boss-rotor)/.test(o.name))rotors.push({node:o,rest:o.quaternion.clone(),speed:/main|boss/.test(o.name)?48:65});
    });
    materials=[...clones.values()];materials.forEach(m=>saved.push(m.emissive?.clone()));

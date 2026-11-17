@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { finishes } from './batched-finish.js';
 
 // Local -Z follows the first track segment. The open deck is centered on the
 // game's pickup datum. A push-pull train keeps its chassis orientation at both ends.
@@ -9,10 +10,10 @@ export function hasWorkingDeck(type, mapKind) {
 
 export function buildWorkingVehicle(k, type, mapKind) {
   const train = type === 'train', polar = mapKind === 'glacier';
-  const steel = k.paint('#263641'), edge = k.paint('#a8b0ac');
-  const paint = k.paint(train ? (polar ? '#ca4933' : '#a62d23') : '#d69d44');
-  const dark = k.paint('#20262b'), glass = k.paint('#416d80', .12);
-  const safety = k.paint('#ffc760'), ivory = k.paint('#e8ddbf');
+  const steel = k.paint('#31434a',0,finishes.graphite), edge = k.paint('#bac2bd',0,finishes.alloy);
+  const paint = k.paint(train ? (polar ? '#ca4933' : '#a62d23') : '#d69d44',0,finishes.enamel);
+  const dark = k.paint('#20262b',0,finishes.rubber), glass = k.paint('#548095',.08,finishes.glass);
+  const safety = k.paint('#ffc760',0,finishes.enamel), ivory = k.paint('#e8ddbf',0,finishes.enamel);
 
   function wheel(x, y, z, radius) {
     k.cyl(dark, [x,y,z], [radius,.30,radius], [0,0,Math.PI/2]);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { finishes, setPartFinish, usePartFinish } from './batched-finish.js';
 
 const skinTones = ['#a66c50', '#e5b990', '#86533f', '#c28c66'];
 const hairColors = ['#352b2b', '#5c4635', '#26232a', '#504036'];
@@ -31,7 +32,7 @@ function faceSurface() {
 
 // Shoulder-height gestures remain a single movable draw. The static sections
 // bake their colors into the mesh so the uniform, face and helmet share a draw.
-function meshBuilder(material) {
+function meshBuilder(material, finishByColor) {
   const pieces = [];
   function part(shape, color, x, y, z, sx = 1, sy = 1, sz = 1, tilt = 0) {
     const geometry = shape.index ? shape.toNonIndexed() : shape;
@@ -43,6 +44,7 @@ function meshBuilder(material) {
     const colors = new Float32Array(geometry.attributes.position.count * 3);
     for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i);
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    setPartFinish(geometry, finishByColor.get(color) ?? finishes.canvas);
     pieces.push(geometry);
     if (geometry !== shape) shape.dispose();
   }
@@ -74,8 +76,13 @@ export function createSurvivor(workingDeck = false, { variant = 0, medic = false
   const skin = skinTones[id], hair = hairColors[id], uniform = medic ? '#277375' : '#34475a';
   const vest = workingDeck ? '#ff8737' : medic ? '#f2e5bc' : '#f2bd4e';
   const tape = workingDeck ? '#fff5a6' : '#e5f0cd', glove = workingDeck ? '#ffe774' : '#4c463c';
-  const material = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.79, metalness:.04});
-  const body = meshBuilder(material), arm = meshBuilder(material);
+  const lip = ['#8d5146','#ac7566','#663e36','#975f51'][id];
+  const headgear = workingDeck ? '#f5b855' : medic ? '#dde6dc' : '#3d5669';
+  const finishByColor = new Map([[skin, finishes.skin], [lip, finishes.skin],
+    [headgear, finishes.shell], [tape, finishes.tape], ['#212c31', finishes.graphite]]);
+  const material = new THREE.MeshStandardMaterial({vertexColors:true});
+  usePartFinish(material);
+  const body = meshBuilder(material, finishByColor), arm = meshBuilder(material, finishByColor);
 
   for (const side of [-1,1]) {
     const x = side * .14;
@@ -90,7 +97,8 @@ export function createSurvivor(workingDeck = false, { variant = 0, medic = false
   body.band(tape,0,.97,-.006,.247,.253,.052,.76);
   body.band('#25333b',0,.829,0,.218,.221,.072,.78);
   for (const side of [-1,1]) {
-    body.panel(tape,side*.133,1.11,-.186,.045,.18,.028,side * -.14);
+    body.panel(tape,side*.133,1.11,-.186,.053,.18,.028,side * -.14);
+    body.panel(tape,side*.116,1.108,.169,.056,.186,.028,side * .45);
     body.panel(medic?'#2f7779':'#7f552f',side*.115,.908,-.16,.12,.075,.035);
   }
   body.band('#364854',0,1.28,0,.16,.12,.10,.86);
@@ -98,7 +106,6 @@ export function createSurvivor(workingDeck = false, { variant = 0, medic = false
   // Cheekbones, tapered jaw, nose, ears and a shadowed brow give a recognizable
   // three-quarter profile as the passenger turns toward the aircraft.
   body.part(faceSurface(),skin,0,0,0);
-  const lip = ['#8d5146','#ac7566','#663e36','#975f51'][id];
   body.oval(skin,0,1.495,-.140,.023,.055,.024,12);
   body.oval(skin,0,1.472,-.159,.030,.022,.024,12);
   for (const side of [-1,1]) {
@@ -114,7 +121,6 @@ export function createSurvivor(workingDeck = false, { variant = 0, medic = false
   body.oval(lip,0,1.429,-.135,.039,.008,.007,12);
   body.oval(skin,0,1.419,-.135,.035,.008,.008,12);
   body.oval(hair,0,1.546,.050,.133,.122,.087,12);
-  const headgear = workingDeck ? '#f5b855' : medic ? '#dde6dc' : '#3d5669';
   body.band(headgear,0,1.595,0,.156,.141,.064,.98);
   body.oval(headgear,0,1.629,.005,.151,.103,.151,16);
   body.oval(headgear,0,1.587,workingDeck?-.015:-.069,.166,.020,workingDeck?.168:.159,16);

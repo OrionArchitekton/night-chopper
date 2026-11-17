@@ -669,6 +669,8 @@ export class FlightView {
     this.renderer.resetState();
     this.initEnvironment?.();
     this.initPostProcessing?.();
+    // The new environment target and bloom pass need the active district's settings.
+    if (this.mission?.mapKind) applyMissionLighting(this, this.mission.mapKind);
     this.setQuality(this.qualityLevel);
     const composed = usesBloom(this);
     if (this.restoreWithBloom && !composed) return false;
