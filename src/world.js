@@ -113,7 +113,24 @@ export function createHelicopter(color = '#ff8754') {
   const rotor=new THREE.Group();rotor.position.set(0,1.79,.05);group.add(rotor);
   addMesh(rotor,new THREE.CylinderGeometry(.24,.24,.13,10),black);
   for(let i=0;i<4;i++){const blade=new THREE.Group();blade.rotation.y=i*Math.PI/2;rotor.add(blade);addMesh(blade,box,black,[2.3,.015,.08],[4.15,.045,.23],[0,-.025,0]);addMesh(blade,box,cream,[4.2,.017,.08],[.35,.047,.23]);}
-  const disc=addMesh(group,new THREE.CircleGeometry(4.38,48),new THREE.MeshBasicMaterial({color:'#e1eef1',transparent:true,opacity:.035,side:THREE.DoubleSide,depthWrite:false}),[0,1.79,.05],[1,1,1],[-Math.PI/2,0,0]);disc.castShadow=false;
+  const rotorBlurMat=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{uTime:{value:0},uBoost:{value:0},uColor:{value:new THREE.Color('#dff6fa')},uTip:{value:new THREE.Color('#f7e8bc')}},
+    vertexShader:`varying vec2 vUv;void main(){vUv=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader:`
+      uniform float uTime,uBoost;uniform vec3 uColor,uTip;varying vec2 vUv;
+      void main(){
+        float r=length(vUv);if(r>1.0||r<0.10)discard;
+        float a=atan(vUv.y,vUv.x)+uTime*(16.0+uBoost*12.0);
+        float streak=pow(0.5+0.5*cos(a*4.0),3.0);
+        float body=smoothstep(0.10,0.28,r)*(1.0-smoothstep(0.84,1.0,r));
+        float tip=smoothstep(0.86,0.92,r)*(1.0-smoothstep(0.95,1.0,r));
+        vec3 col=mix(uColor,uTip,tip);
+        float alpha=(body*(0.055+0.14*streak)+tip*(0.24+0.12*uBoost))*(1.0+0.3*uBoost);
+        gl_FragColor=vec4(col,alpha);
+      }`
+  });
+  const disc=addMesh(group,new THREE.CircleGeometry(4.38,48),rotorBlurMat,[0,1.79,.05],[1,1,1],[-Math.PI/2,0,0]);disc.castShadow=false;
   const tailRotor=new THREE.Group();tailRotor.position.set(.23,1.18,5.6);group.add(tailRotor);
   addMesh(tailRotor,new THREE.CylinderGeometry(.1,.1,.27,8),metal,[0,0,0],[1,1,1],[0,0,Math.PI/2]);
   for(let i=0;i<3;i++){const b=addMesh(tailRotor,box,black,[0,0,0],[.055,1.65,.13]);b.rotation.x=i*Math.PI/3;}
@@ -232,10 +249,12 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   }
   if(layout.rail)reserved.push({x:layout.rail.x,z:layout.rail.z,w:layout.rail.axis==='z'?10:layout.rail.length,d:layout.rail.axis==='z'?layout.rail.length:10});
   // Separate slabs are the physical map: waterways have no hidden ground beneath them.
+  const slabInset=texturedFacades?2.8:0;
   for(const r of layout.land){
-    if(r.style==='carrier'||buildThemeLand(r,{box}))continue;
-    box('edge',r.x,-1.25,r.z,r.w,3.5,r.d);box('ground',r.x,.35,r.z,r.w,1.4,r.d);
-    if(r.style==='city')for(const side of [-1,1]){box('metal',r.x,1.08,r.z+side*r.d/2,r.w,.18,.6);box('metal',r.x+side*r.w/2,1.08,r.z,.6,.18,r.d);}
+    if(r.style==='carrier'||buildThemeLand(r,{box},slabInset))continue;
+    const sw=Math.max(4,r.w-slabInset),sd=Math.max(4,r.d-slabInset),dy=slabInset>0?-0.04:0;
+    box('edge',r.x,-1.25+dy,r.z,sw,3.5,sd);box('ground',r.x,.35+dy,r.z,sw,1.4,sd);
+    if(r.style==='city'&&!texturedFacades)for(const side of [-1,1]){box('metal',r.x,1.08,r.z+side*r.d/2,r.w,.18,.6);box('metal',r.x+side*r.w/2,1.08,r.z,.6,.18,r.d);}
     if(r.style==='island')for(let j=0;j<8;j++){const a=j*TAU/8;part('sphere','edge',r.x+Math.cos(a)*r.w*.48,-.15,r.z+Math.sin(a)*r.d*.48,2.1+rand()*1.5,1.1+rand(),2.3+rand(),a);}
   }
   const shoreTex=bakeShorelineSdf(layout,kind);
@@ -277,21 +296,21 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       varying vec3 vPos;
       varying vec3 vWorldPos;
       float waveH(vec2 p,float t){
-        float w1=sin(p.x*.17+t*.88+sin(p.y*.14+t*.45)*1.4);
-        float w2=sin(p.y*.25-t*.76+p.x*.07);
-        float w3=sin((p.x-p.y)*.46+t*1.5)*.45;
-        float w4=sin((p.x*1.15+p.y*.85)*1.1-t*2.2)*.18;
-        float w5=cos((p.x*.9-p.y*1.4)*2.1+t*2.8)*.08;
-        return w1*.48+w2*.34+w3*.24+w4+w5;
+        float w1=sin(p.x*.15+p.y*.06+t*.82+sin(p.y*.13-p.x*.05+t*.42)*1.3);
+        float w2=sin(p.y*.22-p.x*.09-t*.71);
+        float w3=sin((p.x*.8-p.y*.6)*.41+t*1.35)*.4;
+        float w4=sin((p.x*.52+p.y*.85)*.82-t*1.85)*.13;
+        float w5=cos((p.x*.74-p.y*.67)*1.45+t*2.2)*.06;
+        return w1*.46+w2*.34+w3*.24+w4+w5;
       }
       void main(){
         vec2 p=vPos.xy;
         float t=uTime;
-        float e=.26;
+        float e=.32;
         float h0=waveH(p,t);
         float hx=waveH(p+vec2(e,0.),t)-h0;
         float hy=waveH(p+vec2(0.,e),t)-h0;
-        vec3 n=normalize(vec3(-hx*1.65,1.,-hy*1.65));
+        vec3 n=normalize(vec3(-hx*1.4,1.,-hy*1.4));
         vec2 suv=vec2((vWorldPos.x+140.)/280.,(vWorldPos.z+120.)/240.);
         float inMap=step(0.,suv.x)*step(suv.x,1.)*step(0.,suv.y)*step(suv.y,1.);
         float shore=mix(1.,texture2D(uShoreTex,clamp(suv,0.,1.)).r,inMap);
@@ -336,14 +355,14 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float skyGrad=smoothstep(-0.05,.55,R.y);
         vec3 skyRef=mix(uHorizonColor,uSkyColor,skyGrad);
         float wave=.5+.5*h0;
-        float crest=smoothstep(.64,1.02,wave);
-        float lane=sin(p.x*.028+p.y*.014)*.5+.5;
-        vec3 base=mix(uDeep,uLight,.22+wave*.28+lane*.16+shallow*.28);
-        base+=mix(uLight,vec3(.45,.78,.86),.5)*crest*.38;
-        vec3 col=mix(base,skyRef,clamp(.15+fresnel*.76,0.,.86));
+        float crest=smoothstep(.66,1.02,wave);
+        float lane=sin(p.x*.019+p.y*.023)*.5+.5;
+        vec3 base=mix(uDeep,uLight,.24+wave*.25+lane*.1+shallow*.28);
+        base+=mix(uLight,vec3(.45,.78,.86),.5)*crest*.32;
+        vec3 col=mix(base,skyRef,clamp(.16+fresnel*.76,0.,.86));
         vec3 L=normalize(uSunDir);
         vec3 H=normalize(L+V);
-        float spec=pow(max(dot(n,H),0.),240.)*1.65+pow(max(dot(n,H),0.),52.)*.48+pow(max(dot(n,H),0.),14.)*.14;
+        float spec=pow(max(dot(n,H),0.),240.)*1.35+pow(max(dot(n,H),0.),56.)*.3+pow(max(dot(n,H),0.),16.)*.07;
         col+=uSunColor*spec;
         // Shoreline lap rings and surf edge
         float shoreRipple=(1.-smoothstep(.02,.24,shore))*max(0.,sin(shore*36.-t*2.8));
@@ -354,6 +373,8 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
           float foam=pow(max(0.,sin(washD*2.3-t*14.)),4.)*(1.-smoothstep(1.,18.,washD))*uWashPos.z*.32;
           col+=vec3(.78,.94,1.)*foam;
         }
+        float farMist=smoothstep(105.,265.,length(cameraPosition.xz-vWorldPos.xz));
+        col=mix(col,uHorizonColor,farMist*.9);
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`,

@@ -18,8 +18,10 @@ const finishes = {
     vec2 aa = max(fwidth(panel), vec2(.001));
     vec2 joint = 1.0 - smoothstep(vec2(.006), vec2(.015) + aa, cell);
     float salt = .5 + .5 * sin(ncSurface.x*.14 + sin(ncSurface.y*.31)*1.8);
-    surfaceTint = vec3(.85,.93,.98) * (1.04 - .26 * max(joint.x,joint.y) + .10*salt);
-    polished = .18*salt;
+    float laneWear = .5 + .5 * cos(ncSurface.x * .85) * cos(ncSurface.y * .85);
+    float damp = smoothstep(.52, .92, salt) * (.55 + .45 * laneWear);
+    surfaceTint = vec3(.84,.92,.98) * (1.04 - .28 * max(joint.x,joint.y) + .11*salt - .08*laneWear);
+    polished = .14*salt + .36*damp;
   `,
   snow: `
     float wind = ncSurface.x*.48 + ncSurface.y*.21 + 1.5*sin(ncSurface.y*.19);
@@ -31,14 +33,15 @@ const finishes = {
   rain: `
     vec2 p = ncSurface.xy;
     float flow = sin(p.x*.39 + p.y*.12 + 1.4*sin(p.y*.13));
-    float pool = smoothstep(.25,.70, flow + .5*sin(p.x*.25-p.y*.23));
-    surfaceTint = mix(vec3(.89,.94,.96), vec3(.64,.75,.82), pool);
+    float pool = smoothstep(.22,.70, flow + .5*sin(p.x*.25-p.y*.23));
+    surfaceTint = mix(vec3(.89,.94,.96), vec3(.58,.72,.80), pool);
     vec2 slab = abs(fract(p/vec2(6.5,9.5)+.5)-.5);
     float joint=1.-smoothstep(.005,.023+fwidth(slab.x),min(slab.x,slab.y));
     float streak=sin(p.x*2.3+p.y*.7+sin(p.y*.23))*.5+.5;
+    float puddleRim = smoothstep(.20, .28, pool) * (1.0 - smoothstep(.32, .45, pool));
     surfaceTint *= 1.-.26*joint;
-    surfaceTint += vec3(.10,.13,.14)*smoothstep(.5,.93,pool)*streak;
-    polished = .25 + .68*pool;
+    surfaceTint += vec3(.12,.15,.16)*smoothstep(.5,.93,pool)*streak + vec3(.06,.10,.12)*puddleRim;
+    polished = .28 + .70*pool;
   `,
   volcano: `
     vec2 p = ncSurface.xy;
@@ -47,7 +50,7 @@ const finishes = {
     float grain = sin(q.x*1.72 - q.y*1.13)*sin(q.y*.81 + q.x*.48);
     float seam = 1.-smoothstep(.04,.21 + fwidth(fold),abs(fold));
     surfaceTint = mix(vec3(.68,.58,.56),vec3(1.08,1.02,.90),.5+.22*fold+.16*grain);
-    surfaceTint *= 1.-.16*seam;
+    surfaceTint *= 1.-.18*seam;
   `,
   wildfire: `
     vec2 p = ncSurface.xy;
@@ -57,10 +60,11 @@ const finishes = {
     float scar=sin(q.y*.72+q.x*.28)+.6*sin(q.x*.78-q.y*.42);
     float grain=fract(sin(dot(floor(q*3.5),vec2(12.7,45.9)))*4375.3);
     float silt=smoothstep(.62,1.18,scar)*(.45+.23*grain);
-    surfaceTint = mix(vec3(1.04,.95,.80),vec3(.49,.48,.51),soot*.84)*(.83+.23*grain);
+    surfaceTint = mix(vec3(1.04,.95,.80),vec3(.46,.45,.48),soot*.86)*(.83+.23*grain);
     surfaceTint = mix(surfaceTint,vec3(.97,.86,.72),silt);
     float darkVein=1.-smoothstep(.008,.08+fwidth(scar),abs(scar+.11*grain));
-    surfaceTint *= 1.-.27*darkVein;
+    surfaceTint *= 1.-.30*darkVein;
+    surfaceTint += vec3(.24,.09,.02)*darkVein*soot;
   `
 };
 

@@ -51,28 +51,29 @@ export function configureWorldTheme(kind,materials){
 
 // The playable terraces remain at y1.05. Extra depth reveals cliffs without
 // raising the pickup floor into the y18 flight corridor.
-export function buildThemeLand(r,{box}){
+export function buildThemeLand(r,{box},inset=0){
+  const w=Math.max(4,r.w-inset),d=Math.max(4,r.d-inset),dy=inset>0?-0.04:0;
   if(r.style==='floodbank'){
-    box('edge',r.x,-1.15,r.z,r.w,4.4,r.d);box('ground',r.x,.97,r.z,r.w,.16,r.d);
-    for(const side of [-1,1]){box('sidewalk',r.x,1.16,r.z+side*r.d/2,r.w,.25,.5);box('sidewalk',r.x+side*r.w/2,1.16,r.z,.5,.25,r.d);}
+    box('edge',r.x,-1.15+dy,r.z,w,4.4,d);box('ground',r.x,.97+dy,r.z,w,.16,d);
+    if(!inset)for(const side of [-1,1]){box('sidewalk',r.x,1.16,r.z+side*r.d/2,r.w,.25,.5);box('sidewalk',r.x+side*r.w/2,1.16,r.z,.5,.25,r.d);}
     return true;
   }
   if(r.style==='cinder'||r.style==='basalt'){
-    box('edge',r.x,-1.85,r.z,r.w,5.8,r.d);box('strata',r.x,-2.7,r.z,r.w+.08,.28,r.d+.08);box('ground',r.x,.96,r.z,r.w,.18,r.d);return true;
+    box('edge',r.x,-1.85+dy,r.z,w,5.8,d);box('strata',r.x,-2.7+dy,r.z,w+.08,.28,d+.08);box('ground',r.x,.96+dy,r.z,w,.18,d);return true;
   }
   if(r.style==='glacier'){
-    box('edge',r.x,-2.5,r.z,r.w,7.1,r.d);box('deepIce',r.x,-3.5,r.z,r.w+.12,.5,r.d+.12);box('ice',r.x,-.7,r.z,r.w+.08,1.1,r.d+.08);box('ground',r.x,.96,r.z,r.w,.18,r.d);return true;
+    box('edge',r.x,-2.5+dy,r.z,w,7.1,d);box('deepIce',r.x,-3.5+dy,r.z,w+.12,.5,d+.12);box('ice',r.x,-.7+dy,r.z,w+.08,1.1,d+.08);box('ground',r.x,.96+dy,r.z,w,.18,d);return true;
   }
   if(r.style==='mesa'){
-    box('edge',r.x,-3.1,r.z,r.w,8,r.d);
-    box('strata',r.x,-4.6,r.z,r.w+.12,.38,r.d+.12);box('strata',r.x,-2.1,r.z,r.w+.1,.28,r.d+.1);
-    box('ground',r.x,.98,r.z,r.w,.14,r.d);return true;
+    box('edge',r.x,-3.1+dy,r.z,w,8,d);
+    box('strata',r.x,-4.6+dy,r.z,w+.12,.38,d+.12);box('strata',r.x,-2.1+dy,r.z,w+.1,.28,d+.1);
+    box('ground',r.x,.98+dy,r.z,w,.14,d);return true;
   }
   if(r.style==='snow'){
-    box('edge',r.x,-1.5,r.z,r.w,4.8,r.d);box('ice',r.x,-.3,r.z,r.w+.15,.65,r.d+.15);box('ground',r.x,.97,r.z,r.w,.16,r.d);return true;
+    box('edge',r.x,-1.5+dy,r.z,w,4.8,d);box('ice',r.x,-.3+dy,r.z,w+.15,.65,d+.15);box('ground',r.x,.97+dy,r.z,w,.16,d);return true;
   }
   if(r.style==='fortress'){
-    box('edge',r.x,-1.25,r.z,r.w,3.5,r.d);box('stone',r.x,.45,r.z,r.w+.15,.8,r.d+.15);box('ground',r.x,.98,r.z,r.w,.14,r.d);return true;
+    box('edge',r.x,-1.25+dy,r.z,w,3.5,d);box('stone',r.x,.45+dy,r.z,w+.15,.8,d+.15);box('ground',r.x,.98+dy,r.z,w,.14,d);return true;
   }
   return false;
 }

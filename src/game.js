@@ -198,6 +198,7 @@ export class FlightGame {
   spawnDestructibles(){
     const list=[],rand=rng(517+this.stage*97),targetCount=3+(this.stage%3);
     const candidates=[[-34,-26],[32,-38],[46,18],[-48,24],[12,-58],[-20,44],[62,-18],[-64,-22],[18,32],[-12,-14]];
+    const snowy=['snow','glacier'].includes(this.mission.mapKind);
     for(let i=0;i<candidates.length&&list.length<targetCount;i++){
       const [bx,bz]=candidates[(i+this.stage)%candidates.length];
       const x=clamp(bx+(rand()-.5)*14,WORLD.minX+16,WORLD.maxX-16);
@@ -205,7 +206,9 @@ export class FlightGame {
       if(dist({x,z},this.mission.base)<20)continue;
       if(this.rescues.some(r=>dist({x,z},r)<16))continue;
       if(this.isBlocked(x,z,3.6,17.5))continue;
-      list.push({id:this.nextId++,x,y:17.5,z,r:2.2,kind:(list.length+this.stage)%2===0?'fuel':'capacitor',dead:false});
+      const slot=(list.length+this.stage)%3;
+      const kind=snowy?(slot===0?'cryo':slot===1?'fuel':'capacitor'):(this.stage>=4&&slot===2?'cryo':(list.length+this.stage)%2===0?'fuel':'capacitor');
+      list.push({id:this.nextId++,x,y:17.5,z,r:2.2,kind,dead:false});
     }
     return list;
   }
@@ -349,9 +352,12 @@ export class FlightGame {
     this.emit('respawn',{text:'Replacement aircraft ready. Your rescued crew is safe.'});
   }
   updateEnemies(dt,previousPlayer=this.player){
-    const p=this.player, lives=this.lives;
+    const p=this.player, lives=this.lives, aggroScale=p.lowCover?.82:1;
     for(const e of this.enemies){
-      if(e.dead)continue;e.age+=dt;e.cd-=dt;e.flash=Math.max(0,e.flash-dt);const d=dist(e,p);
+      if(e.dead)continue;
+      e.cryoSlow=Math.max(0,(e.cryoSlow??0)-dt);
+      const slowScale=e.cryoSlow>0&&e.type!=='boss'?.5:1;
+      e.age+=dt;e.cd-=dt*slowScale;e.flash=Math.max(0,e.flash-dt);const d=dist(e,p);
       e.previousPosition={x:e.x,y:e.y,z:e.z};
       let escort=null;
       if(e.type==='shield'){
@@ -362,7 +368,7 @@ export class FlightGame {
       const movingPhase=e.pass?.phase;
       if(e.pass)moveInterceptor(this,e,dt,limits);
       else if(e.encounter?.targetHeight!=null)moveEncounterHeight(e,limits,dt);
-      else flyEnemyHeight(e,p,d,dt,limits.min,limits.max,escort);
+      else flyEnemyHeight(e,p,d,dt*slowScale,limits.min,limits.max,escort);
       const shotPitch=elevationTo(e,p);
       if(e.type==='boss'){
         e.phase=e.hp<e.maxHp*.5?1:0;const a=angleTo(e,p);e.angle=turn(e.angle,a,dt*2);
@@ -405,27 +411,27 @@ export class FlightGame {
           e.shieldCooldown=Math.max(0,e.shieldCooldown-dt);e.shieldCharge=1-e.shieldCooldown/e.shieldRecharge;
           if(e.shieldCooldown<=0){e.shieldActive=true;e.shieldCharge=1;}
         }else e.shieldCharge=Math.min(1,e.shieldCharge+dt*.04);
-        e.shieldAngle+=clamp(angleDelta(e.shieldAngle,angleTo(e,p)),-dt*.65,dt*.65);e.angle=e.shieldAngle;
+        e.shieldAngle+=clamp(angleDelta(e.shieldAngle,angleTo(e,p)),-dt*.65*slowScale,dt*.65*slowScale);e.angle=e.shieldAngle;
         const follow=escort?{x:escort.x-Math.sin(e.shieldAngle)*6,z:escort.z+Math.cos(e.shieldAngle)*6}:p;
-        const move=dist(e,follow)>5?6:0,course=angleTo(e,follow);
+        const move=(dist(e,follow)>5?6:0)*slowScale,course=angleTo(e,follow);
         e.x+=Math.sin(course)*move*dt;e.z-=Math.cos(course)*move*dt;
-        if((this.time>6||this.stage>0)&&e.cd<=0&&d<58&&dist(p,this.mission.base)>20&&Math.abs(angleDelta(e.shieldAngle,angleTo(e,p)))<.7){
+        if((this.time>6||this.stage>0)&&e.cd<=0&&d<58*aggroScale&&dist(p,this.mission.base)>20&&Math.abs(angleDelta(e.shieldAngle,angleTo(e,p)))<.7){
           this.shoot(e,e.shieldAngle,{pitch:shotPitch,enemy:true,speed:25,damage:10});e.cd=4.2*this.rules.enemyFire;this.emit('enemyFire');
         }
         e.x=clamp(e.x,WORLD.minX+4,WORLD.maxX-4);e.z=clamp(e.z,WORLD.minZ+4,WORLD.maxZ-4);
       } else if(e.type==='chaser'||e.type==='bomber'){
-        const active=d<(e.type==='bomber'?78:65)&&(this.time>6||this.stage>0);
+        const active=d<(e.type==='bomber'?78:65)*aggroScale&&(this.time>6||this.stage>0);
         if(active){
           const chaser=e.type==='chaser';
           const prediction=chaser?{x:p.x+p.vx*.6,z:p.z+p.vz*.6}:p;
-          const a=angleTo(e,prediction);e.angle=turn(e.angle,a,dt*(chaser?3:1.5));
-          const move=chaser?(d>17?14:d<10?-7:0):(d>42?5:d<30?-4:0);
-          e.x+=Math.sin(a)*move*dt+Math.cos(a)*Math.sin(e.age*.8+e.orbit)*(chaser?2:4)*dt;
-          e.z-=Math.cos(a)*move*dt-Math.sin(a)*Math.sin(e.age*.8+e.orbit)*(chaser?2:4)*dt;
-          if(e.cd<=0&&chaser&&d<58&&dist(p,this.mission.base)>20){
+          const a=angleTo(e,prediction);e.angle=turn(e.angle,a,dt*(chaser?3:1.5)*slowScale);
+          const move=(chaser?(d>17?14:d<10?-7:0):(d>42?5:d<30?-4:0))*slowScale;
+          e.x+=Math.sin(a)*move*dt+Math.cos(a)*Math.sin(e.age*.8+e.orbit)*(chaser?2:4)*slowScale*dt;
+          e.z-=Math.cos(a)*move*dt-Math.sin(a)*Math.sin(e.age*.8+e.orbit)*(chaser?2:4)*slowScale*dt;
+          if(e.cd<=0&&chaser&&d<58*aggroScale&&dist(p,this.mission.base)>20){
             this.shoot(e,angleTo(e,{x:p.x+p.vx*.2,z:p.z+p.vz*.2}),{pitch:shotPitch,enemy:true,speed:36,damage:12});
             e.cd=2.8*this.rules.enemyFire;this.emit('enemyFire');
-          }else if(e.cd<=0&&!chaser&&d<72&&!this.sheltered(p)){
+          }else if(e.cd<=0&&!chaser&&d<72*aggroScale&&!this.sheltered(p)){
             const target={x:clamp(p.x+p.vx*.55,WORLD.minX+10,WORLD.maxX-10),z:clamp(p.z+p.vz*.55,WORLD.minZ+10,WORLD.maxZ-10)};
             if(!this.sheltered(target)&&this.hazards.filter(h=>h.kind==='bomb'&&!h.hit).length<4){
               const delay=this.difficulty==='rookie'?2.6:this.difficulty==='ace'?1.9:2.2;
@@ -434,17 +440,17 @@ export class FlightGame {
               e.cd=6.8*this.rules.enemyFire;
             }else e.cd=.8;
           }
-        }else{e.x+=Math.cos(e.age*.25+e.orbit)*dt*2;e.z+=Math.sin(e.age*.25+e.orbit)*dt*2;e.angle=turn(e.angle,e.age*.25+e.orbit,dt);}
+        }else{e.x+=Math.cos(e.age*.25+e.orbit)*dt*2*slowScale;e.z+=Math.sin(e.age*.25+e.orbit)*dt*2*slowScale;e.angle=turn(e.angle,e.age*.25+e.orbit,dt);}
         e.x=clamp(e.x,WORLD.minX+4,WORLD.maxX-4);e.z=clamp(e.z,WORLD.minZ+4,WORLD.maxZ-4);
       } else if(!e.pass){
-        const a=angleTo(e,p); const active=d<60&&(this.time>6||this.stage>0);
+        const a=angleTo(e,p); const active=d<60*aggroScale&&(this.time>6||this.stage>0);
         if(active){
-          e.angle=turn(e.angle,a,dt*2.5);const s=e.type==='interceptor'?11:7;
+          e.angle=turn(e.angle,a,dt*2.5*slowScale);const s=(e.type==='interceptor'?11:7)*slowScale;
           const move=d>29?s:d<20?-s*.65:0;
-          e.x+=Math.sin(a)*move*dt+Math.cos(a)*Math.sin(e.age+e.orbit)*3*dt;
-          e.z-=Math.cos(a)*move*dt-Math.sin(a)*Math.sin(e.age+e.orbit)*3*dt;
-          if(e.cd<=0&&d<62&&dist(p,this.mission.base)>13){this.shoot(e,a,{pitch:shotPitch,enemy:true,speed:e.type==='interceptor'?35:28,damage:14});e.cd=(e.type==='interceptor'?2.2:3.4)*this.rules.enemyFire;this.emit('enemyFire');}
-        }else{e.x+=Math.cos(e.age*.25+e.orbit)*dt*2;e.z+=Math.sin(e.age*.25+e.orbit)*dt*2;e.angle=turn(e.angle,e.age*.25+e.orbit,dt);}
+          e.x+=Math.sin(a)*move*dt+Math.cos(a)*Math.sin(e.age+e.orbit)*3*slowScale*dt;
+          e.z-=Math.cos(a)*move*dt-Math.sin(a)*Math.sin(e.age+e.orbit)*3*slowScale*dt;
+          if(e.cd<=0&&d<62*aggroScale&&dist(p,this.mission.base)>13){this.shoot(e,a,{pitch:shotPitch,enemy:true,speed:e.type==='interceptor'?35:28,damage:14});e.cd=(e.type==='interceptor'?2.2:3.4)*this.rules.enemyFire;this.emit('enemyFire');}
+        }else{e.x+=Math.cos(e.age*.25+e.orbit)*dt*2*slowScale;e.z+=Math.sin(e.age*.25+e.orbit)*dt*2*slowScale;e.angle=turn(e.angle,e.age*.25+e.orbit,dt);}
         e.x=clamp(e.x,WORLD.minX+4,WORLD.maxX-4);e.z=clamp(e.z,WORLD.minZ+4,WORLD.maxZ-4);
       }
       if(e.type!=='boss'){
@@ -506,7 +512,7 @@ export class FlightGame {
         if(victim===p){
           if(p.shield<=0&&(p.evadeTimer??0)<=0)this.damage(s.damage);
           else if(p.shield>0)this.emit('shieldHit',{x:s.x,y:s.y,z:s.z});
-        }else if(victim&&(victim.kind==='fuel'||victim.kind==='capacitor')){
+        }else if(victim&&(victim.kind==='fuel'||victim.kind==='capacitor'||victim.kind==='cryo')){
           this.detonateDestructible(victim,s);
         }else if(s.rocket){
           if (victim && !s.wingmate) interruptBlackoutRing(this, victim);
@@ -535,14 +541,27 @@ export class FlightGame {
   detonateDestructible(canister,source=null){
     if(!canister||canister.dead)return;
     canister.dead=true;this.score+=150;
-    const radius=16,blastDamage=canister.kind==='capacitor'?80:95;
+    const isEmp=canister.kind==='capacitor',isCryo=canister.kind==='cryo';
+    const radius=isEmp||isCryo?22:16,blastDamage=isEmp?80:isCryo?70:95;
     for(const e of this.enemies){
-      if(!e.dead&&airDistance(e,canister)<radius)this.hitEnemy(e,blastDamage,{x:canister.x,y:canister.y,z:canister.z});
+      if(e.dead||airDistance(e,canister)>=radius)continue;
+      if(isEmp&&e.shieldActive){
+        e.shieldActive=false;e.shieldCharge=0;e.shieldCooldown=e.shieldRecharge;e.shieldFlash=.35;
+        this.emit('shieldBlock',{x:e.x,z:e.z,y:e.y,shieldId:e.id,enemyId:e.id,blocked:0,broken:true});
+      }
+      if(isCryo&&e.type!=='boss')e.cryoSlow=4.5;
+      this.hitEnemy(e,isEmp&&e.type==='shield'?105:blastDamage,{x:canister.x,y:canister.y,z:canister.z});
+    }
+    if(isCryo||canister.kind==='fuel'){
+      for(const h of this.mapHazards??[]){
+        if(h.kind==='fire'&&dist(h,canister)<28)h._safeUntil=Math.max(h._safeUntil??0,this.time+(isCryo?4.0:2.2));
+      }
     }
     for(const other of this.destructibles??[]){
-      if(!other.dead&&airDistance(other,canister)<radius)this.detonateDestructible(other,source);
+      if(!other.dead&&airDistance(other,canister)<16)this.detonateDestructible(other,source);
     }
-    this.emit('chainBlast',{x:canister.x,y:canister.y,z:canister.z,kind:canister.kind,text:'CHAIN BLAST +150'});
+    const text=isEmp?'EMP BLAST +150':isCryo?'CRYO BLAST +150':'CHAIN BLAST +150';
+    this.emit('chainBlast',{x:canister.x,y:canister.y,z:canister.z,kind:canister.kind,text});
     this.emit('explosion',{x:canister.x,y:canister.y,z:canister.z,big:true});
   }
   triggerBossSignature(e,angleToPlayer,shotPitch,p){
@@ -695,9 +714,20 @@ export class FlightGame {
     this.pickups=this.pickups.filter(p=>p.life>0);
   }
   updateFlight(dt,input){
-    const p=this.player,plane=this.aircraft==='airplane';
+    const p=this.player,plane=this.aircraft==='airplane',kind=this.mission.mapKind;
     p.vx-=p.windX||0;p.vz-=p.windZ||0;
     updateAltitude(this,input.vertical,dt);
+    // Biome flight dynamics: thermal updrafts on volcanic/fire rims, low-altitude stealth in canal/rain
+    if(kind==='volcano'||kind==='wildfire'){
+      const nearCrater=kind==='volcano'&&Math.hypot(p.x,p.z)>12&&Math.hypot(p.x,p.z)<28;
+      const nearFire=this.mapHazards.some(h=>h.kind==='fire'&&h.phase==='active'&&dist(p,h)>h.r&&dist(p,h)<h.r+14);
+      if(nearCrater||nearFire){
+        p.energy=Math.min(100,p.energy+dt*10);
+        const limits=this.altitudeLimits(p.x,p.z,p.y);
+        if((input.vertical??0)>=0)p.y=clamp(p.y+1.8*dt,limits.min,limits.max);
+      }
+    }
+    p.lowCover=(kind==='canal'||kind==='rain')&&p.y<13.5;
     let mx=Number.isFinite(input.moveX)?clamp(input.moveX,-1,1):0,mz=Number.isFinite(input.moveZ)?clamp(input.moveZ,-1,1):0;
     const n=Math.hypot(mx,mz);if(!plane&&n>1){mx/=n;mz/=n;}
     const moving=plane||n>.1,boost=!!input.boost&&p.energy>2&&moving;
@@ -714,10 +744,11 @@ export class FlightGame {
       }
     }
     p.wasBoosting=boost;
+    const slipstream=boost&&['canyon','islands','citadel'].includes(kind)?1.1:1;
     if(plane){
       const throttle=mz>0?1-.42*mz:1-.28*mz;
       p.throttle+=(throttle-p.throttle)*(1-Math.exp(-4*dt));
-      const desiredSpeed=this.speed*p.throttle*(boost?1.55:1)-p.vy*.28;
+      const desiredSpeed=this.speed*p.throttle*(boost?1.55*slipstream:1)-p.vy*.28;
       const speed=(Math.hypot(p.vx,p.vz)||this.speed)+(desiredSpeed-(Math.hypot(p.vx,p.vz)||this.speed))*(1-Math.exp(-4*dt));
       const maxTurn=boost?1.55:1.8;
       // Start a gentle turn before the edge. At the boundary the assist wins
@@ -732,7 +763,7 @@ export class FlightGame {
       p.bank+=(yaw/maxTurn*.58-p.bank)*(1-Math.exp(-7*dt));
       p.vx=Math.sin(p.angle)*speed;p.vz=-Math.cos(p.angle)*speed;
     }else{
-      const speed=this.speed*(boost?1.8:1),smoothing=1-Math.exp(-9*dt);
+      const speed=this.speed*(boost?1.8*slipstream:1),smoothing=1-Math.exp(-9*dt);
       const platform=n<=.1?this.rescues.find(r=>r.status==='waiting'&&!this.isRescueLocked(r)&&r.platform&&this.inRescueAltitudeRange(r)&&dist(p,r)<this.rescueRadius):null;
       let targetX=mx*speed,targetZ=mz*speed;p.winchAssist=!!platform;
       if(platform){

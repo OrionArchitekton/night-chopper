@@ -54,7 +54,8 @@ function facadeMesh(kind = 'harbor') {
     for (const p of [a,b,c,d]) {
       positions.push(...p);
       normals.push(normal.x,normal.y,normal.z);
-      colors.push(color.r,color.g,color.b);
+      const groundAo = 0.74 + 0.26 * Math.min(1, Math.max(0, (p[1] - floor) / 1.8));
+      colors.push(color.r * groundAo, color.g * groundAo, color.b * groundAo);
     }
     const u=(surface%4)/4, v=1-(Math.floor(surface/4)+1)/4, lo=4.5/512, hi=.25-lo;
     uvs.push(u+lo,v+lo, u+hi,v+lo, u+hi,v+hi, u+lo,v+hi);
@@ -253,16 +254,32 @@ function roof(mesh,b,family,variant) {
       // Asymmetric monitors read in profile. The louver looks over the bays.
       mesh.housing(cx,z,width,d*.71,y,y+.19,y+1.05,b.body,tile.zinc);
     }
+    if (w >= 7 && d >= 7) {
+      const vent = Math.min(w * .18, d * .20);
+      mesh.housing(x + flip * w * .30, z + d * .28, vent, vent, y, y + .38, y + .38, ink, tile.zinc);
+      mesh.top(tile.fan, silver, x + flip * w * .30, z + d * .28, vent * .88, vent * .88, y + .39);
+    }
   } else if(family==='city') {
     const cx=x+flip*w*.18,cz=z-d*.15;
-    mesh.housing(cx,cz,w*.43,d*.48,y,y+.97,y+.97,b.body,tile.tar);
-    mesh.top(tile.hatch,silver,cx,cz,w*.20,d*.26,y+.98);
-    mesh.top(tile.fan,silver,x-flip*w*.23,z+d*.18,w*.18,w*.18,y+.01);
+    if (top >= 11 && w >= 7 && d >= 7) {
+      // Architectural stepped crown setback for taller urban blocks
+      mesh.housing(x, z, w * .72, d * .72, y, y + 1.35, y + 1.35, b.body, tile.tar);
+      mesh.housing(cx * .5 + x * .5, cz * .5 + z * .5, w * .36, d * .38, y + 1.35, y + 2.25, y + 2.25, b.accent, tile.tar);
+      mesh.top(tile.hatch, silver, cx * .5 + x * .5, cz * .5 + z * .5, w * .16, d * .20, y + 2.26);
+      mesh.top(tile.fan, silver, x - flip * w * .22, z + d * .20, w * .15, w * .15, y + 1.36);
+    } else {
+      mesh.housing(cx,cz,w*.43,d*.48,y,y+.97,y+.97,b.body,tile.tar);
+      mesh.top(tile.hatch,silver,cx,cz,w*.20,d*.26,y+.98);
+      mesh.top(tile.fan,silver,x-flip*w*.23,z+d*.18,w*.18,w*.18,y+.01);
+    }
   } else {
     mesh.housing(x+flip*w*.15,z,w*.52,d*.79,y,y+.37,y+.94,b.accent,tile.zinc);
     const cx=x-flip*w*.27,cz=z+d*.07,vent=Math.min(w*.23,d*.25);
     mesh.housing(cx,cz,vent,vent,y,y+.42,y+.42,ink,tile.zinc);
     mesh.top(tile.fan,silver,cx,cz,vent*.92,vent*.92,y+.43);
+    if (top >= 10 && w >= 6 && d >= 6) {
+      mesh.housing(x - flip * w * .22, z - d * .22, vent * .85, vent * .85, y, y + .62, y + .62, b.body, tile.zinc);
+    }
   }
 }
 

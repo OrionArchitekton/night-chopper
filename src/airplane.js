@@ -215,7 +215,24 @@ export function createAirplane(color = '#ff8754') {
   }
   add('Propeller hub', new THREE.CylinderGeometry(.26, .26, .15, 10), metal, [0, 0, -.005], [1, 1, 1], [Math.PI / 2, 0, 0], propeller);
   add('Nose spinner', new THREE.ConeGeometry(.3, .61, 12), paint, [0, 0, -.22], [1, 1, 1], [-Math.PI / 2, 0, 0], propeller);
-  const propellerDisc = add('Propeller motion disc', new THREE.CircleGeometry(1.32, 36), new THREE.MeshBasicMaterial({ color: '#dbece7', transparent: true, opacity: .045, side: THREE.DoubleSide, depthWrite: false }), [0, .1, -3.69]);
+  const propBlurMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uBoost: { value: 0 }, uColor: { value: new THREE.Color('#dcefed') }, uTip: { value: new THREE.Color('#f7e8bc') } },
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uTime, uBoost; uniform vec3 uColor, uTip; varying vec2 vUv;
+      void main() {
+        float r = length(vUv); if (r > 1.0 || r < 0.16) discard;
+        float a = atan(vUv.y, vUv.x) + uTime * (22.0 + uBoost * 16.0);
+        float streak = pow(0.5 + 0.5 * cos(a * 3.0), 3.0);
+        float body = smoothstep(0.16, 0.34, r) * (1.0 - smoothstep(0.84, 1.0, r));
+        float tip = smoothstep(0.86, 0.92, r) * (1.0 - smoothstep(0.95, 1.0, r));
+        vec3 col = mix(uColor, uTip, tip);
+        float alpha = (body * (0.07 + 0.17 * streak) + tip * (0.28 + 0.14 * uBoost));
+        gl_FragColor = vec4(col, alpha);
+      }`
+  });
+  const propellerDisc = add('Propeller motion disc', new THREE.CircleGeometry(1.32, 36), propBlurMat, [0, .1, -3.69]);
   propellerDisc.castShadow = false;
 
   let disposed = false;

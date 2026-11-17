@@ -689,8 +689,27 @@ function handleEvents(){for(const e of game.drainEvents()){
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
   if(e.type==='bossIncoming'||e.type==='bossTell')audio.play('warning');if(e.type==='bossDown')audio.play('win');if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
+let frameTimer=0;
+function afterSoftwareDraw(cb){
+  const gl=view?.renderer?.getContext?.();
+  if(!gl?.fenceSync||!gl?.getSyncParameter||gl.isContextLost?.()){frameTimer=setTimeout(()=>cb(performance.now()),80);return;}
+  const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+  if(!sync){frameTimer=setTimeout(()=>cb(performance.now()),80);return;}
+  gl.flush();
+  const poll=()=>{
+    if(gl.isContextLost?.()){gl.deleteSync(sync);requestAnimationFrame(cb);return;}
+    const state=gl.getSyncParameter(sync,gl.SYNC_STATUS);
+    if(state===gl.UNSIGNALED)frameTimer=setTimeout(poll,5);
+    else{gl.deleteSync(sync);frameTimer=setTimeout(()=>cb(performance.now()),80);}
+  };
+  frameTimer=setTimeout(poll,5);
+}
+function scheduleNextFrame(drawn){
+  if(drawn&&view?.isSoftwareGl)afterSoftwareDraw(frame);
+  else requestAnimationFrame(frame);
+}
 function frame(now){
-  requestAnimationFrame(frame);if(graphicsRecovery!=='ready')return;const frameStarted=performance.now(),rawFrameMs=now-lastFrame;const dt=Math.min(rawFrameMs/1000||.016,.06);lastFrame=now;if(document.hidden)return;
+  if(graphicsRecovery!=='ready'||document.hidden){scheduleNextFrame(false);return;}const frameStarted=performance.now(),rawFrameMs=now-lastFrame;const dt=Math.min(rawFrameMs/1000||.016,.06);lastFrame=now;
   if(game?.state==='playing'){
     accumulator=Math.min(accumulator+dt,.12);const aim=view.aimAt(input.mouse.x,input.mouse.y),controls=accumulator>=1/60?input.sample(aim):{};
     while(accumulator>=1/60&&game.state==='playing'){game.tick(1/60,controls);accumulator-=1/60;}handleEvents();
@@ -709,7 +728,7 @@ function frame(now){
     blackoutMarker.remove();
     blackoutMarker = null;
   }
-  const fallback=qualityController.observe(rawFrameMs,game?.state==='playing');if(fallback)view.setQuality(fallback);
+  const fallback=view.isSoftwareGl?null:qualityController.observe(rawFrameMs,game?.state==='playing');if(fallback)view.setQuality(fallback);
   if(import.meta.env.DEV){$('game-canvas').dataset.renderMs=(performance.now()-frameStarted).toFixed(1);$('game-canvas').dataset.frameDt=dt.toFixed(3);$('game-canvas').dataset.renderer=view.compatibility?'software':'webgl';}uiClock+=dt;if(uiClock>.075){uiClock=0;updateHUD();}
   $('damage-vignette').style.opacity=game?.player.hitFlash>0?String(game.player.hitFlash*(settings.reduceMotion ? .35 : 1.4)):'0';if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0;}
   if(input.mouse.active&&!input.coarse){
@@ -717,6 +736,7 @@ function frame(now){
     let outside=false;if(game?.aircraft==='airplane'){const aim=view.aimAt(input.mouse.x,input.mouse.y);if(aim){const angle=Math.atan2(aim.x-game.player.x,-(aim.z-game.player.z))-game.player.angle;outside=Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))>.55;}}
     $('crosshair').classList.toggle('out-of-arc',outside);
   }
+  scheduleNextFrame(true);
 }
 function installGraphicsRecovery(){
   const canvas=$('game-canvas'),recoveryDialog=$('fatal'),reload=$('fatal-reload');
@@ -832,8 +852,18 @@ function init(){
     $('overlay').addEventListener('keydown',e=>{if(e.key!=='Tab')return;const focusable=[...$('overlay').querySelectorAll('#sortie-scroll[tabindex="0"],button:not(:disabled),input:not([hidden]),select')],first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}});
     installGraphicsRecovery();
     $('edition-version').textContent='V'+VERSION;
+    const rawSearch=globalThis.location?.search||'';
+    const params=typeof URLSearchParams==='function'?new URLSearchParams(rawSearch):new Map();
+    const stageParam=params.has('stage')?Number(params.get('stage')):NaN;
+    if(Number.isInteger(stageParam)&&stageParam>=0&&stageParam<MISSIONS.length)selectedMission=stageParam;
+    if(params.has('aircraft')&&Object.hasOwn(AIRCRAFT,params.get('aircraft')))aircraft=params.get('aircraft');
+    if(params.has('pilot')&&Object.hasOwn(PILOTS,params.get('pilot')))pilot=params.get('pilot');
     syncMenu();view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);
-    $('loading').hidden=true;$('menu').hidden=false;requestAnimationFrame(frame);
+    $('loading').hidden=true;$('menu').hidden=false;
+    if(params.get('autostart')==='1'){
+      enterMission(new FlightGame({pilot,difficulty,aircraft,stage:selectedMission,upgrades:loadoutForStage(campaign(),selectedMission)}),true);
+    }
+    requestAnimationFrame(frame);
   }catch(error){
     console.error('Flight deck initialization failed',error);$('loading').hidden=true;
     $('fatal-message').textContent='The flight deck could not start. Reload to try again. Your saved campaign is kept on this browser.';$('fatal').hidden=false;

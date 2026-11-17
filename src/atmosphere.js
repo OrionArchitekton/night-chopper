@@ -28,6 +28,57 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
   const limit = intensity === 0 ? 0 : Math.round(preset.budget * (compatibility ? .68 : 1) * (.45 + intensity * .55));
   const geometry = kind === 'rain' ? new THREE.BoxGeometry(1, 1, 1) : new THREE.IcosahedronGeometry(1, 0);
   const material = new THREE.MeshBasicMaterial({ color: preset.color, transparent: true, opacity: preset.opacity, depthWrite: false });
+  const weatherUniforms = {
+    uSubTime: { value: 0 },
+    uSpeed: { value: preset.speed },
+    uDrift: { value: preset.drift },
+    uHeight: { value: preset.height },
+    uRain: { value: kind === 'rain' ? 1 : 0 }
+  };
+  if (!compatibility) {
+    material.customProgramCacheKey = () => `nc-gpu-weather-${kind}`;
+    material.onBeforeCompile = shader => {
+      shader.uniforms.uSubTime = weatherUniforms.uSubTime;
+      shader.uniforms.uSpeed = weatherUniforms.uSpeed;
+      shader.uniforms.uDrift = weatherUniforms.uDrift;
+      shader.uniforms.uHeight = weatherUniforms.uHeight;
+      shader.uniforms.uRain = weatherUniforms.uRain;
+      const begin = '#include <begin_vertex>';
+      if (shader.vertexShader.includes(begin)) {
+        shader.vertexShader = `
+          uniform float uSubTime;
+          uniform float uSpeed;
+          uniform float uDrift;
+          uniform float uHeight;
+          uniform float uRain;
+          varying float vWeatherSpan;
+        \n` + shader.vertexShader.replace(begin, begin + `
+          vWeatherSpan = position.y + 0.5;
+          #ifdef USE_INSTANCING
+            float instY = instanceMatrix[3][1];
+            float dy = mod(instY - 2.0 - uSubTime * uSpeed, uHeight) + 2.0 - instY;
+            float phase = instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.53;
+            float sway = (1.0 - uRain) * sin(uSubTime * 2.4 + phase) * 0.35;
+            vec3 gpuOffset = vec3(uSubTime * uDrift + sway, dy, uSubTime * 0.55);
+          #endif
+        `).replace('#include <project_vertex>', `
+          vec4 mvPosition = vec4( transformed, 1.0 );
+          #ifdef USE_INSTANCING
+            mvPosition = instanceMatrix * mvPosition;
+            mvPosition.xyz += gpuOffset;
+          #endif
+          mvPosition = modelViewMatrix * mvPosition;
+          gl_Position = projectionMatrix * mvPosition;
+        `);
+      }
+      if (kind === 'rain' && shader.fragmentShader.includes('#include <dithering_fragment>')) {
+        shader.fragmentShader = `varying float vWeatherSpan;\n` + shader.fragmentShader.replace(
+          '#include <dithering_fragment>',
+          `gl_FragColor.a *= sin(clamp(vWeatherSpan, 0.0, 1.0) * 3.14159265) * 0.85 + 0.15;\n#include <dithering_fragment>`
+        );
+      }
+    };
+  }
   const particles = new THREE.InstancedMesh(geometry, material, limit);
   particles.name = `${kind}-particles`;
   particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -40,16 +91,21 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
     y: random() * preset.height, size: .075 + random() * .12, phase: random() * Math.PI * 2 }));
   group.userData.kind = kind;
   group.userData.particles = particles;
-  let lastTick=NaN,lastX=NaN,lastZ=NaN,lastReduced=null,lastQuality=null;
+  let lastTick=NaN,lastTickTime=0,lastX=NaN,lastZ=NaN,lastReduced=null,lastQuality=null;
   group.userData.update = (time, center = ORIGIN, settings = {}) => {
     if (disposed) return;
     const reduced = !!settings.reduceMotion;
     const quality=settings.quality==='low'?'low':'high',budget=getRenderQuality(quality);
     const rawTime=Number.isFinite(time)?time:0,tick=Math.floor(rawTime*budget.weatherHz);
     const x0=Number.isFinite(center?.x)?center.x:0,z0=Number.isFinite(center?.z)?center.z:0;
+    const tickTime=tick/budget.weatherHz*(reduced?.18:1);
+    if (!compatibility) {
+      weatherUniforms.uSubTime.value = (rawTime * (reduced ? .18 : 1)) - lastTickTime;
+    }
     if(tick===lastTick&&Math.abs(x0-lastX)<8&&Math.abs(z0-lastZ)<8&&lastReduced===reduced&&lastQuality===quality)return;
-    lastTick=tick;lastX=x0;lastZ=z0;lastReduced=reduced;lastQuality=quality;
-    const t=tick/budget.weatherHz*(reduced?.18:1);
+    lastTick=tick;lastTickTime=tickTime;lastX=x0;lastZ=z0;lastReduced=reduced;lastQuality=quality;
+    if (!compatibility) weatherUniforms.uSubTime.value = 0;
+    const t=tickTime;
     localWeather?.update(t,quality,reduced);
     const count = Math.round(limit * budget.weatherScale * (reduced ? .22 : 1));
     particles.count = count;

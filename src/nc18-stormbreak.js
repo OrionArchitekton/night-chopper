@@ -215,11 +215,11 @@ function commandPost(art) {
 
 function coolLava(material, core) {
   if (!material) return;
-  // The existing lava sheet covers the whole horizon. A static world-space
-  // flow field breaks it into cooled plates and luminous seams without another
-  // screen pass, timer, light, texture request or GPU resource owner.
+  const uTime = { value: 0 };
+  material.userData.uTime = uTime;
   material.customProgramCacheKey = () => 'nc18-lava-' + (core ? 'pool' : 'sheet');
   material.onBeforeCompile = shader => {
+    shader.uniforms.uTime = uTime;
     shader.vertexShader = 'varying vec2 vCalderaFloor;\n' + shader.vertexShader.replace(
       '#include <project_vertex>', `#include <project_vertex>
       vec4 pCaldera = vec4(transformed, 1.);
@@ -227,19 +227,21 @@ function coolLava(material, core) {
         pCaldera = instanceMatrix * pCaldera;
       #endif
       vCalderaFloor = (modelMatrix * pCaldera).xz;`);
-    shader.fragmentShader = 'varying vec2 vCalderaFloor;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = 'uniform float uTime;\nvarying vec2 vCalderaFloor;\n' + shader.fragmentShader.replace(
       '#include <color_fragment>', `#include <color_fragment>
       vec2 p = vCalderaFloor;
-      vec2 warp = vec2(sin(p.y*.128 + sin(p.x*.08)), sin(p.x*.112 + p.y*.045));
-      vec2 q = p + 2.35*warp;
-      float channel = abs(sin(q.y*.17 + q.x*.12 + .72*sin(q.x*.31) +.31*sin(q.y*.62)));
-      float joint = abs(sin(q.x*.389 - q.y*.19 + 1.23*sin(q.y*.227)));
-      float line = min(channel, joint*1.15+.095+.065*sin(q.y*.37));
-      float hot = 1.-smoothstep(.025,.23 + fwidth(line),line);
+      float t = uTime * .32;
+      vec2 warp = vec2(sin(p.y*.128 + t*.45 + sin(p.x*.08 - t*.2)), sin(p.x*.112 - t*.35 + p.y*.045));
+      vec2 q = p + 2.35*warp + vec2(t*.65, -t*.38);
+      float channel = abs(sin(q.y*.17 + q.x*.12 + .72*sin(q.x*.31 + t*.3) +.31*sin(q.y*.62 - t*.4)));
+      float joint = abs(sin(q.x*.389 - q.y*.19 + 1.23*sin(q.y*.227 + t*.25)));
+      float line = min(channel, joint*1.15+.095+.065*sin(q.y*.37 - t*.5));
+      float pulse = .84 + .26 * sin(t*2.4 + p.x*.14 + p.y*.11);
+      float hot = 1.-smoothstep(.014,.16 + fwidth(line)*.75,line);
       float skin = .52+.18*sin(q.y*1.21+q.x*.72)+.14*sin(q.x*2.09-q.y*.77);
-      vec3 plate = mix(vec3(.052,.037,.043),vec3(.22,.101,.068),skin);
-      vec3 melt = mix(vec3(.81,.148,.038),vec3(1.,.54,.16),1.-smoothstep(0.,.12,line));
-      diffuseColor.rgb = mix(plate, melt, ${core ? '.32 + hot*.68' : 'hot'});`);
+      vec3 plate = mix(vec3(.036,.026,.032),vec3(.145,.064,.044),skin);
+      vec3 melt = mix(vec3(.92,.18,.04),vec3(1.45,.72,.22),1.-smoothstep(0.,.085,line)) * pulse;
+      diffuseColor.rgb = mix(plate, melt, ${core ? '.40 + hot*.60' : 'hot'});`);
   };
   material.needsUpdate = true;
 }

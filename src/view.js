@@ -99,15 +99,19 @@ function disposePostProcessing(view) {
 }
 function createDestructibleMesh(kind='fuel'){
   const group=new THREE.Group();
-  const isCapacitor=kind==='capacitor';
-  const bodyMat=new THREE.MeshStandardMaterial({color:isCapacitor?'#2f6280':'#c94935',roughness:.35,metalness:.55});
+  const isCapacitor=kind==='capacitor',isCryo=kind==='cryo';
+  const bodyMat=new THREE.MeshStandardMaterial({color:isCryo?'#2b7a94':isCapacitor?'#2f6280':'#c94935',roughness:.35,metalness:.55});
   const capMat=new THREE.MeshStandardMaterial({color:'#1d2a38',roughness:.5,metalness:.6});
-  const glowMat=new THREE.MeshBasicMaterial({color:isCapacitor?'#79f6ff':'#ffba6b',toneMapped:false});
+  const glowMat=new THREE.MeshBasicMaterial({color:isCryo?'#aefaff':isCapacitor?'#79f6ff':'#ffba6b',toneMapped:false});
+  const tetherMat=new THREE.MeshBasicMaterial({color:isCryo?'#98dce8':isCapacitor?'#70b6cf':'#8ea1ad',transparent:true,opacity:.55});
   const body=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,2.6,12),bodyMat);
   const top=new THREE.Mesh(new THREE.CylinderGeometry(1.18,1.18,.26,12),capMat);top.position.y=1.35;
+  const bottomCap=new THREE.Mesh(new THREE.CylinderGeometry(1.18,1.18,.26,12),capMat);bottomCap.position.y=-1.35;
   const band=new THREE.Mesh(new THREE.CylinderGeometry(1.14,1.14,.42,12),glowMat);band.position.y=.35;
   const beacon=new THREE.Mesh(new THREE.OctahedronGeometry(.45,0),glowMat);beacon.position.y=2.2;
-  group.add(body,top,band,beacon);
+  const tether=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,16.45,5),tetherMat);tether.position.y=-9.5;
+  const pylon=new THREE.Mesh(new THREE.CylinderGeometry(.55,.95,.7,8),capMat);pylon.position.y=-16.15;
+  group.add(body,top,bottomCap,band,beacon,tether,pylon);
   group.userData.beacon=beacon;
   return group;
 }
@@ -160,6 +164,16 @@ export class FlightView {
     this.flightEffects=createFlightEffects();this.scene.add(this.flightEffects);
     this.vfx=createVfxManager(this.scene,{compatibility:this.compatibility});
     this.searchlightCone=this.compatibility?null:createSearchlightCone();
+    this.searchlightSpot=this.compatibility?null:new THREE.Mesh(
+      new THREE.CircleGeometry(5.6,32),
+      new THREE.ShaderMaterial({
+        transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+        uniforms:{uColor:{value:new THREE.Color('#c7f5ff')},uIntensity:{value:.38}},
+        vertexShader:`varying vec2 vUv;void main(){vUv=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+        fragmentShader:`uniform vec3 uColor;uniform float uIntensity;varying vec2 vUv;void main(){float r=length(vUv);if(r>1.0)discard;float a=pow(1.0-r,1.8)*uIntensity;gl_FragColor=vec4(uColor,a);}`
+      })
+    );
+    if(this.searchlightSpot){this.searchlightSpot.rotation.x=-Math.PI/2;this.searchlightSpot.visible=false;this.scene.add(this.searchlightSpot);}
     this.assets=new GP01Assets();this.assets.preload();this.helicopter=this.assets.create('helicopter-niko',createHelicopter(PILOTS.niko.color));this.scene.add(this.helicopter);
     if(this.searchlightCone)this.helicopter.add(this.searchlightCone);
     const shieldGeo=new THREE.SphereGeometry(4.4,24,14);this.shield=new THREE.Mesh(shieldGeo,new THREE.MeshBasicMaterial({color:'#88e9ff',transparent:true,opacity:.14,wireframe:true,depthWrite:false,toneMapped:false}));this.scene.add(this.shield);this.shield.visible=false;
@@ -173,6 +187,14 @@ export class FlightView {
     this.winchArc.visible = false;
     this.scene.add(this.winchArc);
     this.winch=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,1,5),new THREE.MeshBasicMaterial({color:'#dae9cf'}));this.scene.add(this.winch);this.winch.visible=false;
+    this.winchBasket=new THREE.Group();
+    const basketRing=new THREE.Mesh(new THREE.TorusGeometry(.92,.09,6,16),new THREE.MeshStandardMaterial({color:'#f29c4b',roughness:.45,metalness:.3}));
+    basketRing.rotation.x=Math.PI/2;
+    const basketBase=new THREE.Mesh(new THREE.CylinderGeometry(.82,.72,.28,12),new THREE.MeshStandardMaterial({color:'#263f4e',roughness:.6,metalness:.4}));
+    basketBase.position.y=-.32;
+    this.winchBasket.add(basketRing,basketBase);
+    this.winchBasket.visible=false;
+    this.scene.add(this.winchBasket);
     this.projectiles = createProjectileMeshes(this.compatibility);
     this.scene.add(this.projectiles.group);
     this.particles=[];this.particleMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:'#ffffff'}),360);this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.particleMesh.frustumCulled=false;this.particleMesh.count=0;this.scene.add(this.particleMesh);
@@ -294,11 +316,11 @@ export class FlightView {
     this.qualityLevel=resolvedTier==='low'?'low':'high';
     const budget=getRenderQuality(resolvedTier);
     this.renderSettings.quality=this.qualityLevel;
-    this.renderer.setPixelRatio(this.compatibility?budget.compatibilityPixelRatio:Math.min(globalThis.devicePixelRatio||1,budget.pixelRatio));
-    const shadows=budget.shadows&&!this.compatibility;this.renderer.shadowMap.enabled=shadows;this.sun.castShadow=shadows;
+    this.renderer.setPixelRatio(this.compatibility?budget.compatibilityPixelRatio:this.isSoftwareGl?1:Math.min(globalThis.devicePixelRatio||1,budget.pixelRatio));
+    const shadows=budget.shadows&&!this.compatibility&&!this.isSoftwareGl;this.renderer.shadowMap.enabled=shadows;this.sun.castShadow=shadows;
     if(!shadows){this.sun.shadow.map?.dispose();this.sun.shadow.map=null;this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;}
     else{
-      const sz=this.isSoftwareGl?Math.min(1024,budget.shadowMapSize||2048):(budget.shadowMapSize||2048);
+      const sz=budget.shadowMapSize||2048;
       if(this.sun.shadow.mapSize&&(this.sun.shadow.mapSize.x!==sz||this.sun.shadow.mapSize.y!==sz)){
         this.sun.shadow.mapSize.set(sz,sz);
         this.sun.shadow.map?.dispose();this.sun.shadow.map=null;this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;
@@ -310,7 +332,7 @@ export class FlightView {
       if(this.composer.renderTarget2)this.composer.renderTarget2.samples=budget.samples;
     }
     if(this.helicopter?.userData.light)this.helicopter.userData.light.visible=shadows;
-    if(this.searchlightCone)this.searchlightCone.visible=shadows&&this.selectedAircraft==='helicopter';
+    if(this.searchlightCone)this.searchlightCone.visible=budget.shadows&&!this.compatibility&&this.selectedAircraft==='helicopter';
     if(this.bloomPass)this.bloomPass.enabled=this.qualityLevel==='high'&&!this.compatibility&&!this.isSoftwareGl;
     if(this.particles.length>budget.particleLimit)this.particles.splice(0,this.particles.length-budget.particleLimit);
     this.resize();return this.qualityLevel;
@@ -350,6 +372,15 @@ export class FlightView {
       if(vehicle){vehicle.position.set(site.x,site.y,site.z);vehicle.userData.trackAngle=trackHeading(site);vehicle.rotation.y=-vehicle.userData.trackAngle;this.dynamic.add(vehicle);}
       const skyhook=new THREE.Group();
       const ring=new THREE.Mesh(new THREE.TorusGeometry(8.4,winter?.17:.12,5,36),new THREE.MeshBasicMaterial({color:winter?'#1d755f':'#aff8d2'}));skyhook.add(ring);
+      // 3D approach funnel gates lead toward the capture ring along local +Z (facing the player).
+      for(let g=1;g<=3;g++){
+        const gate=new THREE.Mesh(
+          new THREE.TorusGeometry(8.4*(1-g*.14),winter?.09:.065,4,24),
+          new THREE.MeshBasicMaterial({color:winter?'#258a71':'#8cecc0',transparent:true,opacity:.52-g*.11})
+        );
+        gate.position.z=g*6.5;
+        skyhook.add(gate);
+      }
       const mark=new THREE.Mesh(new THREE.OctahedronGeometry(.75,0),new THREE.MeshBasicMaterial({color:winter?'#1e624c':'#e1ffed'}));mark.position.y=10.5;skyhook.add(mark);skyhook.userData.mark=mark;
       const tether=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1,4),new THREE.MeshBasicMaterial({color:winter?'#38967c':'#b7e5da',transparent:true,opacity:.6}));tether.position.y=-(18-site.y)/2;tether.scale.y=Math.max(1,18-site.y);skyhook.add(tether);skyhook.userData.tether=tether;
       skyhook.position.set(site.x,18,site.z);skyhook.visible=false;this.dynamic.add(skyhook);
@@ -369,9 +400,9 @@ export class FlightView {
     this.selectedAircraft=aircraft;this.selectedPilot=pilot;
     if(this.searchlightCone)this.searchlightCone.removeFromParent();
     disposeModel(this.helicopter);const fallback=aircraft==='airplane'?createAirplane(PILOTS[pilot].color):createHelicopter(PILOTS[pilot].color);this.helicopter=this.assets?this.assets.create(aircraft+'-'+pilot,fallback):fallback;this.scene.add(this.helicopter);this.flightEffects?.userData.reset();
-    const shadows=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility;
+    const shadows=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&!this.isSoftwareGl;
     if(this.helicopter.userData.light)this.helicopter.userData.light.visible=shadows;
-    if(this.searchlightCone){this.helicopter.add(this.searchlightCone);this.searchlightCone.visible=shadows&&aircraft==='helicopter';}
+    if(this.searchlightCone){this.helicopter.add(this.searchlightCone);this.searchlightCone.visible=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&aircraft==='helicopter';}
   }
   setPilot(pilot){this.setAircraft(this.selectedAircraft,pilot);}
   setGame(game){disposeModel(this.wingmate);this.wingmate=null;this.flightEffects?.userData.reset();this.vfx?.clear();this.game=game;this.menu=false;if(this.currentMission!==game.stage)this.loadWorld(game.mission);this.setAircraft(game.aircraft,game.pilot);game.setObstacles(this.world.obstacles);this.helicopter.position.set(game.player.x,game.player.y,game.player.z);this.camera.position.set(game.player.x,game.player.y+66,game.player.z+59);this.look.set(game.player.x,6,game.player.z-10);this.helicopter.scale.setScalar(1);this.helicopter.visible=true;this.shake=0;this.camRecoil=0;this.frozenTime=null;}
@@ -380,7 +411,7 @@ export class FlightView {
       this.interceptorLabels.warning.hidden = true;
       this.interceptorLabels.nearMiss.hidden = true;
     }
-    disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;this.flightEffects?.userData.reset();this.vfx?.clear();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.destructibleModels?.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;this.winchArc.visible=false;this.projectiles.clear();this.particles=[];this.shadow.visible=true;}
+    disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;this.flightEffects?.userData.reset();this.vfx?.clear();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.destructibleModels?.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;if(this.winchBasket)this.winchBasket.visible=false;this.winchArc.visible=false;if(this.searchlightSpot)this.searchlightSpot.visible=false;this.projectiles.clear();this.particles=[];this.shadow.visible=true;}
   aimAt(x,y){
     this.screenPoint.set(x/this.width*2-1,-y/this.height*2+1);
     this.raycaster.setFromCamera(this.screenPoint,this.camera);
@@ -418,8 +449,8 @@ export class FlightView {
       }
     }
     if(e.type==='explosion'||e.type==='chainBlast'){
-      this.burst({...e,big:e.big||e.type==='chainBlast'},'explosion');
-      this.vfx?.spawnExplosion(e.x,e.y??18,e.z,Boolean(e.big||e.type==='chainBlast'),'explosion',this.qualityLevel,reduce);
+      this.burst({...e,big:e.big||e.type==='chainBlast'},e.kind==='cryo'||e.kind==='capacitor'?'rescue':'explosion');
+      this.vfx?.spawnExplosion(e.x,e.y??18,e.z,Boolean(e.big||e.type==='chainBlast'),e.kind==='cryo'||e.kind==='capacitor'?'rescue':'explosion',this.qualityLevel,reduce);
       const waterU=this.world?.group?.getObjectByName('Animated open water')?.material?.uniforms?.uImpactPos;
       if(waterU)waterU.value.set(e.x,e.z,this.world?.mapKind==='islands'?this.time*1.7:this.time,e.big?1.0:.7);
       if(!reduce)this.camRecoil=Math.max(this.camRecoil,e.big?1.1:.45);
@@ -517,7 +548,24 @@ export class FlightView {
       const waterU=this.world?.group?.getObjectByName('Animated open water')?.material?.uniforms?.uWashPos;
       if(waterU){const overWater=surface<1.05&&separation<26;waterU.value.set(p.x,p.z,overWater?clamp(1-separation/26,0,1)*(p.boosting?1.3:1):0);}
       this.shield.visible=p.shield>0||p.invulnerable>0||(p.evadeTimer??0)>0;this.shield.position.copy(this.helicopter.position);this.shield.rotation.y=this.settings.reduceMotion?0:time*.25;this.shield.material.opacity=p.shield>0?.14:(p.evadeTimer??0)>0?.18:.075;this.shield.material.color.set((p.evadeTimer??0)>0?'#7eefff':'#88e9ff');
-      if(this.searchlightCone)this.searchlightCone.visible=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&!plane;
+      const showLight=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&!plane;
+      if(this.searchlightCone)this.searchlightCone.visible=showLight;
+      if(this.searchlightSpot){
+        this.searchlightSpot.visible=showLight;
+        if(showLight){
+          const trackSite=winchTarget||this.game.rescues.find(r=>r.status==='waiting'&&dist(p,r)<38);
+          const tx=trackSite?lerp(p.x+Math.sin(p.angle)*6,trackSite.x,.7):p.x+Math.sin(p.angle)*6;
+          const tz=trackSite?lerp(p.z-Math.cos(p.angle)*6,trackSite.z,.7):p.z-Math.cos(p.angle)*6;
+          const spotSurface=this.game.altitudeLimits(tx,tz,p.y,0).surface;
+          this.searchlightSpot.position.set(tx,spotSurface+.18,tz);
+          const spread=clamp(.85+separation*.04,.75,2.1);
+          this.searchlightSpot.scale.setScalar(spread);
+          this.searchlightSpot.material.uniforms.uIntensity.value=trackSite?.status==='waiting'?.48:.34;
+          if(this.helicopter.userData.light){
+            this.helicopter.userData.light.target.position.set(tx-p.x,-separation,tz-p.z);
+          }
+        }
+      }
       const activeLift = !plane && (winchTarget?.progress > 0 ? winchTarget : this.game.rescues.find(r => r.status === 'waiting' && r.progress > 0));
       this.winchArc.visible = !!activeLift;
       if (activeLift) {
@@ -527,7 +575,18 @@ export class FlightView {
         this.winchArc.geometry.setDrawRange(0, Math.ceil(activeLift.progress * 48) * 6);
       }
       this.winch.visible=!!winchTarget&&winchTarget.progress>0;
-      if(this.winch.visible){const q=winchTarget.progress,startY=this.helicopter.position.y-.7,endX=lerp(winchTarget.x,p.x,q),endZ=lerp(winchTarget.z,p.z,q),endY=Math.min(startY-.1,winchTarget.y+1.7+q*(this.helicopter.position.y-winchTarget.y-2.5));v.set(endX-p.x,endY-startY,endZ-p.z);this.winch.position.set((p.x+endX)/2,(startY+endY)/2,(p.z+endZ)/2);this.winch.scale.y=v.length();this.winch.quaternion.setFromUnitVectors(up,v.normalize());}
+      if(this.winchBasket)this.winchBasket.visible=this.winch.visible;
+      if(this.winch.visible){
+        const q=winchTarget.progress,startY=this.helicopter.position.y-.7,endX=lerp(winchTarget.x,p.x,q),endZ=lerp(winchTarget.z,p.z,q),endY=Math.min(startY-.1,winchTarget.y+1.7+q*(this.helicopter.position.y-winchTarget.y-2.5));
+        v.set(endX-p.x,endY-startY,endZ-p.z);
+        this.winch.position.set((p.x+endX)/2,(startY+endY)/2,(p.z+endZ)/2);
+        this.winch.scale.y=v.length();
+        this.winch.quaternion.setFromUnitVectors(up,v.normalize());
+        if(this.winchBasket){
+          this.winchBasket.position.set(endX,endY,endZ);
+          this.winchBasket.rotation.y=time*1.2;
+        }
+      }
       this.updateWingmate(time);
       this.updateRescueModels(p,time);
       this.baseBeacon.visible=true;this.baseBeacon.scale.setScalar(this.settings.reduceMotion?1:1+Math.sin(time*1.8)*.025);
@@ -539,6 +598,10 @@ export class FlightView {
     if(this.helicopter.userData.rotor)this.helicopter.userData.rotor.rotation.y=time*(p?.boosting?72:54);
     if(this.helicopter.userData.tailRotor)this.helicopter.userData.tailRotor.rotation.x=time*70;
     if(this.helicopter.userData.propeller)this.helicopter.userData.propeller.rotation.z=time*(p?.boosting?100:72);
+    const rDiscU=this.helicopter.userData.rotorDisc?.material?.uniforms;
+    if(rDiscU){rDiscU.uTime.value=time;rDiscU.uBoost.value=p?.boosting?1:0;}
+    const pDiscU=this.helicopter.userData.propellerDisc?.material?.uniforms;
+    if(pDiscU){pDiscU.uTime.value=time;pDiscU.uBoost.value=p?.boosting?1:0;}
     this.shake=this.settings.reduceMotion?0:Math.max(0,this.shake-cameraDt*1.6);this.camRecoil=this.settings.reduceMotion?0:Math.max(0,this.camRecoil-cameraDt*3.4);
     if(cameraDt>0){
       this.camera.lookAt(this.look);
@@ -676,7 +739,7 @@ export class FlightView {
       this.bossSignal = createBossSignal();
       this.dynamic.add(this.bossSignal);
     }
-    this.bossSignal?.userData.update(boss);
+    this.bossSignal?.userData.update(boss, time, this.settings.reduceMotion);
     const itemIds=new Set();for(const item of g.pickups){itemIds.add(item.id);let m=this.pickupModels.get(item.id);if(!m){m=new THREE.Group();const gem=new THREE.Mesh(new THREE.OctahedronGeometry(1.3,0),new THREE.MeshStandardMaterial({color:item.kind==='repair'?'#a7f4d3':'#ffb175',emissive:item.kind==='repair'?'#50e5b0':'#ff8952',emissiveIntensity:.95,roughness:.25,toneMapped:false}));m.add(gem);const ring=new THREE.Mesh(new THREE.TorusGeometry(2.1,.045,4,24),new THREE.MeshBasicMaterial({color:item.kind==='repair'?'#a7f4d3':'#ffb175',toneMapped:false}));ring.rotation.x=Math.PI/2;m.add(ring);this.pickupModels.set(item.id,m);this.dynamic.add(m);}m.position.set(item.x,(item.y??18)+(this.settings.reduceMotion?0:Math.sin(time*3+item.id)*.35),item.z);m.rotation.y=this.settings.reduceMotion?0:time*1.1;m.visible=this.settings.reduceMotion||item.life>4||Math.sin(time*6)>0;}
     for(const [id,m]of this.pickupModels)if(!itemIds.has(id)){disposeModel(m);this.pickupModels.delete(id);}
     const destIds=new Set();
@@ -721,7 +784,7 @@ export class FlightView {
     const gate=g.contract.type==='rescue-approach'&&g.contract.status==='active'&&!g.finalRescueLocked?g.contract.gates[g.contract.progress]:null;
     if(gate){c.strokeStyle='#ffb650';c.lineWidth=2;c.beginPath();c.arc(X(gate.x),Z(gate.z),5,0,Math.PI*2);c.stroke();}
     const base=g.mission.base;c.strokeStyle='#a5d7ff';c.strokeRect(X(base.x)-4,Z(base.z)-4,8,8);
-    for(const d of g.destructibles??[]){if(d.dead)continue;c.fillStyle='#ff9d4f';c.fillRect(X(d.x)-2,Z(d.z)-2,4,4);}
+    for(const d of g.destructibles??[]){if(d.dead)continue;c.fillStyle=d.kind==='cryo'?'#9ffaff':d.kind==='capacitor'?'#79f6ff':'#ff9d4f';c.fillRect(X(d.x)-2,Z(d.z)-2,4,4);}
     for(const r of g.rescues)if(r.status==='waiting'){const locked=g.isRescueLocked(r);c.fillStyle=locked?'#ffc477':'#b0f9d0';if(locked){c.strokeStyle='#ffc477';c.lineWidth=1.2;c.strokeRect(X(r.x)-3,Z(r.z)-4.5,6,4);c.fillRect(X(r.x)-4,Z(r.z)-1,8,6);}else{c.beginPath();c.arc(X(r.x),Z(r.z),3.1,0,Math.PI*2);c.fill();}if(r===g.target){c.strokeStyle=locked?'#ffc47788':'#b0f9d055';c.beginPath();c.arc(X(r.x),Z(r.z),6+(this.settings.reduceMotion?0:Math.sin(this.time*3)),0,Math.PI*2);c.stroke();}}
     for(const e of g.enemies){if(e.dead)continue;c.fillStyle=e.type==='boss'?'#ffb782':e.type==='shield'?'#96c9ff':e.type==='bomber'?'#f0c579':'#f68f72';c.beginPath();c.arc(X(e.x),Z(e.z),e.type==='boss'?4:1.8,0,Math.PI*2);c.fill();if(e===g.target){c.strokeStyle='#ffb782';c.beginPath();c.arc(X(e.x),Z(e.z),7,0,Math.PI*2);c.stroke();}}
     const p=g.player;c.save();c.translate(X(p.x),Z(p.z));c.rotate(p.angle);c.fillStyle='#ffffff';c.beginPath();c.moveTo(0,-5);c.lineTo(-3.5,4);c.lineTo(0,2);c.lineTo(3.5,4);c.closePath();c.fill();c.restore();
@@ -801,7 +864,10 @@ export class FlightView {
   }
   dispose(){
     if(this.disposed)return;this.disposed=true;window.removeEventListener('resize',this.onResize);
-    this.clearMissionModels();this.vfx?.dispose();this.vfx=null;if(this.searchlightCone){this.searchlightCone.geometry.dispose();this.searchlightCone.material.dispose();this.searchlightCone.removeFromParent();this.searchlightCone=null;}
+    this.clearMissionModels();this.vfx?.dispose();this.vfx=null;
+    if(this.searchlightCone){this.searchlightCone.geometry.dispose();this.searchlightCone.material.dispose();this.searchlightCone.removeFromParent();this.searchlightCone=null;}
+    if(this.searchlightSpot){this.searchlightSpot.geometry.dispose();this.searchlightSpot.material.dispose();this.searchlightSpot.removeFromParent();this.searchlightSpot=null;}
+    if(this.winchBasket){disposeModel(this.winchBasket);this.winchBasket=null;}
     disposePostProcessing(this);this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;
     this.world?.dispose();this.world=null;disposeModel(this.flightEffects);this.flightEffects=null;disposeModel(this.helicopter);this.assets?.dispose();disposeModel(this.scene);this.scene.clear();this.renderer.dispose();this.labelLayer.innerHTML='';
   }

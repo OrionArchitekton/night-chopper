@@ -258,6 +258,7 @@ export function createMapHazard(descriptor){
   k.cyl(coal,[0,ground,0],[radius*.72,.16,radius*.72]);
   const glow=k.cyl(soft,[0,ground+.14,0],[radius*.85,.035,radius*.85]);glow.userData.dynamic=true;
   const boundary=k.mesh(arcBand(radius,.22,0,TAU,40),warning);boundary.userData.dynamic=true;
+  const fillDisc=k.mesh(new THREE.CircleGeometry(radius,32),soft,[0,.05,0],[1,1,1],[-Math.PI/2,0,0]);fillDisc.userData.dynamic=true;
   const heatRing=k.mesh(arcBand(radius*.78,.16,0,TAU,36),warning,[0,.12,0]);heatRing.userData.dynamic=true;
   for(let i=0;i<7;i++){
    const angle=i*TAU/6,spread=i===6?0:radius*.4,x=Math.sin(angle)*spread,z=-Math.cos(angle)*spread;
@@ -280,7 +281,8 @@ export function createMapHazard(descriptor){
   Object.assign(root.userData,{boundary,heatRing,flames,smoke,embers});
   update=(h,time,reduced)=>{
    root.position.set(h.x,h.y??18,h.z);const active=h.phase==='active',visible=h.phase!=='idle';
-   boundary.visible=visible;heatRing.visible=active;flames.visible=active;embers.visible=visible;
+   boundary.visible=visible;fillDisc.visible=visible;heatRing.visible=active;flames.visible=active;embers.visible=visible;
+   fillDisc.scale.setScalar(active?1:.15+.85*clamp(h.phaseProgress??0,0,1));
    glow.visible=visible;smokeMaterial.opacity=active?.28:visible?.18:.09;
    // Steady materials and fixed reduced-motion silhouettes avoid strobes.
    flames.scale.y=reduced?1:.96+Math.sin(time*1.7)*.035;
@@ -292,6 +294,7 @@ export function createMapHazard(descriptor){
   const snowy=descriptor.effect==='snow',radius=descriptor.r??14,cloud=new THREE.Group(),bolt=new THREE.Group(),gust=new THREE.Group();root.add(cloud,bolt,gust);const cloudMaterial=k.light(snowy?'#92aebb':'#506078',snowy?.4:.48);
   for(let i=0;i<5;i++)k.ball(cloudMaterial,[(i-2)*radius*.35,13+(i%2)*1.2,-radius*.36],[radius*.37,2.3+(i%2)*.5,radius*.3],[0,0,0],cloud);
   const boundary=k.mesh(arcBand(radius,.18,0,TAU,40),warning);boundary.userData.dynamic=true;root.userData.boundary=boundary;
+  const stormFill=k.mesh(new THREE.CircleGeometry(radius,32),soft,[0,.05,0],[1,1,1],[-Math.PI/2,0,0]);stormFill.userData.dynamic=true;
   const segments=[[[-1,13,0],[1,9,-.5]],[[1,9,-.5],[-1.5,5,.3]],[[-1.5,5,.3],[.4,.2,0]]];
   if(!snowy)for(const [a,b] of segments)k.beam(boltMaterial,a,b,.13,bolt);
   if(snowy){
@@ -304,7 +307,7 @@ export function createMapHazard(descriptor){
   }
   for(let i=0;i<3;i++)k.mesh(arcBand(radius*.72,.09,i*TAU/3,i*TAU/3+.72,8),soft,[0,.3,0]);
   Object.assign(root.userData,{bolt,gust,effect:descriptor.effect});
-  update=(h,time,reduced)=>{root.position.set(h.x,h.y??18,h.z);boundary.visible=h.phase!=='idle';cloud.rotation.y=reduced?0:Math.sin(time*.12)*.035;bolt.visible=!snowy&&h.phase==='active';gust.visible=snowy&&h.phase==='active';gust.rotation.y=-(h.angle??0)+(reduced?0:Math.sin(time*.4)*.12);boltMaterial.opacity=reduced?.6:.2+.6*Math.sin(Math.PI*clamp(h.phaseProgress??0,0,1));};
+  update=(h,time,reduced)=>{root.position.set(h.x,h.y??18,h.z);boundary.visible=h.phase!=='idle';stormFill.visible=h.phase!=='idle';stormFill.scale.setScalar(h.phase==='active'?1:.15+.85*clamp(h.phaseProgress??0,0,1));cloud.rotation.y=reduced?0:Math.sin(time*.12)*.035;bolt.visible=!snowy&&h.phase==='active';gust.visible=snowy&&h.phase==='active';gust.rotation.y=-(h.angle??0)+(reduced?0:Math.sin(time*.4)*.12);boltMaterial.opacity=reduced?.6:.2+.6*Math.sin(Math.PI*clamp(h.phaseProgress??0,0,1));};
  }
  root.userData.hazardKind=descriptor.kind;
  return k.finish((h,time,reducedMotion=false)=>{
@@ -319,10 +322,11 @@ export function createMapHazard(descriptor){
 }
 
 export function createBombWarning(){
- const k=kit('Bomb impact warning'),root=k.root,outerMaterial=k.light('#ff8a61',.78),innerMaterial=k.light('#ffd2a2',.65);
+ const k=kit('Bomb impact warning'),root=k.root,outerMaterial=k.light('#ff8a61',.82),innerMaterial=k.light('#ffd2a2',.72),fillMaterial=k.light('#ff7442',.18);
  const outer=k.mesh(arcBand(1,.055,0,TAU,32),outerMaterial),inner=k.mesh(arcBand(1,.035,0,TAU,28),innerMaterial);inner.userData.dynamic=true;outer.userData.dynamic=true;
+ const fillDisc=k.mesh(new THREE.CircleGeometry(1,28),fillMaterial,[0,.01,0],[1,1,1],[-Math.PI/2,0,0]);fillDisc.userData.dynamic=true;
  k.box(innerMaterial,[0,.02,0],[.5,.025,.06],[0,Math.PI/4,0]);k.box(innerMaterial,[0,.02,0],[.06,.025,.5],[0,Math.PI/4,0]);
- return k.finish((h,time,reduced=false)=>{root.position.set(h.x,h.y??18,h.z);root.scale.setScalar(h.r??10);const progress=clamp(h.age/Math.max(.1,h.delay),0,1);inner.scale.setScalar(reduced?.62:1-progress*.85);outerMaterial.color.set(h.kind==='bomb'?'#ff8a61':'#ff785b');outerMaterial.opacity=h.hit?.24:.78;innerMaterial.opacity=h.hit?.2:.65;});
+ return k.finish((h,time,reduced=false)=>{root.position.set(h.x,h.y??18,h.z);root.scale.setScalar(h.r??10);const progress=clamp(h.age/Math.max(.1,h.delay),0,1);inner.scale.setScalar(reduced?.62:1-progress*.85);fillDisc.scale.setScalar(reduced?.5:Math.max(.05,progress));fillMaterial.opacity=h.hit?.06:.10+.14*progress;outerMaterial.color.set(h.kind==='bomb'?'#ff8a61':'#ff785b');outerMaterial.opacity=h.hit?.24:.82;innerMaterial.opacity=h.hit?.2:.72;});
 }
 
 // Local X spans the escape lane, local Z follows the attack, and Y bounds the
@@ -373,21 +377,26 @@ export function createBossSignal() {
   root.add(lane, core);
   // Shared geometry/material lifetime is owned by the kit.
   root.userData.dispose = () => { lane.userData.dispose(); root.removeFromParent(); };
-  root.userData.update = boss => {
+  root.userData.update = (boss, time = 0, reduced = false) => {
     const encounter = boss?.encounter;
     const cue = encounter?.lane;
     lane.visible = !!cue && (encounter.phase === 'tell' || encounter.phase === 'strike');
     core.visible = !!encounter?.coreOpen;
     root.visible = lane.visible || core.visible;
-    if (core.visible) core.position.set(boss.x, boss.y + 2, boss.z);
+    if (core.visible) {
+      core.position.set(boss.x, boss.y + 2, boss.z);
+      core.rotation.y = reduced ? 0 : time * 1.1;
+    }
     if (!lane.visible) return;
     lane.position.set(cue.x, cue.y, cue.z);
     lane.rotation.y = -cue.angle;
     lane.scale.set(cue.halfWidth, cue.halfHeight, cue.halfLength);
     escapeMarks.scale.y = cue.escape === 'down' ? -1 : 1;
     const striking = encounter.phase === 'strike';
+    const pulse = reduced ? 1 : 0.72 + 0.28 * Math.sin(time * 9);
     rails.color.set(striking ? '#ff7159' : '#ffa548');
-    band.opacity = striking ? .45 : .15;
+    rails.opacity = striking ? 0.92 : 0.65 * pulse;
+    band.opacity = striking ? .45 : .14 + .06 * pulse;
   };
   root.visible = false;
   return root;
