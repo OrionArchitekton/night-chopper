@@ -1,3 +1,4 @@
+import { createSurvivor as createFlightSurvivor } from './rescue-crew.js';
 import * as THREE from 'three';
 import { addEmberShoulder } from './ember-shoulder.js';
 import { createBuildingFacades } from './building-facades.js';
@@ -119,7 +120,9 @@ export function createDrone(kind='drone') {
   group.userData={rotors,rotor:rotors[0],forward:'-Z',dispose:()=>disposeGroup(group)};return group;
 }
 
-export function createSurvivor(workingDeck=false){
+// Canvas2D uses material colors and a low-polygon silhouette for its CPU renderer.
+export function createSurvivor(workingDeck=false, options={}){
+  if (!options.compatibility) return createFlightSurvivor(workingDeck, options);
   const group=new THREE.Group();group.name='Rooftop survivor';const box=new THREE.BoxGeometry(1,1,1),pants=solid('#233c60'),vest=workingDeck?glow('#ff8a32',.5):solid('#ffd76e'),skin=solid('#dca57f'),shoe=solid('#0e2036');
   for(const s of [-1,1]){addMesh(group,box,pants,[s*.16,.34,0],[.23,.6,.25]);addMesh(group,box,shoe,[s*.16,.08,-.06],[.27,.14,.4]);}
   addMesh(group,box,vest,[0,.94,0],[.7,.7,.36]);addMesh(group,box,glow('#fff0b6',.4),[0,.93,-.188],[.63,.11,.025]);

@@ -1,43 +1,9 @@
-import * as THREE from 'three';
 import { clamp } from './config.js';
 
-// A swept-wing silhouette with pale leading edges and hot outboard lamps.
-// Each color shares one draw across both wings. Forward is local -Z.
-export function createInterceptor() {
-  const metal = [], edge = [], glow = [];
-  const nose = [0, 0, -2.9], spine = [0, .56, -.25], keel = [0, -.35, -.1];
-  const tail = [0, .16, 1.9], fin = [0, 1.1, 1.65];
-  for (const side of [-1, 1]) {
-    const root = [side * .72, 0, -.85], heel = [side * .63, 0, 1.75];
-    const tip = [side * 3.05, .12, 1.1], aft = [side * 2.7, .12, 1.52];
-    const stripe = [side * 1.72, .075, .43], light = [side * 2.35, .11, .72];
-    metal.push(nose, root, spine, root, heel, spine, spine, heel, tail,
-      nose, keel, root, keel, heel, root, keel, tail, heel,
-      root, heel, stripe, stripe, heel, aft, stripe, aft, light,
-      [side * .22, .19, .5], fin, tail);
-    edge.push(root, tip, stripe);
-    glow.push(stripe, tip, light, light, tip, aft);
-  }
-  const geometry = new THREE.BufferGeometry();
-  const faces = [metal, edge, glow];
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(faces.flat(2), 3));
-  let start = 0;
-  faces.forEach((triangles, materialIndex) => {
-    geometry.addGroup(start, triangles.length, materialIndex);
-    start += triangles.length;
-  });
-  geometry.computeVertexNormals();
-  const materials = [
-    new THREE.MeshStandardMaterial({color: '#a64a54', roughness: .54, metalness: .25, flatShading: true}),
-    new THREE.MeshBasicMaterial({color: '#e7bb9e'}),
-    new THREE.MeshBasicMaterial({color: '#ff704f', toneMapped: false})
-  ];
-  materials.forEach(m => { m.side = THREE.DoubleSide; });
-  const mesh = new THREE.Mesh(geometry, materials);
-  mesh.name = 'Swept-wing interceptor';
-  mesh.castShadow = true;
-  mesh.userData.enemyType = 'interceptor';
-  return mesh;
+import { createOrdinaryAirframe } from './ordinary-airframes.js';
+
+export function createInterceptor(compatibility=false) {
+  return createOrdinaryAirframe('interceptor',compatibility);
 }
 
 export function poseInterceptor(mesh, enemy, reducedMotion) {

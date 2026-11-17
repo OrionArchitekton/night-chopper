@@ -19,6 +19,7 @@ import { createFlightEffects } from './flight-effects.js';
 import { applyMissionLighting } from './mission-lighting.js';
 import { getRenderQuality } from './render-quality.js';
 import { createRescuePlatform, createRoleEnemy, createMapHazard, createBombWarning, createBossSignal } from './dynamic-models.js';
+import { poseSurvivor } from './rescue-crew.js';
 import { hasWorkingDeck } from './moving-rescue-vehicles.js';
 import { positionRescueLabels } from './rescue-labels.js';
 import { createVfxManager, createSearchlightCone } from './vfx.js';
@@ -261,7 +262,7 @@ export class FlightView {
     this.rescueModels=mission.sites.map((site,i)=>{
       const beacon=createBeacon(rescueColor,5.5);beacon.position.set(site.x,site.y+.2,site.z);this.dynamic.add(beacon);
       const workingDeck=hasWorkingDeck(site.platform?.type,mission.mapKind);
-      const person=createSurvivor(workingDeck);
+      const person=createSurvivor(workingDeck,{compatibility:this.compatibility,variant:mission.index+i,medic:mission.mapKind==='harbor'&&i===0});
       if(workingDeck){this.deckCrew=person;this.deckCrewIndex=i;}
       person.position.set(site.x,site.y+.3,site.z);this.dynamic.add(person);
       const vehicle=site.platform?createRescuePlatform(site.platform.type,mission.mapKind):null;
@@ -538,7 +539,7 @@ export class FlightView {
       m.beacon.position.set(r.x,r.y+.2,r.z);m.beacon.visible=!this.menu&&waiting;m.beacon.scale.setScalar(reduced?1:1+Math.sin(time*2+i)*.025);
       const q=player&&!plane&&waiting?(r.progress??0):0;
       m.person.position.set(player?lerp(r.x,player.x,q):r.x,r.y+.3+q*(this.helicopter.position.y-r.y-2.5),player?lerp(r.z,player.z,q):r.z);m.person.visible=waiting;
-      if(m.person.userData.arm)m.person.userData.arm.rotation.z=reduced?0:Math.sin(time*4+i)*.16;
+      poseSurvivor(m.person,player,r,locked,reduced,time,i);
       m.skyhook.position.set(r.x,ringY,r.z);m.skyhook.visible=!this.menu&&plane&&waiting;
       if(player&&m.skyhook.visible)m.skyhook.rotation.y=Math.atan2(player.x-r.x,player.z-r.z);
       const length=Math.max(.1,ringY-r.y);m.skyhook.userData.tether.scale.y=length;m.skyhook.userData.tether.position.y=-length/2;
@@ -555,7 +556,7 @@ export class FlightView {
         mesh = null;
       }
       if (!mesh) {
-        mesh = e.type === 'interceptor' ? createInterceptor() : createRoleEnemy(e.type);
+        mesh = e.type === 'interceptor' ? createInterceptor(this.compatibility) : createRoleEnemy(e.type,this.compatibility);
         if (e.type === 'boss' && this.assets) mesh = this.assets.create('boss-' + bossVisual(g.stage), mesh);
         mesh.userData.baseScale = mesh.scale.x;
         this.enemyModels.set(e.id, mesh);
@@ -566,7 +567,7 @@ export class FlightView {
       if (e.type === 'interceptor') poseInterceptor(mesh, e, this.settings.reduceMotion);
       if(mesh.userData.rotor)mesh.userData.rotor.rotation.y=time*45;
       if(mesh.userData.rotors)mesh.userData.rotors.forEach((r,i)=>r.rotation.y=time*(i%2?-50:50));
-      mesh.userData.update?.(e,time,this.settings.reduceMotion);mesh.userData.animate?.(time,this.settings.reduceMotion,e.flash);
+      mesh.userData.update?.(e,time,this.settings.reduceMotion,g.hazards);mesh.userData.animate?.(time,this.settings.reduceMotion,e.flash);
       mesh.traverse(o=>{if(o.userData?.warningLight&&o.material)o.material.color.set(e.warning>0?'#fff5c7':'#ff674b');});
     }
     for(const [id,m]of this.enemyModels)if(!existing.has(id)){disposeModel(m);this.enemyModels.delete(id);}

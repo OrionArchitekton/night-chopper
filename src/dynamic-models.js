@@ -1,6 +1,7 @@
 import { fitFloodBoat } from './carrier-pump-art.js';
 import * as THREE from 'three';
 import { hasWorkingDeck, buildWorkingVehicle } from './moving-rescue-vehicles.js';
+import { createOrdinaryAirframe } from './ordinary-airframes.js';
 import { createDrone } from './world.js';
 const TAU=Math.PI*2,UP=new THREE.Vector3(0,1,0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -186,36 +187,27 @@ export function createRescuePlatform(type='boat',mapKind){
  });
 }
 
-export function createRoleEnemy(type){
- if(!['chaser','shield','bomber'].includes(type)){const m=createDrone(type);m.userData.enemyType=type;return m;}
- const k=kit(type==='chaser'?'Interceptor chaser':type==='shield'?'Shield escort':'Heavy bomber'),root=k.root;
- const body=k.paint(type==='chaser'?'#bc6268':type==='shield'?'#3c668d':'#ba8558'),dark=k.paint('#182536'),edge=k.paint('#b5b9c1'),lamp=k.light(type==='shield'?'#ff8c89':'#ffbc86'),glass=k.paint('#283f59',.2);
- const rotors=[];let shield=null,barrier=null,rim=null;
- if(type==='chaser'){
-  k.mesh(prism([[0,-2.8],[.8,-.6],[.65,1.8],[-.65,1.8],[-.8,-.6]],-.45,.35),body);
-  k.mesh(prism([[-2.9,.8],[-.7,-.7],[.7,-.7],[2.9,.8],[1.8,1.5],[-1.8,1.5]],-.1,.08),body);
-  k.ball(glass,[0,.4,-.6],[.45,.26,.75]);
-  for(const s of [-1,1]){k.box(edge,[s*.65,.66,1.15],[.15,.8,1.1],[0,0,s*-.3]);k.cyl(dark,[s*.95,-.1,1.4],[.32,.95,.32],[Math.PI/2,0,0]);k.ball(lamp,[s*.95,-.1,1.93],[.22,.22,.07]);k.box(lamp,[s*2.4,.1,1.05],[.35,.08,.13]);}
- }else if(type==='shield'){
-  k.cyl(body,[0,0,0],[2.1,.7,2.1]);k.ball(dark,[0,.2,-.1],[1.35,.7,1.5]);k.box(lamp,[0,.35,-1.65],[1.1,.15,.15]);
-  for(const s of [-1,1]){k.box(edge,[s*2.3,.05,0],[1.6,.19,.4]);k.mesh(k.geometry('guard',()=>new THREE.TorusGeometry(.86,.09,5,16)),body,[s*3.1,.15,0],[1,1,1],[Math.PI/2,0,0]);const r=new THREE.Group();r.position.set(s*3.1,.17,0);root.add(r);k.box(dark,[0,0,0],[1.65,.05,.17],[0,0,0],r);k.box(dark,[0,0,0],[.17,.05,1.65],[0,0,0],r);rotors.push(r);}
-  shield=new THREE.Group();root.add(shield);barrier=k.light('#83c0ff',.11);rim=k.light('#96c9ff',.74);
-  k.mesh(new THREE.CylinderGeometry(12,12,3.4,22,1,true,Math.PI-1.05,2.1),barrier,[0,0,0],[1,1,1],[0,0,0],shield);
-  for(const y of [-1.7,1.7])k.mesh(arcBand(12,.13,-1.05,1.05,24),rim,[0,y,0],[1,1,1],[0,0,0],shield);
-  for(const a of [-1.05,0,1.05])k.beam(rim,[Math.sin(a)*12,-1.7,-Math.cos(a)*12],[Math.sin(a)*12,1.7,-Math.cos(a)*12],.055,shield);
-  shield.visible=false;
- }else{
-  k.mesh(prism([[0,-3],[.95,-1.1],[.65,2.5],[-.65,2.5],[-.95,-1.1]],-.5,.45),body);
-  k.mesh(prism([[-4.2,0],[-2.8,-.6],[2.8,-.6],[4.2,0],[3.6,1.3],[-3.6,1.3]],-.12,.12),body);
-  k.ball(glass,[0,.5,-1.3],[.62,.3,.8]);k.box(edge,[0,.55,2.05],[3.2,.13,.6]);k.box(body,[0,1.05,2.05],[.2,1,.85]);
-  for(const s of [-1,1]){k.cyl(dark,[s*2.2,.1,1.05],[.43,1.7,.43],[Math.PI/2,0,0]);k.ball(lamp,[s*2.2,.1,1.96],[.3,.3,.08]);k.cyl(dark,[s*1.35,-.7,-.25],[.33,2,.33],[Math.PI/2,0,0]);k.box(lamp,[s*1.35,-.64,-1.3],[.36,.2,.1]);k.box(edge,[s*3.25,.14,.4],[.2,.035,1.1]);}
+export function createRoleEnemy(type,compatibility=false){
+ if (!['drone','chaser','shield','bomber'].includes(type)) {
+  const model=createDrone(type);model.userData.enemyType=type;return model;
  }
- Object.assign(root.userData,{enemyType:type,rotors,shield});
- return k.finish((e,time,reducedMotion=false)=>{
-  rotors.forEach((r,i)=>r.rotation.y=time*(i%2?-40:40));
-  if(shield){shield.visible=!!e.shieldActive;shield.rotation.y=-((e.shieldAngle??e.angle)-e.angle);shield.scale.setScalar((e.shieldRadius??12)/12);const flash=(e.shieldFlash??0)>0;barrier.opacity=flash?.22:.09+.05*(e.shieldCharge??1);rim.opacity=flash?.95:.7;rim.color.set(flash?'#eef7ff':'#96c9ff');}
-  lamp.color.set((e.warning??0)>0?'#fff0c4':type==='shield'?'#ff8c89':'#ffbc86');
- });
+ const model=createOrdinaryAirframe(type,compatibility);
+ if(type!=='shield')return model;
+ const k=kit('Escort shield field'),shield=k.root;
+ const barrier=k.light('#83c0ff',.11),rim=k.light('#96c9ff',.74);
+ k.mesh(new THREE.CylinderGeometry(12,12,3.4,22,1,true,Math.PI-1.05,2.1),barrier);
+ for(const y of [-1.7,1.7])k.mesh(arcBand(12,.13,-1.05,1.05,24),rim,[0,y,0]);
+ for(const a of [-1.05,0,1.05])k.beam(rim,[Math.sin(a)*12,-1.7,-Math.cos(a)*12],[Math.sin(a)*12,1.7,-Math.cos(a)*12],.055);
+ k.finish();shield.visible=false;model.add(shield);
+ const updateHull=model.userData.update,disposeHull=model.userData.dispose;
+ model.userData.shield=shield;
+ model.userData.update=(e,time,reduced)=>{
+  updateHull(e,time,reduced);
+  shield.visible=!!e.shieldActive;shield.rotation.y=-((e.shieldAngle??e.angle)-e.angle);shield.scale.setScalar((e.shieldRadius??12)/12);
+  const flash=(e.shieldFlash??0)>0;barrier.opacity=flash?.22:.09+.05*(e.shieldCharge??1);rim.opacity=flash?.95:.7;rim.color.set(flash?'#eef7ff':'#96c9ff');
+ };
+ model.userData.dispose=()=>{shield.userData.dispose();disposeHull();};
+ return model;
 }
 
 /** Environmental warnings are meshes, including arcs and flight lanes. */
