@@ -83,6 +83,12 @@ export function updateAltitude(game, command, dt) {
   p.vy += (stick * rate - p.vy) * (1 - Math.exp(-(plane ? 3.5 : 8) * dt));
   if (!stick && Math.abs(p.vy) < .025) p.vy = 0;
   const limits = game.altitudeLimits(p.x, p.z, p.y);
+  // Subtle helicopter ground-effect cushion softens low-level touchdowns onto decks and streets.
+  const agl = p.y - limits.min;
+  if (!plane && agl >= 0 && agl < 3.5 && p.vy < -1.5 && stick >= -0.25) {
+    const cushion = 1 - agl / 3.5;
+    p.vy *= 1 - clamp(cushion * dt * 4.5, 0, 0.55);
+  }
   const requested = p.y + p.vy * dt;
   p.y = clamp(requested, limits.min, limits.max);
   if (p.y !== requested) p.vy = 0;

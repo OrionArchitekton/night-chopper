@@ -84,10 +84,10 @@ for (const aircraft of ['helicopter', 'airplane']) {
     assert.equal(game.cargo, 2);
     inspectPad(game);
     inspectPad(game);
-    assert.equal(game.score, 2 * (700 + 500) + CONTRACT_REWARD);
+    assert.equal(game.score, 2 * (700 + 500) + 150 + CONTRACT_REWARD);
     assert.equal(game.delivered, 2);
     const events = game.drainEvents();
-    assert.deepEqual(events.filter(e => e.type === 'delivery').map(e => e.count), [2]);
+    assert.deepEqual(events.filter(e => e.type === 'delivery').map(e => [e.count, e.squadBonus]), [[2, 150]]);
     assert.equal(events.filter(e => e.type === 'contractComplete').length, 1);
   });
 

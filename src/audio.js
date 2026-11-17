@@ -415,7 +415,7 @@ export class AudioEngine {
   play(name, opts = {}) {
     if (!this._canPlay()) return false;
     const time = this.context.currentTime;
-    const intervals = { fire: 0.055, rocket: 0.12, explosion: 0.045, hit: 0.08, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45 };
+    const intervals = { fire: 0.055, rocket: 0.12, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, crit: 0.12, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45 };
     if (time - (this._lastSound.get(name) ?? -Infinity) < (intervals[name] || 0.025)) return false;
     this._lastSound.set(name, time);
     const volume = clamp(opts.volume ?? 1);
@@ -427,20 +427,39 @@ export class AudioEngine {
 
     switch (name) {
       case 'fire':
-        tone({ frequency: 180, endFrequency: 62, duration: 0.09, gain: 0.14, type: 'triangle', attack: 0.002, release: 0.07 });
-        noise({ frequency: 1900, endFrequency: 650, duration: 0.065, gain: 0.1, filterType: 'bandpass', q: 0.7, attack: 0.001, release: 0.055 });
+        tone({ frequency: opts.overdrive ? 260 : 195, endFrequency: 64, duration: 0.085, gain: 0.15, type: opts.overdrive ? 'sawtooth' : 'triangle', cutoff: opts.overdrive ? 2600 : 1800, attack: 0.002, release: 0.065 });
+        noise({ frequency: opts.overdrive ? 2600 : 2100, endFrequency: 680, duration: 0.06, gain: 0.11, filterType: 'bandpass', q: 0.75, attack: 0.001, release: 0.05 });
+        if (opts.overdrive) tone({ frequency: 980, endFrequency: 440, duration: 0.055, gain: 0.045, type: 'sine', attack: 0.001, release: 0.045 });
         break;
       case 'rocket':
-        noise({ frequency: 650, endFrequency: 2500, duration: 0.38, gain: 0.19, filterType: 'bandpass', q: 0.65, attack: 0.018, release: 0.24 });
-        tone({ frequency: 180, endFrequency: 55, duration: 0.3, gain: 0.15, type: 'sawtooth', cutoff: 650, attack: 0.007, release: 0.22 });
+        noise({ frequency: 720, endFrequency: 2800, duration: 0.4, gain: 0.2, filterType: 'bandpass', q: 0.65, attack: 0.014, release: 0.26 });
+        tone({ frequency: 195, endFrequency: 52, duration: 0.32, gain: 0.16, type: 'sawtooth', cutoff: 740, attack: 0.006, release: 0.24 });
         break;
       case 'explosion':
-        noise({ frequency: 1900 + power * 1400, endFrequency: 110, duration: 0.48 + power * 0.35, gain: 0.23 + power * 0.12, filterType: 'lowpass', attack: 0.003, release: 0.45 + power * 0.26 });
-        tone({ frequency: 110 + power * 35, endFrequency: 30, duration: 0.38 + power * 0.2, gain: 0.28, type: 'sine', attack: 0.002, release: 0.33 + power * 0.18 });
+        noise({ frequency: 2100 + power * 1500, endFrequency: 95, duration: 0.5 + power * 0.36, gain: 0.24 + power * 0.12, filterType: 'lowpass', attack: 0.002, release: 0.46 + power * 0.26 });
+        tone({ frequency: 120 + power * 40, endFrequency: 28, duration: 0.4 + power * 0.22, gain: 0.29, type: 'sine', attack: 0.002, release: 0.35 + power * 0.18 });
+        break;
+      case 'chainBlast':
+        noise({ frequency: 2600, endFrequency: 80, duration: 0.75, gain: 0.28, filterType: 'lowpass', attack: 0.002, release: 0.65 });
+        tone({ frequency: 145, endFrequency: 26, duration: 0.62, gain: 0.32, type: 'sine', attack: 0.002, release: 0.55 });
+        tone({ time: time + 0.05, frequency: 320, endFrequency: 72, duration: 0.26, gain: 0.13, type: 'sawtooth', cutoff: 920, attack: 0.003, release: 0.2 });
         break;
       case 'hit':
         tone({ frequency: 170, endFrequency: 65, duration: 0.18, gain: 0.2, type: 'triangle', attack: 0.001, release: 0.16 });
         noise({ frequency: 900, duration: 0.13, gain: 0.13, filterType: 'bandpass', q: 1.5, attack: 0.002, release: 0.11 });
+        break;
+      case 'scrape':
+        noise({ frequency: 2900, endFrequency: 1100, duration: 0.15, gain: 0.11, filterType: 'bandpass', q: 1.9, attack: 0.003, release: 0.12 });
+        tone({ frequency: 420, endFrequency: 260, duration: 0.12, gain: 0.065, type: 'sawtooth', cutoff: 1400, attack: 0.003, release: 0.09 });
+        break;
+      case 'evade':
+        tone({ frequency: 420, endFrequency: 1260, duration: 0.24, gain: 0.13, type: 'sine', attack: 0.008, release: 0.18 });
+        melody([81, 88], 0.045, 0.18, 0.09, 'triangle');
+        noise({ frequency: 1600, endFrequency: 3600, duration: 0.22, gain: 0.075, filterType: 'bandpass', q: 0.9, attack: 0.01, release: 0.16 });
+        break;
+      case 'crit':
+        tone({ frequency: 880, endFrequency: 1320, duration: 0.12, gain: 0.11, type: 'triangle', attack: 0.002, release: 0.09 });
+        tone({ time: time + 0.03, frequency: 1560, endFrequency: 1180, duration: 0.1, gain: 0.07, type: 'sine', attack: 0.002, release: 0.08 });
         break;
       case 'rescue':
         melody([74, 77, 81], 0.075, 0.32, 0.16);

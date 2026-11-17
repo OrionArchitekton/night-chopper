@@ -4,6 +4,9 @@ const capacity = 260;
 const rim = new THREE.Color('#190c17');
 const core = new THREE.Color('#ffe7b4');
 const friendly = new THREE.Color('#c9fff1');
+const overdrive = new THREE.Color('#fff29c');
+const railShot = new THREE.Color('#7ff6ff');
+const wingmateShot = new THREE.Color('#9effc9');
 const rocket = new THREE.Color('#ffd49c');
 
 // Adjacent colored faces share depth and never overlap. The center remains
@@ -43,7 +46,8 @@ function batch(geometry, material) {
 }
 
 export function createProjectileMeshes(compatibility = false) {
-  const player = batch(new THREE.BoxGeometry(.2, .2, 1), new THREE.MeshBasicMaterial());
+  const playerMat = new THREE.MeshBasicMaterial({ toneMapped: compatibility });
+  const player = batch(new THREE.BoxGeometry(.22, .22, 1), playerMat);
   // Keep the two-tone warning legible through mission haze. Depth testing still
   // hides it behind the world. Canvas uses material groups for the two colors.
   const material = compatibility
@@ -71,10 +75,13 @@ export function createProjectileMeshes(compatibility = false) {
       if (!s.enemy) {
         pose.position.set(s.x, s.y, s.z);
         pose.rotation.set(s.pitch ?? 0, -s.angle, 0, 'YXZ');
-        pose.scale.set(s.rocket ? 3 : 1, s.rocket ? 3 : 1, s.rocket ? 2.8 : 3.2);
+        const sx = s.rocket ? 3 : s.overdrive ? 1.35 : 1;
+        const sz = s.rocket ? 3.1 : s.rail ? 4.4 : s.overdrive ? 3.8 : 3.2;
+        pose.scale.set(sx, sx, sz);
         pose.updateMatrix();
         player.setMatrixAt(player.count, pose.matrix);
-        player.setColorAt(player.count++, s.rocket ? rocket : friendly);
+        const tint = s.rocket ? rocket : s.overdrive ? overdrive : s.rail ? railShot : s.wingmate ? wingmateShot : friendly;
+        player.setColorAt(player.count++, tint);
         continue;
       }
 

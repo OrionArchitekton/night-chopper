@@ -1,6 +1,7 @@
 // A single indexed, map-owned shell for the ordinary buildings. Face dimensions
 // are in metres. Four inset texels around each tile isolate the atlas mip edges.
 import * as THREE from 'three';
+import { createFacadePbrMaps } from './procedural-textures.js';
 
 const tile = {
   siding: 0, brick: 1, panels: 2, concrete: 3, zinc: 4, tar: 5, shutter: 6,
@@ -40,7 +41,7 @@ function authoredFace(kind, face, x, z, rescue) {
   return face === 3 && rescue && kind === 'volcano';
 }
 
-function facadeMesh() {
+function facadeMesh(kind = 'harbor') {
   const positions = [], normals = [], colors = [], uvs = [], indices = [];
   const tints = new Map(), normal = new THREE.Vector3(), edge = new THREE.Vector3();
   function quad(surface, tint, a,b,c,d) {
@@ -80,11 +81,24 @@ function facadeMesh() {
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
     geometry.setIndex(indices);
     geometry.computeBoundingSphere();
-    const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.08});
+    const night = ['harbor', 'canal', 'islands'].includes(kind);
+    const dusk = ['snow', 'rain', 'volcano', 'wildfire'].includes(kind);
+    const { normalMap, roughnessMap, emissiveMap } = createFacadePbrMaps(kind);
+    const material=new THREE.MeshStandardMaterial({
+      vertexColors:true,
+      roughness:1.0,
+      metalness:.14,
+      normalMap,
+      normalScale: new THREE.Vector2(.85, .85),
+      roughnessMap,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveMap,
+      emissiveIntensity: night ? 1.18 : dusk ? 0.78 : 0.46
+    });
     if (typeof Image !== 'undefined') {
       const atlas=new THREE.TextureLoader().load(new URL('./textures/building-facades.webp',import.meta.url).href);
       atlas.colorSpace=THREE.SRGBColorSpace;
-      atlas.anisotropy=2;
+      atlas.anisotropy=4;
       material.map=atlas;
     }
     const mesh=new THREE.Mesh(geometry,material);
@@ -254,7 +268,7 @@ function roof(mesh,b,family,variant) {
 
 export function createBuildingFacades(kind, mission) {
   const [family,palette,accent]=finishes[kind]??finishes.harbor;
-  const mesh=facadeMesh();
+  const mesh=facadeMesh(kind);
   const draw={warehouse,city:urban,works:outpost}[family];
   return {
     add(x,z,w,d,top,rescue) {

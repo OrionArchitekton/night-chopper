@@ -8,7 +8,7 @@ const releaseCapture=(element,id)=>{
 
 /** Pointer ownership prevents stuck or stolen controls across device changes. */
 export class FlightInput {
-  constructor(canvas, {onPause,onSound,onInteraction,onModeChange}={}){
+  constructor(canvas, {onPause,onSound,onCamera,onInteraction,onModeChange}={}){
     this.canvas=canvas;this.keys=new Set();this.queued=emptyQueue();this.mouseQueued=emptyQueue();this.mouse={x:innerWidth*.65,y:innerHeight*.45,active:false,fire:false,rocket:false};this.touch={x:0,z:0,fire:false,rocket:false,shield:false,boost:false,climb:false,descend:false};this.enabled=false;this.coarse=false;this.onInteraction=onInteraction;this.onModeChange=onModeChange;
     this.stickId=null;this.mousePointerId=null;this.actionPointers=new Map(actionNames.map(key=>[key,new Set()]));this.actionButtons=new Map();
     this.touchQueued=new Map(['fire','rocket','shield'].map(key=>[key,new Set()]));this.modeInitialized=false;this.modeNotificationPending=false;
@@ -18,6 +18,7 @@ export class FlightInput {
       this.setTouch(false);
       if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)onPause?.();e.preventDefault();return;}
       if(e.code==='KeyM'&&!e.repeat)onSound?.();
+      if(e.code==='KeyC'&&!e.repeat)onCamera?.();
       if(!this.enabled)return;
       if(blocked.has(e.code))e.preventDefault();if(!e.repeat){if(e.code==='KeyE')this.queued.rocket=true;if(e.code==='KeyQ')this.queued.shield=true;if(e.code==='Space')this.queued.fire=true;this.keys.add(e.code);}
     });

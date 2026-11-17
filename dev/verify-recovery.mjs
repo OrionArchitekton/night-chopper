@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 
 // Injected exclusively into a disposable target via CDP. Three's existing
 // devtools observation hook gives us the real production renderer. Pause once
-// at its first draw to capture the owning FlightView without a game debug API.
-function installProbe() {
+// at the flight scene to capture its owning FlightView without a game debug API.
+export function installProbe() {
   const probe = window.__ncRecovery = {generation: 0, frames: 0, firstDraws: [], staleDeletes: [], deletes: {}, delayed: false};
   const fetchOriginal = window.fetch;
   const delayed = new Promise(resolve => {probe.releaseLoad = resolve;});
@@ -43,18 +43,40 @@ function installProbe() {
     }
     renderer.domElement.addEventListener('webglcontextrestored', () => {probe.generation++;}, true);
     const render = renderer.render;
-    let captureOwner = true, lastGeneration = 0;
+    let lastGeneration = 0;
     renderer.render = function(scene, camera) {
-      if (captureOwner) {
-        captureOwner = false;
-        debugger; // The caller is the production FlightView.update method.
+      // PMREM renders RoomEnvironment before the hangar and on each restore.
+      // The game scene has fog and a perspective camera; fullscreen passes
+      // draw a mesh with an orthographic camera.
+      if (!probe.view && scene.isScene && scene.fog && camera.isPerspectiveCamera) {
+        probe.ownerScene = scene;
+        debugger; // Capture from the owning stack frame in either output path.
+        delete probe.ownerScene;
       }
-      const first = probe.generation !== lastGeneration;
-      lastGeneration = probe.generation;
-      if (first) probe.firstDraws.push({generation: probe.generation, overlayVisible: !document.getElementById('fatal').hidden, returned: false});
+      const view = probe.view;
+      const retained = view && scene === view.scene && camera === view.camera;
+      const first = retained && probe.generation !== lastGeneration;
+      const overlayVisible = () => !document.getElementById('fatal').hidden;
+      if (first) {
+        lastGeneration = probe.generation;
+        probe.firstDraws.push({ generation: probe.generation, overlayVisible: overlayVisible(),
+          retainedScene: true, returned: false, outputReturned: false,
+          composed: Boolean(view.composer && view.bloomPass?.enabled && !view.compatibility && !view.isSoftwareGl) });
+      }
+      const draw = probe.firstDraws.at(-1);
+      const output = draw && draw.generation === probe.generation && !draw.outputReturned &&
+        draw.composed && view?.outputPass && scene.material === view.outputPass.material && renderer.getRenderTarget() === null;
       const result = render.call(this, scene, camera);
-      probe.frames++;
-      if (first) Object.assign(probe.firstDraws.at(-1), {returned: true, calls: renderer.info.render.calls, retainedScene: scene === probe.view.scene});
+      if (retained) probe.frames++;
+      if (first) {
+        draw.returned = true;
+        draw.calls = renderer.info.render.calls;
+      }
+      if (output || (first && !draw.composed && renderer.getRenderTarget() === null)) {
+        draw.outputReturned = true;
+        draw.outputCalls = renderer.info.render.calls;
+        draw.outputOverlayVisible = overlayVisible();
+      }
       return result;
     };
   });
@@ -82,13 +104,17 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
   let captureError;
   listeners.set('Debugger.paused', async ({params}) => {
     try {
-      const caller = params.callFrames[1];
-      const result = await call('Debugger.evaluateOnCallFrame',{
-        callFrameId:caller.callFrameId,
-        expression:'this.renderer === window.__ncRecovery.renderer && this.assets?.templates instanceof Map && !!(window.__ncRecovery.view = this)',
-        returnByValue:true
-      });
-      assert.equal(result.result.value, true, 'The first draw must belong to FlightView');
+      let captured = false;
+      // Direct draws and High's RenderPass have different caller depth.
+      for (const frame of params.callFrames.slice(1)) {
+        const result = await call('Debugger.evaluateOnCallFrame', {
+          callFrameId: frame.callFrameId,
+          expression: 'this?.renderer === window.__ncRecovery.renderer && this?.scene === window.__ncRecovery.ownerScene && this.assets?.templates instanceof Map && !!(window.__ncRecovery.view = this)',
+          returnByValue: true
+        });
+        if (result.result.value === true) { captured = true; break; }
+      }
+      assert(captured, 'Could not identify the FlightView that owns the rendered game scene');
     } catch (error) {captureError = error;}
     finally {await call('Debugger.resume');}
   });
@@ -109,10 +135,15 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
       'Expected renderer ' + expected + ', observed ' + report.recovery.renderer);
     report.recovery.expectedRenderer = expected;
   }
-  async function chooseQuality(quality) {
-    await click('#settings');
+  async function chooseQuality(quality, paused = false) {
+    if (paused) {
+      await evaluate(`[...document.querySelectorAll('#dialog-actions button')].find(button => button.textContent.trim() === 'SETTINGS').click()`);
+    } else {
+      await click('#settings');
+    }
     await evaluate(`{const q=document.getElementById('setting-quality');q.value=${JSON.stringify(quality)};q.dispatchEvent(new Event('change'));}`);
-    await click('#dialog-actions .primary');
+    // In paused Settings, Back to Flight is the explicit resume.
+    if (!paused) await click('#dialog-actions .primary');
     assert.equal(await evaluate(probe+'.view.qualityLevel'),quality);
   }
   async function warmed() {
@@ -131,6 +162,8 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
     return evaluate(`(() => {
       const p=${probe}, v=p.view, g=v.game;
       return {generation:p.generation, map:v.currentMission+1, aircraft:v.selectedAircraft, quality:v.qualityLevel,
+        composed: Boolean(v.composer && v.bloomPass?.enabled && !v.compatibility && !v.isSoftwareGl),
+        hardwareEffects: typeof v.initPostProcessing === 'function' && !v.compatibility && !v.isSoftwareGl,
         state:g?.state || 'menu', time:g?.time, x:g?.player.x, z:g?.player.z, score:g?.score, rescued:g?.rescuedCount,
         focus:document.activeElement.id || document.activeElement.textContent.trim(), overlay:!document.getElementById('fatal').hidden,
         recoveryFocused:document.getElementById('fatal').contains(document.activeElement)};
@@ -172,6 +205,12 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
     record.draw = await evaluate(probe+'.firstDraws.at(-1)');
     assert.equal(record.draw.generation, record.lost.generation+1);
     assert(record.draw.returned && record.draw.calls>0 && record.draw.overlayVisible && record.draw.retainedScene,'retained-scene draw must return while overlay is visible');
+    assert.equal(record.draw.composed, record.before.composed, 'first draw must use the pre-loss output path');
+    if (record.before.quality === 'high' && record.before.hardwareEffects) {
+      assert.equal(record.draw.composed, true, 'hardware High must exercise bloom and the final output pass');
+    }
+    assert(record.draw.outputReturned && record.draw.outputCalls > 0 && record.draw.outputOverlayVisible,
+      'the first restored frame must reach the display while the recovery overlay is visible');
     record.afterWarm = await warmed();
     record.restored = await snapshot();
     assert.equal(await evaluate(probe+'.beforeGame === '+probe+'.view.game && '+probe+'.beforeScene === '+probe+'.view.scene'),true);
@@ -186,6 +225,13 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
     }
     await shot('recovery-'+label+'-restored');
     return record;
+  }
+
+  async function resumeRetainedFlight(record) {
+    await click('#dialog-actions .primary');
+    await until(probe+".view.game.state === 'playing' && "+probe+'.view.game.time > '+record.restored.time,
+      'fresh explicit resume advances retained flight');
+    return snapshot();
   }
 
   async function verifyAircraftDraw(craft) {
@@ -218,11 +264,15 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
   await warmed();
   assert.equal(await evaluate(probe+'.view.currentMission'),1);
   await click('[data-mission="0"]');
-  await chooseQuality('low');
   await click('#launch');await click('#dialog-actions .primary');
   await until(probe+".view.game?.state === 'playing' && "+probe+'.view.game.time > 0.1','flight started');
   report.recovery.audioBeforeLoss = await measureAudio();
   assert(report.recovery.audioBeforeLoss.maxRms > 0.0001,'The active audio probe must measure a live signal');
+  const high = await cycle('active-high');
+  assert.equal(high.before.state, 'playing');
+  assert.equal(high.before.quality, 'high');
+  await chooseQuality('low', true);
+  report.recovery.resumeAfterHigh = await resumeRetainedFlight(high);
   await cycle('active-low');
   const first = await cycle('paused-low');
   const repeat = await cycle('paused-repeat-low');
@@ -230,10 +280,7 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
   assert.deepEqual(first.afterWarm.camera,repeat.afterWarm.camera,'camera stays fixed across repeated paused draws');
   assert.deepEqual(first.afterWarm.memory,repeat.afterWarm.memory,'warmed memory across repeated paused recovery');
   assert.equal(first.afterWarm.programs,repeat.afterWarm.programs,'warmed program count across repeated paused recovery');
-  const paused = repeat.restored.time;
-  await click('#dialog-actions .primary');
-  await until(probe+".view.game.state === 'playing' && "+probe+'.view.game.time > '+paused,'fresh explicit resume advances retained flight');
-  report.recovery.explicitResume = await snapshot();
+  report.recovery.explicitResume = await resumeRetainedFlight(repeat);
   await tapKey('Escape','Escape');
   await until(probe+".view.game.state === 'paused'",'safe teardown of paused flight');
   report.recovery.teardown = await evaluate(`(() => {
@@ -246,5 +293,5 @@ export async function runRecovery({call, evaluate, click, tapKey, wait, listener
   assert.equal(result.loaded,7); assert.equal(result.cacheDisposed,true); assert.equal(result.remainingTemplates,0);
   assert.equal(result.staleDeletes.length,0); assert.equal(result.glError,0);
   assert(result.deleted.Buffer>0 && result.deleted.VertexArray>0,'buffer and VAO deletion must be observed');
-  report.checks.push('Four WebGL context generations across menu, active/paused flight and delayed load; retained first draws, map/aircraft changes, repeated warmed counts, explicit resume and cache teardown.');
+  report.checks.push('Five WebGL context generations across High menu and active flight, Performance active and repeated paused flight, and delayed load; retained first draws, map/aircraft changes, repeated warmed counts, explicit resume and cache teardown.');
 }

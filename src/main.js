@@ -125,6 +125,15 @@ function saveScore(){if(game){progress.best=Math.max(progress.best,game.score);p
 function clearInputs(){input?.setEnabled(false);document.body.classList.remove('playing');if($('flight-objective'))$('flight-objective').hidden=true;}
 function audioUnlock(){if(graphicsRecovery!=='ready')return;audioStarted=true;const result=audio.unlock();result?.catch?.(()=>{});audio.setMuted(settings.muted);audio.setMusicEnabled(settings.music);return result;}
 function toggleSound(){if(graphicsRecovery!=='ready')return;if(!audioStarted){settings.muted=false;audioUnlock();}else{settings.muted=!settings.muted;audio.setMuted(settings.muted);if(!settings.muted)audioUnlock();}persist();updateSoundButtons();}
+function cycleCamera(){
+  if(graphicsRecovery!=='ready')return;
+  const order=['mission','close','overview'];
+  settings.camera=order[(order.indexOf(settings.camera)+1)%order.length];
+  persist();
+  const labels={mission:'MISSION DEFAULT',close:'CLOSE CHASE',overview:'OVERHEAD'};
+  if(game?.state==='playing')toast(`CAMERA · ${labels[settings.camera]}`,1900);
+  if(audioStarted)audio.play('ui');
+}
 function updateSoundButtons(){for(const id of ['menu-sound','game-sound']){$(id).textContent=settings.muted?'♪̸':'♫';$(id).setAttribute('aria-label',settings.muted?'Unmute sound':'Mute sound');$(id).setAttribute('aria-pressed',String(!settings.muted));$(id).title=settings.muted?'Sound off · M':'Sound on · M';}}
 function toast(text,duration=3500,tone='neutral'){$('toast').textContent=text;$('toast').dataset.tone=tone;toastUntil=performance.now()+duration;$('toast').classList.add('visible');}
 function closeDialog(){$('overlay').hidden=true;}
@@ -337,7 +346,7 @@ function showManual(paused=false){
   screen=paused?'manual':'manual-menu';
   dialog('A LITTLE COURAGE. A WHOLE SKY.','Flight school',plane?'Your airplane keeps moving. Bank through green skyhook rings, even on moving boats, trains, and convoys.':'Fly above a green rescue ring and let go of movement. Match the moving deck and lower the winch.');
   const keyboard=plane?[['A / D · ← / →','Bank left or right'],['W / S · ↑ / ↓','Speed up or slow down'],['MOUSE + CLICK','Fire in the forward arc'],['SPACE','Assisted fire at a drone ahead']]:[['WASD / ARROWS','Fly in any direction'],['RELEASE MOVEMENT','Match the rescue and lower the winch'],['MOUSE + CLICK','Aim and hold to fire'],['SPACE','Assisted fire at a nearby drone']];
-  keyboard.push(['R / F','Climb / descend. Release to level out.'],['E / RIGHT CLICK','Launch a guided rocket'],['SHIFT','Boost — recharges when released'],['Q','Shield for 3 seconds'],['ESC / P','Pause the flight'],['M','Toggle sound']);
+  keyboard.push(['R / F','Climb / descend. Release to level out.'],['E / RIGHT CLICK','Launch a guided rocket'],['SHIFT','Boost (tap near shots to Evade)'],['Q','Shield for 3 seconds'],['C','Cycle camera view'],['ESC / P','Pause the flight'],['M','Toggle sound']);
   const touch=plane?[['LEFT / RIGHT','Bank with the left stick'],['STICK UP / DOWN','Change speed with the left stick']]:[['LEFT STICK','Fly in any direction'],['LET GO','Match a rescue and lower the winch']];
   touch.push(['▲ UP / ▼ DOWN','Hold to climb or descend. Release to level out.'],['HOLD FIRE',plane?'Assisted shots in front of your plane':'Assisted shots toward nearby drones'],['TAP ROCKET','Launch a guided rocket'],['HOLD BOOST','Speed up — recharges when released'],['TAP SHIELD','3 seconds of protection'],['Ⅱ BUTTON','Pause and open settings']);
   const rows=items=>items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('');
@@ -636,16 +645,29 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   $('touch-shield').textContent=p.shield>0?'ACTIVE':p.shieldCd>0?Math.ceil(p.shieldCd)+'s':'SHIELD';
   $('touch-shield').setAttribute('aria-label',p.shield>0?'Shield active':p.shieldCd>0?'Shield recharges in '+Math.ceil(p.shieldCd)+' seconds':'Activate shield');
   $('touch-boost').style.setProperty('--boost-charge',clamp(p.energy,0,100)+'%');
-  $('combo').hidden=game.combo<3;if(game.combo>=3)$('combo').innerHTML=`×${Math.min(4,1+Math.floor(game.combo/3))} <span>STREAK</span>`;
+  $('combo').hidden=game.combo<3;
+  if(game.combo>=3){
+    const mult=Math.min(4,1+Math.floor(game.combo/3));
+    $('combo').innerHTML=game.combo>=6?`×${mult} <span>OVERDRIVE</span>`:`×${mult} <span>STREAK</span>`;
+  }
+}
+function spatialPan(e){
+  if(!Number.isFinite(e?.x)||!Number.isFinite(e?.z)||!view?.width)return 0;
+  const pt=view.project(e.x,e.y??18,e.z);
+  return clamp(((pt.x/Math.max(1,view.width))-.5)*1.6,-.85,.85);
 }
 function handleEvents(){for(const e of game.drainEvents()){
   view.event(e);
-  if(e.type==='rescue'){recentPickup=pickupNotice(game,e);audio.play(e.perfect?'perfectRescue':'rescue');}
-  else if(['fire','rocket','explosion','hit','delivery','shield','pickup'].includes(e.type))audio.play(e.type);
+  const pan=spatialPan(e);
+  if(e.type==='rescue'){recentPickup=pickupNotice(game,e);audio.play(e.perfect?'perfectRescue':'rescue',{pan});}
+  else if(e.type==='fire')audio.play('fire',{pan,overdrive:!!e.overdrive});
+  else if(['rocket','explosion','chainBlast','hit','scrape','evade','crit','delivery','shield','pickup'].includes(e.type)){
+    audio.play(e.type,{pan,intensity:e.big?1:.8});
+  }
   const hazardWarning=e.type==='mapWarning'||e.type==='bombWarning';
-  if(hazardWarning)audio.play('hazardWarning');
-  if(e.type==='shieldBlock')audio.play('shieldBlock');
-  if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow')audio.play('thunder');
+  if(hazardWarning)audio.play('hazardWarning',{pan});
+  if(e.type==='shieldBlock')audio.play('shieldBlock',{pan});
+  if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow')audio.play('thunder',{pan});
   if(e.type==='bossIncoming'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} INBOUND · DEFEAT TO UNLOCK THE FINAL RESCUE`,5000,'boss');
   }else if(e.type==='bossSpawn'){
@@ -653,6 +675,10 @@ function handleEvents(){for(const e of game.drainEvents()){
     else $('toast').classList.remove('visible');
   }else if(e.type==='bossDown'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect');
+  }else if(e.type==='evade'||e.type==='chainBlast'){
+    toast(e.text,1800,'perfect');
+  }else if(e.type==='crit'&&e.text){
+    toast(e.text,1400,'perfect');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
   if(e.type==='bossIncoming'||e.type==='bossTell')audio.play('warning');if(e.type==='bossDown')audio.play('win');if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
@@ -763,7 +789,7 @@ function init(){
         else if(transition)$('hold-countdown')?.click();
         else if(screen.endsWith('-menu')){screen='menu';closeDialog();}
       },
-      onSound:toggleSound,onInteraction:audioUnlock,
+      onSound:toggleSound,onCamera:cycleCamera,onInteraction:audioUnlock,
       onModeChange:touch=>{
         if(graphicsRecovery!=='ready')return;
         syncControlHints();

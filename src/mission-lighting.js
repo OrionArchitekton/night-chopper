@@ -45,31 +45,31 @@ const profiles = {
     sky: '#566986', haze: '#aaa3a3', density: .0061, glow: '#efbd8f', glowStrength: .64,
     key: '#ffd0a3', keyPower: 3.10, from: [98, 56, -46], exposure: 1.04,
     overhead: '#b2c0d2', bounce: '#75636a', ambient: 1.16, rim: '#b2bed7', rimPower: .68,
-    stars: .025
+    stars: .025, bloom: .34, env: .58
   },
   rain: {
     sky: '#283c4a', haze: '#677e87', density: .0075, glow: '#88999b', glowStrength: .30,
     key: '#cbdfdf', keyPower: 1.84, from: [-62, 84, -62], exposure: 1.03,
     overhead: '#b5ced2', bounce: '#60767a', ambient: 1.65, rim: '#aac6da', rimPower: .72,
-    stars: 0
+    stars: 0, bloom: .32, env: .52
   },
   wildfire: {
     sky: '#453945', haze: '#9c7b6d', density: .0067, glow: '#dfa277', glowStrength: .62,
     key: '#ffc28e', keyPower: 2.85, from: [-91, 51, -62], exposure: 1.00,
     overhead: '#c5b5b1', bounce: '#88523d', ambient: 1.27, rim: '#a5b4c2', rimPower: .72,
-    stars: 0
+    stars: 0, bloom: .46, env: .56
   },
   glacier: {
     sky: '#42647c', haze: '#b1c5cd', density: .0056, glow: '#deddd2', glowStrength: .35,
     key: '#eef7ff', keyPower: 2.6, from: [69, 91, -49], exposure: 1.04,
     overhead: '#c4dbe7', bounce: '#97b4c3', ambient: 1.44, rim: '#acd7dd', rimPower: .71,
-    stars: 0
+    stars: 0, bloom: .28, env: .68
   },
   volcano: {
     sky: '#322e43', haze: '#8b757b', density: .0062, glow: '#ca8d74', glowStrength: .56,
     key: '#ffbea3', keyPower: 2.63, from: [85, 52, -70], exposure: 1.02,
     overhead: '#b4afc2', bounce: '#86564b', ambient: 1.18, rim: '#a6b4d1', rimPower: .80,
-    stars: 0
+    stars: 0, bloom: .48, env: .54
   }
 };
 
@@ -89,6 +89,11 @@ export function applyMissionLighting(view, mapKind) {
   };
 
   renderer.toneMappingExposure = p.exposure;
+  scene.environmentIntensity = p.env ?? (p.stars > .2 ? .48 : .62);
+  if (view.bloomPass) {
+    view.bloomPass.strength = p.bloom ?? (p.stars > .2 ? .44 : .34);
+    view.bloomPass.threshold = p.stars > .2 ? .88 : .96;
+  }
   hemisphere.color.set(p.overhead);
   hemisphere.groundColor.set(p.bounce);
   hemisphere.intensity = p.ambient;
@@ -109,4 +114,12 @@ export function applyMissionLighting(view, mapKind) {
   moon.position.copy(sun.position).normalize().multiplyScalar(345);
   moon.material.color.set(p.key);
   stars.material.opacity = p.stars;
+
+  const waterUniforms = view.world?.group?.getObjectByName('Animated open water')?.material?.uniforms;
+  if (waterUniforms?.uSunDir) {
+    waterUniforms.uSunDir.value.copy(sun.position).normalize();
+    waterUniforms.uSunColor.value.set(p.key);
+    waterUniforms.uSkyColor.value.set(p.sky);
+    waterUniforms.uHorizonColor.value.set(p.haze);
+  }
 }
