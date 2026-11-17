@@ -102,7 +102,6 @@ export function buildWorkingVehicle(k, type, mapKind) {
     }
     k.box(ivory,[x,.055,.05],[.13,.05,2.20]);
   }
-  let updateMonitor;
   if (train) {
     for (const z of [0,6.05,12.06]) {
       k.box(steel,[0,-1.22,z],[2.30,1.06,4.9]);
@@ -152,7 +151,6 @@ export function buildWorkingVehicle(k, type, mapKind) {
     k.box(steel,[.70,.16,5.58],[.48,.93,.39]);
     k.box(ivory,[.70,.60,5.58],[.49,.14,.40]);
     k.cyl(safety,[.70,.87,5.58],[.26,.28,.26]);
-    updateMonitor = fitTenderMonitor(k,steel,safety);
   }
 
   // A reversible work light on the following car is visible from above. Its
@@ -162,6 +160,7 @@ export function buildWorkingVehicle(k, type, mapKind) {
   const board = new Group();
   board.position.set(0,boardY+.085,boardZ);
   k.root.add(board);
+  const updateMonitor = train ? null : fitTenderMonitor(k,steel,safety);
   const lamp = k.light('#fff0ac');
   for(const z of [-.48,.61]) {
     for(const s of [-1,1]) k.box(lamp,[s*.47,.03,z],[.28,.065,1.40],[0,s*.77,0],board);
