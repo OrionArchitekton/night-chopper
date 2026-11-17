@@ -6,6 +6,7 @@ export class AdaptiveQuality {
   reset(preference = this.preference) {
     this.preference = ['auto', 'high', 'low'].includes(preference) ? preference : 'auto';
     this.level = this.preference === 'low' || (this.preference === 'auto' && (this.touch || this.compatibility)) ? 'low' : 'high';
+    this.tier = this.level === 'low' ? 3 : 0;
     this.warmup = 1.5; this.slowTime = 0; return this.level;
   }
   observe(frameMs, active = true) {
@@ -13,7 +14,9 @@ export class AdaptiveQuality {
     const dt = frameMs / 1000;
     if (this.warmup > 0) { this.warmup -= dt; return null; }
     this.slowTime = Math.max(0, this.slowTime + (frameMs > 29 ? dt : -dt * 2));
-    if (this.slowTime < 2.4) return null;
-    this.level = 'low'; this.slowTime = 0; return this.level;
+    if (this.tier === 0 && this.slowTime >= 1.1) { this.tier = 1; return 'medium'; }
+    if (this.tier === 1 && this.slowTime >= 1.85) { this.tier = 2; return 'reduced'; }
+    if (this.slowTime < 2.75) return null;
+    this.tier = 3; this.level = 'low'; this.slowTime = 0; return this.level;
   }
 }

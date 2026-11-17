@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { setReflectionLight } from './flight-glazing.js';
 
 // Colors are authored in display sRGB. Fog and the bottom of the sky share a
@@ -79,6 +80,80 @@ const studio = {
   rim: '#b1defc', rimPower: 2.3, fillFrom: [4, 2, 4], env: .52
 };
 
+export function buildBiomeEnvironment(pmremGenerator, mapKind = 'harbor') {
+  const p = profiles[mapKind] ?? profiles.harbor;
+  const envScene = new THREE.Scene();
+  const keyDir = new THREE.Vector3(...p.from).normalize();
+  const accentColor = mapKind === 'canal' ? '#58e3ff'
+    : mapKind === 'volcano' ? '#ff672c'
+    : mapKind === 'wildfire' ? '#ff8e47'
+    : mapKind === 'glacier' || mapKind === 'snow' ? '#cbeeff'
+    : mapKind === 'harbor' ? '#ffb76b'
+    : p.glow;
+  const underGlow = mapKind === 'volcano' ? 0.55 : mapKind === 'wildfire' ? 0.35 : mapKind === 'canal' ? 0.25 : 0.0;
+
+  const domeGeo = new THREE.SphereGeometry(28, 24, 14);
+  const domeMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: {
+      uSky: { value: new THREE.Color(p.sky) },
+      uHaze: { value: new THREE.Color(p.haze) },
+      uBounce: { value: new THREE.Color(p.bounce) },
+      uKey: { value: new THREE.Color(p.key) },
+      uRim: { value: new THREE.Color(p.rim) },
+      uAccent: { value: new THREE.Color(accentColor) },
+      uKeyDir: { value: keyDir },
+      uUnderGlow: { value: underGlow }
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 uSky, uHaze, uBounce, uKey, uRim, uAccent, uKeyDir;
+      uniform float uUnderGlow;
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        vec3 base = d.y >= 0.0
+          ? mix(uHaze, uSky, smoothstep(0.0, 0.72, d.y))
+          : mix(uHaze * 0.75, uBounce * 0.6, smoothstep(0.0, -0.65, d.y));
+        float keySpot = pow(max(dot(d, uKeyDir), 0.0), 18.0);
+        float rimBand = pow(max(dot(d, normalize(vec3(-uKeyDir.x, 0.35, -uKeyDir.z))), 0.0), 8.0);
+        float horizonBand = exp(-abs(d.y) * 9.0);
+        vec3 col = base * 1.15 + uKey * keySpot * 2.2 + uRim * rimBand * 0.9 + uAccent * horizonBand * 0.42;
+        if (uUnderGlow > 0.0 && d.y < 0.0) {
+          col += uAccent * smoothstep(-0.05, -0.7, d.y) * uUnderGlow * 1.3;
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }`
+  });
+  const dome = new THREE.Mesh(domeGeo, domeMat);
+  envScene.add(dome);
+
+  const cardGeo = new THREE.PlaneGeometry(10, 6);
+  const keyCardMat = new THREE.MeshBasicMaterial({ color: p.key, side: THREE.DoubleSide });
+  keyCardMat.color.multiplyScalar(2.4);
+  const keyCard = new THREE.Mesh(cardGeo, keyCardMat);
+  keyCard.position.copy(keyDir).multiplyScalar(20);
+  keyCard.lookAt(0, 0, 0);
+  envScene.add(keyCard);
+
+  const rimCardMat = new THREE.MeshBasicMaterial({ color: accentColor, side: THREE.DoubleSide });
+  rimCardMat.color.multiplyScalar(1.3);
+  const rimCard = new THREE.Mesh(cardGeo, rimCardMat);
+  rimCard.position.set(-keyDir.x * 18, 4, -keyDir.z * 18);
+  rimCard.lookAt(0, 0, 0);
+  envScene.add(rimCard);
+
+  const rt = pmremGenerator.fromScene(envScene, 0.04);
+  domeGeo.dispose(); domeMat.dispose();
+  cardGeo.dispose(); keyCardMat.dispose(); rimCardMat.dispose();
+  return rt;
+}
+
 // Models in the inspector use the same key, fill, exposure and canopy uniforms as flight.
 export function applyObjectLighting(view, kind) {
   const p = kind === 'studio' ? studio : profiles[kind] ?? profiles.harbor;
@@ -104,6 +179,7 @@ export function applyObjectLighting(view, kind) {
 export function applyMissionLighting(view, mapKind) {
   const p = applyObjectLighting(view, mapKind);
   const { scene, sun, skyMaterial, moon, stars } = view;
+  view.updateBiomeEnvironment?.(mapKind);
   scene.fog.color.set(p.haze);
   scene.fog.density = p.density;
   scene.background.set(p.haze);
@@ -134,5 +210,11 @@ export function applyMissionLighting(view, mapKind) {
     waterUniforms.uSunColor.value.set(p.key);
     waterUniforms.uSkyColor.value.set(p.sky);
     waterUniforms.uHorizonColor.value.set(p.haze);
+  }
+  if (view.baseLighting) {
+    view.baseLighting.sunIntensity = sun.intensity;
+    view.baseLighting.sunColor.copy(sun.color);
+    view.baseLighting.glowStrength = u.strength.value;
+    view.lightningFlash = 0;
   }
 }

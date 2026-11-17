@@ -33,8 +33,40 @@ function surface(group, points, material) {
 }
 function disposeGroup(group, owned = []) {
   const geometries = new Set(owned.filter(r => r.isBufferGeometry)), materials = new Set(owned.filter(r => r.isMaterial)), textures = new Set();
-  group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) geometries.add(o.geometry); const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of mats) { materials.add(m); for (const value of Object.values(m)) if (value?.isTexture) textures.add(value); } });
+  group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) geometries.add(o.geometry); const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of mats) { materials.add(m); for (const value of Object.values(m)) if (value?.isTexture) textures.add(value); for (const uniform of Object.values(m.uniforms || {})) if (uniform?.value?.isTexture) textures.add(uniform.value); } });
   geometries.forEach(g => g.dispose()); textures.forEach(t => t.dispose()); materials.forEach(m => m.dispose()); group.removeFromParent();
+}
+
+function bakeShorelineSdf(layout, kind) {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  const rects = [...layout.land];
+  if (kind === 'harbor') rects.push({ x: 106, z: 26, w: 14, d: 54 }, { x: 38, z: 83, w: 72, d: 17 });
+  const maxDist = 24;
+  for (let py = 0; py < size; py++) {
+    const z = -120 + (py + 0.5) / size * 240;
+    for (let px = 0; px < size; px++) {
+      const x = -140 + (px + 0.5) / size * 280;
+      let minD = maxDist;
+      for (let i = 0; i < rects.length; i++) {
+        const r = rects[i];
+        const dx = Math.max(0, Math.abs(x - r.x) - r.w * 0.5);
+        const dz = Math.max(0, Math.abs(z - r.z) - r.d * 0.5);
+        const d = Math.hypot(dx, dz);
+        if (d < minD) minD = d;
+        if (minD === 0) break;
+      }
+      const val = Math.round(Math.max(0, Math.min(1, minD / maxDist)) * 255);
+      const idx = (py * size + px) * 4;
+      data[idx] = val; data[idx + 1] = val; data[idx + 2] = val; data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.name = 'shoreline-sdf';
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 export function createHelicopter(color = '#ff8754') {
@@ -206,6 +238,7 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
     if(r.style==='city')for(const side of [-1,1]){box('metal',r.x,1.08,r.z+side*r.d/2,r.w,.18,.6);box('metal',r.x+side*r.w/2,1.08,r.z,.6,.18,r.d);}
     if(r.style==='island')for(let j=0;j<8;j++){const a=j*TAU/8;part('sphere','edge',r.x+Math.cos(a)*r.w*.48,-.15,r.z+Math.sin(a)*r.d*.48,2.1+rand()*1.5,1.1+rand(),2.3+rand(),a);}
   }
+  const shoreTex=bakeShorelineSdf(layout,kind);
   const waterMaterial=new THREE.ShaderMaterial({
     uniforms:{
       uTime:{value:0},
@@ -216,7 +249,9 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       uSkyColor:{value:new THREE.Color('#101c32')},
       uHorizonColor:{value:new THREE.Color('#3e526a')},
       uWashPos:{value:new THREE.Vector3(0,0,0)},
-      uImpactPos:{value:new THREE.Vector4(0,0,-999,0)}
+      uImpactPos:{value:new THREE.Vector4(0,0,-999,0)},
+      uShoreTex:{value:shoreTex},
+      uBoatPos:{value:new THREE.Vector4(0,0,0,0)}
     },
     vertexShader:`
       varying vec3 vPos;
@@ -237,6 +272,8 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       uniform vec3 uHorizonColor;
       uniform vec3 uWashPos;
       uniform vec4 uImpactPos;
+      uniform sampler2D uShoreTex;
+      uniform vec4 uBoatPos;
       varying vec3 vPos;
       varying vec3 vWorldPos;
       float waveH(vec2 p,float t){
@@ -255,6 +292,27 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float hx=waveH(p+vec2(e,0.),t)-h0;
         float hy=waveH(p+vec2(0.,e),t)-h0;
         vec3 n=normalize(vec3(-hx*1.65,1.,-hy*1.65));
+        vec2 suv=vec2((vWorldPos.x+140.)/280.,(vWorldPos.z+120.)/240.);
+        float inMap=step(0.,suv.x)*step(suv.x,1.)*step(0.,suv.y)*step(suv.y,1.);
+        float shore=mix(1.,texture2D(uShoreTex,clamp(suv,0.,1.)).r,inMap);
+        float shallow=1.-smoothstep(0.,.45,shore);
+        // Moving rescue boat Kelvin V-wake + turbulent stern wash
+        float boatWake=0.;
+        if(uBoatPos.w>.5){
+          vec2 d=vWorldPos.xz-uBoatPos.xy;
+          vec2 fwd=vec2(sin(uBoatPos.z),-cos(uBoatPos.z));
+          vec2 rt=vec2(cos(uBoatPos.z),sin(uBoatPos.z));
+          float aft=-dot(d,fwd),side=dot(d,rt);
+          if(aft>1.5&&aft<24.){
+            float env=smoothstep(1.5,5.,aft)*(1.-smoothstep(12.,24.,aft));
+            float absSide=abs(side);
+            float arm=exp(-pow((absSide-aft*.34)*.85,2.));
+            float churn=exp(-side*side*.4)*(1.-smoothstep(2.,13.,aft));
+            float ripple=sin(aft*2.3-t*6.5);
+            boatWake=(arm*.65+churn*.75)*env*(.72+.28*ripple);
+            n=normalize(n+vec3(rt.x*sign(side)*arm*.28,0.,rt.y*sign(side)*arm*.28));
+          }
+        }
         // Rotor downwash rings beneath the aircraft
         float washD=length(vWorldPos.xz-uWashPos.xy);
         if(uWashPos.z>.01&&washD<22.){
@@ -280,13 +338,18 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float wave=.5+.5*h0;
         float crest=smoothstep(.64,1.02,wave);
         float lane=sin(p.x*.028+p.y*.014)*.5+.5;
-        vec3 base=mix(uDeep,uLight,.22+wave*.28+lane*.16);
+        vec3 base=mix(uDeep,uLight,.22+wave*.28+lane*.16+shallow*.28);
         base+=mix(uLight,vec3(.45,.78,.86),.5)*crest*.38;
         vec3 col=mix(base,skyRef,clamp(.15+fresnel*.76,0.,.86));
         vec3 L=normalize(uSunDir);
         vec3 H=normalize(L+V);
         float spec=pow(max(dot(n,H),0.),240.)*1.65+pow(max(dot(n,H),0.),52.)*.48+pow(max(dot(n,H),0.),14.)*.14;
         col+=uSunColor*spec;
+        // Shoreline lap rings and surf edge
+        float shoreRipple=(1.-smoothstep(.02,.24,shore))*max(0.,sin(shore*36.-t*2.8));
+        float shoreEdge=1.-smoothstep(.008,.075,shore);
+        col=mix(col,mix(uLight,vec3(.82,.95,.98),.65),clamp(shoreEdge*.45+shoreRipple*.18,0.,.65));
+        if(boatWake>.01)col=mix(col,vec3(.82,.94,.98),clamp(boatWake*.45,0.,.55));
         if(uWashPos.z>.01&&washD<18.){
           float foam=pow(max(0.,sin(washD*2.3-t*14.)),4.)*(1.-smoothstep(1.,18.,washD))*uWashPos.z*.32;
           col+=vec3(.78,.94,1.)*foam;
@@ -466,7 +529,8 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   for(let i=0;i<(['dry','lava'].includes(layout.terrain)?0:kind==='islands'?90:65);i++){
     const x=-108+rand()*216,z=-88+rand()*171;
     if(layout.land.some(r=>rectOverlap(x,z,8,2,r,1)))continue;
-    box('teal',x,layout.waterY!=null?layout.waterY+.07:-.68,z,3+rand()*5,.025,.09+rand()*.12,-.16);
+    if(!texturedFacades)box('teal',x,layout.waterY!=null?layout.waterY+.07:-.68,z,3+rand()*5,.025,.09+rand()*.12,-.16);
+    else{rand();rand();}
   }
   if(kind==='harbor'){
     // Lamps and fenders along the newly opened southeast boat inlet.

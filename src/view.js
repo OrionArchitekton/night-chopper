@@ -16,7 +16,7 @@ import { createInterceptor, poseInterceptor, createInterceptorLabels, positionIn
 import { createWingmateVisual } from './wingmate-visual.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createFlightEffects } from './flight-effects.js';
-import { applyMissionLighting } from './mission-lighting.js';
+import { applyMissionLighting, buildBiomeEnvironment } from './mission-lighting.js';
 import { getRenderQuality } from './render-quality.js';
 import { createRescuePlatform, createRoleEnemy, createMapHazard, createBombWarning, createBossSignal } from './dynamic-models.js';
 import { poseSurvivor } from './rescue-crew.js';
@@ -24,6 +24,52 @@ import { hasWorkingDeck } from './moving-rescue-vehicles.js';
 import { positionRescueLabels } from './rescue-labels.js';
 import { createVfxManager, createSearchlightCone } from './vfx.js';
 import { MISSIONS, PILOTS, clamp, lerp, dist } from './config.js';
+
+let heightFogInstalled = false;
+function installHeightFog() {
+  if (heightFogInstalled) return;
+  heightFogInstalled = true;
+  THREE.ShaderChunk.fog_pars_vertex = `
+#ifdef USE_FOG
+\tvarying float vFogDepth;
+\tvarying float vFogWorldY;
+#endif
+`;
+  THREE.ShaderChunk.fog_vertex = `
+#ifdef USE_FOG
+\tvFogDepth = - mvPosition.z;
+\tvFogWorldY = cameraPosition.y + dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );
+#endif
+`;
+  THREE.ShaderChunk.fog_pars_fragment = `
+#ifdef USE_FOG
+\tuniform vec3 fogColor;
+\tvarying float vFogDepth;
+\tvarying float vFogWorldY;
+\t#ifdef FOG_EXP2
+\t\tuniform float fogDensity;
+\t#else
+\t\tuniform float fogNear;
+\t\tuniform float fogFar;
+\t#endif
+#endif
+`;
+  THREE.ShaderChunk.fog_fragment = `
+#ifdef USE_FOG
+\t#ifdef FOG_EXP2
+\t\tfloat baseFog = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+\t\tfloat lowAtten = mix( 0.56, 1.30, smoothstep( 24.0, 0.0, vFogWorldY ) );
+\t\tfloat farHorizon = smoothstep( 130.0, 290.0, vFogDepth );
+\t\tfloat altitudeScale = mix( lowAtten, 1.0, farHorizon );
+\t\tfloat valleyPool = smoothstep( 8.0, -3.5, vFogWorldY ) * smoothstep( 18.0, 95.0, vFogDepth ) * 0.26;
+\t\tfloat fogFactor = clamp( baseFog * altitudeScale + valleyPool * ( 1.0 - baseFog ), 0.0, 1.0 );
+\t#else
+\t\tfloat fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+\t#endif
+\tgl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif
+`;
+}
 
 const up=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),dummy=new THREE.Object3D(),color=new THREE.Color();
 function detectSoftwareRenderer(renderer){
@@ -98,6 +144,8 @@ export class FlightView {
       document.body.classList.add('compatibility');
     }
     this.isSoftwareGl=!this.compatibility&&detectSoftwareRenderer(this.renderer);
+    if(!this.compatibility)installHeightFog();
+    this.baseLighting={sunIntensity:3.5,sunColor:new THREE.Color('#ffbe91'),glowStrength:0};this.lightningFlash=0;
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.24;
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#132438');this.scene.fog=new THREE.FogExp2('#152d45',.0038);
@@ -138,13 +186,31 @@ export class FlightView {
     if(this.compatibility||!this.renderer?.capabilities||this.envMap)return;
     try{
       this.pmremGenerator??=new THREE.PMREMGenerator(this.renderer);
-      const envScene=new RoomEnvironment();
-      this.envRT=this.pmremGenerator.fromScene(envScene,.04);
-      envScene.dispose();
-      this.envMap=this.envRT.texture;
-      this.scene.environment=this.envMap;
-      this.scene.environmentIntensity=.58;
+      this.updateBiomeEnvironment(this.mission?.mapKind||'harbor');
     }catch{this.envMap=null;}
+  }
+  updateBiomeEnvironment(mapKind='harbor'){
+    if(this.compatibility||!this.renderer?.capabilities)return;
+    if(this.envKind===mapKind&&this.envMap)return;
+    try{
+      this.pmremGenerator??=new THREE.PMREMGenerator(this.renderer);
+      const nextRT=buildBiomeEnvironment(this.pmremGenerator,mapKind);
+      this.envRT?.dispose();
+      this.envRT=nextRT;
+      this.envKind=mapKind;
+      this.envMap=nextRT.texture;
+      this.scene.environment=this.envMap;
+    }catch{
+      if(!this.envMap){
+        try{
+          const envScene=new RoomEnvironment();
+          this.envRT=this.pmremGenerator.fromScene(envScene,.04);
+          envScene.dispose();
+          this.envMap=this.envRT.texture;
+          this.scene.environment=this.envMap;
+        }catch{this.envMap=null;}
+      }
+    }
   }
   initPostProcessing(){
     if(this.compatibility||this.isSoftwareGl||this.composer||!this.renderer?.capabilities)return;
@@ -223,11 +289,26 @@ export class FlightView {
     const positions=[];for(let i=0;i<200;i++){const angle=i*2.399;const y=70+(i*31%230);positions.push(Math.cos(angle)*380,y,Math.sin(angle)*380);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));this.stars=new THREE.Points(g,new THREE.PointsMaterial({color:'#a6d4ec',size:.55,sizeAttenuation:true,transparent:true,opacity:.55}));this.scene.add(this.stars);
   }
   setQuality(level='high'){
-    this.qualityLevel=level==='low'?'low':'high';const budget=getRenderQuality(this.qualityLevel);
+    const resolvedTier=['low','reduced','medium','high'].includes(level)?level:'high';
+    this.qualityTier=resolvedTier;
+    this.qualityLevel=resolvedTier==='low'?'low':'high';
+    const budget=getRenderQuality(resolvedTier);
     this.renderSettings.quality=this.qualityLevel;
     this.renderer.setPixelRatio(this.compatibility?budget.compatibilityPixelRatio:Math.min(globalThis.devicePixelRatio||1,budget.pixelRatio));
     const shadows=budget.shadows&&!this.compatibility;this.renderer.shadowMap.enabled=shadows;this.sun.castShadow=shadows;
-    if(!shadows){this.sun.shadow.map?.dispose();this.sun.shadow.map=null;this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;}else this.sun.shadow.needsUpdate=true;
+    if(!shadows){this.sun.shadow.map?.dispose();this.sun.shadow.map=null;this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;}
+    else{
+      const sz=this.isSoftwareGl?Math.min(1024,budget.shadowMapSize||2048):(budget.shadowMapSize||2048);
+      if(this.sun.shadow.mapSize&&(this.sun.shadow.mapSize.x!==sz||this.sun.shadow.mapSize.y!==sz)){
+        this.sun.shadow.mapSize.set(sz,sz);
+        this.sun.shadow.map?.dispose();this.sun.shadow.map=null;this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;
+      }
+      this.sun.shadow.needsUpdate=true;
+    }
+    if(this.composer?.renderTarget1&&budget.samples!=null&&this.composer.renderTarget1.samples!==budget.samples){
+      this.composer.renderTarget1.samples=budget.samples;
+      if(this.composer.renderTarget2)this.composer.renderTarget2.samples=budget.samples;
+    }
     if(this.helicopter?.userData.light)this.helicopter.userData.light.visible=shadows;
     if(this.searchlightCone)this.searchlightCone.visible=shadows&&this.selectedAircraft==='helicopter';
     if(this.bloomPass)this.bloomPass.enabled=this.qualityLevel==='high'&&!this.compatibility&&!this.isSoftwareGl;
@@ -359,6 +440,9 @@ export class FlightView {
     }else if(e.type==='shieldBlock'){
       this.vfx?.spawnScrape(e.x,e.y??18,e.z,'#8bc8ff');
     }
+    if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow'&&!reduce){
+      this.lightningFlash=1;
+    }
     if(['shieldHit','rescue','pickup','delivery'].includes(e.type)){
       const y=e.y??this.game?.player.y??18;
       this.burst({...e,y},'rescue');
@@ -367,7 +451,20 @@ export class FlightView {
   }
   update(dt,time){
     if(this.disposed)return;
-    time=this.menu?time:(this.game?.time??0);const simDt=this.menu||this.game?.state==='playing'?dt:0;const cameraDt=this.menu||this.game?.state==='briefing'?dt:simDt;this.time=time;this.world.update(simDt,time);this.surfacePolish?.userData.update(time,this.renderSettings);if(this.skyMaterial?.uniforms?.uTime)this.skyMaterial.uniforms.uTime.value=time;this.helicopter.userData.animate?.(time,this.settings.reduceMotion,this.game?.player.hitFlash||0);const p=this.game?.player;
+    time=this.menu?time:(this.game?.time??0);const simDt=this.menu||this.game?.state==='playing'?dt:0;const cameraDt=this.menu||this.game?.state==='briefing'?dt:simDt;this.time=time;this.world.update(simDt,time);this.surfacePolish?.userData.update(time,this.renderSettings);if(this.skyMaterial?.uniforms?.uTime)this.skyMaterial.uniforms.uTime.value=time;
+    if(this.lightningFlash>0&&this.baseLighting){
+      this.lightningFlash=Math.max(0,this.lightningFlash-simDt*4.2);
+      const pulse=this.lightningFlash*(0.65+0.35*Math.sin(time*48));
+      this.sun.intensity=this.baseLighting.sunIntensity+pulse*2.6;
+      this.sun.color.copy(this.baseLighting.sunColor).lerp(color.set('#d8efff'),pulse*.75);
+      if(this.skyMaterial?.uniforms?.strength)this.skyMaterial.uniforms.strength.value=this.baseLighting.glowStrength+pulse*.55;
+      if(this.lightningFlash===0){
+        this.sun.intensity=this.baseLighting.sunIntensity;
+        this.sun.color.copy(this.baseLighting.sunColor);
+        if(this.skyMaterial?.uniforms?.strength)this.skyMaterial.uniforms.strength.value=this.baseLighting.glowStrength;
+      }
+    }
+    this.helicopter.userData.animate?.(time,this.settings.reduceMotion,this.game?.player.hitFlash||0);const p=this.game?.player;
     const close=!this.menu&&p&&(this.settings.camera==='close'||(this.settings.camera!=='overview'&&this.mission.mapKind==='canyon'));
     if(this.menu){
       const wide=this.width/this.height>1.2;
@@ -528,6 +625,8 @@ export class FlightView {
       disposeModel(this.cableway);this.cableway=null;
     }
     const plane=this.game?.aircraft==='airplane',reduced=this.settings.reduceMotion;
+    const boatU=this.world?.group?.getObjectByName('Animated open water')?.material?.uniforms?.uBoatPos;
+    let boatActive=false;
     this.rescueModels.forEach((m,i)=>{
       const r=this.game?.rescues[i]??m.site,waiting=!this.game||r.status==='waiting',locked=!!this.game?.isRescueLocked?.(r);
       if(m.locked!==locked){m.locked=locked;for(const entry of m.markerMaterials){if(locked)entry.material.color.set(this.mission.weather?.kind==='snow'?'#b36c24':'#ffc477');else entry.material.color.copy(entry.color);}}
@@ -535,7 +634,7 @@ export class FlightView {
       const ringY=this.game?.pickupAltitude(r)??18;
       m.lock.visible=!this.menu&&waiting&&locked;m.lock.position.set(r.x,plane?ringY:r.y+6.4,r.z);m.lock.quaternion.copy(this.camera.quaternion);m.lock.scale.setScalar(plane?1.5:1.2);
       const fixedTrack=m.site.platform?.type==='train'||(m.site.platform?.type==='convoy'&&!m.site.platform.loop),heading=fixedTrack?trackHeading(m.site):(r.angle??trackHeading(m.site));
-      if(m.vehicle){m.vehicle.visible=true;m.vehicle.position.set(r.x,r.y,r.z);m.vehicle.rotation.y=-heading;m.vehicle.userData.update(r,time,reduced);}
+      if(m.vehicle){m.vehicle.visible=true;m.vehicle.position.set(r.x,r.y,r.z);m.vehicle.rotation.y=-heading;m.vehicle.userData.update(r,time,reduced);if(m.site.platform?.type==='boat'&&boatU){boatU.value.set(r.x,r.z,heading,1);boatActive=true;}}
       m.beacon.position.set(r.x,r.y+.2,r.z);m.beacon.visible=!this.menu&&waiting;m.beacon.scale.setScalar(reduced?1:1+Math.sin(time*2+i)*.025);
       const q=player&&!plane&&waiting?(r.progress??0):0;
       m.person.position.set(player?lerp(r.x,player.x,q):r.x,r.y+.3+q*(this.helicopter.position.y-r.y-2.5),player?lerp(r.z,player.z,q):r.z);m.person.visible=waiting;
@@ -544,6 +643,7 @@ export class FlightView {
       if(player&&m.skyhook.visible)m.skyhook.rotation.y=Math.atan2(player.x-r.x,player.z-r.z);
       const length=Math.max(.1,ringY-r.y);m.skyhook.userData.tether.scale.y=length;m.skyhook.userData.tether.position.y=-length/2;
     });
+    if(boatU&&!boatActive)boatU.value.w=0;
   }
   updateEntities(dt,time){
     const g=this.game;const existing=new Set();
@@ -652,7 +752,7 @@ export class FlightView {
     geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());
     this.restoreWithBloom ||= usesBloom(this);
     disposePostProcessing(this);
-    this.envRT?.dispose();this.envRT=null;this.envMap=null;if(this.scene.environment)this.scene.environment=null;
+    this.envRT?.dispose();this.envRT=null;this.envKind=null;this.envMap=null;if(this.scene.environment)this.scene.environment=null;
     this.pmremGenerator?.dispose();this.pmremGenerator=null;
     this.sun.shadow.map?.dispose();this.sun.shadow.map=null;
     this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;
