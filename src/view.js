@@ -309,6 +309,17 @@ export class FlightView {
       this.composer=new EffectComposer(this.renderer,target);
       this.renderPass=new RenderPass(this.scene,this.camera);
       this.bloomPass=new UnrealBloomPass(new THREE.Vector2(w,h),.36,.46,.92);
+      // A non-finite scene texel can spread across the entire view as the
+      // bloom pyramid blurs and upsamples it. Reject it before extraction.
+      const highPass=this.bloomPass.materialHighPassFilter;
+      highPass.fragmentShader=highPass.fragmentShader.replace('float v = luminance( texel.xyz );', `
+        uvec4 exponent = floatBitsToUint(texel) & uvec4(0x7f800000u);
+        if (any(equal(exponent, uvec4(0x7f800000u)))) {
+          gl_FragColor = vec4(defaultColor, defaultOpacity);
+          return;
+        }
+        float v = luminance( texel.xyz );
+      `);
       this.outputPass=new OutputPass();
       this.composer.addPass(this.renderPass);
       this.composer.addPass(this.bloomPass);
