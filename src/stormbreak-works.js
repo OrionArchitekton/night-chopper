@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { landmarkSurface } from './landmark-materials.js';
 
 const iron = '#39494c', enamel = '#799997', coping = '#d3bd98';
 const casing = '#ab7353', feed = '#c98655', returnLine = '#9fb8ad';
@@ -138,13 +139,14 @@ function valveYard(art) {
 }
 
 function transferHall(art, pad) {
+  art=landmarkSurface(art,'painted-metal');
   // Set the lowest wall behind the northern flight limit. The sequence of
   // roofs rises away from the pilot, following the escarpment behind Rescue 01.
   const x = pad.x + 10.4, front = pad.z - 20.6;
   const p = (dx, y, dz) => [x + dx, y, front + dz];
   const box = (c, dx, y, dz, w, h, d, mat, tier) => art.box(c, ...p(dx, y, dz), w, h, d, mat, tier);
   // Loading terrace. Short piers and a deep lintel leave the lit bays open.
-  box('#736257', 0, 1.25, -5.1, 31.8, 8.4, 9.95);
+  box('#736257', 0, 1.25, -5.1, 31.8, 8.4, 9.95,'concrete');
   box(iron, 0, 7.7, -5.65, 31.2, 8.4, 8.4);
   for (const dx of [-14.8, -7.4, 0, 7.4, 14.8]) box(casing, dx, 8.1, -.99, 1.24, 6.4, 1.75);
   for (const dx of [-11.1, -3.7, 3.7, 11.1]) furnaceBay(art, x + dx, front - .27, 5.42, 5.9, 5.4);

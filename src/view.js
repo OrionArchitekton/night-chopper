@@ -17,6 +17,7 @@ import { createWingmateVisual } from './wingmate-visual.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createFlightEffects } from './flight-effects.js';
 import { applyMissionLighting, buildBiomeEnvironment } from './mission-lighting.js';
+import { HEIGHT_FOG_FACTOR_GLSL } from './mission-height-fog.js';
 import { createMissionSkyMaterial } from './mission-sky.js';
 import { MissionSkyBackdrop, applySkyBackdrop } from './sky-backdrop.js';
 import { createWaterReflection, waterReflectionAllowed } from './water-reflection.js';
@@ -60,12 +61,7 @@ function installHeightFog() {
   THREE.ShaderChunk.fog_fragment = `
 #ifdef USE_FOG
 \t#ifdef FOG_EXP2
-\t\tfloat baseFog = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-\t\tfloat lowAtten = mix( 0.56, 1.30, ( 1.0 - smoothstep( 0.0, 24.0, vFogWorldY ) ) );
-\t\tfloat farHorizon = smoothstep( 130.0, 290.0, vFogDepth );
-\t\tfloat altitudeScale = mix( lowAtten, 1.0, farHorizon );
-\t\tfloat valleyPool = ( 1.0 - smoothstep( -3.5, 8.0, vFogWorldY ) ) * smoothstep( 18.0, 95.0, vFogDepth ) * 0.26;
-\t\tfloat fogFactor = clamp( baseFog * altitudeScale + valleyPool * ( 1.0 - baseFog ), 0.0, 1.0 );
+${HEIGHT_FOG_FACTOR_GLSL}
 \t#else
 \t\tfloat fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 \t#endif

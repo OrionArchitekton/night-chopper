@@ -18,16 +18,27 @@ function collect() {
 }
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-test('Citadel backdrop shading preserves every accepted triangle position, material tier and nonterrain object',()=>{
+test('Citadel finishes preserve every accepted shape, color and quality tier while classifying only the shelter',()=>{
   const {triangles,boxes,untouched,terrain}=collect();
   assert.equal(triangles.length,5199);
   assert.equal(terrain.length,4720);
-  // Exact ordered emission from8c6cf22: includes winding and every ridge,
-  // shelter, tower and fir vertex. This revision changes shading attributes.
-  assert.equal(hash(triangles.map(({style,tier,vertices})=>({style,tier,vertices}))),
-    '7ede44a6abe1e500872107bed82901f7bfd034d54031cf809d234af9557e3491');
-  assert.equal(hash(boxes),'3ad7ff318e8e1cad33010785e523d8708e084b53475f82528119e38a795e29b9');
-  assert.equal(hash(untouched),'3bc65b83e5819d0ea1e5caba2391a87a3c3ae10839509e1edb4b056efb50afc9');
+  // Independently recorded from published 4e67d81. Normalize optional box
+  // arguments, but retain color, winding, placement, dimensions, yaw and tier.
+  // The world pass intentionally changes shelter material semantics only.
+  const triangleShape=({color,tier,vertices})=>({color,tier,vertices});
+  const boxShape=a=>({color:a[0],position:a.slice(1,4),size:a.slice(4,7),tier:a[8]??'all',yaw:a[9]??0});
+  assert.equal(hash(triangles.map(triangleShape)),
+    '7f495ef7164af6e49347ff79cacb8befb39b1e28b4555c9066cde9c3bd438969');
+  assert.equal(hash(boxes.map(boxShape)),
+    '2d84e4aaf502c29b84d3c259130578e7435b04ae110627385c0752130a0d27da');
+  assert.equal(hash(untouched.map(t=>t.box?{box:boxShape(t.box)}:triangleShape(t))),
+    '60380b40ed569796995e496d52d8219377bbda952cd080353e294af74c0c0a23');
+  // Natural terrain retains its complete material and surface attributes.
+  assert.equal(hash(terrain),'2c14df4a4302f516f4b8a6ec513c7162506b5d7a72c10031f5772aab4f028183');
+  const counts=triangles.reduce((out,t)=>(out[t.style]=(out[t.style]||0)+1,out),{});
+  assert.deepEqual(counts,{solid:5065,masonry:130,'painted-metal':4});
+  assert.equal(boxes.length,16);
+  assert.ok(boxes.every(a=>a[7]==='masonry'));
 });
 
 test('Citadel shared shading stays continuous and snow settles on high gentle ground instead of coloring alternating triangles',()=>{

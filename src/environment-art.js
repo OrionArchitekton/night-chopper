@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createArchitecturalBox } from './architectural-edges.js';
 import { createLandmarkMaterialLibrary, isLandmarkSurface } from './landmark-materials.js';
 import { buildDistrictLandmarks } from './district-landmarks.js';
 import { buildTerrainLandmarks } from './terrain-landmarks.js';
@@ -105,7 +105,7 @@ export function createEnvironmentArt(world, mission) {
     // concrete coping's bevel into a rounded metre-wide architectural corner.
     if(isLandmarkSurface(style)&&Math.min(w,h,d)>=.38&&Math.max(w,h,d)>=1.5){
       const radius=Math.min(.075,Math.min(w,h,d)*.075);
-      const rounded=new RoundedBoxGeometry(w,h,d,1,radius);
+      const rounded=createArchitecturalBox(w,h,d,radius);
       const p=rounded.getAttribute('position'),n=rounded.getAttribute('normal');
       transform.scale.set(1,1,1);transform.updateMatrix();
       const first=batches.get(style+'/'+(tier??'all'))?.positions.length??0;

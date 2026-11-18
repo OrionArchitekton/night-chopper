@@ -144,7 +144,10 @@ export function buildThemeScenery(kind,api){
     }
     for(let i=0;i<62;i++){
       const x=-96+rand()*191,z=-79+rand()*151;if(!available(x,z,3,3,0))continue;
-      cylinder('trunk',x,2.1,z,.22,2.1);part('cone','tree',x,4.1,z,1.7,4.6,1.7);part('cone','white',x,5.2,z,1.05,2.7,1.05);
+      cylinder('trunk',x,2.1,z,.22,2.1);part('cone','tree',x,4.1,z,1.7,4.6,1.7);
+      // Snow rests on the same branch whorls, inside the existing tree's
+      // envelope. Other white cones remain their authored rock/ice geometry.
+      part('coniferSnow','white',x,4.1,z,1.7,4.6,1.7);
     }
     for(let i=0;i<24;i++){
       const x=-103+rand()*206,z=-85+rand()*166;if(layout.land.some(r=>Math.abs(x-r.x)<r.w/2+7&&Math.abs(z-r.z)<r.d/2+5)||Math.abs(x-rail.x)<7)continue;

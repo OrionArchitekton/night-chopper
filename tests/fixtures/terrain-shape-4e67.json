@@ -1,0 +1,75 @@
+{
+  "baseline": "4e67d81db5dbd122dcdf2f4b5a34ef1655453feb",
+  "missions": [
+    {
+      "kind": "harbor",
+      "position": "ff959e55f1cdb72a53d895b36aa05377c2fd72f4ae8e4408a0ce0405bfad23df",
+      "normal": "61798b9e06a64eeaff1d8638fafe3657a5754f63824945a924b15aeb978c8324",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    },
+    {
+      "kind": "canal",
+      "position": "d81c5b98a69a51e7720407e23e1a31fe89a3f50cfe03e5095d1d731d1450e504",
+      "normal": "f09310bde6d972f8dd471efdcd31a90d75e85bab8437220560c1514d89d98977",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    },
+    {
+      "kind": "islands",
+      "position": "e5280a66c8bcb44c0ee6a27623d7b1d921905c7cf71f4e3ae3cd334469f6d1ea",
+      "normal": "9ce6507e3e717798b23d47130070d9d059a465d4637c0409e9e324500f5de76f",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    },
+    {
+      "kind": "canyon",
+      "position": "b15199ca69078027ea926109b7d1defafd1b3113f66dc0dcf8bd99c2d84afa08",
+      "normal": "9fbd55c5a105a1498283a0378b34649cb8574c1db7830573504d872ec838d6e1",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    },
+    {
+      "kind": "snow",
+      "position": "7e6fe4e392c21647f488c021d7ad23b2d6522c90e9cb22b8501d9ccd532592dd",
+      "normal": "acbf9bbd3a53432fdc97ba888da30e1e66a53fefe0807cd2e06f74833dc3fefc",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    },
+    {
+      "kind": "citadel",
+      "position": "112e58d16839cfff182999954e704957f7636365f482fb712acf5e7ba0be372b",
+      "normal": "ea155622b644ef21e6b36802f36c4a8913cefff71f52beee21186de0a8aca235",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    },
+    {
+      "kind": "rain",
+      "position": "1af644570f60b64f24f10432995a7e0ebdd5e49c455a7cc137829cea3b80c65c",
+      "normal": "77e3b56692797c458fea250ed4f452149c2f15deee2b14e6b3cfe23a30e8efe9",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    },
+    {
+      "kind": "wildfire",
+      "position": "07e112e5f295339528ef5fa48e5bace309dd523311526592bd83f73855419fa9",
+      "normal": "6375fdc357f476fd93714d364f7d35902305288502b98dbe5077b1127f35d88e",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    },
+    {
+      "kind": "glacier",
+      "position": "d06bfc6d2fd22e78bd4ed14732932eb39c740b8d3d7b2cf6cc71fb46992a2580",
+      "normal": "56b85344f3a3b9e878340599ea21e837c3d67fc2a2dc18a35e102c964b0aff42",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    },
+    {
+      "kind": "volcano",
+      "position": "3fd4a19f5169edce4083676485a2a45647efd9f8103c06d968f1b4508ad9ef09",
+      "normal": "91b33d6e1ddd4585238f57ece268e58d53f2216a3ea8e1cecb0a4afed536ce77",
+      "index": "b1a9ecc67263b9e9920eab39809497e78341fa5894e6e1f32fe23d104667986a",
+      "triangles": 21850
+    }
+  ]
+}

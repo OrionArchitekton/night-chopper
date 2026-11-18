@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FlightGame } from '../src/game.js';
 import { FlightView } from '../src/view.js';
+import { snapshotMissionLighting } from '../src/mission-lighting.js';
 import { MISSIONS, clamp } from '../src/config.js';
 import { captureMissionBatch } from './review-capture-batch.js';
 
@@ -171,7 +172,7 @@ async function waitForSceneAssets(token, failureStart, deadline) {
   if(token===serial)assetReadiness.failed.push('Timed out waiting for scene textures after 60 seconds');
 }
 const DT = 1 / 60;
-const SOURCE_BASELINE = params.get('baseline') || '8c6cf22edee19424a0ca7ee5ffa5d081b471611c';
+const SOURCE_BASELINE = params.get('baseline') || '4e67d81db5dbd122dcdf2f4b5a34ef1655453feb';
 
 window.addEventListener('error', event => { errors.push(String(event.message)); });
 window.addEventListener('unhandledrejection', event => { errors.push(String(event.reason)); });
@@ -367,9 +368,18 @@ function viewport() {
 }
 function atmosphereMetadata() {
   const image=view.skyTexture?.image;
-  const terrainSurfaces=[],seenTerrainMaterials=new Set();
+  const terrainSurfaces=[],worldSurfaces=[],seenTerrainMaterials=new Set(),seenWorldMaterials=new Set();
   view.scene.traverse(object=>{
     for(const material of Array.isArray(object.material)?object.material:[object.material]){
+      if(material&&!seenWorldMaterials.has(material)){
+        seenWorldMaterials.add(material);
+        const finish=material.userData.facadeSurface??material.userData.landmarkFinish??material.userData.terrainTransitions;
+        if(finish){
+          const texture=material.map,image=texture?.image;
+          worldSurfaces.push({material:material.name||object.name,kind:material.userData.facadeSurface?'facade':material.userData.landmarkFinish?'landmark':'terrain',
+            ...finish,textureName:texture?.name??null,width:image?.naturalWidth??image?.width??0,height:image?.naturalHeight??image?.height??0});
+        }
+      }
       if(!material?.userData?.alpineSurface||seenTerrainMaterials.has(material))continue;
       seenTerrainMaterials.add(material);
       const texture=material.map,image=texture?.image;
@@ -389,7 +399,7 @@ function atmosphereMetadata() {
       photoMix:view.skyMaterial?.uniforms.skyPhotoMix?.value??null},
     backdrop:view.backdropSnapshot?{...view.backdropSnapshot}:view.backdropAssetStatus?
       {kind:view.backdropKind??null,status:view.backdropAssetStatus}:null,
-    landscape,terrainSurfaces
+    landscape,terrainSurfaces,worldSurfaces,lighting:snapshotMissionLighting(view)
   };
 }
 function receipt() {
