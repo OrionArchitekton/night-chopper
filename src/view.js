@@ -18,6 +18,7 @@ import { createAtmosphere } from './atmosphere.js';
 import { createFlightEffects } from './flight-effects.js';
 import { applyMissionLighting, buildBiomeEnvironment } from './mission-lighting.js';
 import { createMissionSkyMaterial } from './mission-sky.js';
+import { MissionSkyBackdrop, applySkyBackdrop } from './sky-backdrop.js';
 import { createWaterReflection, waterReflectionAllowed } from './water-reflection.js';
 import { getRenderQuality } from './render-quality.js';
 import { createRescuePlatform, createRoleEnemy, createMapHazard, createBombWarning, createBossSignal } from './dynamic-models.js';
@@ -277,6 +278,26 @@ export class FlightView {
     });
     return this.skyReady;
   }
+  initBackdropAsset(mapKind=this.mission?.mapKind||'harbor',loader){
+    if(this.disposed)return Promise.resolve(false);
+    if(this.compatibility){
+      this.backdropKind=mapKind;this.backdropAssetStatus='fallback';
+      this.backdropReady=Promise.resolve(false);return this.backdropReady;
+    }
+    this.backdropAssets??=new MissionSkyBackdrop({
+      loader,
+      maxAnisotropy:this.renderer?.capabilities?.getMaxAnisotropy?.()??1,
+      onChange:(texture,spec,snapshot)=>{
+        this.backdropKind=snapshot.kind;this.backdropAssetStatus=snapshot.status;
+        this.backdropSnapshot=snapshot;
+        // Retained CPU textures can upload into the restored context normally.
+        // This callback never renders, builds PMREM, or changes mission lights.
+        applySkyBackdrop(this.skyMaterial?.uniforms,texture,spec);
+      }
+    });
+    this.backdropReady=this.backdropAssets.load(mapKind,this.qualityTier??'high');
+    return this.backdropReady;
+  }
   updateBiomeEnvironment(mapKind='harbor'){
     if(this.compatibility||!this.renderer?.capabilities)return;
     if(this.envKind===mapKind&&this.envMap)return;
@@ -355,6 +376,7 @@ export class FlightView {
     if(this.searchlightCone)this.searchlightCone.visible=budget.shadows&&!this.compatibility&&this.selectedAircraft==='helicopter';
     if(this.bloomPass)this.bloomPass.enabled=this.qualityLevel==='high'&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
     if(this.particles.length>budget.particleLimit)this.particles.splice(0,this.particles.length-budget.particleLimit);
+    if(this.mission&&this.skyMaterial)this.initBackdropAsset?.(this.mission.mapKind);
     this.resize();this.updateWaterReflection();return this.qualityLevel;
   }
   updateWaterReflection(){
@@ -443,6 +465,7 @@ export class FlightView {
     this.interceptorLabels = createInterceptorLabels(this.labelLayer);
     this.labels=[...this.labelLayer.querySelectorAll('[data-label]')];this.hazardLabels=new Map([...this.labelLayer.querySelectorAll('[data-map-hazard]')].map(label=>[label.dataset.mapHazard,label]));this.particles=[];
     applyMissionLighting(this, mission.mapKind);
+    if(this.qualityTier)this.initBackdropAsset(mission.mapKind);
     this.updateWaterReflection();
   }
   setAircraft(aircraft=this.selectedAircraft,pilot=this.selectedPilot){
@@ -919,6 +942,7 @@ export class FlightView {
     if(this.searchlightCone){this.searchlightCone.geometry.dispose();this.searchlightCone.material.dispose();this.searchlightCone.removeFromParent();this.searchlightCone=null;}
     if(this.searchlightSpot){this.searchlightSpot.geometry.dispose();this.searchlightSpot.material.dispose();this.searchlightSpot.removeFromParent();this.searchlightSpot=null;}
     if(this.winchBasket){disposeModel(this.winchBasket);this.winchBasket=null;}
+    this.backdropAssets?.dispose();this.backdropAssets=null;
     disposePostProcessing(this);this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;this.skyTexture?.dispose();this.skyTexture=null;
     this.world?.dispose();this.world=null;disposeModel(this.flightEffects);this.flightEffects=null;disposeModel(this.helicopter);this.assets?.dispose();disposeModel(this.scene);this.scene.clear();this.renderer.dispose();this.labelLayer.innerHTML='';
   }

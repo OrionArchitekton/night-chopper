@@ -1,0 +1,267 @@
+import * as THREE from 'three';
+import { createSurfacePbrMaps } from './procedural-textures.js';
+
+// The two meshes are sampling windows onto one continuous landscape field.
+// They remain outside gameplay and retain the previous draw/triangle budget.
+export const HORIZON_LAYOUTS = Object.freeze([
+  Object.freeze({ innerR: 150, outerR: 232, angSegs: 192, rows: 24, tier: 'all', layer: 'near' }),
+  Object.freeze({ innerR: 220, outerR: 350, angSegs: 224, rows: 24, tier: 'high', layer: 'far' })
+]);
+
+export const HORIZON_PROFILES = Object.freeze({
+  harbor: { landform: 'coastal-headlands', label: 'Wooded coastal headlands and an open southern sea', heights: [48, 68], base: -5, surface: 'rock', tile: 18,
+    soil: '#73715b', foliage: '#3a5140', rock: '#82827a', shore: '#737872', vegetation: .83, roughness: .94 },
+  canal: { landform: 'river-valley', label: 'Long river valley between wooded escarpments', heights: [45, 62], base: -5, surface: 'rock', tile: 22,
+    soil: '#646757', foliage: '#334e43', rock: '#7b817a', shore: '#667773', vegetation: .85, roughness: .94 },
+  islands: { landform: 'rocky-archipelago', label: 'Separated basalt islands and wind-cut offshore stacks', heights: [52, 46], base: -7, surface: 'rock', tile: 12,
+    soil: '#6d7162', foliage: '#495f4b', rock: '#8a8d86', shore: '#4e6261', vegetation: .45, roughness: .92 },
+  canyon: { landform: 'eroded-mesas', label: 'Capped sandstone mesas, benches and drainage gullies', heights: [68, 91], base: -14, surface: 'rock', tile: 22,
+    soil: '#a36c49', rock: '#c7966c', shore: '#694334', band: '#7b4d39', vegetation: 0, roughness: .97 },
+  snow: { landform: 'alpine-ranges', label: 'Long alpine ridges with snowfields above a forest line', heights: [82, 126], base: -6, surface: 'snow', tile: 24,
+    soil: '#728078', foliage: '#374f48', rock: '#818c91', shore: '#516c76', snow: '#e5ece8', vegetation: .62, roughness: .89 },
+  citadel: { landform: 'limestone-coast', label: 'Limestone coastal terraces and grassy uplands', heights: [54, 76], base: -5, surface: 'stone', tile: 18,
+    soil: '#939575', foliage: '#5a6d48', rock: '#b4b19b', shore: '#8c9386', vegetation: .65, roughness: .94 },
+  rain: { landform: 'forested-delta', label: 'Folded forest uplands separated by a broad delta channel', heights: [60, 89], base: -6, surface: 'rock', tile: 18,
+    soil: '#5c6b58', foliage: '#2e5141', rock: '#77857b', shore: '#496864', vegetation: 1, roughness: .89 },
+  wildfire: { landform: 'burned-forest-slopes', label: 'Asymmetric forest ridges with patchy burn scars', heights: [74, 101], base: -5, surface: 'rock', tile: 20,
+    soil: '#7b7059', foliage: '#465b3b', rock: '#918675', shore: '#615948', char: '#373a31', vegetation: .96, roughness: .96 },
+  glacier: { landform: 'glacial-horns-and-troughs', label: 'Sharp glacial ridges, broad ice troughs and exposed horns', heights: [92, 137], base: -8, seaLevel: -4.4, surface: 'ice', tile: 22,
+    soil: '#6d919d', rock: '#6d838b', shore: '#456b7a', snow: '#e7f0ed', ice: '#98bbc5', vegetation: 0, roughness: .82 },
+  volcano: { landform: 'broken-caldera', label: 'A breached caldera rim backed by separate volcanic vents', heights: [82, 116], base: -7, surface: 'basalt', tile: 20,
+    soil: '#655e57', rock: '#89817b', shore: '#3d4040', altered: '#896b55', vegetation: 0, roughness: .96 }
+});
+
+const TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+function smooth(a, b, value) { const t = clamp((value - a) / (b - a)); return t * t * (3 - 2 * t); }
+function hash(x, z, seed) { const n = Math.sin(x * 127.1 + z * 311.7 + seed * 74.7) * 43758.5453; return n - Math.floor(n); }
+function noise(x, z, seed) {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+  const v = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
+  const a = hash(ix, iz, seed), b = hash(ix + 1, iz, seed), c = hash(ix, iz + 1, seed), d = hash(ix + 1, iz + 1, seed);
+  return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
+}
+function fbm(x, z, seed) { return noise(x, z, seed) * .59 + noise(x * 2.03, z * 2.03, seed + 37) * .28 + noise(x * 4.11, z * 4.11, seed + 79) * .13; }
+function ridge(x, z, seed) {
+  const r = (x, z, s) => Math.pow(1 - Math.abs(noise(x, z, s) * 2 - 1), 2);
+  return r(x, z, seed) * .64 + r(x * 2.07, z * 2.07, seed + 31) * .26 + r(x * 4.13, z * 4.13, seed + 67) * .1;
+}
+function arc(theta, center, width) { const d = Math.atan2(Math.sin(theta - center), Math.cos(theta - center)) / width; return Math.exp(-d * d); }
+function rotate(x, z, angle) { const c = Math.cos(angle), s = Math.sin(angle); return [x * c + z * s, -x * s + z * c]; }
+function range(x, z, angle, offset, width, seed) {
+  const [along, across] = rotate(x, z, angle);
+  const spine = offset + Math.sin(along * .013 + seed * .1) * 17 + (noise(along * .009, 0, seed + 17) - .5) * 27;
+  const shoulder = Math.exp(-Math.pow(Math.abs(across - spine) / width, 1.45));
+  const peaks = .48 + .52 * ridge(along * .012, seed * .01, seed + 97);
+  return shoulder * peaks;
+}
+function archipelago(x, z, phase) {
+  // Angle, radius, tangential width, radial width, summit scale. These are
+  // separated land masses, so substantial portions remain below sea level.
+  const islands = [
+    [-.19, 194, 43, 24, .96], [-1.45, 204, 31, 27, .82], [2.67, 188, 34, 20, .7],
+    [.96, 210, 22, 17, .57], [-.61, 285, 49, 30, .75], [-2.25, 294, 56, 29, .91],
+    [1.89, 281, 38, 25, .65], [.35, 325, 26, 21, .54]
+  ];
+  let land = 0;
+  for (const [angle, radius, wide, deep, high] of islands) {
+    const a = angle + phase, c = Math.cos(a), s = Math.sin(a);
+    const radial = x * c + z * s - radius, tangent = -x * s + z * c;
+    const d = Math.hypot(radial / deep, tangent / wide);
+    land = Math.max(land, Math.pow(smooth(1.15, .08, d), .64) * high);
+  }
+  return land;
+}
+function vent(x, z, cx, cz, radius) {
+  const d = Math.hypot(x - cx, z - cz) / radius;
+  return Math.max(0, Math.pow(Math.max(0, 1 - d), 1.25) - .15 * Math.exp(-Math.pow(d / .13, 2)));
+}
+
+/** Absolute height of the common field before the mesh-edge skirts. */
+export function sampleHorizonHeight(kind, seed, x, z) {
+  const p = HORIZON_PROFILES[kind] ?? HORIZON_PROFILES.harbor;
+  const radius = Math.hypot(x, z), theta = Math.atan2(z, x);
+  const scale = p.heights[0] + (p.heights[1] - p.heights[0]) * smooth(170, 310, radius);
+  const px = x + (noise(x * .006, z * .006, seed + 23) - .5) * 26;
+  const pz = z + (noise(x * .006, z * .006, seed + 67) - .5) * 26;
+  const broad = fbm(px * .009, pz * .009, seed + 41);
+  const folds = ridge(px * .022, pz * .013, seed + 3);
+  const drain = Math.pow(1 - Math.abs(noise(px * .035, pz * .025, seed + 163) * 2 - 1), 6);
+  let h;
+  switch (kind) {
+    case 'harbor': {
+      const continent = Math.max(arc(theta, -1.45, .83), arc(theta, .18, .32) * .85, arc(theta, 2.83, .36) * .74);
+      const land = smooth(.27, .68, continent + (broad - .5) * .13);
+      h = Math.pow(land, .62) * (.26 + broad * .52 + folds * .25 - drain * .055);
+      break;
+    }
+    case 'canal': {
+      const river = smooth(12, 73, Math.abs(pz + px * .14));
+      h = river * (.17 + broad * .40 + folds * .32 + range(px, pz, .15, -185, 47, seed) * .26 - drain * .07);
+      break;
+    }
+    case 'islands':
+      h = archipelago(px, pz, Math.sin(seed * .17) * .08) * (.77 + folds * .28 - drain * .065);
+      break;
+    case 'canyon': {
+      const [u, v] = rotate(px, pz, .32);
+      const plate = fbm(u * .0085, v * .0105, seed + 107);
+      const bench = smooth(.29, .36, plate), cap = smooth(.43, .57, plate);
+      // Nearly horizontal caps, steep eroded shoulders and long low cuts.
+      h = .10 + bench * .24 + cap * .62 + noise(u * .045, v * .045, seed + 83) * .022;
+      h -= drain * .12 * (1 - smooth(.73, .99, cap));
+      break;
+    }
+    case 'snow': {
+      const a = range(px, pz, -.16, -190, 38, seed);
+      const b = range(px, pz, .98, 220, 32, seed + 53);
+      const c = range(px, pz, .39, 102, 43, seed + 97);
+      h = .10 + broad * .14 + Math.max(a, b, c) * .95 + folds * .16;
+      h -= drain * .13 * Math.max(0, h - .22);
+      break;
+    }
+    case 'citadel': {
+      const coast = Math.max(arc(theta, -1.1, 1.0), arc(theta, 2.65, .61) * .84);
+      const land = smooth(.20, .61, coast + (broad - .5) * .16);
+      const limestone = .21 + smooth(.34, .58, broad) * .37 + folds * .24;
+      h = Math.pow(land, .70) * (limestone - drain * .045);
+      break;
+    }
+    case 'rain': {
+      const delta = smooth(18, 75, Math.abs(pz + px * .28 + Math.sin(px * .014) * 13));
+      h = delta * (.18 + broad * .39 + folds * .34 + range(px, pz, -.38, -210, 57, seed + 11) * .24 - drain * .10);
+      break;
+    }
+    case 'wildfire':
+      h = .17 + broad * .24 + folds * .25 + Math.max(range(px, pz, -.42, -182, 60, seed), range(px, pz, .75, 185, 51, seed + 37)) * .55 - drain * .10;
+      break;
+    case 'glacier': {
+      const [u, v] = rotate(px, pz, -.43);
+      const trough = Math.exp(-Math.pow((v - Math.sin(u * .009) * 25) / 44, 4));
+      const peaks = Math.max(range(px, pz, .88, 166, 24, seed), range(px, pz, -.39, -212, 28, seed + 59), range(px, pz, .19, 264, 26, seed + 101));
+      h = (.15 + broad * .10 + peaks * 1.08 + Math.pow(folds, 1.4) * .22) * (1 - trough * .64);
+      h -= drain * .11 * Math.max(0, h - .2);
+      break;
+    }
+    case 'volcano': {
+      const rimRadius = 197 + Math.sin(theta * 3 + .6) * 13 + (broad - .5) * 16;
+      // Three eroded outlets interrupt the rim. A caldera should open onto
+      // separate vents, rather than becoming a tall circular wall around the
+      // playable works. Broader shoulders leave room for talus and gullies.
+      const breaches = (1 - arc(theta, 1.09, .28) * .91)
+        * (1 - arc(theta, 2.75, .28) * .84)
+        * (1 - arc(theta, -2.48, .42) * .88);
+      const rim = Math.exp(-Math.pow((radius - rimRadius) / 44, 2)) * breaches
+        * (.39 + folds * .23 + broad * .12);
+      const cones = Math.max(vent(px, pz, -125, -272, 72), vent(px, pz, 270, 74, 63), vent(px, pz, -259, 158, 56) * .79);
+      h = .08 + broad * .08 + Math.max(rim, cones * 1.15) + folds * .055 - drain * .065;
+      break;
+    }
+    default:
+      h = .20 + broad * .48 + folds * .28 - drain * .06;
+  }
+  return p.base + clamp(h, 0, 1.25) * scale;
+}
+
+function edgeEnvelope(radius, layer, kind, seed, x, z) {
+  // Overlap is deliberate: the far field rises before the near mesh's rear
+  // skirt descends. Independent zero-height ring edges would leave a moat.
+  if (layer === 1) return smooth(220, 226, radius) * (1 - smooth(329, 350, radius));
+  let toe = 150, shoulder = 168;
+  if (['canal', 'citadel', 'canyon', 'volcano'].includes(kind)) {
+    // The first preview exposed a uniform steep skirt at the inner radius.
+    // Keep the same finite footprint but let valleys penetrate the toe and
+    // widen the foothills. World-space fields keep the angular seam welded.
+    toe = 151 + noise(x * .012, z * .012, seed + 503) * 13;
+    shoulder = toe + 31 + noise(x * .017, z * .017, seed + 547) * 14;
+  }
+  return smooth(toe, shoulder, radius) * (1 - smooth(225, 232, radius));
+}
+
+/** The caller owns the mesh geometry/material and the two returned textures. */
+export function createHorizonLandscape(kind = 'harbor', seed = 47, layer = 0) {
+  const cfg = HORIZON_LAYOUTS[layer];
+  if (!cfg) throw new RangeError('Horizon layer must be 0 or 1');
+  const profile = HORIZON_PROFILES[kind] ?? HORIZON_PROFILES.harbor;
+  const seaLevel = profile.seaLevel ?? -.75;
+  const cols = cfg.angSegs + 1, count = cols * cfg.rows;
+  const position = new Float32Array(count * 3), color = new Float32Array(count * 3), uv = new Float32Array(count * 2);
+  const indices = [];
+  let minHeight = Infinity, maxHeight = -Infinity;
+  for (let r = 0; r < cfg.rows; r++) {
+    const radius = cfg.innerR + (cfg.outerR - cfg.innerR) * r / (cfg.rows - 1);
+    for (let c = 0; c < cols; c++) {
+      const a = (c % cfg.angSegs) / cfg.angSegs * TAU, i = r * cols + c;
+      const x = Math.cos(a) * radius, z = Math.sin(a) * radius;
+      const y = profile.base + (sampleHorizonHeight(kind, seed, x, z) - profile.base) * edgeEnvelope(radius, layer, kind, seed, x, z);
+      position.set([x, y, z], i * 3); uv.set([x / profile.tile, z / profile.tile], i * 2);
+      minHeight = Math.min(minHeight, y); maxHeight = Math.max(maxHeight, y);
+      if (r < cfg.rows - 1 && c < cols - 1) {
+        const b = i + 1, d = i + cols, e = d + 1;
+        indices.push(i, b, d, b, e, d);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  geometry.setIndex(indices); geometry.computeVertexNormals();
+  const normal = geometry.getAttribute('normal'), seam = new THREE.Vector3();
+  for (let r = 0; r < cfg.rows; r++) {
+    const a = r * cols, b = a + cfg.angSegs;
+    seam.set(normal.getX(a) + normal.getX(b), normal.getY(a) + normal.getY(b), normal.getZ(a) + normal.getZ(b)).normalize();
+    normal.setXYZ(a, seam.x, seam.y, seam.z); normal.setXYZ(b, seam.x, seam.y, seam.z);
+  }
+  const palette = {};
+  for (const key of ['soil', 'foliage', 'rock', 'shore', 'band', 'snow', 'ice', 'char', 'altered']) if (profile[key]) palette[key] = new THREE.Color(profile[key]);
+  const tint = new THREE.Color();
+  let snowVertices = 0, forestVertices = 0, aboveSeaVertices = 0;
+  for (let i = 0; i < count; i++) {
+    const x = position[i * 3], y = position[i * 3 + 1], z = position[i * 3 + 2];
+    const slope = 1 - Math.max(0, normal.getY(i));
+    const altitude = (y - profile.base) / profile.heights[1];
+    const patch = fbm(x * .015, z * .015, seed + 239);
+    const canopy = noise(x * .057, z * .057, seed + 313);
+    const rock = smooth(.11, .48, slope);
+    tint.copy(palette.soil).lerp(palette.rock, rock);
+    let forest = profile.vegetation * (1 - rock) * (1 - smooth(.45, .81, altitude)) * smooth(.20, .72, patch * .68 + canopy * .32);
+    forest *= smooth(seaLevel, seaLevel + 5, y);
+    if (palette.foliage) tint.lerp(palette.foliage, forest);
+    if (forest > .35) forestVertices++;
+    if (palette.char) tint.lerp(palette.char, smooth(.44, .66, noise(x * .012, z * .012, seed + 419)) * .64 * (1 - rock * .6));
+    if (palette.band) {
+      const bed = .5 + .5 * Math.sin(y * .25 + noise(x * .012, z * .012, seed + 337) * 1.4);
+      tint.lerp(palette.band, bed * rock * .19);
+    }
+    if (palette.altered) tint.lerp(palette.altered, smooth(.43, .74, patch) * rock * .37);
+    if (palette.snow) {
+      const snowline = kind === 'glacier' ? [.09, .34] : [.28, .62];
+      const cover = smooth(...snowline, altitude + (patch - .5) * .17) * (1 - smooth(.16, .64, slope) * .86);
+      if (palette.ice) tint.lerp(palette.ice, (1 - rock) * (1 - smooth(.22, .58, altitude)) * .70);
+      tint.lerp(palette.snow, cover);
+      if (cover > .5) snowVertices++;
+    }
+    tint.lerp(palette.shore, (1 - smooth(seaLevel, seaLevel + 5, y)) * .62);
+    tint.multiplyScalar(.94 + patch * .10);
+    color.set([tint.r, tint.g, tint.b], i * 3);
+    if (y > seaLevel) aboveSeaVertices++;
+  }
+  geometry.computeBoundingSphere();
+  const pbr = createSurfacePbrMaps(profile.surface, 128, 1);
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: profile.roughness,
+    metalness: 0, normalMap: pbr.normalMap, normalScale: new THREE.Vector2(.16, .16),
+    roughnessMap: pbr.roughnessMap, side: THREE.DoubleSide });
+  material.name = `Horizon ${profile.landform} / ${cfg.layer}`;
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'remaster-mountain-' + layer;
+  mesh.castShadow = false; mesh.receiveShadow = true;
+  mesh.userData.tier = cfg.tier;
+  mesh.userData.landscapeProfile = {
+    id: kind, landform: profile.landform, label: profile.label, layer: cfg.layer, tier: cfg.tier, seed,
+    innerRadius: cfg.innerR, outerRadius: cfg.outerR, triangleCount: indices.length / 3, vertexCount: count,
+    minHeight, maxHeight, seaLevel, aboveSeaVertices, snowVertices, forestVertices
+  };
+  return { mesh, textures: [pbr.normalMap, pbr.roughnessMap] };
+}

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-// The background and PMREM probe use the same radiance field. Clouds are a
-// shaded sky layer, not ray-marched volumes or a second environment photograph.
+// The accepted PMREM probe and analytic fallback retain one radiance field.
+// Optional photographic scenery decorates only the visible background, so this
+// art pass cannot retune the flight lighting being evaluated on target hardware.
 export function createMissionSkyUniforms({ photoTexture = null } = {}) {
   return {
     zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
@@ -14,7 +15,11 @@ export function createMissionSkyUniforms({ photoTexture = null } = {}) {
     sunRadiance: { value: 22 }, skyDetail: { value: 1 },
     night: { value: 0 }, groundGlow: { value: 0 },
     skyPhoto: { value: photoTexture }, skyPhotoMix: { value: 0 },
-    skyPhotoHorizon: { value: .44 }, skyPhotoExposure: { value: .96 }
+    skyPhotoHorizon: { value: .44 }, skyPhotoExposure: { value: .96 },
+    backdropPhoto: { value: null }, backdropMix: { value: 0 },
+    backdropExposure: { value: 1 }, backdropYaw: { value: 0 },
+    backdropAzimuthRepeat: { value: 1 },
+    backdropHorizonFade: { value: .055 }
   };
 }
 
@@ -40,9 +45,8 @@ export function setMissionSkyUniforms(uniforms, profile, mapKind) {
   uniforms.skyPhotoMix.value = mapKind === 'harbor' && uniforms.skyPhoto.value ? 1 : 0;
 }
 
-// A shared linear-light sky function keeps the visible sky and its metal
-// reflections aligned at mission load. The probe is a stable load-time capture;
-// subtle cloud drift does not rebuild a GPU environment map every frame.
+// The lighting probe is a stable mission-load capture. The background-only
+// photograph is explicitly compiled out of that probe; it adds no render pass.
 const radiance = `
   uniform vec3 zenith, horizon, glow, sunDirection, sunColor, ground;
   uniform vec3 cloudLight, cloudShade;
@@ -50,6 +54,37 @@ const radiance = `
   uniform vec2 bearing;
   uniform float strength, uTime, cloudCover, cloudOpacity, sunRadiance, skyDetail, night, groundGlow;
   uniform float skyPhotoMix, skyPhotoHorizon, skyPhotoExposure;
+  #ifndef SKY_ENVIRONMENT
+    uniform sampler2D backdropPhoto;
+    uniform float backdropMix, backdropExposure, backdropYaw, backdropHorizonFade, backdropAzimuthRepeat;
+    vec3 photographicBackdrop(vec3 d) {
+      // Full image height describes the upper hemisphere: bottom = horizon,
+      // top = zenith. Camera translation never moves the infinite backdrop.
+      float longitude = atan(d.z, d.x) - atan(sunDirection.z, sunDirection.x) + backdropYaw;
+      float u = fract(longitude / 6.28318530718 * backdropAzimuthRepeat + .5);
+      float v = asin(clamp(d.y, 0.0, 1.0)) / 1.57079632679;
+      vec3 photo = texture2D(backdropPhoto, vec2(u, v)).rgb;
+      // Match the wrap at the actual seam, with a continuous derivative. No
+      // landscape is painted into these images; all silhouettes remain 3D.
+      float seam = 1.0 - smoothstep(0.0, .018, min(u, 1.0 - u));
+      if (seam > 0.0) {
+        vec3 edge = texture2D(backdropPhoto, vec2(.001, v)).rgb;
+        edge += texture2D(backdropPhoto, vec2(.999, v)).rgb;
+        photo = mix(photo, .5 * edge, seam);
+      }
+      // Remove polar pinching when banking up into the zenith. A small pole
+      // cap converges to the same radiance for every azimuth.
+      if (d.y > .97) {
+        vec3 pole = texture2D(backdropPhoto, vec2(.125, .995)).rgb;
+        pole += texture2D(backdropPhoto, vec2(.375, .995)).rgb;
+        pole += texture2D(backdropPhoto, vec2(.625, .995)).rgb;
+        pole += texture2D(backdropPhoto, vec2(.875, .995)).rgb;
+        photo = mix(photo, pole * .25, smoothstep(.97, 1.0, d.y));
+      }
+      return mix(horizon, photo * backdropExposure,
+        smoothstep(0.0, backdropHorizonFade, max(d.y, 0.0)));
+    }
+  #endif
   float skyHash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * .1031);
     q += dot(q, q.yzx + 33.33);
@@ -73,6 +108,11 @@ const radiance = `
   }
   vec3 missionSkyRadiance(vec3 direction) {
     vec3 d = normalize(direction);
+    #ifndef SKY_ENVIRONMENT
+      // Scenery-only pass: photographs cannot alter the accepted PMREM probe,
+      // aircraft illumination, exposure, shadows or mission light settings.
+      if (backdropMix > .5) return photographicBackdrop(d);
+    #endif
     #ifdef SKY_ENVIRONMENT
       if (d.y < 0.0) {
         float below = smoothstep(0.0, .7, -d.y);

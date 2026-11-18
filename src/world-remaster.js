@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getMapLayout } from './map-layouts.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
 import { createSculptedTerrain } from './terrain-mesh.js';
+import { createHorizonLandscape } from './horizon-landscape.js';
 
 const TAU = Math.PI * 2;
 
@@ -18,33 +19,6 @@ function rng(seed = 101) {
 function hash2(x, z, seed = 17) {
   const n = Math.sin(x * 127.1 + z * 311.7 + seed * 74.7) * 43758.5453123;
   return n - Math.floor(n);
-}
-
-function noise2(x, z, seed = 17) {
-  const xi = Math.floor(x), zi = Math.floor(z);
-  const xf = x - xi, zf = z - zi;
-  const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
-  const a = hash2(xi, zi, seed), b = hash2(xi + 1, zi, seed);
-  const c = hash2(xi, zi + 1, seed), d = hash2(xi + 1, zi + 1, seed);
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-}
-
-function ridgeFbm(x, z, seed = 17, octaves = 4) {
-  let sum = 0, amp = 0.55, freq = 1, weight = 1;
-  for (let i = 0; i < octaves; i++) {
-    let n = 1 - Math.abs(noise2(x * freq, z * freq, seed + i * 31) * 2 - 1);
-    n = n * n * weight;
-    weight = Math.max(0.25, Math.min(1, n * 1.6));
-    sum += n * amp;
-    freq *= 2.08;
-    amp *= 0.48;
-  }
-  return sum;
-}
-
-function smoothRange(a, b, value) {
-  const t = Math.max(0, Math.min(1, (value - a) / (b - a)));
-  return t * t * (3 - 2 * t);
 }
 
 function createSculptedRockGeometry() {
@@ -78,124 +52,6 @@ function createShipHullGeometry() {
   geo.translate(0, 0.5, 0);
   geo.computeVertexNormals();
   return geo;
-}
-
-function buildHorizonRing({
-  innerR, outerR, angSegs, radSteps, maxHeight, baseY, seed, palette, ownedGeos, ownedMats, kind
-}) {
-  const cols = angSegs + 1;
-  const rows = radSteps;
-  const positions = new Float32Array(cols * rows * 3);
-  const colors = new Float32Array(cols * rows * 3);
-  const uvs = new Float32Array(cols * rows * 2);
-  const indices = [];
-
-  const lowC = new THREE.Color(palette.low);
-  const midC = new THREE.Color(palette.mid);
-  const highC = new THREE.Color(palette.high);
-  const snowC = new THREE.Color(palette.crest);
-  const tmpC = new THREE.Color();
-
-  for (let r = 0; r < rows; r++) {
-    const v = r / (rows - 1);
-    const radius = innerR + v * (outerR - innerR);
-    for (let c = 0; c < cols; c++) {
-      const u = (c % angSegs) / angSegs;
-      const theta = u * TAU;
-      const wx = Math.cos(theta) * radius;
-      const wz = Math.sin(theta) * radius;
-      // Sample a continuous landscape in world metres. Warping and anisotropic
-      // ridges form separate foothills and drainage valleys; a radial sine or
-      // quantized height would make the whole skyline a terraced doughnut.
-      const px = wx + (noise2(wx * .006, wz * .006, seed + 23) - .5) * 38;
-      const pz = wz + (noise2(wx * .006, wz * .006, seed + 67) - .5) * 38;
-      const massif = noise2(px * .0075, pz * .0075, seed + 41);
-      const ridge = ridgeFbm(px * .022, pz * .015, seed, 4);
-      const shoulder = noise2(px * .017, pz * .012, seed + 81);
-      const detail = noise2(px * .075, pz * .075, seed + 99) - .5;
-      const interior = .13 + massif * .45 + ridge * .47 + shoulder * .14 + detail * .035;
-      // Fade only at the hidden boundaries; the middle is a freely varying
-      // height field. The inner edge stays outside the entire playable map.
-      const innerFade = smoothRange(0, .22 + massif * .09, v);
-      const outerFade = 1 - smoothRange(.82, 1, v);
-      const wy = baseY + Math.max(0, interior) * maxHeight * innerFade * outerFade;
-
-      const idx = r * cols + c;
-      positions[idx * 3] = wx;
-      positions[idx * 3 + 1] = wy;
-      positions[idx * 3 + 2] = wz;
-      // A 14 m tile has the same size at every azimuth and radius. Polar UVs
-      // stretched normals into the bright concentric bands seen behind Harbor.
-      uvs[idx * 2] = wx / 14;
-      uvs[idx * 2 + 1] = wz / 14;
-    }
-  }
-
-  for (let r = 0; r < rows - 1; r++) {
-    for (let c = 0; c < cols - 1; c++) {
-      const a = r * cols + c;
-      const b = a + 1;
-      const d = (r + 1) * cols + c;
-      const e = d + 1;
-      indices.push(a, b, d, b, e, d);
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const normals = geometry.getAttribute('normal');
-  const seamNormal = new THREE.Vector3();
-  // The UV seam duplicates a vertex but belongs to one continuous surface.
-  for (let r = 0; r < rows; r++) {
-    const a = r * cols, b = a + cols - 1;
-    seamNormal.set(normals.getX(a) + normals.getX(b), normals.getY(a) + normals.getY(b),
-      normals.getZ(a) + normals.getZ(b)).normalize();
-    normals.setXYZ(a, seamNormal.x, seamNormal.y, seamNormal.z);
-    normals.setXYZ(b, seamNormal.x, seamNormal.y, seamNormal.z);
-  }
-  const winter = kind === 'snow' || kind === 'glacier';
-  for (let i = 0; i < cols * rows; i++) {
-    const x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2];
-    const elev = Math.max(0, Math.min(1, (y - baseY) / maxHeight));
-    const slope = 1 - Math.max(0, normals.getY(i));
-    const patch = noise2(x * .032, z * .032, seed + 131);
-    const weathering = noise2(x * .009, z * .009, seed + 211);
-    // Broad altitude and aspect changes, with lighter exposed stone on steep
-    // faces. No height contours or painted light/shadow stripes.
-    tmpC.copy(lowC).lerp(midC, smoothRange(.02, .53, elev + (patch - .5) * .13));
-    tmpC.lerp(highC, smoothRange(.18, .62, slope) * .52 + smoothRange(.4, .85, elev) * .22);
-    if (winter) {
-      const snowLine = smoothRange(.32, .66, elev + (weathering - .5) * .15);
-      tmpC.lerp(snowC, snowLine * (1 - smoothRange(.35, .75, slope)));
-    } else {
-      tmpC.lerp(snowC, smoothRange(.64, .96, elev) * .22);
-    }
-    tmpC.multiplyScalar(.94 + weathering * .09);
-    colors[i * 3] = tmpC.r;
-    colors[i * 3 + 1] = tmpC.g;
-    colors[i * 3 + 2] = tmpC.b;
-  }
-  ownedGeos.push(geometry);
-
-  const pbr = createSurfacePbrMaps(palette.surface ?? 'rock', 128, 1);
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: palette.roughness ?? 0.88,
-    metalness: 0,
-    normalMap: pbr.normalMap,
-    normalScale: new THREE.Vector2(.24, .24),
-    roughnessMap: pbr.roughnessMap,
-    side: THREE.DoubleSide
-  });
-  ownedMats.push(material);
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.receiveShadow = true;
-  mesh.castShadow = false;
-  return { mesh, textures: [pbr.normalMap, pbr.roughnessMap] };
 }
 
 function installGlacierParallaxIce(material) {
@@ -237,19 +93,6 @@ function installGlacierParallaxIce(material) {
   };
   material.needsUpdate = true;
 }
-
-const MOUNTAIN_THEMES = {
-  snow: { low: '#2a455a', mid: '#56758c', high: '#a9c5d4', crest: '#eff8fc', height: 66, baseY: -5, surface: 'snow', roughness: 0.72 },
-  glacier: { low: '#234a62', mid: '#4e88a3', high: '#9cd2e0', crest: '#f2fbff', height: 74, baseY: -6, surface: 'ice', roughness: 0.56 },
-  canyon: { low: '#5d382c', mid: '#9c5a3f', high: '#cf885a', crest: '#ecc293', height: 54, baseY: -15, surface: 'rock', roughness: 0.94 },
-  volcano: { low: '#26232b', mid: '#493c42', high: '#6c514d', crest: '#c86a44', height: 62, baseY: -4.5, surface: 'basalt', roughness: 0.88 },
-  wildfire: { low: '#2b282b', mid: '#524943', high: '#7e6f5c', crest: '#b89b79', height: 50, baseY: -4.5, surface: 'rock', roughness: 0.92 },
-  harbor: { low: '#343e36', mid: '#535b48', high: '#6b6a58', crest: '#817e6e', height: 42, baseY: -3, surface: 'rock', roughness: 0.94 },
-  canal: { low: '#132238', mid: '#253c56', high: '#3f5a75', crest: '#6a87a1', height: 40, baseY: -3, surface: 'rock', roughness: 0.88 },
-  rain: { low: '#223842', mid: '#3a575e', high: '#58787b', crest: '#83a1a0', height: 44, baseY: -3.5, surface: 'rock', roughness: 0.72 },
-  islands: { low: '#13273a', mid: '#284556', high: '#486b74', crest: '#7ea1a3', height: 38, baseY: -3.5, surface: 'rock', roughness: 0.86 },
-  citadel: { low: '#435152', mid: '#6e7c76', high: '#a8a391', crest: '#dfd3b5', height: 52, baseY: -4, surface: 'stone', roughness: 0.86 }
-};
 
 export function createWorldRemaster(world, mission = {}) {
   const kind = mission.mapKind ?? 'harbor';
@@ -318,26 +161,15 @@ export function createWorldRemaster(world, mission = {}) {
     installGlacierParallaxIce(world?.group?.getObjectByName('box:frozen')?.material);
   }
 
-  // 1. 360-degree dual-ring parallax horizon mountain ranges framing all 10 maps
-  const mTheme = MOUNTAIN_THEMES[kind] ?? MOUNTAIN_THEMES.harbor;
-  const ringConfigs = [
-    { innerR: 150, outerR: 232, angSegs: 192, radSteps: 24, maxHeight: mTheme.height * 0.72, baseY: mTheme.baseY, tier: 'all' },
-    { innerR: 220, outerR: 350, angSegs: 224, radSteps: 24, maxHeight: mTheme.height * 1.15, baseY: mTheme.baseY - 1, tier: 'high' }
-  ];
-  ringConfigs.forEach((cfg, idx) => {
-    const { mesh, textures } = buildHorizonRing({
-      ...cfg,
-      seed: (mission.seed ?? 47) + idx * 173,
-      palette: mTheme,
-      ownedGeos: ownedGeometries,
-      ownedMats: ownedMaterials,
-      kind
-    });
-    mesh.name = 'remaster-mountain-' + idx;
-    mesh.userData.tier = cfg.tier;
+  // 1. Mission-specific surrounding land. Two bounded meshes sample one
+  // continuous field; the existing tier and resource ownership stay intact.
+  for (let layer = 0; layer < 2; layer++) {
+    const { mesh, textures } = createHorizonLandscape(kind, mission.seed ?? 47, layer);
+    ownedGeometries.push(mesh.geometry);
+    ownedMaterials.push(mesh.material);
     textures.forEach(t => ownedTextures.push(t));
     root.add(mesh);
-  });
+  }
 
   // 2. Grounded coastlines, riprap boulders, snow berms, ice shelves & shoreline foam
   const rockGeo = registerGeo(createSculptedRockGeometry());

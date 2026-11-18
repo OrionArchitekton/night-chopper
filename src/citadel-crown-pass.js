@@ -1,3 +1,5 @@
+import { Color } from 'three';
+
 // Two signal lanterns flank the crest. Their eaves and roof slopes fit inside
 // the existing stepped gate colliders. From below, the gallery is open all
 // the way through; from above, the copper seams lead up to the ridge finial.
@@ -52,6 +54,48 @@ export function gateLantern(art, x, z, west) {
 // rock spur is beyond the flight boundary. The low saddle lines up with
 // the western winch, keeping sky and water between its marker and the peaks.
 export function alpinePass(art) {
+  const clamp=(v)=>Math.max(0,Math.min(1,v));
+  const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
+  const palette={scree:new Color('#707b68'),grass:new Color('#596b52'),rock:new Color('#7d857d'),
+    limestone:new Color('#a8aa9b'),snow:new Color('#d9ddd5')};
+  function terrainEmitter(triangles) {
+    const vertices=new Map(),key=p=>p.join(',');
+    for(const [a,b,c] of triangles){
+      const ab=b.map((v,k)=>v-a[k]),ac=c.map((v,k)=>v-a[k]);
+      const face=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]];
+      for(const p of [a,b,c]){
+        const k=key(p);let vertex=vertices.get(k);
+        if(!vertex){vertex={p,normal:[0,0,0]};vertices.set(k,vertex);}
+        for(let axis=0;axis<3;axis++)vertex.normal[axis]+=face[axis];
+      }
+    }
+    for(const vertex of vertices.values()){
+      const {p,normal}=vertex,length=Math.hypot(...normal)||1;
+      for(let axis=0;axis<3;axis++)normal[axis]/=length;
+      // Keep the original winding: the north and west strips face opposite
+      // ways. Double-sided shading flips their shared normals consistently.
+      const slope=1-Math.abs(normal[1]);
+      const patch=clamp(.5+.25*Math.sin(p[0]*.045+p[2]*.018)+.2*Math.cos(p[2]*.061-p[0]*.023));
+      const rock=smooth(.12,.58,slope),tint=palette.scree.clone().lerp(palette.rock,rock);
+      tint.lerp(palette.grass,(1-rock)*(1-smooth(16,38,p[1]))*(.20+patch*.30));
+      tint.lerp(palette.limestone,rock*(.23+patch*.32));
+      const snow=smooth(40,63,p[1]+(patch-.5)*8)*(1-smooth(.24,.67,slope)*.86);
+      tint.lerp(palette.snow,snow).multiplyScalar(.97+patch*.06);
+      vertex.color=tint.toArray();
+    }
+    return (a,b,c)=>{
+      const surface=[a,b,c].map(p=>vertices.get(key(p)));
+      const ab=b.map((v,k)=>v-a[k]),ac=c.map((v,k)=>v-a[k]);
+      const face=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]];
+      const alignment=surface.reduce((sum,v)=>sum+face.reduce((dot,n,k)=>dot+n*v.normal[k],0),0);
+      // A few small authored folds have reversed local winding. Preserve
+      // their triangles and orient the normal for Three's back-face flip.
+      const sign=alignment<0?-1:1;
+      art.tri('#ffffff',a,b,c,'solid','all',{
+        normals:surface.map(v=>v.normal.map(n=>n*sign)),colors:surface.map(v=>v.color)
+      });
+    };
+  }
   function ridge(points, direction) {
     const along=(s, y, d)=>direction==='west'?[-d,y,s]:[s,y,-d];
     const toe=direction==='west'?114:133;
@@ -60,13 +104,17 @@ export function alpinePass(art) {
     const divide=[[-180,38],[-153,42],[-134,55],[-116,48],[-91,65],[-70,52],
       [-45,69],[-23,53],[-7,45],[14,52],[32,47],[53,61],[76,54],[93,68],
       [117,49],[142,55],[167,44],[186,38]];
+    const distantFaces=[];
     for(let i=1;i<divide.length;i++){
       const [a,ha]=divide[i-1],[b,hb]=divide[i], d=213;
       const nearA=along(a-3,ha*.54,d-19),nearB=along(b-3,hb*.54,d-19);
       const topA=along(a,ha,d),topB=along(b,hb,d);
-      art.quad('#667387',along(a,-4,d-28),nearA,nearB,along(b,-4,d-28));
-      art.quad(i%3?'#9299a5':'#a3a6ab',nearA,topA,topB,nearB);
+      const toeA=along(a,-4,d-28),toeB=along(b,-4,d-28);
+      distantFaces.push([toeA,nearA,nearB],[toeA,nearB,toeB],
+        [nearA,topA,topB],[nearA,topB,nearB]);
     }
+    const emitDistant=terrainEmitter(distantFaces);
+    for(const face of distantFaces)emitDistant(...face);
     const rows=[];
     // Split the ramp at the talus, cliff band and upper neve. Uneven buttresses
     // break the facets into ribs and gullies while sharing welded row positions.
@@ -88,18 +136,17 @@ export function alpinePass(art) {
         rows.push(pointsAtS);
       }
     }
-    const rock=['#536372','#626773','#596775','#63707b'];
-    const scree=['#637168','#65756d','#64726e','#727b74'];
-    const snow=['#d4cfc7','#c3c2c3','#c6c8ca','#d5d3cf'];
+    const mountainFaces=[];
+    for(let i=0;i<rows.length-1;i++){
+      const a=rows[i],b=rows[i+1];
+      for(let j=0;j<depths.length-1;j++)mountainFaces.push([a[j],a[j+1],b[j]],[b[j],a[j+1],b[j+1]]);
+    }
+    const emitMountain=terrainEmitter(mountainFaces);
     for(let i=0;i<rows.length-1;i++){
       const a=rows[i],b=rows[i+1];
       for(let j=0;j<depths.length-1;j++){
-        const shade=(Math.imul(i+1,7)+Math.imul(j,13))%4;
-        const deposition=Math.sin(i*.32+j*.61)+.64*Math.sin(i*.82-j*1.2);
-        const neve=j>=6 && j<=10 && (j-7)*.46+deposition>.2;
-        const fill=neve?snow:j<4?scree:rock;
-        art.tri(fill[shade],a[j],a[j+1],b[j]);
-        art.tri(fill[(shade+1)%4],b[j],a[j+1],b[j+1]);
+        emitMountain(a[j],a[j+1],b[j]);
+        emitMountain(b[j],a[j+1],b[j+1]);
       }
       // Sparse alpine firs on the broken toes supply familiar scale. Cluster
       // the groups in gullies; several frames of clear saddle remain at center.

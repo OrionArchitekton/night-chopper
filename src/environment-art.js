@@ -66,13 +66,19 @@ export function createEnvironmentArt(world, mission) {
   const landmarkMaterials = createLandmarkMaterialLibrary(mission.mapKind);
   const start = new THREE.Vector3(), delta = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const transform = new THREE.Object3D(), point = new THREE.Vector3();
-  function tri(color, a, b, c, style = 'solid', tier = 'all') {
+  function tri(color, a, b, c, style = 'solid', tier = 'all', surface) {
     const key = style + '/' + tier;
     if (!batches.has(key)) batches.set(key, { style, tier, positions: [], colors: [], normalOverrides: [] });
     if (!colors.has(color)) colors.set(color, new THREE.Color(color));
     const batch = batches.get(key), rgb = colors.get(color);
+    const offset = batch.positions.length;
     batch.positions.push(...a, ...b, ...c);
-    for (let i = 0; i < 3; i++) batch.colors.push(rgb.r, rgb.g, rgb.b);
+    // Natural terrain can provide shared vertex normals and linear-light
+    // colors while retaining the existing material/tier batch and ownership.
+    // Unannotated authored faces keep their original flat normals and color.
+    if (surface?.colors) batch.colors.push(...surface.colors.flat());
+    else for (let i = 0; i < 3; i++) batch.colors.push(rgb.r, rgb.g, rgb.b);
+    if (surface?.normals) batch.normalOverrides.push({ offset, values: surface.normals.flat() });
   }
   function quad(color, a, b, c, d, style, tier) {
     tri(color, a, b, c, style, tier);
