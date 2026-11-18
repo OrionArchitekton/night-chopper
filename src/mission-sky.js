@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-// The background and PMREM probe use the same radiance field. Clouds are a
-// shaded sky layer, not ray-marched volumes or a second environment photograph.
+// The PMREM probe and analytic fallback retain one authored radiance field.
+// Optional photographic scenery decorates only the visible background. Its LDR
+// pixel values do not replace the explicit mission radiance calibration.
 export function createMissionSkyUniforms({ photoTexture = null } = {}) {
   return {
     zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
@@ -12,9 +13,13 @@ export function createMissionSkyUniforms({ photoTexture = null } = {}) {
     cloudLight: { value: new THREE.Color() }, cloudShade: { value: new THREE.Color() },
     cloudCover: { value: .45 }, cloudOpacity: { value: .82 },
     sunRadiance: { value: 22 }, skyDetail: { value: 1 },
-    night: { value: 0 }, groundGlow: { value: 0 },
+    night: { value: 0 }, groundGlow: { value: 0 }, groundRadiance: { value: .23 },
     skyPhoto: { value: photoTexture }, skyPhotoMix: { value: 0 },
-    skyPhotoHorizon: { value: .44 }, skyPhotoExposure: { value: .96 }
+    skyPhotoHorizon: { value: .44 }, skyPhotoExposure: { value: .96 },
+    backdropPhoto: { value: null }, backdropMix: { value: 0 },
+    backdropExposure: { value: 1 }, backdropYaw: { value: 0 },
+    backdropAzimuthRepeat: { value: 1 },
+    backdropHorizonFade: { value: .055 }
   };
 }
 
@@ -34,22 +39,53 @@ export function setMissionSkyUniforms(uniforms, profile, mapKind) {
   uniforms.cloudShade.value.set(profile.cloudShade ?? profile.sky);
   uniforms.cloudCover.value = profile.cloudCover ?? .45;
   uniforms.cloudOpacity.value = profile.cloudOpacity ?? .84;
-  uniforms.sunRadiance.value = isNight ? 1.35 : (mapKind === 'rain' || mapKind === 'snow' ? 4 : 28);
+  uniforms.sunRadiance.value = profile.sunRadiance ?? (isNight ? 1.35 : (mapKind === 'rain' || mapKind === 'snow' ? 4 : 28));
+  uniforms.groundRadiance.value = profile.groundRadiance ?? .23;
   uniforms.night.value = isNight ? 1 : 0;
   uniforms.groundGlow.value = mapKind === 'volcano' ? .14 : mapKind === 'wildfire' ? .065 : 0;
   uniforms.skyPhotoMix.value = mapKind === 'harbor' && uniforms.skyPhoto.value ? 1 : 0;
 }
 
-// A shared linear-light sky function keeps the visible sky and its metal
-// reflections aligned at mission load. The probe is a stable load-time capture;
-// subtle cloud drift does not rebuild a GPU environment map every frame.
+// The lighting probe is a stable mission-load capture. The background-only
+// photograph is explicitly compiled out of that probe; it adds no render pass.
 const radiance = `
   uniform vec3 zenith, horizon, glow, sunDirection, sunColor, ground;
   uniform vec3 cloudLight, cloudShade;
   uniform sampler2D skyPhoto;
   uniform vec2 bearing;
-  uniform float strength, uTime, cloudCover, cloudOpacity, sunRadiance, skyDetail, night, groundGlow;
+  uniform float strength, uTime, cloudCover, cloudOpacity, sunRadiance, skyDetail, night, groundGlow, groundRadiance;
   uniform float skyPhotoMix, skyPhotoHorizon, skyPhotoExposure;
+  #ifndef SKY_ENVIRONMENT
+    uniform sampler2D backdropPhoto;
+    uniform float backdropMix, backdropExposure, backdropYaw, backdropHorizonFade, backdropAzimuthRepeat;
+    vec3 photographicBackdrop(vec3 d) {
+      // Full image height describes the upper hemisphere: bottom = horizon,
+      // top = zenith. Camera translation never moves the infinite backdrop.
+      float longitude = atan(d.z, d.x) - atan(sunDirection.z, sunDirection.x) + backdropYaw;
+      float u = fract(longitude / 6.28318530718 * backdropAzimuthRepeat + .5);
+      float v = asin(clamp(d.y, 0.0, 1.0)) / 1.57079632679;
+      vec3 photo = texture2D(backdropPhoto, vec2(u, v)).rgb;
+      // Match the wrap at the actual seam, with a continuous derivative. No
+      // landscape is painted into these images; all silhouettes remain 3D.
+      float seam = 1.0 - smoothstep(0.0, .018, min(u, 1.0 - u));
+      if (seam > 0.0) {
+        vec3 edge = texture2D(backdropPhoto, vec2(.001, v)).rgb;
+        edge += texture2D(backdropPhoto, vec2(.999, v)).rgb;
+        photo = mix(photo, .5 * edge, seam);
+      }
+      // Remove polar pinching when banking up into the zenith. A small pole
+      // cap converges to the same radiance for every azimuth.
+      if (d.y > .97) {
+        vec3 pole = texture2D(backdropPhoto, vec2(.125, .995)).rgb;
+        pole += texture2D(backdropPhoto, vec2(.375, .995)).rgb;
+        pole += texture2D(backdropPhoto, vec2(.625, .995)).rgb;
+        pole += texture2D(backdropPhoto, vec2(.875, .995)).rgb;
+        photo = mix(photo, pole * .25, smoothstep(.97, 1.0, d.y));
+      }
+      return mix(horizon, photo * backdropExposure,
+        smoothstep(0.0, backdropHorizonFade, max(d.y, 0.0)));
+    }
+  #endif
   float skyHash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * .1031);
     q += dot(q, q.yzx + 33.33);
@@ -73,10 +109,15 @@ const radiance = `
   }
   vec3 missionSkyRadiance(vec3 direction) {
     vec3 d = normalize(direction);
+    #ifndef SKY_ENVIRONMENT
+      // Photographic scenery never supplies energy to the lighting probe;
+      // illumination is calibrated explicitly in the mission light profile.
+      if (backdropMix > .5) return photographicBackdrop(d);
+    #endif
     #ifdef SKY_ENVIRONMENT
       if (d.y < 0.0) {
         float below = smoothstep(0.0, .7, -d.y);
-        return mix(horizon, ground * .23 + glow * groundGlow, below);
+        return mix(horizon, ground * groundRadiance + glow * groundGlow, below);
       }
     #endif
     if (skyPhotoMix > .5) {

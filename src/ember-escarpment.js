@@ -7,10 +7,10 @@ const NEAR = [
   [152,54],[174,49],[203,65],[225,41],[250,60],[300,33]
 ];
 const HORIZON = [
-  [-300,64],[-267,81],[-235,93],[-219,77],[-195,88],[-173,105],[-153,101],
-  [-132,61],[-104,76],[-90,110],[-68,131],[-48,112],[-39,101],[-17,78],
-  [5,71],[33,98],[49,106],[67,78],[85,84],[116,123],[142,117],[159,81],
-  [182,97],[201,103],[236,69],[267,92],[300,81]
+  [-300,43],[-267,51],[-235,58],[-219,52],[-195,60],[-173,69],[-153,68],
+  [-132,49],[-104,53],[-90,67],[-68,76],[-48,72],[-39,62],[-17,46],
+  [5,45],[33,58],[49,66],[67,63],[85,57],[116,73],[142,70],[159,51],
+  [182,60],[201,64],[236,45],[267,58],[300,53]
 ];
 const PALETTES = {
   near: ['#827b79','#96877b','#a6998b','#b3a28c','#c0ab90','#cbb492','#d5bda1'],
@@ -22,6 +22,20 @@ function sampleContour(x, contour) {
   while (i<contour.length-1 && x>contour[i][0]) i++;
   const [ax,ay]=contour[i-1], [bx,by]=contour[i];
   return ay+(by-ay)*Math.max(0,Math.min(1,(x-ax)/(bx-ax)));
+}
+function sampleDistantContour(x) {
+  let i=1;
+  while(i<HORIZON.length-1&&x>HORIZON[i][0])i++;
+  const [ax,ay]=HORIZON[i-1],[bx,by]=HORIZON[i];
+  const [px,py]=HORIZON[Math.max(0,i-2)],[nx,ny]=HORIZON[Math.min(HORIZON.length-1,i+1)];
+  const span=bx-ax,d=(by-ay)/span;
+  const before=px===ax?d:(ay-py)/(ax-px),after=nx===bx?d:(ny-by)/(nx-bx);
+  // Monotone cubic shoulders keep the authored saddles and mesa caps without
+  // the previous straight-sided pyramids or overshooting the height bounds.
+  const tangent=(a,b)=>a*b<=0?0:2*a*b/(a+b);
+  const ma=tangent(before,d)*span,mb=tangent(d,after)*span;
+  const t=Math.max(0,Math.min(1,(x-ax)/span)),t2=t*t,t3=t2*t;
+  return (2*t3-3*t2+1)*ay+(t3-2*t2+t)*ma+(-2*t3+3*t2)*by+(t3-t2)*mb;
 }
 function rough(x, z) {
   return .50*Math.sin(x*.163+z*.091) + .31*Math.sin(x*.331-z*.187+.8)
@@ -36,8 +50,10 @@ function benchOffset(t) {
   return Math.pow((1 - phase) / .84, 1.6);
 }
 function ridgePoint(x, f, distant) {
-  const base = sampleContour(x, distant ? HORIZON : NEAR);
-  const crest = base + 2.2 * Math.sin(x*.26) + 1.4 * Math.cos(x*.41+.7);
+  const base = distant ? sampleDistantContour(x) : sampleContour(x, NEAR);
+  const crest = distant
+    ? base + 1.1 * Math.sin(x*.083) + .65 * Math.cos(x*.187+.7)
+    : base + 2.2 * Math.sin(x*.26) + 1.4 * Math.cos(x*.41+.7);
   const folds = Math.sin(x * .037 + .9) + .41 * Math.sin(x * .095);
   const channelX = x + 7.5 * Math.sin(f * 3.7 + x * .021) + 2 * Math.sin(f * 8.6 + x * .061);
   const joint = Math.pow(.5 + .5 * Math.cos(channelX * .174 + Math.sin(x * .043)), 2.8);
@@ -46,7 +62,14 @@ function ridgePoint(x, f, distant) {
   const grit = rough(x * .71, f * 31);
   if (distant) {
     const z = -204 - folds * 13 - 82 * f - notch * 10;
-    return [x, -15 + (crest + 21) * f + grit * (1 + 2.8 * f) - notch * 6.5, z];
+    // Leave every x/z vertex where it was: the original outer footprint is
+    // preserved. Terraced shoulders and branching cuts give the lower range
+    // geological relief without competing with the near cliff-town skyline.
+    const shoulder = .76 * f + .24 * Math.sqrt(f);
+    const beds = Math.sin(f * Math.PI * 5.5 + folds * .2) * Math.sin(Math.PI * f) * .9;
+    const y = -15 + (crest + 18) * shoulder + grit * (.45 + 1.15 * f)
+      - notch * (3.6 + 3.3 * Math.sin(Math.PI * f)) + beds;
+    return [x, y, z];
   }
   const toe = -113 - 6.4 * folds - 2 * Math.sin(x * .23);
   const shoulder = .81 * f + .19 * Math.sqrt(f);

@@ -17,7 +17,9 @@ import { createWingmateVisual } from './wingmate-visual.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createFlightEffects } from './flight-effects.js';
 import { applyMissionLighting, buildBiomeEnvironment } from './mission-lighting.js';
+import { HEIGHT_FOG_FACTOR_GLSL } from './mission-height-fog.js';
 import { createMissionSkyMaterial } from './mission-sky.js';
+import { MissionSkyBackdrop, applySkyBackdrop } from './sky-backdrop.js';
 import { createWaterReflection, waterReflectionAllowed } from './water-reflection.js';
 import { getRenderQuality } from './render-quality.js';
 import { createRescuePlatform, createRoleEnemy, createMapHazard, createBombWarning, createBossSignal } from './dynamic-models.js';
@@ -59,12 +61,7 @@ function installHeightFog() {
   THREE.ShaderChunk.fog_fragment = `
 #ifdef USE_FOG
 \t#ifdef FOG_EXP2
-\t\tfloat baseFog = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-\t\tfloat lowAtten = mix( 0.56, 1.30, ( 1.0 - smoothstep( 0.0, 24.0, vFogWorldY ) ) );
-\t\tfloat farHorizon = smoothstep( 130.0, 290.0, vFogDepth );
-\t\tfloat altitudeScale = mix( lowAtten, 1.0, farHorizon );
-\t\tfloat valleyPool = ( 1.0 - smoothstep( -3.5, 8.0, vFogWorldY ) ) * smoothstep( 18.0, 95.0, vFogDepth ) * 0.26;
-\t\tfloat fogFactor = clamp( baseFog * altitudeScale + valleyPool * ( 1.0 - baseFog ), 0.0, 1.0 );
+${HEIGHT_FOG_FACTOR_GLSL}
 \t#else
 \t\tfloat fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 \t#endif
@@ -277,6 +274,26 @@ export class FlightView {
     });
     return this.skyReady;
   }
+  initBackdropAsset(mapKind=this.mission?.mapKind||'harbor',loader){
+    if(this.disposed)return Promise.resolve(false);
+    if(this.compatibility){
+      this.backdropKind=mapKind;this.backdropAssetStatus='fallback';
+      this.backdropReady=Promise.resolve(false);return this.backdropReady;
+    }
+    this.backdropAssets??=new MissionSkyBackdrop({
+      loader,
+      maxAnisotropy:this.renderer?.capabilities?.getMaxAnisotropy?.()??1,
+      onChange:(texture,spec,snapshot)=>{
+        this.backdropKind=snapshot.kind;this.backdropAssetStatus=snapshot.status;
+        this.backdropSnapshot=snapshot;
+        // Retained CPU textures can upload into the restored context normally.
+        // This callback never renders, builds PMREM, or changes mission lights.
+        applySkyBackdrop(this.skyMaterial?.uniforms,texture,spec);
+      }
+    });
+    this.backdropReady=this.backdropAssets.load(mapKind,this.qualityTier??'high');
+    return this.backdropReady;
+  }
   updateBiomeEnvironment(mapKind='harbor'){
     if(this.compatibility||!this.renderer?.capabilities)return;
     if(this.envKind===mapKind&&this.envMap)return;
@@ -366,6 +383,7 @@ export class FlightView {
     if(this.searchlightCone)this.searchlightCone.visible=budget.shadows&&!this.compatibility&&this.selectedAircraft==='helicopter';
     if(this.bloomPass)this.bloomPass.enabled=this.qualityLevel==='high'&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
     if(this.particles.length>budget.particleLimit)this.particles.splice(0,this.particles.length-budget.particleLimit);
+    if(this.mission&&this.skyMaterial)this.initBackdropAsset?.(this.mission.mapKind);
     this.resize();this.updateWaterReflection();return this.qualityLevel;
   }
   updateWaterReflection(){
@@ -454,6 +472,7 @@ export class FlightView {
     this.interceptorLabels = createInterceptorLabels(this.labelLayer);
     this.labels=[...this.labelLayer.querySelectorAll('[data-label]')];this.hazardLabels=new Map([...this.labelLayer.querySelectorAll('[data-map-hazard]')].map(label=>[label.dataset.mapHazard,label]));this.particles=[];
     applyMissionLighting(this, mission.mapKind);
+    if(this.qualityTier)this.initBackdropAsset(mission.mapKind);
     this.updateWaterReflection();
   }
   setAircraft(aircraft=this.selectedAircraft,pilot=this.selectedPilot){
@@ -930,6 +949,7 @@ export class FlightView {
     if(this.searchlightCone){this.searchlightCone.geometry.dispose();this.searchlightCone.material.dispose();this.searchlightCone.removeFromParent();this.searchlightCone=null;}
     if(this.searchlightSpot){this.searchlightSpot.geometry.dispose();this.searchlightSpot.material.dispose();this.searchlightSpot.removeFromParent();this.searchlightSpot=null;}
     if(this.winchBasket){disposeModel(this.winchBasket);this.winchBasket=null;}
+    this.backdropAssets?.dispose();this.backdropAssets=null;
     disposePostProcessing(this);this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;this.skyTexture?.dispose();this.skyTexture=null;
     this.world?.dispose();this.world=null;disposeModel(this.flightEffects);this.flightEffects=null;disposeModel(this.helicopter);this.assets?.dispose();disposeModel(this.scene);this.scene.clear();this.renderer.dispose();this.labelLayer.innerHTML='';
   }

@@ -1,4 +1,5 @@
 import { alpinePass, gateLantern, sentryWalk } from './citadel-crown-pass.js';
+import { landmarkSurface } from './landmark-materials.js';
 
 // The west gate straddles the existing southwest radial. All playable masonry
 // is stepped in rectangular courses so its collision and visible roofs agree.
@@ -100,7 +101,7 @@ function gatehouse(art, block, reserve) {
       // Pomegranate-red split banners are narrow against the gate's stone.
       for(const dx of [-2.4,2.4]){
         const bz=towerZ+sign*3.19;
-        art.quad(stone.cloth,[x+dx-.37,12.5,bz],[x+dx+.37,12.5,bz],[x+dx+.37,9.6,bz],[x+dx-.37,10.24,bz]);
+        art.quad(stone.cloth,[x+dx-.37,12.5,bz],[x+dx+.37,12.5,bz],[x+dx+.37,9.6,bz],[x+dx-.37,10.24,bz],'fabric');
       }
     }
   }
@@ -141,12 +142,12 @@ function laneHouse(art,block,x,z,w,d,top,cloth,front=1) {
   block('house-roof',stone.roof,x,z,w-.5,d-.45,top+.38,top+.73);
   const upperX=x+w*.17;
   block('roof-room',stone.honey,upperX,z-.3,w*.43,d*.56,top+.73,top+2.15);
-  block('roof-room-cap',cloth,upperX,z-.3,w*.45,d*.60,top+2.15,top+2.48);
+  block('roof-room-cap',cloth,upperX,z-.3,w*.45,d*.60,top+2.15,top+2.48,'painted-metal');
   if(cloth===stone.bronze){
     for(let level=0;level<3;level++){
       const roofW=w*(.43-level*.089), roofD=d*(.58-level*.085);
       block('copper-ridge',level%2?stone.patina:stone.bronze,upperX,z-.3,roofW,roofD,
-        top+2.48+level*.48,top+2.96+level*.48);
+        top+2.48+level*.48,top+2.96+level*.48,'painted-metal');
     }
   }
   // High, shaded recesses and alternating open/boarded shutters form a
@@ -156,11 +157,11 @@ function laneHouse(art,block,x,z,w,d,top,cloth,front=1) {
     lancet(art,x+w*dx,1.8,face,w*.22,top*.34,dx===0,'all',front);
   }
   const aw=w*.72,az=face+front*.59;
-  block('awning',cloth,x,az,aw,1.2,top*.52,top*.52+.16);
+  block('awning',cloth,x,az,aw,1.2,top*.52,top*.52+.16,'fabric');
   for(let i=0;i<5;i++) {
     const xx=x-aw/2+i*aw/5;
     art.quad(i%2?cloth:'#cdae87',[xx,top*.52+.18,az-.59],[xx+aw/5,top*.52+.18,az-.59],
-      [xx+aw/5,top*.52+.18,az+.59],[xx,top*.52+.18,az+.59],'solid','high');
+      [xx+aw/5,top*.52+.18,az+.59],[xx,top*.52+.18,az+.59],'fabric','high');
   }
   art.box(stone.recess,upperX,top+1.49,z-.3+front*(d*.28+.024),w*.28,.54,.06);
 }
@@ -191,7 +192,7 @@ function keep(art) {
     const z=-30+front*5.055;
     art.box(stone.roof,0,23.6,z,10,.95,.12);
     for(const x of [-3,0,3])lancet(art,x,15.6,z+front*.055,2.48,6.3,x===0,'all',front);
-    for(const x of [-3.75,3.75])art.box(stone.cloth,x,12.9,z+front*.07,.88,3.8,.10);
+    for(const x of [-3.75,3.75])art.box(stone.cloth,x,12.9,z+front*.07,.88,3.8,.10,'fabric');
   }
   const face=-20.34;
   for(const x of [-9.4,-4.8,0,4.8,9.4])lancet(art,x,3.0,face,3.5,5.85,Math.abs(x)<5);
@@ -204,6 +205,7 @@ function keep(art) {
 // arcades, copper roofs and asymmetric bell towers read against the dawn sky
 // as one ridge instead of a row of isolated primitives.
 function farCurtain(art) {
+  const masonry=landmarkSurface(art,'masonry');
   const line=[[-123,-113,3],[-95,-107,7],[-72,-114,10],[-49,-108,7],
     [-25,-118,13],[1,-112,16],[26,-115,10],[51,-105,7],[78,-112,12],[107,-117,6],[133,-110,3]];
   const ridge=[];
@@ -218,18 +220,18 @@ function farCurtain(art) {
   for(let i=1;i<line.length-1;i++){
     const [x,z,y]=line[i],[nx,nz,ny]=line[i+1];
     const mid=(x+nx)/2,cz=(z+nz)/2,level=(y+ny)/2;
-    art.box('#918581',mid,level+2,cz,nx-x+1,6.7,6.1);
-    art.box('#c4a98c',mid,level+5.47,cz,nx-x+1.1,.55,6.5);
-    for(let j=0;j<6;j++)art.box('#a79a87',x+j*(nx-x)/6,level+6.26,cz+2.9,1.9,1.13,.65);
+    masonry.box('#918581',mid,level+2,cz,nx-x+1,6.7,6.1);
+    masonry.box('#c4a98c',mid,level+5.47,cz,nx-x+1.1,.55,6.5);
+    for(let j=0;j<6;j++)masonry.box('#a79a87',x+j*(nx-x)/6,level+6.26,cz+2.9,1.9,1.13,.65);
     const h=(i===2?19:i===6?23:9)+(i%3)*1.1;
-    art.box('#a69284',x,y+h/2-1,z,8.3,h,8.5);
-    art.box('#d3b799',x,y+h-1,z,9,.85,9.1);
+    masonry.box('#a69284',x,y+h/2-1,z,8.3,h,8.5);
+    masonry.box('#d3b799',x,y+h-1,z,9,.85,9.1);
     const top=y+h-.58;
     for(const ax of [-1,1])for(const az of [-1,1])
-      art.box('#8b7c76',x+ax*2.87,top+1.85,z+az*2.87,1.1,3.70,1.1);
+      masonry.box('#8b7c76',x+ax*2.87,top+1.85,z+az*2.87,1.1,3.70,1.1);
     const r=4.8,lip=top+3.83,peak=lip+(i===2||i===6?10.1:5.35);
     const corners=[[-r,-r],[-r,r],[r,r],[r,-r]].map(([u,v])=>[x+u,lip,z+v]);
-    for(let j=0;j<4;j++)art.tri(['#405e67','#879898','#658387','#526670'][j],corners[j],corners[(j+1)%4],[x,peak,z]);
+    for(let j=0;j<4;j++)art.tri(['#405e67','#879898','#658387','#526670'][j],corners[j],corners[(j+1)%4],[x,peak,z],'painted-metal');
   }
 }
 
@@ -274,11 +276,8 @@ function finishTown(world) {
         float variation = fract(sin(dot(floor(uv),vec2(29.7,16.1))) * 4195.);
         float detail = 1.-smoothstep(.20,.78,max(aa.x,aa.y));
         diffuseColor.rgb *= (1. + wear) * mix(1., .77 + min(face.x,face.y)*(.17 + .12*variation),detail);
-        // A warm rake on west-facing vertical surfaces and a cool return on
-        // east-facing ones. The mission sun continues to shade the live actors.
-        vec3 n = normalize(cross(dFdx(cp),dFdy(cp)));
-        float rake = dot(n,normalize(vec3(-.88,.22,.43)));
-        diffuseColor.rgb *= mix(vec3(.90,.94,1.02),vec3(1.075,1.015,.91),smoothstep(-.45,.75,rake));
+        // The mission key and environment provide directional illumination.
+        // Keep material colour independent of an extra painted light direction.
       `);
     };
     material.needsUpdate=true;
@@ -294,16 +293,17 @@ function finishTown(world) {
 }
 
 export function buildDawnCitadel(art, world, mission) {
+  const masonry=landmarkSurface(art,'masonry');
   const solids=[];
   const reserve=(nc26,x,z,w,d,bottom,h)=>solids.push({nc26,x,z,w,d,bottom,h});
-  const block=(nc26,color,x,z,w,d,bottom,h)=>{
-    art.box(color,x,(bottom+h)/2,z,w,h-bottom,d);
+  const block=(nc26,color,x,z,w,d,bottom,h,style='masonry')=>{
+    art.box(color,x,(bottom+h)/2,z,w,h-bottom,d,style);
     reserve(nc26,x,z,w,d,bottom,h);
   };
-  gatehouse(art,block,reserve);
+  gatehouse(masonry,block,reserve);
   alpinePass(art);
-  rescueTerrace(art,block,world.rescueSites[0],false);
-  rescueTerrace(art,block,world.rescueSites[7],true);
+  rescueTerrace(masonry,block,world.rescueSites[0],false);
+  rescueTerrace(masonry,block,world.rescueSites[7],true);
   // The merchants face the convoy from beyond its 25 m reserved strip.
   // A shorter row links the gate to the existing infirmary (#1).
   for(const [x,z,w,d,h,cloth,front] of [
@@ -312,9 +312,9 @@ export function buildDawnCitadel(art, world, mission) {
     [49.8,-17.5,8.8,6.2,8.45,stone.cloth,1],[-20.5,32,7,6.65,6.25,stone.cloth,-1],
     [-11.7,32.2,8.2,6.35,7.45,stone.bronze,-1],[-69.5,17.3,6.25,7,6.2,stone.bronze,1],
     [-69.7,26.2,6.6,7.5,7.05,stone.cloth,1]
-  ])laneHouse(art,block,x,z,w,d,h,cloth,front);
-  paving(art,mission);
-  keep(art);
+  ])laneHouse(masonry,block,x,z,w,d,h,cloth,front);
+  paving(masonry,mission);
+  keep(masonry);
   farCurtain(art);
   return register(world,solids);
 }

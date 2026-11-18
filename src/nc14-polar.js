@@ -1,6 +1,70 @@
 import { WORLD } from './config.js';
+import { Color } from 'three';
 import { buildGlacierApproach } from './nc32-glacier-cut.js';
 import { getMapLayout } from './map-layouts.js';
+
+const smooth = (a, b, x) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+// Continuous, deterministic relief shared by the two noninteractive alpine
+// backdrops. This never consumes the simulation's random stream.
+export function alpineNoise(x, z, seed = 0) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  const fx = smooth(0, 1, x - ix), fz = smooth(0, 1, z - iz);
+  const hash = (a, b) => {
+    const value = Math.sin(a * 127.1 + b * 311.7 + seed * .73) * 43758.5453;
+    return value - Math.floor(value);
+  };
+  const a = hash(ix, iz) * (1 - fx) + hash(ix + 1, iz) * fx;
+  const b = hash(ix, iz + 1) * (1 - fx) + hash(ix + 1, iz + 1) * fx;
+  return a * (1 - fz) + b * fz;
+}
+
+// Smooth only this supplied terrain surface, not the unrelated architecture in
+// the same batch. Colors describe snow retention and exposed rock by altitude,
+// slope and broad weathering; the existing mission lights supply all shading.
+export function emitAlpineSurface(art, vertices, triangles, {
+  floor = -6, ceiling = 80, snowline = .23, seed = 0, far = false
+} = {}) {
+  const normals = vertices.map(() => [0, 0, 0]);
+  for (const face of triangles) {
+    let [ia, ib, ic] = face;
+    const a = vertices[ia], b = vertices[ib], c = vertices[ic];
+    const ab = b.map((v, i) => v - a[i]), ac = c.map((v, i) => v - a[i]);
+    const n = [ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0]];
+    if (n[1] < 0) { face[1] = ic; face[2] = ib; for (let k=0;k<3;k++) n[k] = -n[k]; }
+    for (const index of face) for (let k=0;k<3;k++) normals[index][k] += n[k];
+  }
+  for (const n of normals) {
+    const length = Math.hypot(...n) || 1;
+    for (let k=0;k<3;k++) n[k] /= length;
+  }
+  const rock = new Color(far ? '#687783' : '#4f5e68').toArray();
+  const snow = new Color(far ? '#c5d3da' : '#dce5e7').toArray();
+  const snowCoverage = [];
+  const colors = vertices.map(([x, y, z], i) => {
+    const weather = alpineNoise(x * .045, z * .045, seed);
+    const grain = alpineNoise(x * .19, z * .19, seed + 17);
+    const altitude = (y - floor) / Math.max(1, ceiling - floor);
+    const retained = smooth(.40, .84, normals[i][1]);
+    const cover = smooth(snowline - .13, snowline + .20, altitude + (weather - .5) * .14);
+    const amount = cover * (.12 + .88 * retained);
+    snowCoverage.push(amount);
+    return rock.map((channel, k) => {
+      const stone = channel * (.85 + weather * .22 + grain * .06);
+      const frost = snow[k] * (.94 + grain * .06);
+      return stone * (1 - amount) + frost * amount;
+    });
+  });
+  for (const face of triangles) {
+    art.tri('#a0b3bf', ...face.map(i => vertices[i]), 'solid', 'all', {
+      normals: face.map(i => normals[i]), colors: face.map(i => colors[i]),
+      terrain: true, snow: face.map(i => snowCoverage[i])
+    });
+  }
+}
 
 // Local coordinates run along the moving platform's centerline. The truss is
 // suspended below the existing rails so the top of the train stays open.
@@ -111,34 +175,52 @@ function splitFloe(art, x, z, width, length, yaw, height) {
 // Joined ridges, folded gullies and cornices, rather than a row of identical
 // cones. The nearest mountain toes sit beyond the north/east/west flight limits.
 function mountainWall(art, columns, point, far = false) {
-  const rows = columns.map(([s, h, fold], i) => [
-    point(s, -6, fold),
-    point(s + (i%2 ? 2 : -2), h*.37-2, fold+12),
-    point(s - (i%2 ? 1.8 : 0), h*.62+(i%3)*1.5, fold+19),
-    point(s, h, fold+27),
-    point(s+2, -6, fold+64)
-  ]);
-  for (let i=0; i < rows.length-1; i++) {
-    const [toe, shelf, lip, summit, back] = rows[i];
-    const [nextToe, nextShelf, nextLip, nextSummit, nextBack] = rows[i+1];
-    const shady = columns[i][1] < columns[i+1][1];
-    art.tri(shady ? '#4a6176' : '#778996', toe, nextToe, shelf);
-    art.tri(shady ? '#627986' : '#a3b5bc', nextToe, nextShelf, shelf);
-    art.quad(shady ? '#70899b' : '#c1d0d4', shelf, nextShelf, nextLip, lip);
-    art.tri(shady ? '#9aafbc' : '#dae3e3', lip, nextLip, nextSummit);
-    art.tri(shady ? '#acbec9' : '#e2e7e6', lip, nextSummit, summit);
-    art.quad('#758b9e', summit, nextSummit, nextBack, back);
-    if (!far) {
-      const mid = (a,b,t) => a.map((v,k) => v+(b[k]-v)*t);
-      // A narrow rock buttress reaches out of the snow into the lee of a summit.
-      const foot = mid(shelf, nextShelf, .45);
-      const tip = mid(summit, lip, .34);
-      const elbow = mid(lip, nextLip, .48);
-      elbow[1] += 1.5;
-      art.tri('#6d8192', foot, elbow, tip, 'solid', 'high');
-      art.tri('#7e92a1', foot, mid(shelf,nextShelf,.74), elbow, 'solid', 'high');
+  const depths = far ? [0, 6, 12, 19, 27, 36.25, 45.5, 54.75, 64]
+    : [0, 4, 8, 12, 15.5, 19, 23, 27, 31.6, 36.2, 40.8, 45.4, 50, 54.6, 59.2, 64];
+  const knots = [0, 12, 19, 27, 64];
+  const along = [];
+  for (let i=0; i<columns.length-1; i++) {
+    const count = Math.ceil((columns[i+1][0] - columns[i][0]) / (far ? 6 : 4.5));
+    for (let j=0; j<count; j++) along.push([i, j / count]);
+  }
+  along.push([columns.length - 2, 1]);
+  const footprint = (column, d) => {
+    const [s, , fold] = columns[column];
+    const offsets = [0, column % 2 ? 2 : -2, column % 2 ? -1.8 : 0, 0, 2];
+    let band = 0;
+    while (band < knots.length - 2 && d > knots[band+1]) band++;
+    const t = (d - knots[band]) / (knots[band+1] - knots[band]);
+    const shift = offsets[band] * (1 - t) + offsets[band+1] * t;
+    return point(s + shift, 0, fold + d);
+  };
+  const vertices = [];
+  for (const [i, t] of along) {
+    const a = columns[i][1], b = columns[i+1][1];
+    const before = columns[Math.max(0, i-1)][1], after = columns[Math.min(columns.length-1, i+2)][1];
+    const crestHeight = Math.max(Math.min(a, b), Math.min(Math.max(a, b), .5 * (
+      2*a + (-before+b)*t + (2*before-5*a+4*b-after)*t*t + (-before+3*a-3*b+after)*t*t*t)));
+    for (const d of depths) {
+      // Bilinear subdivision preserves the original wall's entire x/z domain,
+      // including the bent end sections and the same outside-map toes.
+      const left = footprint(i, d), right = footprint(i+1, d);
+      const x = left[0] * (1-t) + right[0] * t, z = left[2] * (1-t) + right[2] * t;
+      const crest = 26 + (alpineNoise(x * .028, z * .028, 39) - .5) * 3;
+      const ramp = d <= crest ? Math.sin(d / crest * Math.PI / 2)
+        : Math.cos((d - crest) / (64 - crest) * Math.PI / 2);
+      const flutes = .86 + alpineNoise(x * .11, z * .075, 71) * .09 +
+        alpineNoise(x * .25, z * .14, 17) * .05;
+      const rise = Math.pow(Math.max(0, ramp), 1.12) * flutes;
+      vertices.push([x, -6 + (crestHeight + 6) * rise, z]);
     }
   }
+  const triangles = [], rows = depths.length;
+  for (let i=0; i<along.length-1; i++) for (let j=0; j<rows-1; j++) {
+    const a = i * rows + j, b = (i+1) * rows + j, c = b + 1, d = a + 1;
+    triangles.push([a, b, c], [a, c, d]);
+  }
+  emitAlpineSurface(art, vertices, triangles, {
+    floor: -6, ceiling: Math.max(...columns.map(c => c[1])), snowline: .15, seed: 359, far
+  });
 }
 
 export function buildPolarCrown(art, world, mission) {
