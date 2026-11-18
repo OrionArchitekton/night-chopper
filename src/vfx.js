@@ -32,8 +32,8 @@ export function createSearchlightCone() {
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     uniforms: {
-      uColor: { value: new THREE.Color('#bdf4ff') },
-      uIntensity: { value: 0.22 }
+      uColor: { value: new THREE.Color('#e4edf2') },
+      uIntensity: { value: 0.075 }
     },
     vertexShader: `
       varying vec2 vUv;
@@ -58,6 +58,8 @@ export function createSearchlightCone() {
         float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 1.35);
         float alpha = vertical * edge * uIntensity;
         gl_FragColor = vec4(uColor, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });

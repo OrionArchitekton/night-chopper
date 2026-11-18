@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Night Chopper · Lifelike render review</title>
+  <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/flight-update.css">
+  <link rel="stylesheet" href="/src/flight-hud.css">
+  <style>
+    body{margin:0;background:#091019;font-family:system-ui,sans-serif;color:#ecf0ed;overflow:hidden}
+    #game-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+    #review-tools{position:fixed;z-index:100;inset:12px 12px auto;padding:10px 13px;border:1px solid #a7b3be55;background:#071018ed;box-shadow:0 7px 30px #0005;border-radius:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
+    #review-tools strong{font-size:11px;letter-spacing:.12em;color:#ddb78b;margin-right:5px}
+    #review-tools label{display:flex;align-items:center;gap:5px;white-space:nowrap}
+    #review-tools select,#review-tools button{font:inherit;border:1px solid #a7b3be66;border-radius:4px;background:#243140;color:#edf4f3;padding:6px 8px;cursor:pointer}
+    #review-tools button:disabled{opacity:.45;cursor:wait}
+    #review-tools button.primary{background:#b8d8cc;color:#11271e;border-color:#b8d8cc}
+    #review-status{position:fixed;bottom:16px;left:16px;z-index:50;max-width:calc(100% - 270px);padding:10px 14px;font-size:12px;line-height:1.6;border:1px solid #abbac04d;background:#071018e8;border-radius:6px;font-variant-numeric:tabular-nums;pointer-events:none}
+    #review-status b{color:#e8c49b}#review-status .warning{color:#ffc38d}
+    #review-bootstrap-error{position:fixed;inset:150px 16px 80px;z-index:150;background:#24131ef5;border:1px solid #e5a6a6;padding:18px;color:#ffe0d5;overflow:auto;white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace}#review-bootstrap-error[hidden]{display:none}
+    #review-radar{position:fixed;right:16px;bottom:16px;z-index:40;padding:6px;background:#071018dc;border:1px solid #8daba64d;border-radius:6px}
+    #review-radar canvas{display:block;width:200px;height:158px}
+    #world-labels{position:fixed;inset:0;pointer-events:none;z-index:20}
+    .flight-alerts{position:fixed;top:105px;right:18px;width:1px;height:1px;pointer-events:none}
+    #review-flight{position:fixed;top:100px;left:16px;z-index:30;background:#09151ae6;padding:9px 12px;border-left:3px solid #abc9be;font-size:12px;line-height:1.6;pointer-events:none}
+    body.hide-hud #world-labels,body.hide-hud #target-pointer,body.hide-hud #review-radar,body.hide-hud #review-flight{display:none!important}
+    body.clean #review-tools,body.clean #review-status{display:none}
+    #show-tools{display:none;position:fixed;top:6px;left:6px;z-index:110;background:#0b152b66;color:#fff;border:0;padding:8px;font-size:11px;cursor:pointer}body.clean #show-tools{display:block;opacity:.2}body.clean #show-tools:hover{opacity:1}
+    @media(max-width:650px){#review-tools{inset:6px 6px auto;gap:5px;padding:8px;font-size:10px}#review-tools select,#review-tools button{padding:5px 6px}#review-tools strong{width:100%}#review-status{bottom:8px;left:8px;max-width:calc(100% - 150px);font-size:10px;padding:6px 8px}#review-radar{right:8px;bottom:8px}#review-radar canvas{width:120px;height:95px}#review-flight{top:160px;left:8px;font-size:10px}}
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Actual Night Chopper renderer"></canvas>
+  <div id="world-labels"></div>
+  <div id="target-pointer" aria-hidden="true"><span>↑</span><small></small></div>
+  <div class="flight-alerts" aria-hidden="true"></div>
+  <div id="review-flight"></div>
+  <div id="review-tools">
+    <strong>RENDER REVIEW · <span id="review-label">CANDIDATE</span></strong>
+    <label>Mission <select id="review-mission" aria-label="Mission"></select></label>
+    <label>Pose <select id="review-pose" aria-label="Review pose"><option value="approach">Approach</option><option value="pickup">Pickup height</option><option value="departure">Departure</option></select></label>
+    <label><select id="review-aircraft" aria-label="Aircraft"><option value="helicopter">Helicopter</option><option value="airplane">Airplane</option></select></label>
+    <label><select id="review-quality" aria-label="Graphics quality"><option value="high">High</option><option value="low">Performance</option></select></label>
+    <label><input type="checkbox" id="review-reduced"> Reduced motion</label>
+    <label><input type="checkbox" id="review-hud" checked> HUD</label>
+    <button id="review-reset">Reset pose</button>
+    <button class="primary" id="review-run">Fly approach</button>
+    <button id="review-pause" disabled>Pause</button>
+    <button id="review-step" title="Advance the actual flight simulation by one second">+1 second</button>
+    <button id="review-png">Save render</button>
+    <button id="review-receipt">Save receipt</button>
+    <button id="review-batch" class="primary" title="Capture all ten missions at 12 seconds using the selected stock Close fixture, with matching PNGs and receipts saved to the local evidence server.">Capture ten missions</button>
+    <button id="review-batch-stop" disabled>Stop batch</button>
+    <button id="review-record">Record flight</button>
+    <button id="review-clean">Clean view</button>
+  </div>
+  <button id="show-tools">Show controls</button>
+  <div id="review-status" role="status">Preparing actual game renderer…</div>
+  <div id="review-radar"><canvas id="minimap" width="220" height="174" aria-label="Mission radar"></canvas></div>
+  <pre id="review-bootstrap-error" role="alert" hidden></pre>
+  <script type="module">
+    // Run before the entry's import graph. A missing dependency or syntax error
+    // must be visible even if none of lifelike-review.js has executed yet.
+    (() => {
+      const status = document.getElementById('review-status');
+      const failure = document.getElementById('review-bootstrap-error');
+      const label = new URLSearchParams(location.search).get('label') || 'candidate';
+      document.getElementById('review-label').textContent = label.toUpperCase();
+      let moduleLoaded = false, ready = false;
+      function showError(error, phase) {
+        const message = error && (error.stack || error.message) || String(error);
+        failure.hidden = false;
+        failure.textContent = `Render review ${phase} failed.\n\n${message}\n\nPage: ${location.href}\n\nThe scene has not been accepted as rendered. Reload after correcting this error.`;
+        document.body.classList.remove('clean');
+        status.textContent = `Render review failed during ${phase}. See the visible error panel.`;
+      }
+      window.addEventListener('error', event => {
+        if (event.error || event.message) showError(event.error || event.message, moduleLoaded ? 'runtime' : 'module loading');
+      });
+      window.addEventListener('unhandledrejection', event => showError(event.reason, moduleLoaded ? 'runtime' : 'module loading'));
+      window.addEventListener('nc-review-ready', () => { ready = true; failure.hidden = true; });
+      status.textContent = `Loading ${label} review module…`;
+      import('/dev/lifelike-review.js').then(() => {
+        moduleLoaded = true;
+        if (!ready) status.textContent = `Module loaded; initializing the actual ${label} renderer…`;
+      }).catch(error => showError(error, 'module import'));
+      setTimeout(() => {
+        if (!ready && failure.hidden) status.textContent = moduleLoaded
+          ? 'Module loaded; renderer initialization is still pending. Waiting for scene assets…'
+          : 'Module import is still pending. Check the dev server and dependency cache; no game code has started.';
+      }, 12000);
+    })();
+  </script>
+</body>
+</html>

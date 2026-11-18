@@ -17,6 +17,10 @@ import { createWingmateVisual } from './wingmate-visual.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createFlightEffects } from './flight-effects.js';
 import { applyMissionLighting, buildBiomeEnvironment } from './mission-lighting.js';
+import { HEIGHT_FOG_FACTOR_GLSL } from './mission-height-fog.js';
+import { createMissionSkyMaterial } from './mission-sky.js';
+import { MissionSkyBackdrop, applySkyBackdrop } from './sky-backdrop.js';
+import { createWaterReflection, waterReflectionAllowed } from './water-reflection.js';
 import { getRenderQuality } from './render-quality.js';
 import { createRescuePlatform, createRoleEnemy, createMapHazard, createBombWarning, createBossSignal } from './dynamic-models.js';
 import { poseSurvivor } from './rescue-crew.js';
@@ -57,21 +61,43 @@ function installHeightFog() {
   THREE.ShaderChunk.fog_fragment = `
 #ifdef USE_FOG
 \t#ifdef FOG_EXP2
-\t\tfloat baseFog = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-\t\tfloat lowAtten = mix( 0.56, 1.30, smoothstep( 24.0, 0.0, vFogWorldY ) );
-\t\tfloat farHorizon = smoothstep( 130.0, 290.0, vFogDepth );
-\t\tfloat altitudeScale = mix( lowAtten, 1.0, farHorizon );
-\t\tfloat valleyPool = smoothstep( 8.0, -3.5, vFogWorldY ) * smoothstep( 18.0, 95.0, vFogDepth ) * 0.26;
-\t\tfloat fogFactor = clamp( baseFog * altitudeScale + valleyPool * ( 1.0 - baseFog ), 0.0, 1.0 );
+${HEIGHT_FOG_FACTOR_GLSL}
 \t#else
 \t\tfloat fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
 \t#endif
-\tgl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+\tvec3 flightFogColor = fogColor;
+\t#ifdef TONE_MAPPING
+\t\t// r180 supplies direct-render fog in output sRGB. Tone-map its linear
+\t\t// radiance so the mist meets the same HDR sky as the composed path.
+\t\tflightFogColor = linearToOutputTexel( vec4( toneMapping( sRGBTransferEOTF( vec4( fogColor, 1.0 ) ).rgb ), 1.0 ) ).rgb;
+\t#endif
+\tgl_FragColor.rgb = mix( gl_FragColor.rgb, flightFogColor, fogFactor );
 #endif
 `;
 }
 
 const up=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),dummy=new THREE.Object3D(),color=new THREE.Color();
+function createAircraftContactShadow() {
+  // A soft local contact cue also works on Performance, where the sun's
+  // depth-map pass is disabled. The old opaque-edged disk read as a decal.
+  const size = 64, data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (x + .5) / size * 2 - 1, dy = (y + .5) / size * 2 - 1;
+    const r2 = dx * dx + dy * dy;
+    const opacity = Math.exp(-r2 * 2.4) * Math.pow(Math.max(0, 1 - r2), 1.2);
+    const i = (y * size + x) * 4, a = Math.round(opacity * 255);
+    data[i] = data[i + 1] = data[i + 2] = a; data[i + 3] = 255;
+  }
+  const alphaMap = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  alphaMap.minFilter = alphaMap.magFilter = THREE.LinearFilter;
+  alphaMap.needsUpdate = true;
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(4.8, 32), new THREE.MeshBasicMaterial({
+    color: '#020914', transparent: true, opacity: .3, alphaMap, depthWrite: false
+  }));
+  shadow.name = 'Soft aircraft contact shadow';
+  shadow.rotation.x = -Math.PI / 2;
+  return shadow;
+}
 function detectSoftwareRenderer(renderer){
   try{
     const gl=renderer?.getContext?.();if(!gl)return true;
@@ -80,8 +106,11 @@ function detectSoftwareRenderer(renderer){
     return /swiftshader|llvmpipe|software|mesa offscreen/i.test(String(info||''));
   }catch{return false;}
 }
+function reviewsHighEffects(view) {
+  return Boolean(import.meta.env?.DEV && view.highEffectsReview);
+}
 function usesBloom(view) {
-  return Boolean(view.composer && view.bloomPass?.enabled && !view.compatibility && !view.isSoftwareGl);
+  return Boolean(view.composer && view.bloomPass?.enabled && !view.compatibility && (!view.isSoftwareGl || reviewsHighEffects(view)));
 }
 function drawFlightFrame(view) {
   if (usesBloom(view)) view.composer.render();
@@ -160,7 +189,7 @@ export class FlightView {
     this.sun=new THREE.DirectionalLight('#ffbe91',3.5);this.sun.position.set(-65,100,45);this.sun.castShadow=true;
     this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.camera.left=-110;this.sun.shadow.camera.right=110;this.sun.shadow.camera.top=110;this.sun.shadow.camera.bottom=-110;this.sun.shadow.camera.near=5;this.sun.shadow.camera.far=240;this.sun.shadow.bias=-.0006;this.sun.shadow.normalBias=.12;this.scene.add(this.sun);
     const fill=this.fill=new THREE.DirectionalLight('#7acbff',1.2);fill.position.set(50,35,-50);this.scene.add(fill);
-    this.addSky();this.dynamic=new THREE.Group();this.scene.add(this.dynamic);this.enemyModels=new Map();this.pickupModels=new Map();this.mapHazardModels=new Map();this.bombModels=new Map();this.destructibleModels=new Map();this.hazardLabels=new Map();
+    this.addSky();this.initSkyAsset();this.dynamic=new THREE.Group();this.scene.add(this.dynamic);this.enemyModels=new Map();this.pickupModels=new Map();this.mapHazardModels=new Map();this.bombModels=new Map();this.destructibleModels=new Map();this.hazardLabels=new Map();
     this.flightEffects=createFlightEffects();this.scene.add(this.flightEffects);
     this.vfx=createVfxManager(this.scene,{compatibility:this.compatibility});
     this.searchlightCone=this.compatibility?null:createSearchlightCone();
@@ -177,7 +206,7 @@ export class FlightView {
     this.assets=new GP01Assets();this.assets.preload();this.helicopter=this.assets.create('helicopter-niko',createHelicopter(PILOTS.niko.color));this.scene.add(this.helicopter);
     if(this.searchlightCone)this.helicopter.add(this.searchlightCone);
     const shieldGeo=new THREE.SphereGeometry(4.4,24,14);this.shield=new THREE.Mesh(shieldGeo,new THREE.MeshBasicMaterial({color:'#88e9ff',transparent:true,opacity:.14,wireframe:true,depthWrite:false,toneMapped:false}));this.scene.add(this.shield);this.shield.visible=false;
-    this.shadow=new THREE.Mesh(new THREE.CircleGeometry(4.8,32),new THREE.MeshBasicMaterial({color:'#020914',transparent:true,opacity:.3,depthWrite:false}));this.shadow.rotation.x=-Math.PI/2;this.scene.add(this.shadow);
+    this.shadow=createAircraftContactShadow();this.scene.add(this.shadow);
     // One reusable progress arc surrounds the active deck without covering its survivor.
     this.winchArc = new THREE.Mesh(
       new THREE.RingGeometry(5.8, 6.5, 48, 1, Math.PI / 2),
@@ -211,12 +240,66 @@ export class FlightView {
       this.updateBiomeEnvironment(this.mission?.mapKind||'harbor');
     }catch{this.envMap=null;}
   }
+  initSkyAsset(loader = new THREE.TextureLoader()){
+    if(this.skyReady)return this.skyReady;
+    if(this.compatibility){this.skyAssetStatus='fallback';this.skyReady=Promise.resolve(false);return this.skyReady;}
+    this.skyAssetStatus='loading';
+    this.skyReady=new Promise(resolve=>{
+      let requested;
+      requested=loader.load(new URL('./textures/harbor-coastal-sky.webp',import.meta.url).href,texture=>{
+        if(this.disposed){texture.dispose();resolve(false);return;}
+        texture.name='Harbor coastal blue-hour sky (LDR)';
+        texture.colorSpace=THREE.SRGBColorSpace;
+        texture.wrapS=THREE.RepeatWrapping;
+        texture.wrapT=THREE.ClampToEdgeWrapping;
+        texture.minFilter=THREE.LinearMipmapLinearFilter;
+        texture.magFilter=THREE.LinearFilter;
+        texture.anisotropy=Math.min(4,this.renderer?.capabilities?.getMaxAnisotropy?.()??1);
+        texture.needsUpdate=true;
+        this.skyTexture=texture;
+        this.skyMaterial.uniforms.skyPhoto.value=texture;
+        this.skyAssetStatus='ready';
+        // Keep the analytic sky/probe in place until the photograph is fully
+        // decoded. Once ready, swap both representations in the same turn.
+        if(this.mission?.mapKind==='harbor'&&!this.graphicsSuspended){
+          this.envKind=null;
+          applyMissionLighting(this,'harbor');
+        }
+        resolve(true);
+      },undefined,()=>{
+        requested?.dispose();
+        if(!this.disposed)this.skyAssetStatus='fallback';
+        resolve(false);
+      });
+    });
+    return this.skyReady;
+  }
+  initBackdropAsset(mapKind=this.mission?.mapKind||'harbor',loader){
+    if(this.disposed)return Promise.resolve(false);
+    if(this.compatibility){
+      this.backdropKind=mapKind;this.backdropAssetStatus='fallback';
+      this.backdropReady=Promise.resolve(false);return this.backdropReady;
+    }
+    this.backdropAssets??=new MissionSkyBackdrop({
+      loader,
+      maxAnisotropy:this.renderer?.capabilities?.getMaxAnisotropy?.()??1,
+      onChange:(texture,spec,snapshot)=>{
+        this.backdropKind=snapshot.kind;this.backdropAssetStatus=snapshot.status;
+        this.backdropSnapshot=snapshot;
+        // Retained CPU textures can upload into the restored context normally.
+        // This callback never renders, builds PMREM, or changes mission lights.
+        applySkyBackdrop(this.skyMaterial?.uniforms,texture,spec);
+      }
+    });
+    this.backdropReady=this.backdropAssets.load(mapKind,this.qualityTier??'high');
+    return this.backdropReady;
+  }
   updateBiomeEnvironment(mapKind='harbor'){
     if(this.compatibility||!this.renderer?.capabilities)return;
     if(this.envKind===mapKind&&this.envMap)return;
     try{
       this.pmremGenerator??=new THREE.PMREMGenerator(this.renderer);
-      const nextRT=buildBiomeEnvironment(this.pmremGenerator,mapKind);
+      const nextRT=buildBiomeEnvironment(this.pmremGenerator,mapKind,this.skyTexture??null);
       this.envRT?.dispose();
       this.envRT=nextRT;
       this.envKind=mapKind;
@@ -235,7 +318,7 @@ export class FlightView {
     }
   }
   initPostProcessing(){
-    if(this.compatibility||this.isSoftwareGl||this.composer||!this.renderer?.capabilities)return;
+    if(this.compatibility||(this.isSoftwareGl&&!reviewsHighEffects(this))||this.composer||!this.renderer?.capabilities)return;
     let target;
     try{
       const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
@@ -243,6 +326,17 @@ export class FlightView {
       this.composer=new EffectComposer(this.renderer,target);
       this.renderPass=new RenderPass(this.scene,this.camera);
       this.bloomPass=new UnrealBloomPass(new THREE.Vector2(w,h),.36,.46,.92);
+      // A non-finite scene texel can spread across the entire view as the
+      // bloom pyramid blurs and upsamples it. Reject it before extraction.
+      const highPass=this.bloomPass.materialHighPassFilter;
+      highPass.fragmentShader=highPass.fragmentShader.replace('float v = luminance( texel.xyz );', `
+        uvec4 exponent = floatBitsToUint(texel) & uvec4(0x7f800000u);
+        if (any(equal(exponent, uvec4(0x7f800000u)))) {
+          gl_FragColor = vec4(defaultColor, defaultOpacity);
+          return;
+        }
+        float v = luminance( texel.xyz );
+      `);
       this.outputPass=new OutputPass();
       this.composer.addPass(this.renderPass);
       this.composer.addPass(this.bloomPass);
@@ -255,59 +349,12 @@ export class FlightView {
   }
   addSky(){
     const geo = new THREE.SphereGeometry(550, 32, 16);
-    // Paint a broad atmospheric band with drifting volumetric cloud wisps above the horizon.
-    this.skyMaterial = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false,
-      uniforms: {
-        zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
-        glow: { value: new THREE.Color() }, strength: { value: 0 },
-        bearing: { value: new THREE.Vector2() }, uTime: { value: 0 }
-      },
-      vertexShader: `
-        varying vec3 vDir;
-        void main() {
-          vDir = normalize(position);
-          // Ignore camera translation so a climb reveals the actual distant
-          // geometry against a stable horizon.
-          gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
-          gl_Position.z = gl_Position.w;
-        }`,
-      fragmentShader: `
-        uniform vec3 zenith, horizon, glow;
-        uniform vec2 bearing;
-        uniform float strength, uTime;
-        varying vec3 vDir;
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float noise(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-                     mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-        }
-        float fbm(vec2 p) {
-          float v = 0.0, a = 0.5;
-          for (int i = 0; i < 3; i++) { v += a * noise(p); p *= 2.04; a *= 0.5; }
-          return v;
-        }
-        void main() {
-          vec3 dir = normalize(vDir);
-          float altitude = smoothstep(0.0, 0.74, dir.y);
-          float facing = smoothstep(-0.15, 0.95, dot(dir.xz, bearing));
-          float band = smoothstep(0.0, 0.16, dir.y) * (1.0 - smoothstep(0.16, 0.65, dir.y));
-          vec3 col = mix(mix(horizon, zenith, altitude), glow, strength * band * facing);
-          if (dir.y > 0.04) {
-            vec2 uv = dir.xz / (dir.y + 0.22) * 1.45 + vec2(uTime * 0.012, uTime * 0.004);
-            float n = fbm(uv);
-            float wisps = smoothstep(0.47, 0.82, n) * smoothstep(0.04, 0.28, dir.y) * (1.0 - smoothstep(0.55, 0.95, dir.y));
-            vec3 cloudTint = mix(horizon * 1.15, glow * 1.25, 0.35 + 0.65 * facing);
-            col = mix(col, cloudTint, wisps * 0.26);
-          }
-          gl_FragColor = vec4(col, 1.0);
-          #include <colorspace_fragment>
-        }`
-    });
-    this.scene.add(new THREE.Mesh(geo, this.skyMaterial));
-    const moon=new THREE.Mesh(new THREE.SphereGeometry(7,20,16),new THREE.MeshBasicMaterial({color:'#ffd9a8',toneMapped:false}));moon.position.set(-130,120,-260);this.scene.add(moon);this.moon=moon;
+    this.skyMaterial = createMissionSkyMaterial();
+    const sky = new THREE.Mesh(geo, this.skyMaterial);
+    sky.name = 'Distant sky and layered clouds';
+    sky.frustumCulled = false;
+    this.scene.add(sky);
+    const moon=new THREE.Mesh(new THREE.SphereGeometry(7,20,16),new THREE.MeshBasicMaterial({color:'#ffd9a8',toneMapped:false}));moon.position.set(-130,120,-260);this.scene.add(moon);this.moon=moon;moon.visible=this.compatibility;
     const positions=[];for(let i=0;i<200;i++){const angle=i*2.399;const y=70+(i*31%230);positions.push(Math.cos(angle)*380,y,Math.sin(angle)*380);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));this.stars=new THREE.Points(g,new THREE.PointsMaterial({color:'#a6d4ec',size:.55,sizeAttenuation:true,transparent:true,opacity:.55}));this.scene.add(this.stars);
   }
   setQuality(level='high'){
@@ -316,8 +363,9 @@ export class FlightView {
     this.qualityLevel=resolvedTier==='low'?'low':'high';
     const budget=getRenderQuality(resolvedTier);
     this.renderSettings.quality=this.qualityLevel;
+    if(this.skyMaterial?.uniforms?.skyDetail)this.skyMaterial.uniforms.skyDetail.value=resolvedTier==='high'?1:0;
     this.renderer.setPixelRatio(this.compatibility?budget.compatibilityPixelRatio:this.isSoftwareGl?1:Math.min(globalThis.devicePixelRatio||1,budget.pixelRatio));
-    const shadows=budget.shadows&&!this.compatibility&&!this.isSoftwareGl;this.renderer.shadowMap.enabled=shadows;this.sun.castShadow=shadows;
+    const shadows=budget.shadows&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));this.renderer.shadowMap.enabled=shadows;this.sun.castShadow=shadows;
     if(!shadows){this.sun.shadow.map?.dispose();this.sun.shadow.map=null;this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;}
     else{
       const sz=budget.shadowMapSize||2048;
@@ -333,16 +381,46 @@ export class FlightView {
     }
     if(this.helicopter?.userData.light)this.helicopter.userData.light.visible=shadows;
     if(this.searchlightCone)this.searchlightCone.visible=budget.shadows&&!this.compatibility&&this.selectedAircraft==='helicopter';
-    if(this.bloomPass)this.bloomPass.enabled=this.qualityLevel==='high'&&!this.compatibility&&!this.isSoftwareGl;
+    if(this.bloomPass)this.bloomPass.enabled=this.qualityLevel==='high'&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
     if(this.particles.length>budget.particleLimit)this.particles.splice(0,this.particles.length-budget.particleLimit);
-    this.resize();return this.qualityLevel;
+    if(this.mission&&this.skyMaterial)this.initBackdropAsset?.(this.mission.mapKind);
+    this.resize();this.updateWaterReflection();return this.qualityLevel;
+  }
+  updateWaterReflection(){
+    const water=this.world?.group?.getObjectByName('Animated open water');
+    const reviewSoftware=Boolean(import.meta.env?.DEV&&(this.waterReflectionReview||this.highEffectsReview));
+    const enabled=water?.visible&&this.qualityTier&&waterReflectionAllowed({
+      quality:this.qualityTier,compatibility:this.compatibility,softwareGL:this.isSoftwareGl,reviewSoftware
+    });
+    if(!enabled||this.waterReflection?.water!==water){this.waterReflection?.dispose();this.waterReflection=null;}
+    if(enabled&&!this.waterReflection){
+      this.waterReflection=createWaterReflection(water);
+      this.waterReflection?.resize(this.width||innerWidth,this.height||innerHeight);
+    }
+  }
+  // Explicit development fixture for inspecting the reflection on a software
+  // renderer. This cannot enable the effect in a production build or change
+  // renderer detection; review receipts must continue to report software GL.
+  setWaterReflectionReviewMode(enabled=false){
+    if(!import.meta.env?.DEV)return false;
+    this.waterReflectionReview=Boolean(enabled);this.updateWaterReflection();
+    return Boolean(this.waterReflection);
+  }
+  setHighEffectsReviewMode(enabled=false){
+    if(!import.meta.env?.DEV)return false;
+    this.highEffectsReview=Boolean(enabled);
+    if(this.highEffectsReview)this.initPostProcessing();
+    this.setQuality(this.qualityTier??this.qualityLevel);
+    return this.highEffectsReview;
   }
   resize(){
     this.width=innerWidth;this.height=innerHeight;this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.width,this.height,false);
     if(this.composer){this.composer.setPixelRatio?.(this.renderer.getPixelRatio?.()||1);this.composer.setSize(this.width,this.height);this.bloomPass?.resolution?.set(this.width,this.height);}
+    this.waterReflection?.resize(this.width,this.height);
   }
   clearMissionModels(){
+    this.waterReflection?.dispose();this.waterReflection=null;
     disposeModel(this.cableway);this.cableway=null;
     disposeModel(this.wingmate);this.wingmate=null;
     disposeModel(this.signalMarker);this.signalMarker=null;
@@ -394,13 +472,15 @@ export class FlightView {
     this.interceptorLabels = createInterceptorLabels(this.labelLayer);
     this.labels=[...this.labelLayer.querySelectorAll('[data-label]')];this.hazardLabels=new Map([...this.labelLayer.querySelectorAll('[data-map-hazard]')].map(label=>[label.dataset.mapHazard,label]));this.particles=[];
     applyMissionLighting(this, mission.mapKind);
+    if(this.qualityTier)this.initBackdropAsset(mission.mapKind);
+    this.updateWaterReflection();
   }
   setAircraft(aircraft=this.selectedAircraft,pilot=this.selectedPilot){
     if(this.selectedAircraft===aircraft&&this.selectedPilot===pilot)return;
     this.selectedAircraft=aircraft;this.selectedPilot=pilot;
     if(this.searchlightCone)this.searchlightCone.removeFromParent();
     disposeModel(this.helicopter);const fallback=aircraft==='airplane'?createAirplane(PILOTS[pilot].color):createHelicopter(PILOTS[pilot].color);this.helicopter=this.assets?this.assets.create(aircraft+'-'+pilot,fallback):fallback;this.scene.add(this.helicopter);this.flightEffects?.userData.reset();
-    const shadows=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&!this.isSoftwareGl;
+    const shadows=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
     if(this.helicopter.userData.light)this.helicopter.userData.light.visible=shadows;
     if(this.searchlightCone){this.helicopter.add(this.searchlightCone);this.searchlightCone.visible=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&aircraft==='helicopter';}
   }
@@ -482,7 +562,7 @@ export class FlightView {
   }
   update(dt,time){
     if(this.disposed)return;
-    time=this.menu?time:(this.game?.time??0);const simDt=this.menu||this.game?.state==='playing'?dt:0;const cameraDt=this.menu||this.game?.state==='briefing'?dt:simDt;this.time=time;this.world.update(simDt,time);this.surfacePolish?.userData.update(time,this.renderSettings);if(this.skyMaterial?.uniforms?.uTime)this.skyMaterial.uniforms.uTime.value=time;
+    time=this.menu?time:(this.game?.time??0);const simDt=this.menu||this.game?.state==='playing'?dt:0;const cameraDt=this.menu||this.game?.state==='briefing'?dt:simDt;this.time=time;this.world.update(simDt,time);this.surfacePolish?.userData.update(time,this.renderSettings);if(this.skyMaterial?.uniforms?.uTime)this.skyMaterial.uniforms.uTime.value=this.settings.reduceMotion?0:time;
     if(this.lightningFlash>0&&this.baseLighting){
       this.lightningFlash=Math.max(0,this.lightningFlash-simDt*4.2);
       const pulse=this.lightningFlash*(0.65+0.35*Math.sin(time*48));
@@ -795,6 +875,7 @@ export class FlightView {
   prepareGraphicsRecovery(){
     if(this.disposed||!this.renderer.getContext?.()?.isContextLost?.())return false;
     if(this.graphicsSuspended)return true;
+    this.waterReflection?.dispose();this.waterReflection=null;
     const geometries=new Set(),materials=new Set(),textures=new Set();
     this.scene.traverse(o=>{
       if(o.isInstancedMesh)o.dispose();
@@ -834,7 +915,7 @@ export class FlightView {
     this.initPostProcessing?.();
     // The new environment target and bloom pass need the active district's settings.
     if (this.mission?.mapKind) applyMissionLighting(this, this.mission.mapKind);
-    this.setQuality(this.qualityLevel);
+    this.setQuality(this.qualityTier ?? this.qualityLevel);
     const composed = usesBloom(this);
     if (this.restoreWithBloom && !composed) return false;
     const info = this.renderer.info, stats = info.render;
@@ -868,7 +949,8 @@ export class FlightView {
     if(this.searchlightCone){this.searchlightCone.geometry.dispose();this.searchlightCone.material.dispose();this.searchlightCone.removeFromParent();this.searchlightCone=null;}
     if(this.searchlightSpot){this.searchlightSpot.geometry.dispose();this.searchlightSpot.material.dispose();this.searchlightSpot.removeFromParent();this.searchlightSpot=null;}
     if(this.winchBasket){disposeModel(this.winchBasket);this.winchBasket=null;}
-    disposePostProcessing(this);this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;
+    this.backdropAssets?.dispose();this.backdropAssets=null;
+    disposePostProcessing(this);this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;this.skyTexture?.dispose();this.skyTexture=null;
     this.world?.dispose();this.world=null;disposeModel(this.flightEffects);this.flightEffects=null;disposeModel(this.helicopter);this.assets?.dispose();disposeModel(this.scene);this.scene.clear();this.renderer.dispose();this.labelLayer.innerHTML='';
   }
 

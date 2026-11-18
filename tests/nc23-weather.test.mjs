@@ -59,18 +59,47 @@ test('spray and ember sources follow the real mouths and thermal fields',()=>{
   assert.equal(createDistrictWeather(MISSIONS[0]),null);
 });
 
-test('the Rainfall water shader freezes under reduced motion and restarts on a setting change',()=>{
+test('Rainfall augments the shared reflected water and freezes its common animation clock',()=>{
   const mission=MISSIONS[6];
   const world=createWorld(new THREE.Scene(),mission);
   const polish=createSurfacePolish(world,mission);
   const mat=world.group.getObjectByName('Animated open water').material;
-  const shader={};
-  mat.onBeforeCompile(shader);
-  assert.match(shader.fragmentShader,/uTime\*\.75\*uRainMotion/);
-  for(const reduceMotion of [false,true,false]){
-    polish.userData.update(5,{quality:'high',reduceMotion});
-    assert.equal(mat.uniforms.uRainMotion.value,reduceMotion?0:1);
+  try {
+    // Three passes the existing ShaderMaterial source to this hook. An empty
+    // fixture would conceal an accidental replacement of the shared shader.
+    const shader={fragmentShader:mat.fragmentShader,vertexShader:mat.vertexShader,uniforms:mat.uniforms};
+    mat.onBeforeCompile(shader);
+    assert.match(shader.fragmentShader,/float t\s*=\s*uTime\s*\*\s*uRainMotion\s*;/);
+    assert.equal((shader.fragmentShader.match(/\buTime\b/g)||[]).length,2,
+      'all water animation must use the gated clock, not a separate live time');
+    assert.match(shader.fragmentShader,/rainSlope/,'rain contributes surface normals');
+    const sharedFeatures={
+      reflection:/texture2D\(uReflectionMap,/,
+      viewDependentFresnel:/float fresnel=.*dot\(n,V\)/,
+      boatWake:/boatWake=.*arm.*churn/,
+      rotorWash:/uWashPos\.z/,
+      impact:/uImpactPos\.w/,
+      shoreline:/texture2D\(uShoreTex,/,
+      toneMapping:/#include <tonemapping_fragment>/,
+      outputColor:/#include <colorspace_fragment>/
+    };
+    for(const [feature,pattern] of Object.entries(sharedFeatures))
+      assert.match(shader.fragmentShader,pattern,`rain must retain shared ${feature}`);
+    assert.equal((shader.fragmentShader.match(/#include <tonemapping_fragment>/g)||[]).length,1);
+    assert.equal(shader.vertexShader,mat.vertexShader,'rain keeps the reflection projection');
+    for(const reduceMotion of [false,true,false]){
+      const clock=[];
+      for(const time of [5,11,30]){
+        world.update(0,time);
+        polish.userData.update(time,{quality:'high',reduceMotion});
+        assert.equal(mat.uniforms.uRainMotion.value,reduceMotion?0:1);
+        clock.push(mat.uniforms.uTime.value*mat.uniforms.uRainMotion.value);
+      }
+      assert.deepEqual(clock,reduceMotion?[0,0,0]:[5,11,30],
+        'reduced motion freezes the authored view and disabling it resumes the live clock');
+    }
+  } finally {
+    polish.userData.dispose();
+    world.dispose();
   }
-  polish.userData.dispose();
-  world.dispose();
 });

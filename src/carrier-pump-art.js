@@ -1,11 +1,12 @@
 // Hand-built waterfront structures share the district's static vertex-color batches.
 // The working piers and intake shelves stay below the aircraft's water clearance.
+import { landmarkSurface } from './landmark-materials.js';
 const steel = '#465765';
 const amber = '#efc18a';
 const dark = '#253642';
 
 function carrier(art, base) {
-  const { box, quad, beam } = art;
+  const { box, quad, beam, tri } = landmarkSurface(art,'painted-metal');
   const cx = base.x - 2;
   // Tapered forecastle, open hawse and overhanging flight deck ahead of the
   // square deck. The stock landing marks, aircraft and island remain in place.
@@ -13,7 +14,7 @@ function carrier(art, base) {
   for (let i = 1; i < bow.length; i++) {
     const [u,z] = bow[i-1], [v,w] = bow[i];
     const a = [cx+u,1.39,z], b = [cx+v,1.39,w];
-    art.tri('#58616b',[cx,1.39,1],b,a);
+    tri('#58616b',[cx,1.39,1],b,a,'steel');
     quad('#737b80',a,b,[cx+v*.86,.17,w+1],[cx+u*.86,.17,z+1]);
     quad('#38464e',[cx+u*.86,.17,z+1],[cx+v*.86,.17,w+1],
       [cx+v*.69,-1.65,w+2.4],[cx+u*.69,-1.65,z+2.4]);
@@ -30,7 +31,7 @@ function carrier(art, base) {
         [tx+edge*3.21,10.36,z+1.79],[tx+edge*3.21,10.36,z],'glow');
     }
     box('#4c606f',tx+edge*3.15,8.72,24.8,.9,.22,5.4);
-    beam('#848f95',[tx+edge*2.77,7.47,23],[tx+edge*3.59,8.6,23],.22);
+    beam('#848f95',[tx+edge*2.77,7.47,23],[tx+edge*3.59,8.6,23],.22,'steel');
   }
   box('#a2aaa8',tx,10.67,26,6.58,.35,11.15);
   for (const z of [17,35,47,59]) {
@@ -38,14 +39,14 @@ function carrier(art, base) {
     const x = cx+16;
     box(steel,x+.49,.86,z,1.23,.28,7.0);
     for(const v of [-2.52,2.52]) {
-      beam('#78868a',[x-.65,-.41,z+v],[x+1.03,.73,z+v],.39);
+      beam('#78868a',[x-.65,-.41,z+v],[x+1.03,.73,z+v],.39,'steel');
     }
     box('#d7b28c',x+1.09,.79,z,.12,.22,1.04,'glow');
     box('#394b52',x-.64,1.48,z,1.28,.07,5.7);
   }
   // Flush deck elevator alongside the tower, including recessed stops.
-  box('#788183',tx,1.46,45.6,7.95,.065,11.4);
-  box('#4d5862',tx,1.51,45.6,7.56,.045,11.0);
+  box('#788183',tx,1.46,45.6,7.95,.065,11.4,'steel');
+  box('#4d5862',tx,1.51,45.6,7.56,.045,11.0,'steel');
   for (const dx of [-3,3]) for(const dz of [-4.4,4.4]) {
     box('#c8b695',tx+dx,1.55,45.6+dz,.85,.025,.19);
   }
@@ -55,7 +56,7 @@ const quayOffset = -26.25;
 const quayLamps = [-3.7, 6.5];
 
 function wharf(art, site) {
-  const { box, quad, beam } = art;
+  const { box, quad, beam } = landmarkSurface(art,'concrete');
   const { x, z } = site;
   // A low tidal quay at the west end of the original boathouse island.
   // Its material changes from salt-darkened footing to precast coping.
@@ -67,8 +68,8 @@ function wharf(art, site) {
     box(i%3 ? '#717b7e':'#88908d',pier,.11,a,1.31,2.05,2.53);
     box('#a8a697',pier,1.21,a,1.47,.24,2.56);
     if(i%2===0) {
-      box('#293541',pier-.73,.16,a,.24,1.91,.48);
-      box('#866c5b',pier-.87,.58,a,.12,.20,.5);
+      box('#293541',pier-.73,.16,a,.24,1.91,.48,'timber');
+      box('#866c5b',pier-.87,.58,a,.12,.20,.5,'steel');
     }
   }
   // The cradle rails lead out of the large boat bay and down through the
@@ -81,13 +82,13 @@ function wharf(art, site) {
     [toe,-1.02,slip+width],[toe,-1.02,slip-width]);
   for (const side of [-1,1]) {
     const v = slip + side * .92;
-    beam('#525951',[station,1.45,v],[crest,1.34,v],.16);
-    beam('#737b74',[crest,1.34,v],[toe,-.94,v],.16);
+    beam('#525951',[station,1.45,v],[crest,1.34,v],.16,'steel');
+    beam('#737b74',[crest,1.34,v],[toe,-.94,v],.16,'steel');
   }
   for (const offset of quayLamps) {
     const v = z+offset;
-    beam(steel,[pier+.52,1.25,v],[pier+.52,3.45,v],.16);
-    box('#8a918c',pier+.52,3.46,v,1.04,.25,1.16);
+    beam(steel,[pier+.52,1.25,v],[pier+.52,3.45,v],.16,'steel');
+    box('#8a918c',pier+.52,3.46,v,1.04,.25,1.16,'painted-metal');
     box(amber,pier+.52,3.33,v,.77,.12,.88,'glow');
   }
   // The island lighthouse's existing 4.5 m footprint carries a glassed
@@ -122,7 +123,8 @@ function wallMark(art, digits, point, height) {
 }
 
 function eastShore(art) {
-  const { box,quad,tri }=art;
+  const {quad,tri}=art;
+  const {box}=landmarkSurface(art,'concrete');
   // In the stock rescue-05 approach the camera faces east. Two staggered
   // headlands run across that sightline beyond the +X flight boundary.
   function coast(start,end,front,depth,heights,far) {
@@ -147,8 +149,8 @@ function eastShore(art) {
   for(const [z,length,height] of [[-12,14,6],[5,13,8],[23,17,12.7],[48,14,5],[71,10,4.3]]) {
     const x=115.9;
     box('#626969',x,1.20,z,9.9,3.4,length+3.8);
-    box('#46525c',x+1,height/2+2.58,z,7.9,height,length);
-    box('#849096',x+1,height+2.62,z,8.35,.43,length+.62);
+    box('#46525c',x+1,height/2+2.58,z,7.9,height,length,'painted-metal');
+    box('#849096',x+1,height+2.62,z,8.35,.43,length+.62,'painted-metal');
     if(z===23) {
       box('#586773',x+1,height+4.02,z,6.89,2.74,length-2);
       box('#8c9697',x+.77,height+5.47,z,7.71,.35,length-1.25);
@@ -174,7 +176,7 @@ function eastShore(art) {
     }
     if(z===23){
       for(const v of [-length*.49,0,length*.49]) {
-        art.beam('#83908e',[wall-.04,2.68,z+v],[wall-.87,11.92,z+v],.39);
+        art.beam('#83908e',[wall-.04,2.68,z+v],[wall-.87,11.92,z+v],.39,'steel');
         box('#a6a391',wall-.84,12.18,z+v,.98,.38,.84);
       }
       box('#9a795c',wall-.18,12.08,z, .18,1.01,length-.9);
@@ -186,7 +188,7 @@ function eastShore(art) {
       }
       for(const dx of [-4.14,4.14]){
         quad(dx<0?'#788386':'#606c76',roof(dx,eave,-length/2),roof(dx,eave,length/2),
-          roof(.73,peak,length/2),roof(.73,peak,-length/2));
+          roof(.73,peak,length/2),roof(.73,peak,-length/2),'painted-metal');
       }
     }
   }
@@ -236,12 +238,12 @@ function discharge(art,x,z) {
   for(let i=1;i<ring.length;i++) for(let j=0;j<10;j++) {
     const next=(j+1)%10,flange=profile[i][2]>1 || profile[i-1][2]>1;
     const color=flange?'#a08866':j===7||j===8?'#547378':'#748b88';
-    art.quad(color,ring[i-1][j],ring[i-1][next],ring[i][next],ring[i][j],'wet');
+    art.quad(color,ring[i-1][j],ring[i-1][next],ring[i][next],ring[i][j],flange?'steel':'painted-metal');
   }
 }
 
 export function buildBasinIntakes(art) {
-  const {box,beam,quad}=art;
+  const {box,beam,quad}=landmarkSurface(art,'concrete');
   // Northbound on the live boat's x=-31 leg, pumpworks stay on the west
   // floodwall. Branches turn into the existing round clarifier on dry land.
   for (const z of [-19.9,-14.35]) {
@@ -253,12 +255,12 @@ export function buildBasinIntakes(art) {
     const z=-26.5+i*5;
     box('#7d8982',-42.01,.31,z,.65,2.43,4.96);
     box('#b6b7a2',-42.02,1.58,z,.98,.22,4.97);
-    box(dark,-41.66,.31,z,.10,1.52,3.95);
+    box(dark,-41.66,.31,z,.10,1.52,3.95,'painted-metal');
     for (let j=-1.5;j<=1.5;j+=.75)
-      box('#75817b',-41.55,.30,z+j,.18,1.54,.14);
+      box('#75817b',-41.55,.30,z+j,.18,1.54,.14,'steel');
     if(i%2===0) {
-      box('#736c58',-42.2,2.24,z,.24,1.28,.23);
-      box('#d5a154',-42.2,2.91,z+1.25,.17,.14,2.73);
+      box('#736c58',-42.2,2.24,z,.24,1.28,.23,'steel');
+      box('#d5a154',-42.2,2.91,z+1.25,.17,.14,2.73,'painted-metal');
     }
   }
   // Large dry engine hall in the standing pump block (-54,-53), with the
@@ -268,21 +270,21 @@ export function buildBasinIntakes(art) {
   for(const z of [-57.66,-54.52,-51.38,-48.24]) {
     box('#31484e',-47.41,6.88,z,.18,2.93,2.76);
     box('#bea783',-47.30,7.15,z,.11,1.41,2.43,'glow');
-    box('#526462',-47.22,7.15,z,.08,1.43,.15);
+    box('#526462',-47.22,7.15,z,.08,1.43,.15,'painted-metal');
   }
   // The south parapet has a blind service door and high clerestory; a dark
   // weather skirt and two sloped ribs separate it from the slab underneath.
   box('#8a9285',-53.6,4.87,-46.48,12.0,4.60,.21);
-  box('#477070',-53.6,5.07,-46.36,11.97,.56,.1);
+  box('#477070',-53.6,5.07,-46.36,11.97,.56,.1,'painted-metal');
   for(const x of [-58.7,-49.1]) {
     beam('#8e998d',[x,2.0,-46.33],[x,7.36,-46.69],.43);
     box(amber,x,7.31,-46.25,.83,.26,.19,'glow');
   }
-  box('#314b4f',-53.1,5.36,-46.28,5.72,2.54,.18);
+  box('#314b4f',-53.1,5.36,-46.28,5.72,2.54,.18,'painted-metal');
   wallMark(art,'P2',(u,y)=>[-55.48+u,4.4+y,-46.16],2.05);
   for(const x of [-57.52,-49.56]){
-    box('#334a50',x,6.35,-46.27,1.45,1.76,.17);
-    for(const dy of [-.5,0,.5])box('#667d7a',x,6.35+dy,-46.12,1.31,.18,.11);
+    box('#334a50',x,6.35,-46.27,1.45,1.76,.17,'painted-metal');
+    for(const dy of [-.5,0,.5])box('#667d7a',x,6.35+dy,-46.12,1.31,.18,.11,'steel');
   }
   // Across the channel the matching control gallery fits under the existing
   // rescue-06 roof. The real boat and passenger stay alone in the open water.
@@ -292,16 +294,16 @@ export function buildBasinIntakes(art) {
   for(const z of [-8.7,-5.57,-2.44,.69]) {
     box('#344a4d',face-.32,5.51,z,.16,2.57,2.64);
     box('#c3ac82',face-.42,5.86,z,.08,1.26,2.34,'glow');
-    box('#577273',face-.46,5.89,z,.08,1.31,.16);
+    box('#577273',face-.46,5.89,z,.08,1.31,.16,'painted-metal');
     box('#7b8377',face-.37,3.1,z,.15,1.20,2.28);
     for(let j=-1;j<=1;j++)
-      box('#435858',face-.47,3.1+j*.25,z,.09,.11,2.21,'solid','high');
+      box('#435858',face-.47,3.1+j*.25,z,.09,.11,2.21,'steel','high');
   }
   // Static work light under the gallery brow and wet coping are one metre
   // apart in height, so the two lines stay distinct when viewed from above.
   box('#d4c4a2',face-.27,7.33,-4,.55,.33,13.23);
   quad('#78948f',[face-.42,1.21,-10.57],[face-1.8,1.21,-10.2],
-    [face-1.8,1.21,2.20],[face-.42,1.21,2.57],'wet');
+    [face-1.8,1.21,2.20],[face-.42,1.21,2.57],'concrete');
 }
 
 export function fitFloodBoat(k, { orange,cream,metal,black }) {

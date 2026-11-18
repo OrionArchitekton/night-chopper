@@ -1,3 +1,6 @@
+import * as THREE from 'three';
+import { createSurfacePbrMaps } from './procedural-textures.js';
+
 // World-space finishes keep a consistent scale on the game's differently sized
 // slabs and roofs. All patterns are static, share the standard light/shadow pass,
 // and use the same bounded work at both quality settings.
@@ -69,14 +72,45 @@ const finishes = {
 };
 
 export function applyEnvironmentSurfaces(world, kind) {
-  const finish = finishes[kind];
+  const finishKind = { canal: 'harbor', islands: 'harbor', glacier: 'snow', citadel: 'harbor' }[kind] ?? kind;
+  const finish = finishes[finishKind];
   if (!finish) return;
-  for (const batch of ['box:ground', 'box:road', 'box:roof']) {
+  // One owned albedo shared by the hardstanding and its kerbs. Loading happens
+  // only in a browser; offline factory tests retain their established path.
+  let concrete = null;
+  for (const batch of ['box:ground', 'box:road', 'box:roof', 'box:sidewalk', 'box:edge']) {
     const material = world.group.getObjectByName(batch)?.material;
     if (!material?.isMeshStandardMaterial) continue;
+    const name = batch.slice(4);
+    const concreteFinish = ['harbor', 'canal', 'rain'].includes(kind) && ['ground', 'sidewalk'].includes(name);
+    const horizontal = ['ground', 'road', 'roof', 'sidewalk'].includes(name);
+    // A normal/roughness texture describes a material, so its scale must stay
+    // in metres when the same unit box is stretched to a 90m quay or 4m roof.
+    const metres = name === 'road' ? 1.8 : concreteFinish ? 4 : name === 'roof' ? 5 : name === 'sidewalk' ? 3 : 10;
+    if (concreteFinish) {
+      material.normalMap?.dispose();
+      material.roughnessMap?.dispose();
+      const pbr = createSurfacePbrMaps('concrete', 128);
+      material.normalMap = pbr.normalMap;
+      material.roughnessMap = pbr.roughnessMap;
+      material.normalScale.set(.42, .42);
+      if (typeof Image !== 'undefined') {
+        if (!concrete) {
+          concrete = new THREE.TextureLoader().load(new URL('./textures/weathered-concrete.webp', import.meta.url).href);
+          concrete.name = 'Owned weathered coastal concrete';
+          concrete.colorSpace = THREE.SRGBColorSpace;
+          concrete.wrapS = concrete.wrapT = THREE.RepeatWrapping;
+          concrete.anisotropy = 8;
+        }
+        material.map = concrete;
+      }
+    }
+    material.roughness = 1;
+    if (name !== 'roof') material.metalness = 0;
+    material.userData.authoredPhysicalFinish = true;
     // The world owns these unique materials. Its existing disposal and WebGL
-    // recompile paths also own the finish; no textures or handles are retained.
-    material.customProgramCacheKey = () => 'nc03-surface-' + kind;
+    // recompile paths also own the finish and attached maps; no global GPU cache.
+    material.customProgramCacheKey = () => 'nc03-surface-lifelike-v2-' + kind + '-' + name;
     material.onBeforeCompile = shader => {
       const begin = '#include <begin_vertex>';
       const color = '#include <color_fragment>';
@@ -88,17 +122,43 @@ export function applyEnvironmentSurfaces(world, kind) {
         #ifdef USE_INSTANCING
           surfacePosition = instanceMatrix * surfacePosition;
         #endif
-        ncSurface = vec3((modelMatrix * surfacePosition).xz, max(normal.y, 0.0));
+        vec3 ncWorld = (modelMatrix * surfacePosition).xyz;
+        vec3 ncWorldNormal = normal;
+        #ifdef USE_INSTANCING
+          ncWorldNormal = mat3(instanceMatrix) * ncWorldNormal;
+        #endif
+        ncWorldNormal = normalize(mat3(modelMatrix) * ncWorldNormal);
+        vec3 ncAxis = abs(ncWorldNormal);
+        vec2 ncPlanarUv = ncAxis.y >= max(ncAxis.x, ncAxis.z) ? ncWorld.xz
+          : ncAxis.x > ncAxis.z ? ncWorld.zy : ncWorld.xy;
+        ncPlanarUv /= ${metres.toFixed(2)};
+        #ifdef USE_NORMALMAP
+          vNormalMapUv = ncPlanarUv;
+        #endif
+        #ifdef USE_ROUGHNESSMAP
+          vRoughnessMapUv = ncPlanarUv;
+        #endif
+        #ifdef USE_MAP
+          vMapUv = ncPlanarUv;
+        #endif
+        ncSurface = vec3(ncWorld.xz, max(ncWorldNormal.y, 0.0));
       `);
       shader.fragmentShader = 'varying vec3 ncSurface;\n' + shader.fragmentShader
         .replace(color, color + `
           vec3 surfaceTint = vec3(1.0);
           float polished = 0.0;
-          ` + finish + `
+          ` + (horizontal ? finish : '') + `
           diffuseColor.rgb *= mix(vec3(1.0),surfaceTint,ncSurface.z);
+          ${concreteFinish ? `
+          // Normalize the neutral texture around its measured mean so adding
+          // physical variation does not multiply the existing palette darker.
+          #ifdef USE_MAP
+            diffuseColor.rgb *= 2.75;
+          #endif` : ''}
         `)
         .replace(roughness, roughness + `
-          roughnessFactor = mix(roughnessFactor,.16,polished*ncSurface.z);
+          roughnessFactor = clamp(roughnessFactor, ${name === 'road' || concreteFinish ? '.72' : '.28'}, .98);
+          roughnessFactor = mix(roughnessFactor,.20,clamp(polished,0.0,1.0)*ncSurface.z);
         `);
     };
     material.needsUpdate = true;

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { getMapLayout } from './map-layouts.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
 import { createSculptedTerrain } from './terrain-mesh.js';
+import { createHorizonLandscape } from './horizon-landscape.js';
+import { createConiferCrownGeometry } from './vegetation-geometry.js';
 
 const TAU = Math.PI * 2;
 
@@ -18,28 +20,6 @@ function rng(seed = 101) {
 function hash2(x, z, seed = 17) {
   const n = Math.sin(x * 127.1 + z * 311.7 + seed * 74.7) * 43758.5453123;
   return n - Math.floor(n);
-}
-
-function noise2(x, z, seed = 17) {
-  const xi = Math.floor(x), zi = Math.floor(z);
-  const xf = x - xi, zf = z - zi;
-  const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
-  const a = hash2(xi, zi, seed), b = hash2(xi + 1, zi, seed);
-  const c = hash2(xi, zi + 1, seed), d = hash2(xi + 1, zi + 1, seed);
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
-}
-
-function ridgeFbm(x, z, seed = 17, octaves = 4) {
-  let sum = 0, amp = 0.55, freq = 1, weight = 1;
-  for (let i = 0; i < octaves; i++) {
-    let n = 1 - Math.abs(noise2(x * freq, z * freq, seed + i * 31) * 2 - 1);
-    n = n * n * weight;
-    weight = Math.max(0.25, Math.min(1, n * 1.6));
-    sum += n * amp;
-    freq *= 2.08;
-    amp *= 0.48;
-  }
-  return sum;
 }
 
 function createSculptedRockGeometry() {
@@ -73,95 +53,6 @@ function createShipHullGeometry() {
   geo.translate(0, 0.5, 0);
   geo.computeVertexNormals();
   return geo;
-}
-
-function buildHorizonRing({
-  innerR, outerR, angSegs, radSteps, maxHeight, baseY, seed, palette, ownedGeos, ownedMats, kind
-}) {
-  const cols = angSegs + 1;
-  const rows = radSteps;
-  const positions = new Float32Array(cols * rows * 3);
-  const colors = new Float32Array(cols * rows * 3);
-  const uvs = new Float32Array(cols * rows * 2);
-  const indices = [];
-
-  const lowC = new THREE.Color(palette.low);
-  const midC = new THREE.Color(palette.mid);
-  const highC = new THREE.Color(palette.high);
-  const snowC = new THREE.Color(palette.crest);
-  const tmpC = new THREE.Color();
-
-  for (let r = 0; r < rows; r++) {
-    const v = r / (rows - 1);
-    const crossProfile = Math.pow(Math.sin(Math.pow(v, 0.86) * Math.PI), 1.35);
-    const radius = innerR + v * (outerR - innerR);
-    for (let c = 0; c < cols; c++) {
-      const u = (c % angSegs) / angSegs;
-      const theta = u * TAU;
-      const wx = Math.cos(theta) * radius;
-      const wz = Math.sin(theta) * radius;
-      // Emphasize northern backdrop slightly while still wrapping 360 degrees
-      const sectorMod = 0.74 + 0.26 * Math.max(0, -Math.sin(theta));
-      const ridge = ridgeFbm(wx * 0.015, wz * 0.015, seed, 4);
-      const crag = noise2(wx * 0.048, wz * 0.048, seed + 99);
-      let hFrac = crossProfile * (0.28 + 0.72 * ridge) * sectorMod;
-      if (kind === 'canal' || kind === 'harbor') {
-        const step = Math.floor(ridge * 7) / 7;
-        hFrac = hFrac * 0.65 + crossProfile * step * 0.35;
-      }
-      const wy = baseY + hFrac * maxHeight + crag * 2.1 * crossProfile;
-
-      const idx = r * cols + c;
-      positions[idx * 3] = wx;
-      positions[idx * 3 + 1] = wy;
-      positions[idx * 3 + 2] = wz;
-      uvs[idx * 2] = (c / angSegs) * 24;
-      uvs[idx * 2 + 1] = v * 3;
-
-      const elev = Math.max(0, Math.min(1, (wy - baseY) / Math.max(1, maxHeight)));
-      if (elev < 0.32) tmpC.copy(lowC).lerp(midC, elev / 0.32);
-      else if (elev < 0.68) tmpC.copy(midC).lerp(highC, (elev - 0.32) / 0.36);
-      else tmpC.copy(highC).lerp(snowC, (elev - 0.68) / 0.32);
-      tmpC.multiplyScalar(0.84 + 0.22 * elev);
-      colors[idx * 3] = tmpC.r;
-      colors[idx * 3 + 1] = tmpC.g;
-      colors[idx * 3 + 2] = tmpC.b;
-    }
-  }
-
-  for (let r = 0; r < rows - 1; r++) {
-    for (let c = 0; c < cols - 1; c++) {
-      const a = r * cols + c;
-      const b = a + 1;
-      const d = (r + 1) * cols + c;
-      const e = d + 1;
-      indices.push(a, d, b, b, d, e);
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  ownedGeos.push(geometry);
-
-  const pbr = createSurfacePbrMaps(palette.surface ?? 'rock', 128, 1);
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: palette.roughness ?? 0.88,
-    metalness: palette.metalness ?? 0.04,
-    normalMap: pbr.normalMap,
-    normalScale: new THREE.Vector2(0.9, 0.9),
-    roughnessMap: pbr.roughnessMap,
-    side: THREE.DoubleSide
-  });
-  ownedMats.push(material);
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.receiveShadow = true;
-  mesh.castShadow = false;
-  return { mesh, textures: [pbr.normalMap, pbr.roughnessMap] };
 }
 
 function installGlacierParallaxIce(material) {
@@ -204,20 +95,7 @@ function installGlacierParallaxIce(material) {
   material.needsUpdate = true;
 }
 
-const MOUNTAIN_THEMES = {
-  snow: { low: '#2a455a', mid: '#56758c', high: '#a9c5d4', crest: '#eff8fc', height: 66, baseY: -5, surface: 'snow', roughness: 0.72 },
-  glacier: { low: '#234a62', mid: '#4e88a3', high: '#9cd2e0', crest: '#f2fbff', height: 74, baseY: -6, surface: 'ice', roughness: 0.56 },
-  canyon: { low: '#5d382c', mid: '#9c5a3f', high: '#cf885a', crest: '#ecc293', height: 54, baseY: -15, surface: 'rock', roughness: 0.94 },
-  volcano: { low: '#26232b', mid: '#493c42', high: '#6c514d', crest: '#c86a44', height: 62, baseY: -4.5, surface: 'basalt', roughness: 0.88 },
-  wildfire: { low: '#2b282b', mid: '#524943', high: '#7e6f5c', crest: '#b89b79', height: 50, baseY: -4.5, surface: 'rock', roughness: 0.92 },
-  harbor: { low: '#15283a', mid: '#264458', high: '#3f6374', crest: '#688995', height: 42, baseY: -3, surface: 'rock', roughness: 0.88 },
-  canal: { low: '#132238', mid: '#253c56', high: '#3f5a75', crest: '#6a87a1', height: 40, baseY: -3, surface: 'rock', roughness: 0.88 },
-  rain: { low: '#223842', mid: '#3a575e', high: '#58787b', crest: '#83a1a0', height: 44, baseY: -3.5, surface: 'rock', roughness: 0.72 },
-  islands: { low: '#13273a', mid: '#284556', high: '#486b74', crest: '#7ea1a3', height: 38, baseY: -3.5, surface: 'rock', roughness: 0.86 },
-  citadel: { low: '#435152', mid: '#6e7c76', high: '#a8a391', crest: '#dfd3b5', height: 52, baseY: -4, surface: 'stone', roughness: 0.86 }
-};
-
-export function createWorldRemaster(world, mission = {}) {
+export function createWorldRemaster(world, mission = {}, { mineralSource } = {}) {
   const kind = mission.mapKind ?? 'harbor';
   const layout = getMapLayout(kind, mission.base);
   const sites = mission.sites ?? [];
@@ -274,7 +152,7 @@ export function createWorldRemaster(world, mission = {}) {
   };
 
   // 0. Sculpted SDF terrain eliminating tabletop slab corners & adding coastal/lawn relief
-  const sculptedTerrain = createSculptedTerrain(world, mission);
+  const sculptedTerrain = createSculptedTerrain(world, mission, { mineralSource });
   ownedGeometries.push(sculptedTerrain.mesh.geometry);
   ownedMaterials.push(sculptedTerrain.mesh.material);
   sculptedTerrain.textures.forEach(t => ownedTextures.push(t));
@@ -284,31 +162,19 @@ export function createWorldRemaster(world, mission = {}) {
     installGlacierParallaxIce(world?.group?.getObjectByName('box:frozen')?.material);
   }
 
-  // 1. 360-degree dual-ring parallax horizon mountain ranges framing all 10 maps
-  const mTheme = MOUNTAIN_THEMES[kind] ?? MOUNTAIN_THEMES.harbor;
-  const ringConfigs = [
-    { innerR: 150, outerR: 232, angSegs: 132, radSteps: 12, maxHeight: mTheme.height * 0.72, baseY: mTheme.baseY, tier: 'all' },
-    { innerR: 220, outerR: 350, angSegs: 148, radSteps: 12, maxHeight: mTheme.height * 1.15, baseY: mTheme.baseY - 1, tier: 'high' }
-  ];
-  ringConfigs.forEach((cfg, idx) => {
-    const { mesh, textures } = buildHorizonRing({
-      ...cfg,
-      seed: (mission.seed ?? 47) + idx * 173,
-      palette: mTheme,
-      ownedGeos: ownedGeometries,
-      ownedMats: ownedMaterials,
-      kind
-    });
-    mesh.name = 'remaster-mountain-' + idx;
-    mesh.userData.tier = cfg.tier;
+  // 1. Mission-specific surrounding land. Two bounded meshes sample one
+  // continuous field; the existing tier and resource ownership stay intact.
+  for (let layer = 0; layer < 2; layer++) {
+    const { mesh, textures } = createHorizonLandscape(kind, mission.seed ?? 47, layer);
+    ownedGeometries.push(mesh.geometry);
+    ownedMaterials.push(mesh.material);
     textures.forEach(t => ownedTextures.push(t));
     root.add(mesh);
-  });
+  }
 
   // 2. Grounded coastlines, riprap boulders, snow berms, ice shelves & shoreline foam
   const rockGeo = registerGeo(createSculptedRockGeometry());
   const boxGeo = registerGeo(new THREE.BoxGeometry(1, 1, 1));
-  const coneGeo = registerGeo(new THREE.ConeGeometry(1, 1, 10));
   const cylGeo = registerGeo(new THREE.CylinderGeometry(1, 1, 1, 12));
   const discGeo = registerGeo(new THREE.CircleGeometry(1, 18));
   discGeo.rotateX(-Math.PI / 2);
@@ -465,8 +331,21 @@ export function createWorldRemaster(world, mission = {}) {
     color: poolColor,
     transparent: true,
     opacity: ['harbor', 'canal', 'islands', 'rain', 'snow'].includes(kind) ? 0.18 : 0.09,
+    blending: THREE.AdditiveBlending,
     depthWrite: false
   }));
+  // These are light falloff decals, not opaque colored pavement disks. Keep
+  // the existing instances and cheap tier budget, but lose the hard perimeter.
+  poolMat.customProgramCacheKey = () => 'night-chopper-soft-lamp-pool-v1';
+  poolMat.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec2 ncLampUv;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nncLampUv = uv;');
+    shader.fragmentShader = 'varying vec2 ncLampUv;\n' + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float ncLampRadius=length(ncLampUv*2.0-1.0);
+        diffuseColor.a*=pow(1.0-smoothstep(.04,1.0,ncLampRadius),2.0);
+      `);
+  };
   const lampBulbMat = registerMat(new THREE.MeshBasicMaterial({ color: poolColor }));
   const trussMat = registerMat(new THREE.MeshStandardMaterial({
     color: kind === 'canyon' ? '#91634c' : kind === 'canal' ? '#3d6f7b' : '#4a6473',
@@ -648,24 +527,28 @@ export function createWorldRemaster(world, mission = {}) {
   }
   addInstanced('remaster-snow-berms', rockGeo, snowMat, [...snowBermItems, ...roofSnowItems], 'all', false);
 
-  // 5. Layered 3D evergreen pine trees
+  // 5. Open, unequal branch whorls replace the three uninterrupted cone tiers.
+  // Existing planting rejection, random calls and total crown bounds stay fixed.
   if (['snow', 'glacier', 'harbor', 'rain', 'citadel'].includes(kind)) {
-    const foliageColor = kind === 'snow' || kind === 'glacier' ? '#2c5b63'
-      : kind === 'rain' ? '#36635a'
-      : kind === 'citadel' ? '#497b5f' : '#2b5f62';
+    const foliageColor = kind === 'snow' || kind === 'glacier' ? '#4b6857'
+      : kind === 'rain' ? '#4e7154'
+      : kind === 'citadel' ? '#617b4d' : '#4c6f54';
     const pineMat = registerMat(new THREE.MeshStandardMaterial({
       color: foliageColor,
-      roughness: 0.82,
-      metalness: 0.04
+      vertexColors: true,
+      roughness: .94,
+      metalness: 0
     }));
     const pineTrunkMat = registerMat(new THREE.MeshStandardMaterial({
       color: '#463935',
       roughness: 0.92
     }));
-    const coneTiers = [];
+    const crowns = [];
     const snowCaps = [];
     const trunks = [];
     const winter = kind === 'snow' || kind === 'glacier';
+    const crownGeo = registerGeo(createConiferCrownGeometry());
+    const snowCrownGeo = winter ? registerGeo(createConiferCrownGeometry({ snow: true })) : null;
 
     for (let i = 0; i < 42; i++) {
       const tx = -94 + random() * 188, tz = -78 + random() * 148;
@@ -677,19 +560,15 @@ export function createWorldRemaster(world, mission = {}) {
 
       const scale = 0.85 + random() * 0.55;
       trunks.push({ x: tx, y: 1.9, z: tz, sx: 0.2 * scale, sy: 1.8 * scale, sz: 0.2 * scale });
-      for (let tier = 0; tier < 3; tier++) {
-        const y = 2.7 + tier * 1.15 * scale;
-        const r = (1.45 - tier * 0.34) * scale;
-        const h = (1.85 - tier * 0.25) * scale;
-        coneTiers.push({ x: tx, y, z: tz, ry: tier * 0.7, sx: r, sy: h, sz: r });
-        if (winter) {
-          snowCaps.push({ x: tx, y: y + h * 0.22, z: tz, ry: tier * 0.7, sx: r * 0.82, sy: h * 0.55, sz: r * 0.82 });
-        }
-      }
+      const crown = { x: tx, y: 2.7 + 1.025 * scale, z: tz,
+        ry: hash2(tx, tz, 811) * TAU, sx: 1.45 * scale, sy: 3.9 * scale, sz: 1.45 * scale };
+      crowns.push(crown);
+      if (winter) snowCaps.push({ ...crown, y: crown.y + .025 * scale, sx: crown.sx * .97,
+        sz: crown.sz * .97, sy: crown.sy * .985 });
     }
     addInstanced('remaster-pine-trunks', cylGeo, pineTrunkMat, trunks, 'high', true);
-    addInstanced('remaster-pine-boughs', coneGeo, pineMat, coneTiers, 'high', true);
-    if (winter) addInstanced('remaster-pine-snow', coneGeo, snowMat, snowCaps, 'high', false);
+    addInstanced('remaster-pine-boughs', crownGeo, pineMat, crowns, 'high', true);
+    if (winter) addInstanced('remaster-pine-snow', snowCrownGeo, snowMat, snowCaps, 'high', false);
   }
 
   // 6. 2-Axis Z-Avenue Living Traffic Vehicles & Interior Street Fabric

@@ -2,7 +2,7 @@ import { rng } from './config.js';
 import { getMapLayout } from './map-layouts.js';
 import { buildFrostlineRail } from './nc14-frostline.js';
 import { buildWildfireCanyon } from './wildfire-canyon.js';
-import { buildPolarCrown } from './nc14-polar.js';
+import { buildPolarCrown, alpineNoise, emitAlpineSurface } from './nc14-polar.js';
 
 // Coordinates are local to a horizontal footprint. Winding faces the flight camera.
 const plateOutline = [
@@ -32,24 +32,50 @@ function plate(art, x, z, width, depth, yaw, shelf, tier = 'all') {
 
 function alpineRidge(art, x, z, width, height, depth, seed) {
   const random = rng(seed);
-  const summit = [x - width * 0.12, height, z - depth * 0.14];
-  const toe = [], snowline = [];
+  const center = [x - width * .12, z - depth * .14];
+  const toe = [];
   for (let i = 0; i < 7; i++) {
     const angle = -i * Math.PI * 2 / 7, radius = 0.82 + random() * 0.18;
-    const foot = [x + Math.cos(angle) * width * radius, -4.0, z + Math.sin(angle) * depth * radius];
-    toe.push(foot);
-    const t = 0.27 + random() * 0.29;
-    snowline.push(foot.map((n, axis) => n + (summit[axis] - n) * t));
+    toe.push([x + Math.cos(angle) * width * radius, z + Math.sin(angle) * depth * radius]);
+    random(); // Keep the original seven-sided footprint's seeded coordinates.
   }
-  for (let i = 0; i < 7; i++) {
-    const j = (i + 1) % 7, lit = i % 3;
-    art.quad(['#345166', '#435e72', '#566f80'][lit], toe[i], toe[j], snowline[j], snowline[i]);
-    art.tri(['#8da6b7', '#bacdd5', '#d6dfe0'][lit], summit, snowline[i], snowline[j]);
-    const vein = [0, 1, 2].map(k => snowline[i][k] * 0.78 + snowline[j][k] * 0.22);
-    const spur = [0, 1, 2].map(k => summit[k] * 0.46 + snowline[i][k] * 0.54);
-    spur[2] += 0.07;
-    art.tri('#627b8e', snowline[i], vein, spur, 'solid', 'high');
+
+  // Subdivide inside that exact polygon. Two wandering crests and subsidiary
+  // shoulders replace the single cone summit; the old toe and maximum height
+  // remain fixed. Shared normals remove the paper-fold appearance at distance.
+  const segments = 56, rings = 14, phase = alpineNoise(seed * .1, 0, 13) * Math.PI * 2;
+  const relief = (px, pz, radius) => {
+    const u = (px - x) / width, v = (pz - z) / depth;
+    const crest = -.14 + Math.sin(u * 4.7 + phase) * .12;
+    const crown = .65 + Math.sin(u * 6.4 + phase) * .19 + Math.sin(u * 13.1 - phase) * .08;
+    const main = crown * Math.exp(-Math.pow((v - crest) / .32, 2));
+    const second = (.49 + alpineNoise(u * 4, 2, seed) * .20) *
+      Math.exp(-Math.pow((v + .42 - Math.sin(u * 5.2 + phase) * .08) / .24, 2));
+    const erosion = alpineNoise(px * .13, pz * .13, seed) * .055;
+    return Math.max(0, Math.pow(Math.max(0, 1 - radius * radius), .78) *
+      (.12 + Math.max(main, second) + erosion));
+  };
+  const vertices = [[center[0], relief(...center, 0), center[1]]];
+  for (let ring = 1; ring <= rings; ring++) {
+    const radius = ring / rings;
+    for (let i = 0; i < segments; i++) {
+      const edge = Math.floor(i / 8), t = i % 8 / 8;
+      const a = toe[edge], b = toe[(edge + 1) % toe.length];
+      const px = center[0] + (a[0] * (1 - t) + b[0] * t - center[0]) * radius;
+      const pz = center[1] + (a[1] * (1 - t) + b[1] * t - center[1]) * radius;
+      vertices.push([px, relief(px, pz, radius), pz]);
+    }
   }
+  const top = Math.max(...vertices.map(p => p[1]));
+  for (const p of vertices) p[1] = -4 + p[1] / top * (height + 4);
+  const triangles = [];
+  const index = (ring, i) => 1 + (ring - 1) * segments + i % segments;
+  for (let i = 0; i < segments; i++) triangles.push([0, index(1, i), index(1, i + 1)]);
+  for (let ring = 1; ring < rings; ring++) for (let i = 0; i < segments; i++) {
+    const a = index(ring, i), b = index(ring, i + 1), c = index(ring + 1, i + 1), d = index(ring + 1, i);
+    triangles.push([a, b, c], [a, c, d]);
+  }
+  emitAlpineSurface(art, vertices, triangles, { floor: -4, ceiling: height, snowline: .31, seed });
 }
 
 function stationGallery(art, railX, z) {

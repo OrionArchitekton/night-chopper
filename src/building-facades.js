@@ -1,7 +1,7 @@
 // A single indexed, map-owned shell for the ordinary buildings. Face dimensions
 // are in metres. Four inset texels around each tile isolate the atlas mip edges.
 import * as THREE from 'three';
-import { createFacadePbrMaps } from './procedural-textures.js';
+import { createFacadeSurfaceMaterial } from './facade-surfaces.js';
 
 const tile = {
   siding: 0, brick: 1, panels: 2, concrete: 3, zinc: 4, tar: 5, shutter: 6,
@@ -42,20 +42,27 @@ function authoredFace(kind, face, x, z, rescue) {
 }
 
 function facadeMesh(kind = 'harbor') {
-  const positions = [], normals = [], colors = [], uvs = [], indices = [];
+  const positions = [], normals = [], colors = [], uvs = [], indices = [], metrics = [];
   const tints = new Map(), normal = new THREE.Vector3(), edge = new THREE.Vector3();
-  function quad(surface, tint, a,b,c,d) {
+  const tangent = new THREE.Vector3(), bitangent = new THREE.Vector3();
+  function quad(surface, tint, a,b,c,d, cavity = 0) {
     const start = positions.length / 3;
     normal.set(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
     edge.set(c[0]-a[0], c[1]-a[1], c[2]-a[2]);
     normal.cross(edge).normalize();
+    tangent.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
+    bitangent.crossVectors(normal,tangent).normalize();
     if (!tints.has(tint)) tints.set(tint,new THREE.Color(tint));
     const color=tints.get(tint);
-    for (const p of [a,b,c,d]) {
+    for (const [i,p] of [a,b,c,d].entries()) {
       positions.push(...p);
       normals.push(normal.x,normal.y,normal.z);
-      const groundAo = 0.74 + 0.26 * Math.min(1, Math.max(0, (p[1] - floor) / 1.8));
-      colors.push(color.r * groundAo, color.g * groundAo, color.b * groundAo);
+      colors.push(color.r, color.g, color.b);
+      // A continuous metre coordinate across neighbouring wall fragments.
+      // Recess AO is explicit, not inferred from the building's color.
+      metrics.push(p[0]*tangent.x+p[1]*tangent.y+p[2]*tangent.z,
+        p[0]*bitangent.x+p[1]*bitangent.y+p[2]*bitangent.z,
+        surface,Array.isArray(cavity)?cavity[i]:cavity);
     }
     const u=(surface%4)/4, v=1-(Math.floor(surface/4)+1)/4, lo=4.5/512, hi=.25-lo;
     uvs.push(u+lo,v+lo, u+hi,v+lo, u+hi,v+hi, u+lo,v+hi);
@@ -80,35 +87,19 @@ function facadeMesh(kind = 'harbor') {
     geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+    geometry.setAttribute('facadeMetric',new THREE.Float32BufferAttribute(metrics,4));
     geometry.setIndex(indices);
     geometry.computeBoundingSphere();
-    const night = ['harbor', 'canal', 'islands'].includes(kind);
-    const dusk = ['snow', 'rain', 'volcano', 'wildfire'].includes(kind);
-    const { normalMap, roughnessMap, emissiveMap } = createFacadePbrMaps(kind);
-    const material=new THREE.MeshStandardMaterial({
-      vertexColors:true,
-      roughness:1.0,
-      metalness:.14,
-      normalMap,
-      normalScale: new THREE.Vector2(.85, .85),
-      roughnessMap,
-      emissive: new THREE.Color('#ffffff'),
-      emissiveMap,
-      emissiveIntensity: night ? 1.18 : dusk ? 0.78 : 0.46
-    });
-    if (typeof Image !== 'undefined') {
-      const atlas=new THREE.TextureLoader().load(new URL('./textures/building-facades.webp',import.meta.url).href);
-      atlas.colorSpace=THREE.SRGBColorSpace;
-      atlas.anisotropy=4;
-      material.map=atlas;
-    }
+    const material=createFacadeSurfaceMaterial(kind);
+    material.userData.facadeSurface.vertexCount=geometry.attributes.position.count;
+    material.userData.facadeSurface.attributeBytes=metrics.length*4;
     const mesh=new THREE.Mesh(geometry,material);
     mesh.name='Ordinary building facades';
     // All backing buildings already cast into the shadow map. The recesses
     // use real sloped jambs and receive live lighting on both graphic presets.
     mesh.receiveShadow=true;
     group.add(mesh);
-    positions.length=normals.length=colors.length=uvs.length=indices.length=0;
+    positions.length=normals.length=colors.length=uvs.length=indices.length=metrics.length=0;
     tints.clear();
   }
   return {quad,top,housing,attach};
@@ -127,7 +118,7 @@ function elevation(mesh,b,side) {
     for(const [a,ay,c,cy,e,ey,f,fy,tint] of [
       [l,h,r,h,r2,h2,l2,h2,silver], [r,h,r,t,r2,t2,r2,h2,'#9b9b8c'],
       [r,t,l,t,l2,t2,r2,t2,ink], [l,t,l,h,l2,h2,l2,t2,'#acac9d']
-    ]) mesh.quad(tile.paint,tint,point(a,ay,outer),point(c,cy,outer),point(e,ey,inner),point(f,fy,inner));
+    ]) mesh.quad(tile.paint,tint,point(a,ay,outer),point(c,cy,outer),point(e,ey,inner),point(f,fy,inner),[0,0,1,1]);
   }
   function inset(tex,tint,l,h,r,t,border=.18) {
     frame(l,h,r,t,border,.28,.047);

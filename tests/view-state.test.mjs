@@ -25,17 +25,40 @@ test('changing aircraft initializes its visible altitude before a paused or brie
   }
 });
 
-test('quality tiers preserve Auto preference and release disabled shadow buffers',()=>{
+test('quality tiers preserve Auto preference and release disabled shadow and reflection targets',()=>{
   const settings={quality:'auto',reduceMotion:true},ratios=[],released=[];
-  const view={settings,qualityLevel:'high',renderSettings:{quality:'high',reduceMotion:true},compatibility:false,
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.ShaderMaterial({uniforms:{
+    uReflectionMap:{value:null},uReflectionMatrix:{value:new THREE.Matrix4()},uReflectionStrength:{value:0}
+  }}));
+  water.name='Animated open water';
+  const group=new THREE.Group();group.add(water);
+  const view={settings,qualityLevel:'high',qualityTier:'high',renderSettings:{quality:'high',reduceMotion:true},compatibility:false,isSoftwareGl:false,
+    world:{group},width:1440,height:900,updateWaterReflection:FlightView.prototype.updateWaterReflection,
     renderer:{setPixelRatio:r=>ratios.push(r),shadowMap:{}},sun:{castShadow:true,shadow:{map:{dispose:()=>released.push('map')},mapPass:{dispose:()=>released.push('pass')}}},
     helicopter:{userData:{light:{visible:true}}},particles:Array.from({length:300},()=>({})),resize(){}};
+  view.updateWaterReflection();
+  const initialReflection=view.waterReflection;
+  let reflectionReleases=0;
+  initialReflection.target.addEventListener('dispose',()=>reflectionReleases++);
   assert.equal(FlightView.prototype.setQuality.call(view,'low'),'low');
   assert.equal(settings.quality,'auto');assert.equal(view.qualityLevel,'low');assert.equal(view.renderSettings.quality,'low');
   assert.equal(view.renderer.shadowMap.enabled,false);assert.equal(view.helicopter.userData.light.visible,false);assert.equal(view.particles.length,128);
+  assert.equal(view.waterReflection,null);assert.equal(water.material.uniforms.uReflectionMap.value,null);
+  assert.equal(reflectionReleases,1,'Performance releases the extra reflected-scene target');
   FlightView.prototype.setQuality.call(view,'low');assert.deepEqual(released,['map','pass'],'repeated Performance selection must not dispose old maps twice');
+  assert.equal(reflectionReleases,1,'repeated Performance selection does not release the target twice');
   FlightView.prototype.setQuality.call(view,'high');assert.equal(settings.quality,'auto');assert.ok(ratios.at(-1)>ratios[0]);assert.equal(view.renderer.shadowMap.enabled,true);assert.equal(view.sun.shadow.needsUpdate,true);
   assert.equal(view.helicopter.userData.light.visible,true);
+  assert.ok(view.waterReflection);assert.notEqual(view.waterReflection,initialReflection);
+  assert.equal(view.waterReflection.target.width,512);assert.equal(view.waterReflection.target.height,320);
+  assert.equal(water.material.uniforms.uReflectionMap.value,view.waterReflection.target.texture);
+  for(const tier of ['medium','reduced']){
+    FlightView.prototype.setQuality.call(view,tier);
+    assert.equal(view.waterReflection,null,`${tier} drops the reflected scene before falling all the way to Performance`);
+    assert.equal(settings.quality,'auto');assert.equal(view.qualityTier,tier);
+    FlightView.prototype.setQuality.call(view,'high');assert.ok(view.waterReflection);
+  }
+  view.waterReflection.dispose();water.geometry.dispose();water.material.dispose();
 });
 
 // Minimal renderer contract for the first real draw after a context reset.

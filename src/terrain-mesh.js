@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getMapLayout } from './map-layouts.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
+import { applyTerrainTransitions, attachTerrainTransitionFinish } from './terrain-transitions.js';
 
 function hash2(x, z, seed = 31) {
   const n = Math.sin(x * 127.1 + z * 311.7 + seed * 74.7) * 43758.5453123;
@@ -35,13 +36,13 @@ function segmentDistance(px, pz, x1, z1, x2, z2) {
 }
 
 const TERRAIN_PALETTES = {
-  harbor: { top: '#243e4c', lawn: '#2c5250', cliff: '#1a3240', shore: '#142734', ao: '#101d28', pbr: 'stone', roughness: 0.84 },
-  canal: { top: '#233b4a', lawn: '#2b4d52', cliff: '#182f3e', shore: '#122432', ao: '#0e1b26', pbr: 'stone', roughness: 0.82 },
+  harbor: { top: '#626a6a', lawn: '#69716d', cliff: '#394649', shore: '#26343b', ao: '#283238', pbr: 'concrete', roughness: 1 },
+  canal: { top: '#535f66', lawn: '#5f6a6d', cliff: '#33424b', shore: '#24333e', ao: '#233139', pbr: 'concrete', roughness: 1 },
   islands: { top: '#31545c', lawn: '#3b6764', cliff: '#254249', shore: '#1b353c', ao: '#15282f', pbr: 'rock', roughness: 0.86 },
   canyon: { top: '#bf8057', lawn: '#cc8f63', cliff: '#875441', shore: '#6c4234', ao: '#523026', pbr: 'rock', roughness: 0.94 },
   snow: { top: '#cde0e6', lawn: '#ddecf0', cliff: '#7da5b8', shore: '#5d8499', ao: '#4d6f82', pbr: 'snow', roughness: 0.74 },
   citadel: { top: '#93a399', lawn: '#9fb0a1', cliff: '#667f7c', shore: '#4f6866', ao: '#3e5352', pbr: 'stone', roughness: 0.84 },
-  rain: { top: '#59716a', lawn: '#657e74', cliff: '#38585e', shore: '#29454c', ao: '#1f353c', pbr: 'stone', roughness: 0.56 },
+  rain: { top: '#616d69', lawn: '#6a7670', cliff: '#3b4d4f', shore: '#2b3d43', ao: '#26353a', pbr: 'concrete', roughness: 0.76 },
   wildfire: { top: '#6c6d58', lawn: '#77765d', cliff: '#4b4940', shore: '#3a3832', ao: '#2a2824', pbr: 'rock', roughness: 0.92 },
   glacier: { top: '#d8e9ef', lawn: '#e8f3f7', cliff: '#4b86a3', shore: '#346885', ao: '#27526d', pbr: 'snow', roughness: 0.66 },
   volcano: { top: '#5d6771', lawn: '#697179', cliff: '#3c434f', shore: '#2e333c', ao: '#21252d', pbr: 'rock', roughness: 0.88 }
@@ -173,10 +174,11 @@ export function createTerrainSampler(mission = {}, obstacles = []) {
   return { kind, layout, floorY, sample };
 }
 
-export function createSculptedTerrain(world, mission = {}) {
+export function createSculptedTerrain(world, mission = {}, {createImage, mineralSource} = {}) {
   const sampler = createTerrainSampler(mission, world?.obstacles ?? []);
   const kind = sampler.kind;
   const palette = TERRAIN_PALETTES[kind] ?? TERRAIN_PALETTES.harbor;
+  const urbanConcrete = ['harbor', 'canal', 'rain'].includes(kind);
 
   const minX = -118, maxX = 118, minZ = -100, maxZ = 96;
   const cols = 116, rows = 96;
@@ -185,6 +187,7 @@ export function createSculptedTerrain(world, mission = {}) {
   const positions = new Float32Array(vertexCount * 3);
   const colors = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
+  const transitionMasks = new Float32Array(vertexCount * 4);
   const indices = [];
 
   const cTop = new THREE.Color(palette.top);
@@ -207,8 +210,13 @@ export function createSculptedTerrain(world, mission = {}) {
       positions[idx * 3 + 1] = s.y;
       positions[idx * 3 + 2] = z;
 
-      uvs[idx * 2] = x * 0.14;
-      uvs[idx * 2 + 1] = z * 0.14;
+      // The concrete albedo depicts a four-metre square; detail is independent
+      // of the triangulation or the dimensions of a district's land rectangles.
+      const uvScale = urbanConcrete ? .25 : .5;
+      uvs[idx * 2] = x * uvScale;
+      uvs[idx * 2 + 1] = z * uvScale;
+      transitionMasks[idx * 4] = s.dLand;
+      transitionMasks[idx * 4 + 1] = s.dPad;
 
       const patch = noise2(x * 0.09, z * 0.09, 77);
       if (s.dLand <= 0) {
@@ -244,15 +252,70 @@ export function createSculptedTerrain(world, mission = {}) {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
+  applyTerrainTransitions(geometry, kind, transitionMasks, mission.seed ?? 47);
 
-  const pbr = createSurfacePbrMaps(palette.pbr, 128, 1);
+  // Fine grain stays shallow. Geological scale comes from the neutral mineral
+  // photograph rather than a repeating brick or contour-normal pattern.
+  const pbr = createSurfacePbrMaps(['snow','glacier'].includes(kind) ? 'snow' : 'concrete', 128, 1);
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: palette.roughness,
-    metalness: 0.04,
+    metalness: 0,
     normalMap: pbr.normalMap,
-    normalScale: new THREE.Vector2(0.38, 0.38),
+    normalScale: new THREE.Vector2(.16, .16),
     roughnessMap: pbr.roughnessMap
+  });
+
+  const textures = [pbr.normalMap, pbr.roughnessMap];
+  let disposed = false, image = null, albedo = null, settleTexture = null;
+  if (urbanConcrete) {
+    material.name = 'Sculpted urban concrete / four-metre physical scale';
+    material.userData.authoredPhysicalFinish = true;
+    material.customProgramCacheKey = () => 'sculpted-urban-concrete-v1';
+    material.onBeforeCompile = shader => {
+      // Normalize the neutral albedo around its measured diffuse mean without
+      // brightening the untextured loading/fallback frame.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        #ifdef USE_MAP
+          diffuseColor.rgb *= 2.75;
+        #endif
+      `);
+    };
+    if (createImage || typeof Image !== 'undefined') {
+      albedo = new THREE.Texture();
+      albedo.name = 'Sculpted terrain / weathered concrete / 4 metre tile';
+      albedo.colorSpace = THREE.SRGBColorSpace;
+      albedo.wrapS = albedo.wrapT = THREE.RepeatWrapping;
+      albedo.anisotropy = 8;
+      textures.push(albedo);
+      material.userData.textureReady = new Promise(resolve => { settleTexture = resolve; });
+      image = createImage ? createImage() : new Image();
+      image.onload = () => {
+        if (disposed) return;
+        albedo.image = image;
+        albedo.needsUpdate = true;
+        material.map = albedo;
+        material.needsUpdate = true;
+        settleTexture?.(true);settleTexture=null;
+      };
+      image.onerror = () => { if (!disposed) {settleTexture?.(false);settleTexture=null;} };
+      image.src = new URL('./textures/weathered-concrete.webp', import.meta.url).href;
+    }
+  }
+  const transitions = attachTerrainTransitionFinish(material, {
+    kind, layout: sampler.layout, createImage, mineralSource
+  });
+  textures.push(...transitions.textures);
+  // World remaster collects the factory's resource list and releases materials
+  // itself, so a material-dispose event must also cancel a pending image load.
+  material.addEventListener('dispose', () => {
+    disposed = true;
+    transitions.release();
+    if (image) {image.onload=null;image.onerror=null;}
+    if (material.map === albedo) material.map = null;
+    settleTexture?.(false);settleTexture=null;
+    image=null;
   });
 
   const mesh = new THREE.Mesh(geometry, material);
@@ -261,16 +324,14 @@ export function createSculptedTerrain(world, mission = {}) {
   mesh.receiveShadow = true;
   mesh.castShadow = false;
 
-  let disposed = false;
   return {
     mesh,
-    textures: [pbr.normalMap, pbr.roughnessMap],
+    textures,
     dispose() {
       if (disposed) return;
       disposed = true;
       geometry.dispose();
-      pbr.normalMap.dispose();
-      pbr.roughnessMap.dispose();
+      for (const texture of textures) texture.dispose();
       material.dispose();
       mesh.removeFromParent();
     }

@@ -71,3 +71,53 @@ test('createSculptedTerrain produces finite lit geometry with PBR maps and dispo
   }
   assert.deepEqual(attempts, []);
 });
+
+test('visible urban overlay uses four-metre concrete with shallow normal relief', () => {
+  for (const mission of MISSIONS.filter(m => ['harbor','canal','rain'].includes(m.mapKind))) {
+    const terrain = createSculptedTerrain({obstacles:[]}, mission);
+    try {
+      const {position,uv}=terrain.mesh.geometry.attributes;
+      for(let i=0;i<position.count;i+=137){
+        assert.ok(Math.abs(uv.getX(i)-position.getX(i)/4)<1e-5);
+        assert.ok(Math.abs(uv.getY(i)-position.getZ(i)/4)<1e-5);
+      }
+      assert.equal(terrain.mesh.material.metalness,0);
+      assert.ok(terrain.mesh.material.normalScale.x<=.2);
+      assert.ok(terrain.mesh.material.roughness>=.76);
+      assert.ok(terrain.mesh.material.userData.authoredPhysicalFinish);
+    } finally {terrain.dispose();}
+  }
+});
+
+test('urban albedo readiness and disposal prevent late texture attachment', async () => {
+  let image;
+  const terrain=createSculptedTerrain({obstacles:[]},MISSIONS[0],{createImage:()=>image={}});
+  const material=terrain.mesh.material;
+  const ready=material.userData.textureReady;
+  assert.ok(image.src.endsWith('weathered-concrete.webp'));
+  assert.equal(material.map,null,'the untextured loading frame remains valid');
+  image.onload();
+  assert.equal(await ready,true);
+  assert.equal(material.map,terrain.textures[2]);
+  assert.equal(material.map.colorSpace,THREE.SRGBColorSpace);
+  assert.equal(material.map.wrapS,THREE.RepeatWrapping);
+  const releases=new Map(terrain.textures.map(t=>[t,0]));
+  for(const t of terrain.textures)t.addEventListener('dispose',()=>releases.set(t,releases.get(t)+1));
+  terrain.dispose();terrain.dispose();
+  assert.equal(material.map,null);
+  for(const n of releases.values())assert.equal(n,1);
+
+  let delayed;
+  const cancelled=createSculptedTerrain({obstacles:[]},MISSIONS[1],{createImage:()=>delayed={}});
+  const callback=delayed.onload;
+  const pending=cancelled.mesh.material.userData.textureReady;
+  // This is how world-remaster owns the factory: resources are collected and
+  // released independently, without calling the returned factory dispose().
+  cancelled.mesh.geometry.dispose();
+  for(const texture of cancelled.textures)texture.dispose();
+  cancelled.mesh.material.dispose();
+  assert.equal(await pending,false);
+  callback();
+  assert.equal(cancelled.mesh.material.map,null,'a stale load cannot revive the released mission');
+  assert.equal(delayed.onload,null);
+});

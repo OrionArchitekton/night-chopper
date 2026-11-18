@@ -157,10 +157,9 @@ test('surface finishes bind to the game slab and keep the original shader if hoo
     const standard = THREE.ShaderLib.standard;
     const supported = { vertexShader: standard.vertexShader, fragmentShader: standard.fragmentShader };
     ground.onBeforeCompile(supported);
-    // Only these four missions install ground, road and roof shader finishes.
-    const stockSlab = !['canyon','volcano','harbor','rain','snow','wildfire'].includes(mission.mapKind);
-    assert.equal(supported.vertexShader === standard.vertexShader, stockSlab);
-    assert.equal(supported.fragmentShader === standard.fragmentShader, stockSlab);
+    // Every district now keeps base-surface texture scale in world metres.
+    assert.notEqual(supported.vertexShader, standard.vertexShader, mission.name);
+    assert.notEqual(supported.fragmentShader, standard.fragmentShader, mission.name);
     for (const missing of ['<begin_vertex>', '<color_fragment>', '<roughnessmap_fragment>']) {
       const original = {
         vertexShader: standard.vertexShader.replace(missing, '<different_hook>'),
