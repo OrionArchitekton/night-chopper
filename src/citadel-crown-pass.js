@@ -56,8 +56,8 @@ export function gateLantern(art, x, z, west) {
 export function alpinePass(art) {
   const clamp=(v)=>Math.max(0,Math.min(1,v));
   const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t);};
-  const palette={scree:new Color('#707b68'),grass:new Color('#596b52'),rock:new Color('#7d857d'),
-    limestone:new Color('#a8aa9b'),snow:new Color('#d9ddd5')};
+  const palette={scree:new Color('#707b68'),grass:new Color('#50684f'),rock:new Color('#75818a'),
+    limestone:new Color('#a4aaa3'),snow:new Color('#dde3de')};
   function terrainEmitter(triangles) {
     const vertices=new Map(),key=p=>p.join(',');
     for(const [a,b,c] of triangles){
@@ -81,7 +81,7 @@ export function alpinePass(art) {
       tint.lerp(palette.limestone,rock*(.23+patch*.32));
       const snow=smooth(40,63,p[1]+(patch-.5)*8)*(1-smooth(.24,.67,slope)*.86);
       tint.lerp(palette.snow,snow).multiplyScalar(.97+patch*.06);
-      vertex.color=tint.toArray();
+      vertex.color=tint.toArray();vertex.snow=snow;
     }
     return (a,b,c)=>{
       const surface=[a,b,c].map(p=>vertices.get(key(p)));
@@ -92,7 +92,11 @@ export function alpinePass(art) {
       // their triangles and orient the normal for Three's back-face flip.
       const sign=alignment<0?-1:1;
       art.tri('#ffffff',a,b,c,'solid','all',{
-        normals:surface.map(v=>v.normal.map(n=>n*sign)),colors:surface.map(v=>v.color)
+        normals:surface.map(v=>v.normal.map(n=>n*sign)),colors:surface.map(v=>v.color),
+        // Only these natural faces receive photographic mineral detail.
+        // Continuous snow coverage keeps the existing shelter, trees and
+        // pale accumulated snow free of the rock texture's mineral contrast.
+        terrain:true,snow:surface.map(v=>v.snow)
       });
     };
   }

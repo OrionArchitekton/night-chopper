@@ -43,6 +43,7 @@ export function emitAlpineSurface(art, vertices, triangles, {
   }
   const rock = new Color(far ? '#687783' : '#4f5e68').toArray();
   const snow = new Color(far ? '#c5d3da' : '#dce5e7').toArray();
+  const snowCoverage = [];
   const colors = vertices.map(([x, y, z], i) => {
     const weather = alpineNoise(x * .045, z * .045, seed);
     const grain = alpineNoise(x * .19, z * .19, seed + 17);
@@ -50,6 +51,7 @@ export function emitAlpineSurface(art, vertices, triangles, {
     const retained = smooth(.40, .84, normals[i][1]);
     const cover = smooth(snowline - .13, snowline + .20, altitude + (weather - .5) * .14);
     const amount = cover * (.12 + .88 * retained);
+    snowCoverage.push(amount);
     return rock.map((channel, k) => {
       const stone = channel * (.85 + weather * .22 + grain * .06);
       const frost = snow[k] * (.94 + grain * .06);
@@ -58,7 +60,8 @@ export function emitAlpineSurface(art, vertices, triangles, {
   });
   for (const face of triangles) {
     art.tri('#a0b3bf', ...face.map(i => vertices[i]), 'solid', 'all', {
-      normals: face.map(i => normals[i]), colors: face.map(i => colors[i])
+      normals: face.map(i => normals[i]), colors: face.map(i => colors[i]),
+      terrain: true, snow: face.map(i => snowCoverage[i])
     });
   }
 }

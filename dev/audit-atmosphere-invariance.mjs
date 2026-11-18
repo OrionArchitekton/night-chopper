@@ -35,7 +35,7 @@ const allowedSceneryChanges = {
   'src/citadel-crown-pass.js': 'Distant alpine pass shading; original positions and triangle count retained.'
 };
 const allowedChanged = new Set(Object.keys(allowedSceneryChanges));
-const allowedNewCode = new Set(['src/sky-backdrop.js', 'src/horizon-landscape.js']);
+const allowedNewCode = new Set(['src/sky-backdrop.js', 'src/horizon-landscape.js', 'src/alpine-surface.js']);
 
 function canonical(value) {
   if (value === undefined) return { $undefined: true };

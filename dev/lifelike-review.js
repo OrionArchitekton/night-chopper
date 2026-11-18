@@ -367,6 +367,16 @@ function viewport() {
 }
 function atmosphereMetadata() {
   const image=view.skyTexture?.image;
+  const terrainSurfaces=[],seenTerrainMaterials=new Set();
+  view.scene.traverse(object=>{
+    for(const material of Array.isArray(object.material)?object.material:[object.material]){
+      if(!material?.userData?.alpineSurface||seenTerrainMaterials.has(material))continue;
+      seenTerrainMaterials.add(material);
+      const texture=material.map,image=texture?.image;
+      terrainSurfaces.push({...material.userData.alpineSurface,textureName:texture?.name??null,
+        width:image?.naturalWidth??image?.width??0,height:image?.naturalHeight??image?.height??0});
+    }
+  });
   const landscape=['remaster-mountain-0','remaster-mountain-1'].map(name=>{
     const mesh=view.scene.getObjectByName(name);
     return mesh?{name,visible:mesh.visible,profile:mesh.userData.landscapeProfile??null}:null;
@@ -379,7 +389,7 @@ function atmosphereMetadata() {
       photoMix:view.skyMaterial?.uniforms.skyPhotoMix?.value??null},
     backdrop:view.backdropSnapshot?{...view.backdropSnapshot}:view.backdropAssetStatus?
       {kind:view.backdropKind??null,status:view.backdropAssetStatus}:null,
-    landscape
+    landscape,terrainSurfaces
   };
 }
 function receipt() {
