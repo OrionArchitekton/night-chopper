@@ -6,6 +6,7 @@ import { getMapLayout } from './map-layouts.js';
 import { buildRailCutCores } from './nc32-glacier-cut.js';
 import { configureWorldTheme, themeBuildingColors, buildThemeLand, buildThemeScenery } from './world-themes.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
+import { createBroadleafCanopyGeometry, createConiferCrownGeometry } from './vegetation-geometry.js';
 
 // Every factory owns its resources. The city batches repeated parts into instanced meshes.
 const TAU = Math.PI * 2;
@@ -33,7 +34,14 @@ function surface(group, points, material) {
 }
 function disposeGroup(group, owned = []) {
   const geometries = new Set(owned.filter(r => r.isBufferGeometry)), materials = new Set(owned.filter(r => r.isMaterial)), textures = new Set();
-  group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) geometries.add(o.geometry); const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of mats) { materials.add(m); for (const value of Object.values(m)) if (value?.isTexture) textures.add(value); for (const uniform of Object.values(m.uniforms || {})) if (uniform?.value?.isTexture) textures.add(uniform.value); } });
+  group.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) geometries.add(o.geometry); const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of mats) materials.add(m); });
+  // Final owner release cancels late image callbacks. GPU context recovery
+  // still calls material.dispose() directly and retains the CPU image data.
+  for (const material of materials) {
+    material.userData.releaseOwnedAssets?.();
+    for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+    for (const uniform of Object.values(material.uniforms || {})) if (uniform?.value?.isTexture) textures.add(uniform.value);
+  }
   geometries.forEach(g => g.dispose()); textures.forEach(t => t.dispose()); materials.forEach(m => m.dispose()); group.removeFromParent();
 }
 
@@ -213,6 +221,7 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   if(kind==='volcano')geom.crater=new THREE.CylinderGeometry(.72,1,1,24,1,true);
   const mat={ground:solid('#243f4e'),edge:solid('#193344'),road:solid('#142937'),sidewalk:solid('#3a535c'),paint:solid('#84908c'),building:solid('#496375'),roof:solid('#334c5d'),utility:solid('#263f52'),glass:solid('#193f53',.22,.55),window:glow('#a5e7ed',.95),warm:glow('#ffcf8d',1.25),orange:solid('#dc8052'),teal:solid('#386c75'),navy:solid('#253c5a'),white:solid('#d8e5dd'),metal:solid('#5d7480',.44,.62),black:solid('#112b3c'),tree:solid('#2e6868'),trunk:solid('#345258'),neon:glow('#61ded8',2.1),red:glow('#ff5972',2.1),yellow:glow('#ffc881',1.8)};
   configureWorldTheme(kind,mat);
+  mat.tree.vertexColors=true;
   const groundKind=['snow','glacier'].includes(kind)?'snow':['canyon','wildfire','volcano'].includes(kind)?'rock':kind==='citadel'?'stone':'plate';
   const groundPbr=createSurfacePbrMaps(groundKind,128,12);
   mat.ground.normalMap=groundPbr.normalMap;mat.ground.normalScale=new THREE.Vector2(.65,.65);
@@ -228,7 +237,12 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   mat.roof.normalMap=platePbr.normalMap;mat.roof.normalScale=new THREE.Vector2(.5,.5);mat.roof.roughnessMap=platePbr.roughnessMap;
   const batches=new Map(),dummy=new THREE.Object3D();
   function part(type,material,x,y,z,w=1,h=1,d=1,ry=0,color=null){
-    const key=type+':'+material;let batch=batches.get(key);if(!batch){batch={geometry:geom[type],material:mat[material],items:[]};batches.set(key,batch);}
+    const key=type+':'+material;let batch=batches.get(key);if(!batch){
+      const geometry=material==='tree'&&type==='sphere'?(geom.broadleaf??=createBroadleafCanopyGeometry())
+        :material==='tree'&&type==='cone'?(geom.conifer??=createConiferCrownGeometry())
+        :type==='coniferSnow'?(geom.coniferSnow??=createConiferCrownGeometry({snow:true})):geom[type];
+      batch={geometry,material:mat[material],items:[]};batches.set(key,batch);
+    }
     batch.items.push({x,y,z,w,h,d,ry,color});return batch.items.length-1;
   }
   function box(material,x,y,z,w,h,d,ry=0,color=null){return part('box',material,x,y,z,w,h,d,ry,color);}

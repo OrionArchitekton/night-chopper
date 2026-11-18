@@ -1,9 +1,11 @@
 import { Color } from 'three';
+import { landmarkSurface } from './landmark-materials.js';
 
 // Two signal lanterns flank the crest. Their eaves and roof slopes fit inside
 // the existing stepped gate colliders. From below, the gallery is open all
 // the way through; from above, the copper seams lead up to the ridge finial.
 export function gateLantern(art, x, z, west) {
+  art=landmarkSurface(art,'painted-metal');
   const crown = west ? 29.7 : 27.2;
   const corners = [[-1,-.62],[-.62,-1],[.62,-1],[1,-.62],[1,.62],[.62,1],[-.62,1],[-1,.62]];
   const ring = (width, depth, y) => corners.map(([u,v]) => [x+u*width/2,y,z+v*depth/2]);
@@ -32,12 +34,12 @@ export function gateLantern(art, x, z, west) {
   for(const sign of [-1,1]) {
     const face=x+sign*3.32;
     const flag=(u,h)=>[face,h,z+u];
-    art.quad('#385c67',flag(-.63,20.85),flag(.63,20.85),flag(.63,13.48),flag(-.63,12.91));
-    art.quad('#8eacaa',flag(-.46,20.85),flag(-.32,20.85),flag(-.32,13.06),flag(-.46,13.01));
+    art.quad('#385c67',flag(-.63,20.85),flag(.63,20.85),flag(.63,13.48),flag(-.63,12.91),'fabric');
+    art.quad('#8eacaa',flag(-.46,20.85),flag(-.32,20.85),flag(-.32,13.06),flag(-.46,13.01),'fabric');
     art.box('#c7a575',face,20.95,z,.14,.17,1.62);
   }
   // A dark stone core gives the openings on both faces a readable recess.
-  art.box('#3c4650',x,23.93,z,2.15,3.0,1.95);
+  art.box('#3c4650',x,23.93,z,2.15,3.0,1.95,'masonry');
   const shoulder=ring(4.64,4.51,25.88);
   skirt(eave,shoulder,['#688c85','#64847f','#809a89','#415f62']);
   const top=ring(1.65,1.5,crown+.24);
@@ -177,38 +179,40 @@ export function alpinePass(art) {
 
   // A small fortified shelter and split ramp on the far shore pick out the
   // metre scale during the descending turn. The central saddle stays bare.
+  const masonry=landmarkSurface(art,'masonry');
   const x=-123,z=43;
-  art.box('#686c70',x,3.9,z,11,9,24);
-  art.box('#b6ad9e',x,8.58,z,11.5,.55,24.5);
+  masonry.box('#686c70',x,3.9,z,11,9,24);
+  masonry.box('#b6ad9e',x,8.58,z,11.5,.55,24.5);
   for(let i=0;i<3;i++){
-    art.box('#90867e',x+1.2,9.8+i*.47,z-13-i*1.35,8.5,2+i*.94,1.37);
+    masonry.box('#90867e',x+1.2,9.8+i*.47,z-13-i*1.35,8.5,2+i*.94,1.37);
   }
   // Deep, round-headed service doors divide the ramp face into bays.
   // The jambs and archivolts project just enough to catch the morning light.
   for(let i=-2;i<=2;i++){
     const center=z+i*4.35, face=x+5.54;
     const at=(u,h)=>[face,h,center+u];
-    art.quad('#50565a',at(-1.19,1.98),at(1.19,1.98),at(1.19,5.73),at(-1.19,5.73));
+    masonry.quad('#50565a',at(-1.19,1.98),at(1.19,1.98),at(1.19,5.73),at(-1.19,5.73));
     for(let k=0;k<8;k++){
       const a=k*Math.PI/8,b=(k+1)*Math.PI/8;
       const arc=(t,r)=>at(r*Math.cos(t),5.73+r*Math.sin(t));
-      art.tri('#50565a',at(0,5.73),arc(a,1.19),arc(b,1.19));
-      art.quad(k%2?'#baab98':'#a89d91',arc(a,1.19),arc(a,1.58),arc(b,1.58),arc(b,1.19));
+      masonry.tri('#50565a',at(0,5.73),arc(a,1.19),arc(b,1.19));
+      masonry.quad(k%2?'#baab98':'#a89d91',arc(a,1.19),arc(a,1.58),arc(b,1.58),arc(b,1.19));
     }
-    if(i<2)art.box('#817f7b',face+.16,4.25,center+2.13,.52,7.85,.62);
+    if(i<2)masonry.box('#817f7b',face+.16,4.25,center+2.13,.52,7.85,.62);
   }
-  art.box('#807e80',x,12.55,z+5,8.2,7.4,6.6);
-  for(const side of [-1,1])art.box('#4e5860',x+4.13,13.1,z+5+side*1.73,.08,2.2,.88);
+  masonry.box('#807e80',x,12.55,z+5,8.2,7.4,6.6);
+  for(const side of [-1,1])masonry.box('#4e5860',x+4.13,13.1,z+5+side*1.73,.08,2.2,.88);
   const sill=16.25,roof=20.4;
   for(const k of [-1,1])for(const j of [-1,1])
-    art.box('#737675',x+k*3.22,(sill+roof)/2,z+5+j*2.75,.67,roof-sill,.67);
+    masonry.box('#737675',x+k*3.22,(sill+roof)/2,z+5+j*2.75,.67,roof-sill,.67);
   const corners=[[-4.8,-3.83],[4.8,-3.83],[4.8,3.83],[-4.8,3.83]].map(([u,v])=>[x+u,roof,z+v+5]);
-  for(let i=0;i<4;i++)art.tri(i%2?'#587477':'#798b88',corners[i],corners[(i+1)%4],[x,roof+3.75,z+5]);
+  for(let i=0;i<4;i++)masonry.tri(i%2?'#587477':'#798b88',corners[i],corners[(i+1)%4],[x,roof+3.75,z+5],'painted-metal');
 }
 
 // The original bridge clearance is 21 m. The sentry walk keeps the same
 // solid deck and coping, with seven small vaulted openings above the deck.
 export function sentryWalk(art, center, z) {
+  art=landmarkSurface(art,'masonry');
   const bottom=21, sill=21.65, coping=24.25, top=23.94;
   art.box('#918677',center,(bottom+sill)/2,z,29.6,sill-bottom,3);
   art.box('#b5a995',center,(coping+top)/2,z,29.6,coping-top,3);

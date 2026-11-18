@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-// The accepted PMREM probe and analytic fallback retain one radiance field.
-// Optional photographic scenery decorates only the visible background, so this
-// art pass cannot retune the flight lighting being evaluated on target hardware.
+// The PMREM probe and analytic fallback retain one authored radiance field.
+// Optional photographic scenery decorates only the visible background. Its LDR
+// pixel values do not replace the explicit mission radiance calibration.
 export function createMissionSkyUniforms({ photoTexture = null } = {}) {
   return {
     zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
@@ -13,7 +13,7 @@ export function createMissionSkyUniforms({ photoTexture = null } = {}) {
     cloudLight: { value: new THREE.Color() }, cloudShade: { value: new THREE.Color() },
     cloudCover: { value: .45 }, cloudOpacity: { value: .82 },
     sunRadiance: { value: 22 }, skyDetail: { value: 1 },
-    night: { value: 0 }, groundGlow: { value: 0 },
+    night: { value: 0 }, groundGlow: { value: 0 }, groundRadiance: { value: .23 },
     skyPhoto: { value: photoTexture }, skyPhotoMix: { value: 0 },
     skyPhotoHorizon: { value: .44 }, skyPhotoExposure: { value: .96 },
     backdropPhoto: { value: null }, backdropMix: { value: 0 },
@@ -39,7 +39,8 @@ export function setMissionSkyUniforms(uniforms, profile, mapKind) {
   uniforms.cloudShade.value.set(profile.cloudShade ?? profile.sky);
   uniforms.cloudCover.value = profile.cloudCover ?? .45;
   uniforms.cloudOpacity.value = profile.cloudOpacity ?? .84;
-  uniforms.sunRadiance.value = isNight ? 1.35 : (mapKind === 'rain' || mapKind === 'snow' ? 4 : 28);
+  uniforms.sunRadiance.value = profile.sunRadiance ?? (isNight ? 1.35 : (mapKind === 'rain' || mapKind === 'snow' ? 4 : 28));
+  uniforms.groundRadiance.value = profile.groundRadiance ?? .23;
   uniforms.night.value = isNight ? 1 : 0;
   uniforms.groundGlow.value = mapKind === 'volcano' ? .14 : mapKind === 'wildfire' ? .065 : 0;
   uniforms.skyPhotoMix.value = mapKind === 'harbor' && uniforms.skyPhoto.value ? 1 : 0;
@@ -52,7 +53,7 @@ const radiance = `
   uniform vec3 cloudLight, cloudShade;
   uniform sampler2D skyPhoto;
   uniform vec2 bearing;
-  uniform float strength, uTime, cloudCover, cloudOpacity, sunRadiance, skyDetail, night, groundGlow;
+  uniform float strength, uTime, cloudCover, cloudOpacity, sunRadiance, skyDetail, night, groundGlow, groundRadiance;
   uniform float skyPhotoMix, skyPhotoHorizon, skyPhotoExposure;
   #ifndef SKY_ENVIRONMENT
     uniform sampler2D backdropPhoto;
@@ -109,14 +110,14 @@ const radiance = `
   vec3 missionSkyRadiance(vec3 direction) {
     vec3 d = normalize(direction);
     #ifndef SKY_ENVIRONMENT
-      // Scenery-only pass: photographs cannot alter the accepted PMREM probe,
-      // aircraft illumination, exposure, shadows or mission light settings.
+      // Photographic scenery never supplies energy to the lighting probe;
+      // illumination is calibrated explicitly in the mission light profile.
       if (backdropMix > .5) return photographicBackdrop(d);
     #endif
     #ifdef SKY_ENVIRONMENT
       if (d.y < 0.0) {
         float below = smoothstep(0.0, .7, -d.y);
-        return mix(horizon, ground * .23 + glow * groundGlow, below);
+        return mix(horizon, ground * groundRadiance + glow * groundGlow, below);
       }
     #endif
     if (skyPhotoMix > .5) {

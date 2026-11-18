@@ -92,11 +92,11 @@ function dockOffice(art) {
   streetApron(art,x+1,39.4,17.3,7.2);
   for (const dx of [3.36,6.66]) bayGuides(art,x+dx,38.88,2.75,4.02);
   // This rain garden sits inside the street curb, beside the dispatch steps.
-  art.box(cement,x-5.2,1.35,40.74,3.98,.50,2.12);
+  art.box(cement,x-5.2,1.35,40.74,3.98,.50,2.12,'concrete');
   art.box('#47615b',x-5.2,1.65,40.74,3.57,.16,1.74);
-  art.box('#9b7964',x,6.23,z,10.24,10.36,9.27);
-  art.box('#677c78',x,3.30,z,10.31,4.5,9.34);
-  art.box(cream,x,11.63,z,10.91,.34,9.94);
+  art.box('#9b7964',x,6.23,z,10.24,10.36,9.27,'masonry');
+  art.box('#677c78',x,3.30,z,10.31,4.5,9.34,'concrete');
+  art.box(cream,x,11.63,z,10.91,.34,9.94,'concrete');
   for (const floor of [6.56,9.12]) {
     panel(art,iron,x,floor,front+.04,9.72,1.91);
     for (let k=0;k<4;k++) {
@@ -113,16 +113,16 @@ function dockOffice(art) {
   panel(art,'#8caaa0',x-.8,3.97,front+.12,2.06,1.89,'wet');
   panel(art,cream,x-.07,2.82,front+.14,.16,.66);
   art.box('#396b70',x-.78,5.39,front+.71,4.88,.35,1.73);
-  art.box(cement,x-.78,1.28,front+1.12,4.31,.40,2.44);
+  art.box(cement,x-.78,1.28,front+1.12,4.31,.40,2.44,'concrete');
   // Stair tower and glazed dispatch lantern make this the street's vertical
   // landmark. Its height stays below normal cruise altitude.
-  art.box(iron,x-2.15,12.61,z-.6,4.55,1.87,5.15);
+  art.box(iron,x-2.15,12.61,z-.6,4.55,1.87,5.15,'painted-metal');
   panel(art,'#d0a879',x-2.15,12.81,z+2.00,4.10,.83,'glow');
-  art.box(zinc,x-2.15,13.76,z-.6,5.22,.38,5.74);
+  art.box(zinc,x-2.15,13.76,z-.6,5.22,.38,5.74,'steel');
   ventilation(art,x+2.38,z-2.34,11.66,2.4);
   // Single-storey dispatch wing and a lit public counter at the loading end.
-  art.box(green,x+8.1,3.06,z+.8,5.86,4.0,7.45);
-  art.box(cream,x+8.1,5.19,z+.8,6.22,.29,7.85);
+  art.box(green,x+8.1,3.06,z+.8,5.86,4.0,7.45,'concrete');
+  art.box(cream,x+8.1,5.19,z+.8,6.22,.29,7.85,'painted-metal');
   panel(art,iron,x+8.20,3.74,z+4.55,4.6,1.38);
   panel(art,lit,x+8.20,3.76,z+4.59,4.13,.88,'glow');
 }
@@ -134,18 +134,18 @@ function coldStore(art) {
   reeferTruck(art,x+3.35,40.4);
   // The main store and its lower extension share a raised loading dock, but
   // step down the roofline toward the street corner.
-  art.box(brick,x,5.24,z,13.31,8.38,10.36);
-  art.box('#874e3c',x+8.72,3.94,z+.75,4.25,5.78,8.76);
-  art.box(cement,x+1.82,1.62,front+1.03,18.27,1.06,2.30);
+  art.box(brick,x,5.24,z,13.31,8.38,10.36,'brick');
+  art.box('#874e3c',x+8.72,3.94,z+.75,4.25,5.78,8.76,'brick');
+  art.box(cement,x+1.82,1.62,front+1.03,18.27,1.06,2.30,'concrete');
   art.box(cream,x+1.82,2.19,front+2.11,18.30,.14,.22);
   for (const dx of [-3.35,3.35,8.6]) loadingBay(art,x+dx,front+.035,dx===8.6?3.35:4.69,dx===8.6?5.54:6.41);
   panel(art,cream,x,8.21,front+.055,12.92,.67);
-  art.box('#809798',x,9.61,z,13.76,.29,10.91);
-  art.box('#738783',x+8.72,6.95,z+.75,4.67,.32,9.14);
+  art.box('#809798',x,9.61,z,13.76,.29,10.91,'painted-metal');
+  art.box('#738783',x+8.72,6.95,z+.75,4.67,.32,9.14,'painted-metal');
   // Paired copper-edged cooling housings show clearly in the flight camera.
   for (const dx of [-3.4,2.7]) {
-    art.box(iron,x+dx,10.19,z-.13,4.42,1.02,5.74);
-    art.box('#b7b9a6',x+dx,10.79,z-.13,4.68,.24,6.04);
+    art.box(iron,x+dx,10.19,z-.13,4.42,1.02,5.74,'painted-metal');
+    art.box('#b7b9a6',x+dx,10.79,z-.13,4.68,.24,6.04,'painted-metal');
     for (const dz of [-1.39,1.23]) {
       const cx=x+dx, cz=z+dz;
       const points=Array.from({length:8},(_,k)=>[cx+1.36*Math.cos(k*Math.PI/4),10.925,cz+1.04*Math.sin(k*Math.PI/4)]);
@@ -169,17 +169,17 @@ function transitShed(art) {
   bayGuides(art,x-2.82,40.32,3.70,6.25);
   // The mission already planted a street tree outside this shed. Edge its bed
   // and keep the pallet staging ground on the other side of the loading lane.
-  art.box(cement,16.25,1.28,40.06,3.43,.33,3.54);
+  art.box(cement,16.25,1.28,40.06,3.43,.33,3.54,'concrete');
   art.box('#43554b',16.25,1.47,40.06,3.04,.10,3.16);
   for (const [cx,cz,h] of [[4.28,40.47,1.48],[6.46,40.47,.98],[4.28,42.55,.80]]) {
-    art.box('#7b6956',cx,1.27,cz,1.93,.28,1.76);
-    art.box('#af8c63',cx,1.41+h/2,cz,1.76,h,1.59);
-    art.box('#536265',cx,1.45+h/2,cz,.18,h+.11,1.62);
+    art.box('#7b6956',cx,1.27,cz,1.93,.28,1.76,'timber');
+    art.box('#af8c63',cx,1.41+h/2,cz,1.76,h,1.59,'timber');
+    art.box('#536265',cx,1.45+h/2,cz,.18,h+.11,1.62,'steel');
   }
-  art.box(green,x,4.31,z,11.24,6.51,11.38);
-  art.box('#68857e',x-7.78,3.14,z-.02,4.42,4.16,11.27);
-  art.box(zinc,x-7.78,5.30,z-.02,4.76,.22,11.61);
-  art.box('#c9c4a8',x,7.63,z,11.61,.31,11.91);
+  art.box(green,x,4.31,z,11.24,6.51,11.38,'painted-metal');
+  art.box('#68857e',x-7.78,3.14,z-.02,4.42,4.16,11.27,'painted-metal');
+  art.box(zinc,x-7.78,5.30,z-.02,4.76,.22,11.61,'steel');
+  art.box('#c9c4a8',x,7.63,z,11.61,.31,11.91,'painted-metal');
   for (const dx of [-2.82,2.82]) {
     clerestory(art,x+dx,z,5.59,11.67,7.81,2.10);
     loadingBay(art,x+dx,front,3.77,5.16);

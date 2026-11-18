@@ -3,6 +3,7 @@ import { getMapLayout } from './map-layouts.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
 import { createSculptedTerrain } from './terrain-mesh.js';
 import { createHorizonLandscape } from './horizon-landscape.js';
+import { createConiferCrownGeometry } from './vegetation-geometry.js';
 
 const TAU = Math.PI * 2;
 
@@ -94,7 +95,7 @@ function installGlacierParallaxIce(material) {
   material.needsUpdate = true;
 }
 
-export function createWorldRemaster(world, mission = {}) {
+export function createWorldRemaster(world, mission = {}, { mineralSource } = {}) {
   const kind = mission.mapKind ?? 'harbor';
   const layout = getMapLayout(kind, mission.base);
   const sites = mission.sites ?? [];
@@ -151,7 +152,7 @@ export function createWorldRemaster(world, mission = {}) {
   };
 
   // 0. Sculpted SDF terrain eliminating tabletop slab corners & adding coastal/lawn relief
-  const sculptedTerrain = createSculptedTerrain(world, mission);
+  const sculptedTerrain = createSculptedTerrain(world, mission, { mineralSource });
   ownedGeometries.push(sculptedTerrain.mesh.geometry);
   ownedMaterials.push(sculptedTerrain.mesh.material);
   sculptedTerrain.textures.forEach(t => ownedTextures.push(t));
@@ -174,7 +175,6 @@ export function createWorldRemaster(world, mission = {}) {
   // 2. Grounded coastlines, riprap boulders, snow berms, ice shelves & shoreline foam
   const rockGeo = registerGeo(createSculptedRockGeometry());
   const boxGeo = registerGeo(new THREE.BoxGeometry(1, 1, 1));
-  const coneGeo = registerGeo(new THREE.ConeGeometry(1, 1, 10));
   const cylGeo = registerGeo(new THREE.CylinderGeometry(1, 1, 1, 12));
   const discGeo = registerGeo(new THREE.CircleGeometry(1, 18));
   discGeo.rotateX(-Math.PI / 2);
@@ -527,24 +527,28 @@ export function createWorldRemaster(world, mission = {}) {
   }
   addInstanced('remaster-snow-berms', rockGeo, snowMat, [...snowBermItems, ...roofSnowItems], 'all', false);
 
-  // 5. Layered 3D evergreen pine trees
+  // 5. Open, unequal branch whorls replace the three uninterrupted cone tiers.
+  // Existing planting rejection, random calls and total crown bounds stay fixed.
   if (['snow', 'glacier', 'harbor', 'rain', 'citadel'].includes(kind)) {
-    const foliageColor = kind === 'snow' || kind === 'glacier' ? '#2c5b63'
-      : kind === 'rain' ? '#36635a'
-      : kind === 'citadel' ? '#497b5f' : '#2b5f62';
+    const foliageColor = kind === 'snow' || kind === 'glacier' ? '#4b6857'
+      : kind === 'rain' ? '#4e7154'
+      : kind === 'citadel' ? '#617b4d' : '#4c6f54';
     const pineMat = registerMat(new THREE.MeshStandardMaterial({
       color: foliageColor,
-      roughness: 0.82,
-      metalness: 0.04
+      vertexColors: true,
+      roughness: .94,
+      metalness: 0
     }));
     const pineTrunkMat = registerMat(new THREE.MeshStandardMaterial({
       color: '#463935',
       roughness: 0.92
     }));
-    const coneTiers = [];
+    const crowns = [];
     const snowCaps = [];
     const trunks = [];
     const winter = kind === 'snow' || kind === 'glacier';
+    const crownGeo = registerGeo(createConiferCrownGeometry());
+    const snowCrownGeo = winter ? registerGeo(createConiferCrownGeometry({ snow: true })) : null;
 
     for (let i = 0; i < 42; i++) {
       const tx = -94 + random() * 188, tz = -78 + random() * 148;
@@ -556,19 +560,15 @@ export function createWorldRemaster(world, mission = {}) {
 
       const scale = 0.85 + random() * 0.55;
       trunks.push({ x: tx, y: 1.9, z: tz, sx: 0.2 * scale, sy: 1.8 * scale, sz: 0.2 * scale });
-      for (let tier = 0; tier < 3; tier++) {
-        const y = 2.7 + tier * 1.15 * scale;
-        const r = (1.45 - tier * 0.34) * scale;
-        const h = (1.85 - tier * 0.25) * scale;
-        coneTiers.push({ x: tx, y, z: tz, ry: tier * 0.7, sx: r, sy: h, sz: r });
-        if (winter) {
-          snowCaps.push({ x: tx, y: y + h * 0.22, z: tz, ry: tier * 0.7, sx: r * 0.82, sy: h * 0.55, sz: r * 0.82 });
-        }
-      }
+      const crown = { x: tx, y: 2.7 + 1.025 * scale, z: tz,
+        ry: hash2(tx, tz, 811) * TAU, sx: 1.45 * scale, sy: 3.9 * scale, sz: 1.45 * scale };
+      crowns.push(crown);
+      if (winter) snowCaps.push({ ...crown, y: crown.y + .025 * scale, sx: crown.sx * .97,
+        sz: crown.sz * .97, sy: crown.sy * .985 });
     }
     addInstanced('remaster-pine-trunks', cylGeo, pineTrunkMat, trunks, 'high', true);
-    addInstanced('remaster-pine-boughs', coneGeo, pineMat, coneTiers, 'high', true);
-    if (winter) addInstanced('remaster-pine-snow', coneGeo, snowMat, snowCaps, 'high', false);
+    addInstanced('remaster-pine-boughs', crownGeo, pineMat, crowns, 'high', true);
+    if (winter) addInstanced('remaster-pine-snow', snowCrownGeo, snowMat, snowCaps, 'high', false);
   }
 
   // 6. 2-Axis Z-Avenue Living Traffic Vehicles & Interior Street Fabric

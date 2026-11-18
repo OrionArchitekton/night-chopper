@@ -1,77 +1,92 @@
 import * as THREE from 'three';
 import { setReflectionLight } from './flight-glazing.js';
 import { createMissionSkyMaterial, createMissionSkyUniforms, setMissionSkyUniforms } from './mission-sky.js';
+import { HEIGHT_FOG_MODEL } from './mission-height-fog.js';
 
 // Colors are authored in display sRGB. Fog and the bottom of the sky share a
 // color so distant geometry can dissolve into the horizon on either renderer.
 // Key positions are in world space, looking back towards the centre of the map.
+// These are scene-referred artistic values, not physical light measurements.
+// The key supplies shape; the broad sky and restrained ground/opposite fill
+// retain readable shadow faces without lighting every edge like a studio rig.
+export const MISSION_LIGHTING_VERSION = 'foreground-world-lighting-v1';
 const profiles = {
   // The quay has amber work lights, with blue water and steel on its shadow side.
   harbor: {
     sky: '#10243b', haze: '#526c80', density: .0054, glow: '#c7b59a', glowStrength: .20,
-    key: '#f7e7d3', keyPower: 1.96, from: [96, 54, -57], exposure: .98,
-    overhead: '#acc4d8', bounce: '#454e57', ambient: .76, rim: '#b7cee0', rimPower: .26, env: 1.02,
-    stars: .05, cloudCover: .52, cloudLight: '#8199ad', cloudShade: '#253d55'
+    key: '#ece9e0', keyPower: 1.82, from: [96, 54, -57], exposure: .98,
+    overhead: '#b5c5d4', bounce: '#3c4349', ambient: .64, rim: '#b3c2cf', rimPower: .12, env: .86,
+    stars: .05, cloudCover: .52, cloudLight: '#8199ad', cloudShade: '#253d55',
+    sunRadiance: 8, groundRadiance: .20, cloudOpacity: .88
   },
   canal: {
-    sky: '#101b38', haze: '#465e80', density: .0060, glow: '#677490', glowStrength: .36,
-    key: '#c5d7ed', keyPower: 2.20, from: [67, 62, -81], exposure: 1.00,
-    overhead: '#96abc9', bounce: '#434059', ambient: .84, rim: '#91d3dc', rimPower: .48, env: .78,
-    stars: .34, cloudCover: .52, cloudLight: '#697e98', cloudShade: '#182b48'
+    sky: '#101b38', haze: '#465e80', density: .0058, glow: '#677490', glowStrength: .36,
+    key: '#d3ddeb', keyPower: 1.88, from: [67, 62, -81], exposure: .98,
+    overhead: '#a4b4cb', bounce: '#343d50', ambient: .69, rim: '#a0b5cc', rimPower: .18, env: .68,
+    stars: .34, cloudCover: .52, cloudLight: '#697e98', cloudShade: '#182b48',
+    sunRadiance: .85, groundRadiance: .18, cloudOpacity: .88
   },
   // Broad cool light catches the top of the aircraft. Low ambient leaves the
   // roofs dark enough for the stock beacons and warm station windows to carry.
   islands: {
-    sky: '#081225', haze: '#30435e', density: .0055, glow: '#4c526d', glowStrength: .26,
-    key: '#c9e0ff', keyPower: 2.85, from: [-86, 68, 37], exposure: 1.04,
-    overhead: '#a0b8d5', bounce: '#594853', ambient: .79, rim: '#f4bd97', rimPower: .62, env: .84,
-    stars: .48, cloudCover: .40, cloudLight: '#697a93', cloudShade: '#122039'
+    sky: '#081225', haze: '#30435e', density: .0054, glow: '#4c526d', glowStrength: .26,
+    key: '#d4e1f1', keyPower: 2.20, from: [-86, 68, 37], exposure: 1.00,
+    overhead: '#9baeca', bounce: '#343e4a', ambient: .66, rim: '#c4ccd4', rimPower: .18, env: .72,
+    stars: .48, cloudCover: .40, cloudLight: '#697a93', cloudShade: '#122039',
+    sunRadiance: .70, groundRadiance: .16, cloudOpacity: .88
   },
   // Rake the sandstone across and from behind. Front faces on the near wall
   // stay in cool skylight while the far crest takes on the dusty blue haze.
   canyon: {
-    sky: '#5189a2', haze: '#a6bdc6', density: .0050, glow: '#ebcb9d', glowStrength: .44,
-    key: '#ffe3b9', keyPower: 3.35, from: [-95, 57, -30], exposure: 1.04,
-    overhead: '#bfd1df', bounce: '#887267', ambient: .86, rim: '#b7ccd4', rimPower: .24, env: .82,
-    stars: 0, cloudCover: .31, cloudLight: '#dfd7c6', cloudShade: '#66849b'
+    sky: '#5189a2', haze: '#a6bdc6', density: .0048, glow: '#ebcb9d', glowStrength: .44,
+    key: '#fff0d9', keyPower: 3.15, from: [-95, 57, -30], exposure: 1.00,
+    overhead: '#c6d1dc', bounce: '#6f655b', ambient: .69, rim: '#bdcbd4', rimPower: .12, env: .76,
+    stars: 0, cloudCover: .31, cloudLight: '#dfd7c6', cloudShade: '#66849b',
+    sunRadiance: 24, groundRadiance: .25, cloudOpacity: .72
   },
   snow: {
-    sky: '#273b56', haze: '#90a4b2', density: .0063, glow: '#baabb1', glowStrength: .33,
-    key: '#c6def6', keyPower: 2.05, from: [-78, 51, -80], exposure: 1.00,
-    overhead: '#b7cadc', bounce: '#879caf', ambient: 1.13, rim: '#d3c2c0', rimPower: .27, env: .76,
-    stars: .06, cloudCover: .71, cloudLight: '#bec9d2', cloudShade: '#465d78'
+    sky: '#273b56', haze: '#90a4b2', density: .0066, glow: '#baabb1', glowStrength: .33,
+    key: '#e0e9f0', keyPower: 1.78, from: [-78, 51, -80], exposure: .98,
+    overhead: '#c4d2dc', bounce: '#8695a3', ambient: .91, rim: '#b6c6d2', rimPower: .10, env: .74,
+    stars: .06, cloudCover: .71, cloudLight: '#bec9d2', cloudShade: '#465d78',
+    sunRadiance: 2, groundRadiance: .35, cloudOpacity: .94
   },
   // A low east key splits the gate faces and reaches across the convoy street.
   // Keep the fill and exposure down so pale stone leaves room for the tracer.
   citadel: {
-    sky: '#566986', haze: '#aaa3a3', density: .0061, glow: '#efbd8f', glowStrength: .64,
-    key: '#ffd0a3', keyPower: 3.10, from: [98, 56, -46], exposure: 1.04,
-    overhead: '#b2c0d2', bounce: '#75636a', ambient: .82, rim: '#b2bed7', rimPower: .31,
-    stars: .025, bloom: .25, env: .80, cloudCover: .44, cloudLight: '#d2b9a7', cloudShade: '#596780'
+    sky: '#566986', haze: '#a5a5a3', density: .0055, glow: '#efbd8f', glowStrength: .48,
+    key: '#ffe1bd', keyPower: 2.85, from: [98, 56, -46], exposure: .98,
+    overhead: '#bdc6d0', bounce: '#665c59', ambient: .65, rim: '#b5becb', rimPower: .12,
+    stars: .025, bloom: .25, env: .72, cloudCover: .44, cloudLight: '#d2b9a7', cloudShade: '#596780',
+    sunRadiance: 18, groundRadiance: .21, cloudOpacity: .82
   },
   rain: {
-    sky: '#283c4a', haze: '#677e87', density: .0075, glow: '#88999b', glowStrength: .30,
-    key: '#cbdfdf', keyPower: 1.84, from: [-62, 84, -62], exposure: 1.03,
-    overhead: '#b5ced2', bounce: '#60767a', ambient: 1.20, rim: '#aac6da', rimPower: .34,
-    stars: 0, bloom: .24, env: .76, cloudCover: .85, cloudLight: '#9baeb5', cloudShade: '#314a5c'
+    sky: '#283c4a', haze: '#657a86', density: .0083, glow: '#88999b', glowStrength: .30,
+    key: '#d8e2e6', keyPower: 1.32, from: [-62, 84, -62], exposure: 1.00,
+    overhead: '#bbcbd4', bounce: '#4d606a', ambient: 1.00, rim: '#a7bbc8', rimPower: .10,
+    stars: 0, bloom: .24, env: .72, cloudCover: .85, cloudLight: '#9baeb5', cloudShade: '#314a5c',
+    sunRadiance: 1.2, groundRadiance: .20, cloudOpacity: .97
   },
   wildfire: {
-    sky: '#453945', haze: '#9c7b6d', density: .0067, glow: '#dfa277', glowStrength: .62,
-    key: '#ffc28e', keyPower: 2.85, from: [-91, 51, -62], exposure: 1.00,
-    overhead: '#c5b5b1', bounce: '#88523d', ambient: .91, rim: '#a5b4c2', rimPower: .30,
-    stars: 0, bloom: .32, env: .80, cloudCover: .66, cloudLight: '#c1a08a', cloudShade: '#554c59'
+    sky: '#453945', haze: '#91786c', density: .0067, glow: '#dfa277', glowStrength: .62,
+    key: '#f4c8a4', keyPower: 2.35, from: [-91, 51, -62], exposure: .98,
+    overhead: '#b8b9c0', bounce: '#655045', ambient: .74, rim: '#b1bac4', rimPower: .12,
+    stars: 0, bloom: .32, env: .72, cloudCover: .66, cloudLight: '#c1a08a', cloudShade: '#554c59',
+    sunRadiance: 4, groundRadiance: .18, cloudOpacity: .94
   },
   glacier: {
-    sky: '#42647c', haze: '#b1c5cd', density: .0056, glow: '#deddd2', glowStrength: .35,
-    key: '#eef7ff', keyPower: 2.6, from: [69, 91, -49], exposure: 1.04,
-    overhead: '#c4dbe7', bounce: '#97b4c3', ambient: 1.05, rim: '#acd7dd', rimPower: .32,
-    stars: 0, bloom: .22, env: .85, cloudCover: .48, cloudLight: '#dfedf0', cloudShade: '#65869b'
+    sky: '#42647c', haze: '#b1c5cd', density: .0058, glow: '#deddd2', glowStrength: .35,
+    key: '#eef3f6', keyPower: 2.35, from: [69, 91, -49], exposure: .98,
+    overhead: '#ccdae2', bounce: '#91a7b4', ambient: .86, rim: '#b8cad5', rimPower: .12,
+    stars: 0, bloom: .22, env: .78, cloudCover: .48, cloudLight: '#dfedf0', cloudShade: '#65869b',
+    sunRadiance: 9, groundRadiance: .42, cloudOpacity: .82
   },
   volcano: {
-    sky: '#322e43', haze: '#8b757b', density: .0062, glow: '#ca8d74', glowStrength: .56,
-    key: '#ffbea3', keyPower: 2.63, from: [85, 52, -70], exposure: 1.02,
-    overhead: '#b4afc2', bounce: '#86564b', ambient: .86, rim: '#a6b4d1', rimPower: .33,
-    stars: 0, bloom: .34, env: .78, cloudCover: .70, cloudLight: '#b99b9e', cloudShade: '#48475c'
+    sky: '#322e43', haze: '#82777c', density: .0062, glow: '#ca8d74', glowStrength: .56,
+    key: '#edc5b1', keyPower: 2.15, from: [85, 52, -70], exposure: .98,
+    overhead: '#babac7', bounce: '#5f4b48', ambient: .70, rim: '#aeb7c5', rimPower: .14,
+    stars: 0, bloom: .34, env: .70, cloudCover: .70, cloudLight: '#b99b9e', cloudShade: '#48475c',
+    sunRadiance: 3.2, groundRadiance: .18, cloudOpacity: .94
   }
 };
 
@@ -117,6 +132,13 @@ export function applyObjectLighting(view, kind) {
   // Fill the side away from the key on tiers that have no cast shadows too.
   if (p.fillFrom) fill.position.set(...p.fillFrom);
   else fill.position.set(-p.from[0], 38, -p.from[2]);
+  if (kind !== 'studio' && sun.shadow) {
+    // Retain the established offset for this broad shadow volume. Tighter
+    // values produced visible self-shadow striping on quays, rock and paint
+    // in native review; local contact depth belongs in the surface treatment.
+    sun.shadow.bias = -.0006;
+    sun.shadow.normalBias = .12;
+  }
 
   return p;
 }
@@ -148,7 +170,11 @@ export function applyMissionLighting(view, mapKind) {
   const waterUniforms = view.world?.group?.getObjectByName('Animated open water')?.material?.uniforms;
   if (waterUniforms?.uSunDir) {
     waterUniforms.uSunDir.value.copy(sun.position).normalize();
-    waterUniforms.uSunColor.value.set(p.key);
+    // This shader's analytic glint has no automatic light-uniform plumbing.
+    // Respect the same key energy/cloud cover instead of giving a storm or
+    // moonlit canal the original unit-strength daylight sparkle.
+    view.waterKeyStrength = Math.min(1, p.keyPower / 3) * (1 - .6 * (p.cloudCover ?? .45));
+    waterUniforms.uSunColor.value.set(p.key).multiplyScalar(view.waterKeyStrength);
     waterUniforms.uSkyColor.value.set(p.sky);
     waterUniforms.uHorizonColor.value.set(p.haze);
   }
@@ -158,4 +184,33 @@ export function applyMissionLighting(view, mapKind) {
     view.baseLighting.glowStrength = u.strength.value;
     view.lightningFlash = 0;
   }
+}
+
+// Read actual rig state only when making a review receipt. This does not probe
+// the GPU, allocate a texture, or modify the scene during a render/recovery.
+export function snapshotMissionLighting(view) {
+  const kind = view.mission?.mapKind ?? 'harbor';
+  const shadow = view.sun?.shadow;
+  const camera = shadow?.camera;
+  const uniforms = view.skyMaterial?.uniforms;
+  const water = view.world?.group?.getObjectByName('Animated open water')?.material?.uniforms;
+  const color = value => value?.getHexString ? '#' + value.getHexString() : null;
+  const light = value => value ? { color: color(value.color), intensity: value.intensity, position: value.position.toArray() } : null;
+  return {
+    version: MISSION_LIGHTING_VERSION, mapKind: kind,
+    calibration: 'Authored scene radiance; LDR backdrop pixels are not a measured light source',
+    exposure: view.renderer?.toneMappingExposure,
+    environment: { kind: view.envKind ?? null, ready: Boolean(view.envMap), intensity: view.scene?.environmentIntensity,
+      source: kind === 'harbor' && view.skyTexture ? 'existing LDR-assisted Harbor probe' : 'analytic mission radiance' },
+    key: light(view.sun), fill: light(view.fill),
+    hemisphere: view.hemisphere ? { sky: color(view.hemisphere.color), ground: color(view.hemisphere.groundColor), intensity: view.hemisphere.intensity } : null,
+    fog: { model: HEIGHT_FOG_MODEL, color: color(view.scene?.fog?.color), density: view.scene?.fog?.density },
+    shadow: shadow ? { enabled: Boolean(view.renderer?.shadowMap?.enabled), bias: shadow.bias, normalBias: shadow.normalBias,
+      mapWidth: shadow.mapSize.x, mapHeight: shadow.mapSize.y,
+      volume: camera ? { left: camera.left, right: camera.right, top: camera.top, bottom: camera.bottom, near: camera.near, far: camera.far } : null } : null,
+    radiance: { sun: uniforms?.sunRadiance?.value ?? null, ground: uniforms?.groundRadiance?.value ?? null,
+      cloudOpacity: uniforms?.cloudOpacity?.value ?? null, cloudCover: uniforms?.cloudCover?.value ?? null },
+    water: water ? { key: color(water.uSunColor?.value), keyStrength: view.waterKeyStrength ?? null, direction: water.uSunDir?.value?.toArray() ?? null,
+      sky: color(water.uSkyColor?.value), horizon: color(water.uHorizonColor?.value) } : null
+  };
 }
