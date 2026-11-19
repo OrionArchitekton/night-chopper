@@ -13,6 +13,7 @@ import {
 import { createVfxManager } from '../src/vfx.js';
 import { createFlightEffects } from '../src/flight-effects.js';
 import { createAtmosphere } from '../src/atmosphere.js';
+import { createMissionSkyMaterial } from '../src/mission-sky.js';
 import { AudioEngine } from '../src/audio.js';
 import { rescueCue, pickupNotice } from '../src/rescue-feedback.js';
 import { flightGuide } from '../src/flight-guide.js';
@@ -350,4 +351,16 @@ test('3D VFX decals, water spray, flight-effects mist/wind, atmosphere wind slan
     assert.equal(audio.play(name), false, `${name} safely no-ops without unlocked AudioContext`);
   }
   audio.dispose();
+
+  // Mission sky shaders declare horizonFade strictly before first usage
+  for (const env of [false, true]) {
+    const mat = createMissionSkyMaterial({ environment: env });
+    const declIdx = mat.fragmentShader.indexOf('float horizonFade');
+    const useIdx = mat.fragmentShader.indexOf('horizonFade', declIdx + 'float horizonFade'.length);
+    assert.ok(declIdx > 0, `environment=${env} declares horizonFade`);
+    assert.ok(useIdx > declIdx, `environment=${env} uses horizonFade only after declaration`);
+    const firstUseIdx = mat.fragmentShader.indexOf('horizonFade');
+    assert.equal(firstUseIdx, declIdx + 'float '.length, `environment=${env} has no prior reference to horizonFade before declaration`);
+    mat.dispose();
+  }
 });

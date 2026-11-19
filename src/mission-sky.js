@@ -150,6 +150,8 @@ const radiance = `
     float horizonGlow = exp(-max(d.y, 0.0) * 4.4) * pow(towardLight, 3.0);
     col += glow * strength * (horizonGlow * .27 + aureole * .14);
 
+    float horizonFade = smoothstep(.018, .10, d.y);
+
     // Secondary high-altitude cirrus streaks drift faster above the main cloud deck
     if (skyDetail > .5) {
       vec2 cp = d.xz / max(.14, d.y + .16) * 3.4 + vec2(uTime * .0028, -uTime * .0011);
@@ -161,7 +163,6 @@ const radiance = `
 
     // A horizontal cloud deck becomes smaller towards the horizon, giving the
     // sky a scale cue that does not rotate or slide when the aircraft moves.
-    float horizonFade = smoothstep(.018, .10, d.y);
     vec2 p = d.xz / max(.10, d.y + .11) * 1.9;
     p += vec2(uTime * .0016, uTime * .00052);
     float field = skyCloudField(p);
