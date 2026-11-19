@@ -173,11 +173,116 @@ function dawn({ box, quad, tri, beam }) {
   }
 }
 
+function canyonLandmark({ box, beam, quad }) {
+  // Suspended Ore-Conveyor Bridge & Crusher Silos across the north gorge rim (z <= -98).
+  const z = -104, cx = -18;
+  for (const side of [-1, 1]) {
+    const px = cx + side * 28;
+    box('#5b463d', px, 6.5, z, 7.5, 14, 7.5);
+    box('#7c5a46', px, 14.2, z, 8.6, 1.4, 8.6);
+    box('#3c4b56', px, 19.5, z, 3.2, 9.2, 3.2);
+    box('#ffb46b', px, 24.4, z, .7, .6, .7, 'glow');
+    beam('#91664c', [px, 14.5, z - 3.2], [cx, 25.5, z - 3.2], .52);
+    beam('#91664c', [px, 14.5, z + 3.2], [cx, 25.5, z + 3.2], .52);
+  }
+  box('#6d584b', cx, 14.6, z, 62, 1.6, 5.8);
+  quad('#46535b', [cx - 28, 15.5, z - 2.2], [cx + 28, 15.5, z - 2.2], [cx + 28, 15.5, z + 2.2], [cx - 28, 15.5, z + 2.2]);
+  for (let x = cx - 22; x <= cx + 22; x += 11) {
+    box('#b06c48', x, 16.4, z, 2.4, 1.5, 3.2);
+    box('#ffc07a', x, 15.2, z + 2.95, 1.8, .35, .1, 'glow', 'high');
+  }
+}
+
+function snowLandmark({ box, beam }) {
+  // Polar Communications Array & Weather Mast beyond north ridge.
+  const z = -102, cx = 24;
+  box('#4c6070', cx, 4.2, z, 18, 8.4, 11);
+  box('#cfdce3', cx, 8.8, z, 18.8, .7, 11.6);
+  box('#ffb870', cx - 6, 6.2, z + 5.6, 4.2, 1.3, .14, 'glow');
+  box('#8ad8ef', cx + 4, 6.2, z + 5.6, 5.6, 1.3, .14, 'glow');
+  for (const s of [-1, 1]) {
+    beam('#8ba2b0', [cx + s * 4.5, 9.0, z], [cx, 27.5, z], .55);
+    beam('#8ba2b0', [cx + s * 3.8, 9.0, z + 3.2], [cx, 27.5, z], .42);
+  }
+  box('#dce8ee', cx, 21.5, z + 1.8, 4.6, 4.6, 1.2);
+  box('#ff7158', cx, 28.4, z, .65, .75, .65, 'glow');
+}
+
+function rainLandmark({ box, beam, quad }) {
+  // Hydroelectric Spillway Weir & Surge Floodgates across the northern channel.
+  const z = -102, cx = 12;
+  box('#3c5261', cx, 5.2, z, 68, 11.2, 10.5);
+  box('#657b88', cx, 11.2, z, 69, .9, 11.2);
+  for (let i = -2; i <= 2; i++) {
+    const gx = cx + i * 12;
+    box('#283c4b', gx, 8.4, z + 4.4, 4.4, 13.5, 2.8);
+    box('#91f0dc', gx, 11.8, z + 5.85, 1.6, .45, .14, 'glow');
+    if (i < 2) {
+      quad('#5da8c4', [gx + 2.4, 9.2, z + 5.3], [gx + 9.6, 9.2, z + 5.3], [gx + 10.2, .2, z + 11.5], [gx + 1.8, .2, z + 11.5], 'wet', 'motion');
+    }
+  }
+  beam('#7b909c', [cx - 32, 14.5, z], [cx + 32, 14.5, z], .45);
+}
+
+function wildfireLandmark({ box, beam }) {
+  // Elevated Fire-Watch Lookout Tower & Retardant Tanker Silos on the northern bluff.
+  const z = -103, cx = -28;
+  for (const dx of [-16, -9]) {
+    box('#9e3c2c', cx + dx, 6.2, z, 5.2, 11.5, 5.2);
+    box('#e2d6be', cx + dx, 9.2, z, 5.4, 1.8, 5.4);
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    beam('#7c5c48', [cx + sx * 4.4, 1, z + sz * 4.4], [cx + sx * 2.4, 21, z + sz * 2.4], .48);
+  }
+  box('#463834', cx, 21.6, z, 8.2, 1.1, 8.2);
+  box('#c76e42', cx, 23.6, z, 6.6, 3.0, 6.6);
+  box('#ffe09e', cx, 23.8, z + 3.35, 5.2, 1.2, .12, 'glow');
+  box('#784c3c', cx, 25.6, z, 8.6, .8, 8.6);
+  box('#ff6b44', cx, 27.1, z, .55, .65, .55, 'glow', 'high');
+}
+
+function glacierLandmark({ box, beam }) {
+  // Deep-Core Cryo Research Derrick & Geodesic Cryo Vault along the northern shelf.
+  const z = -103, cx = 22;
+  box('#52788a', cx - 14, 5.5, z, 18, 11, 14);
+  box('#d4eef5', cx - 14, 11.6, z, 14, 3.2, 11);
+  box('#8ef6ff', cx - 14, 6.8, z + 7.1, 12, 1.6, .16, 'glow');
+  const dx = cx + 11;
+  box('#395665', dx, 2.8, z, 13, 5.6, 13);
+  for (const s of [-1, 1]) {
+    beam('#9bbdcf', [dx + s * 3.8, 5.6, z - 3.6], [dx, 26.5, z], .44);
+    beam('#9bbdcf', [dx + s * 3.8, 5.6, z + 3.6], [dx, 26.5, z], .44);
+  }
+  box('#6feaff', dx, 16.5, z, 2.2, 16, 2.2, 'glow', 'high');
+  box('#e6fbff', dx, 27.2, z, .75, .8, .75, 'glow');
+}
+
+function volcanoLandmark({ box, beam, quad }) {
+  // Geothermal Turbine Hall & Magma Cooling Stacks on the outer caldera bench.
+  const z = -105, cx = -22;
+  box('#2b292e', cx, 4.8, z, 36, 9.6, 13);
+  box('#584a48', cx, 10.1, z, 37, .9, 13.6);
+  for (let i = -1; i <= 1; i++) {
+    const sx = cx + i * 10;
+    box('#3b363c', sx, 16.2, z - 1.5, 4.6, 12.2, 4.6);
+    box('#ff8844', sx, 22.5, z - 1.5, 3.6, .5, 3.6, 'glow');
+    quad('#907a72', [sx - 1.5, 22.8, z - 1.5], [sx + 1.5, 22.8, z - 1.5], [sx + 3.2, 31.5, z - 1.5], [sx - 3.2, 31.5, z - 1.5], 'mist', 'motion');
+  }
+  beam('#9c6850', [cx - 18, 7.2, z + 6.6], [cx + 18, 7.2, z + 6.6], .42);
+  box('#ffaa55', cx, 5.8, z + 6.6, 24, .75, .14, 'glow');
+}
+
 export function buildDistrictLandmarks(art, world, mission) {
   switch(mission.mapKind){
     case 'harbor': harbor(art,mission); break;
     case 'canal': neon(art); break;
     case 'islands': afterlight(art); break;
     case 'citadel': dawn(art); break;
+    case 'canyon': canyonLandmark(art); break;
+    case 'snow': snowLandmark(art); break;
+    case 'rain': rainLandmark(art); break;
+    case 'wildfire': wildfireLandmark(art); break;
+    case 'glacier': glacierLandmark(art); break;
+    case 'volcano': volcanoLandmark(art); break;
   }
 }

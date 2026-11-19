@@ -349,7 +349,7 @@ function showManual(paused=false){
   screen=paused?'manual':'manual-menu';
   dialog('A LITTLE COURAGE. A WHOLE SKY.','Flight school',plane?'Your airplane keeps moving. Bank through green skyhook rings, even on moving boats, trains, and convoys.':'Fly above a green rescue ring and let go of movement. Match the moving deck and lower the winch.');
   const keyboard=plane?[['A / D · ← / →','Bank left or right'],['W / S · ↑ / ↓','Speed up or slow down'],['MOUSE + CLICK','Fire in the forward arc'],['SPACE','Assisted fire at a drone ahead']]:[['WASD / ARROWS','Fly in any direction'],['RELEASE MOVEMENT','Match the rescue and lower the winch'],['MOUSE + CLICK','Aim and hold to fire'],['SPACE','Assisted fire at a nearby drone']];
-  keyboard.push(['R / F','Climb / descend. Release to level out.'],['E / RIGHT CLICK','Launch a guided rocket'],['SHIFT','Boost (tap near shots to Evade)'],['Q','Shield for 3 seconds'],['C','Cycle camera view'],['ESC / P','Pause the flight'],['M','Toggle sound']);
+  keyboard.push(['R / F','Climb / descend. Release to level out.'],['E / RIGHT CLICK','Launch a guided rocket'],['SHIFT','Boost (tap near shots to Evade)'],['Q','Shield for 3 seconds'],['X','Countermeasure flares (decoy incoming fire)'],['G','Command active wingmate strike or drop'],['C','Cycle camera view'],['ESC / P','Pause the flight'],['M','Toggle sound']);
   const touch=plane?[['LEFT / RIGHT','Bank with the left stick'],['STICK UP / DOWN','Change speed with the left stick']]:[['LEFT STICK','Fly in any direction'],['LET GO','Match a rescue and lower the winch']];
   touch.push(['▲ UP / ▼ DOWN','Hold to climb or descend. Release to level out.'],['HOLD FIRE',plane?'Assisted shots in front of your plane':'Assisted shots toward nearby drones'],['TAP ROCKET','Launch a guided rocket'],['HOLD BOOST','Speed up — recharges when released'],['TAP SHIELD','3 seconds of protection'],['Ⅱ BUTTON','Pause and open settings']);
   const rows=items=>items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('');
@@ -592,6 +592,10 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   setText('bearing-kind',finished||returning?'Home':locked?(boss?'Boss':'Final pickup'):gate?'Gate '+(game.contract.progress+1):(plane?'Skyhook':'Beacon'));
   setText('bearing-value',locked&&!boss&&!returning?'LOCKED':range>0?`${bearing} · ${range} m`:'HERE');
   $('score').textContent=scoreText(game.score);$('crew-count').textContent=`${game.rescuedCount} / ${game.totalRescues}`;$('flight-timer').textContent=formatTime(game.time);$('aircraft-status').textContent=plane?`AIRPLANE · ${Math.round(Math.hypot(p.vx,p.vz)*3.6)} KM/H`:'HELICOPTER · HOVER RESCUE';$('health').textContent=String(Math.ceil(p.hp/p.maxHp*100));$('hull-fill').style.width=`${p.hp/p.maxHp*100}%`;$('hull-fill').style.background=p.hp<p.maxHp*.3?'#ff885f':'#aff0cc';$('boost-fill').style.width=`${p.energy}%`;$('lives').textContent='◆ '.repeat(game.lives).trim();$('rockets').textContent=String(p.rockets).padStart(2,'0');$('shield-status').textContent=p.shield>0?'ACTIVE':p.shieldCd>0?`${Math.ceil(p.shieldCd)}s`:'READY';$('shield-status').style.color=p.shieldCd>0&&p.shield<=0?'#88a5b8':'#aff0cc';
+  $('flare-status').textContent=p.flareActive>0?'ACTIVE':p.flareCd>0?`${Math.ceil(p.flareCd)}s`:'READY';$('flare-status').style.color=p.flareCd>0&&p.flareActive<=0?'#88a5b8':'#ffd596';
+  const relayReady=!!(game.relay?.pose&&game.relay.phase!=='complete');$('wingmate-readout').hidden=!relayReady;
+  if(relayReady){$('wingmate-status').textContent=p.wingmateCmdCd>0?`${Math.ceil(p.wingmateCmdCd)}s`:'READY';$('wingmate-status').style.color=p.wingmateCmdCd>0?'#88a5b8':'#a6ebff';}
+  $('stealth-status').hidden=!p.lowCover;
   const perfect=Number.isFinite(game.perfectRescues)?game.perfectRescues:0;$('perfect-count').hidden=perfect<=0;setText('perfect-value',String(perfect));
   const contract=game.contract;
   $('contract-progress').hidden=contract.status==='skipped';
@@ -668,7 +672,7 @@ function handleEvents(){for(const e of game.drainEvents()){
   const pan=spatialPan(e);
   if(e.type==='rescue'){recentPickup=pickupNotice(game,e);audio.play(e.perfect?'perfectRescue':'rescue',{pan});}
   else if(e.type==='fire')audio.play('fire',{pan,overdrive:!!e.overdrive});
-  else if(['rocket','explosion','chainBlast','hit','scrape','evade','crit','delivery','shield','pickup'].includes(e.type)){
+  else if(['rocket','explosion','chainBlast','hit','scrape','evade','flare','wingmateOrder','crit','delivery','shield','pickup'].includes(e.type)){
     audio.play(e.type,{pan,intensity:e.big?1:.8});
   }
   const hazardWarning=e.type==='mapWarning'||e.type==='bombWarning';
@@ -682,8 +686,10 @@ function handleEvents(){for(const e of game.drainEvents()){
     else $('toast').classList.remove('visible');
   }else if(e.type==='bossDown'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect');
-  }else if(e.type==='evade'||e.type==='chainBlast'){
+  }else if(e.type==='evade'||e.type==='chainBlast'||(e.type==='flare'&&e.text)){
     toast(e.text,1800,'perfect');
+  }else if(e.type==='wingmateOrder'&&e.text){
+    toast(e.text,2200,'neutral');
   }else if(e.type==='crit'&&e.text){
     toast(e.text,1400,'perfect');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
@@ -714,7 +720,7 @@ function frame(now){
     accumulator=Math.min(accumulator+dt,.12);const aim=view.aimAt(input.mouse.x,input.mouse.y),controls=accumulator>=1/60?input.sample(aim):{};
     while(accumulator>=1/60&&game.state==='playing'){game.tick(1/60,controls);accumulator-=1/60;}handleEvents();
     const threat=game.boss?1:game.enemies.filter(e=>dist(e,game.player)<48).length*.14;
-    audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing'});
+    audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing',altitude:game.player.y,climb:game.player.vy,lowCover:game.player.lowCover});
   }else{accumulator=0;if(screen==='menu')audio.setRotor({active:false,speed:0,boost:false});}
   // Terminal screens follow simulation state as well as events: a drained event can never hide the result.
   if(game&&['complete','victory'].includes(game.state)&&!handledResults.has(game))missionComplete();

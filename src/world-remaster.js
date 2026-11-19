@@ -22,14 +22,73 @@ function hash2(x, z, seed = 17) {
   return n - Math.floor(n);
 }
 
-function createSculptedRockGeometry() {
+function createSculptedRockGeometry(variant = 0) {
   const geo = new THREE.IcosahedronGeometry(1, 1);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const n = 0.72 + 0.44 * hash2(Math.round(x * 10), Math.round(z * 10 + y * 5), 59);
-    pos.setXYZ(i, x * n, y * (y < 0 ? 0.55 : n * 0.85), z * n);
+    const n = 0.72 + 0.44 * hash2(Math.round(x * 10), Math.round(z * 10 + y * 5), 59 + variant * 31);
+    if (variant === 1) {
+      // Faceted columnar basalt / sharp shard
+      const tier = y > 0.25 ? 0.78 : 1.05;
+      pos.setXYZ(i, x * n * 0.88 * tier, y < 0 ? y * 0.65 : y * (1.05 + n * 0.25), z * n * 0.88 * tier);
+    } else if (variant === 2) {
+      // Flat drift ledge / stepped shelf
+      pos.setXYZ(i, x * (1.12 * n), y < 0 ? y * 0.45 : Math.min(0.68, y * 0.72) * n, z * (1.05 * n));
+    } else {
+      pos.setXYZ(i, x * n, y * (y < 0 ? 0.55 : n * 0.85), z * n);
+    }
   }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createSurfWedgeGeometry() {
+  const geo = new THREE.PlaneGeometry(1, 1, 6, 3);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const taper = 1 - Math.abs(x) * 0.38;
+    const arch = Math.sin((z + 0.5) * Math.PI) * 0.08;
+    pos.setXYZ(i, x, arch, z * taper);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createBiomeClutterGeometry(kind) {
+  const positions = [];
+  const pushTri = (a, b, c) => positions.push(...a, ...b, ...c);
+  if (kind === 'snow' || kind === 'glacier') {
+    // Cluster of 3 angular ice/frost crystal blades
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1 + 0.3, h = 0.75 + (k % 2) * 0.38, r = 0.22;
+      const ox = Math.cos(a) * 0.24, oz = Math.sin(a) * 0.24;
+      const dx = Math.cos(a + 0.7) * r, dz = Math.sin(a + 0.7) * r;
+      const tip = [ox * 1.35, h, oz * 1.35];
+      pushTri([ox - dx, 0, oz - dz], [ox + dx, 0, oz + dz], tip);
+      pushTri([ox + dx, 0, oz + dz], [ox - dz, 0, oz + dx], tip);
+    }
+  } else if (kind === 'canyon' || kind === 'wildfire' || kind === 'volcano') {
+    // Charred snag / jagged scree prongs
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.09 + 0.2, h = 0.65 + k * 0.22;
+      const cx = Math.cos(a) * 0.2, cz = Math.sin(a) * 0.2;
+      pushTri([cx - 0.14, 0, cz], [cx + 0.14, 0, cz + 0.1], [cx * 1.8, h, cz * 1.8]);
+      pushTri([cx + 0.14, 0, cz + 0.1], [cx, 0, cz - 0.16], [cx * 1.8, h, cz * 1.8]);
+    }
+  } else {
+    // Slender reed / sedge tuft (5 crossed blades)
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * TAU + 0.18, h = 0.8 + (k % 3) * 0.25;
+      const bx = Math.cos(a) * 0.16, bz = Math.sin(a) * 0.16;
+      const sx = -Math.sin(a) * 0.08, sz = Math.cos(a) * 0.08;
+      pushTri([bx - sx, 0, bz - sz], [bx + sx, 0, bz + sz], [bx * 2.4, h, bz * 2.4]);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -111,6 +170,8 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
   const ownedInstanced = [];
   const animatedBoats = [];
   const foamStrips = [];
+  const windUniforms = [];
+  let mistUniform = null;
 
   const registerGeo = g => { ownedGeometries.push(g); return g; };
   const registerMat = m => { ownedMaterials.push(m); return m; };
@@ -172,8 +233,11 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     root.add(mesh);
   }
 
-  // 2. Grounded coastlines, riprap boulders, snow berms, ice shelves & shoreline foam
-  const rockGeo = registerGeo(createSculptedRockGeometry());
+  // 2. Grounded coastlines, 3-variant riprap boulders, snow berms, ice shelves & tapered surf wedges
+  const rockGeo0 = registerGeo(createSculptedRockGeometry(0));
+  const rockGeo1 = registerGeo(createSculptedRockGeometry(1));
+  const rockGeo2 = registerGeo(createSculptedRockGeometry(2));
+  const surfGeo = registerGeo(createSurfWedgeGeometry());
   const boxGeo = registerGeo(new THREE.BoxGeometry(1, 1, 1));
   const cylGeo = registerGeo(new THREE.CylinderGeometry(1, 1, 1, 12));
   const discGeo = registerGeo(new THREE.CircleGeometry(1, 18));
@@ -203,17 +267,44 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     roughnessMap: snowPbr.roughnessMap
   }));
 
-  const foamMat = registerMat(new THREE.MeshBasicMaterial({
-    color: kind === 'volcano' ? '#ff8b4a' : kind === 'glacier' ? '#bfefff' : '#ccecf2',
+  const surfColorHex = kind === 'volcano' ? '#ff8b4a' : kind === 'glacier' ? '#bfefff' : '#d6f4fa';
+  const surfUniforms = {
+    uTime: { value: 0 },
+    uOpacity: { value: kind === 'volcano' ? 0.55 : 0.34 },
+    uColor: { value: new THREE.Color(surfColorHex) }
+  };
+  const foamMat = registerMat(new THREE.ShaderMaterial({
     transparent: true,
-    opacity: kind === 'volcano' ? 0.55 : 0.28,
-    depthWrite: false
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: surfUniforms,
+    vertexShader: `varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 p = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * p;
+      }`,
+    fragmentShader: `uniform float uTime; uniform float uOpacity; uniform vec3 uColor;
+      varying vec2 vUv;
+      void main() {
+        float edgeX = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
+        float edgeZ = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.68, 1.0, vUv.y));
+        float crest = 0.5 + 0.5 * sin(vUv.y * 16.0 - uTime * 2.4 + sin(vUv.x * 12.0) * 1.1);
+        float lace = 0.6 + 0.4 * sin(vUv.x * 26.0 + vUv.y * 8.0 + uTime * 1.3);
+        float a = edgeX * edgeZ * (0.35 + 0.65 * crest * lace) * uOpacity;
+        gl_FragColor = vec4(uColor * (0.9 + crest * 0.22), clamp(a, 0.0, 0.82));
+      }`
   }));
 
   const roadRect = r => ({ x: r.x, z: r.z, w: r.axis === 'x' ? r.length : r.width, d: r.axis === 'z' ? r.length : r.width });
   const nearRect = (x, z, r, m = 1) => Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m;
 
-  const rockItems = [];
+  const rockItems0 = [];
+  const rockItems1 = [];
+  const rockItems2 = [];
   const foamItems = [];
   const snowBermItems = [];
 
@@ -248,7 +339,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
       if (layout.roads.some(r => r.bridge && nearRect(px, pz, roadRect(r), 2.5))) continue;
 
       const s = 1.6 + random() * 2.2;
-      rockItems.push({
+      const rockItem = {
         x: px + nx * (0.4 + random() * 0.9),
         y: baseShoreY + 0.25 + random() * 0.4,
         z: pz + nz * (0.4 + random() * 0.9),
@@ -258,17 +349,21 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
         sy: 0.75 + random() * 0.8,
         sz: s * (nz !== 0 ? 0.9 : 1.45),
         color: shoreColors[Math.floor(random() * shoreColors.length)]
-      });
+      };
+      const variant = (rockItems0.length + rockItems1.length + rockItems2.length) % 3;
+      if (variant === 0) rockItems0.push(rockItem);
+      else if (variant === 1) rockItems1.push(rockItem);
+      else rockItems2.push(rockItem);
 
       if (isWaterBiome || layout.terrain === 'lava') {
         foamItems.push({
-          x: px + nx * (1.8 + random() * 0.9),
-          y: (layout.terrain === 'lava' ? -3.18 : waterLevel + 0.08),
-          z: pz + nz * (1.8 + random() * 0.9),
-          ry: nx !== 0 ? Math.PI / 2 : 0,
-          sx: step * 0.65,
-          sy: 0.06,
-          sz: 1.4 + random() * 0.9
+          x: px + nx * (1.9 + random() * 0.9),
+          y: (layout.terrain === 'lava' ? -3.14 : waterLevel + 0.08),
+          z: pz + nz * (1.9 + random() * 0.9),
+          ry: nx !== 0 ? (nx > 0 ? Math.PI / 2 : -Math.PI / 2) : (nz < 0 ? Math.PI : 0),
+          sx: step * 0.85,
+          sy: 1,
+          sz: 2.3 + random() * 1.1
         });
       }
     }
@@ -291,8 +386,10 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     }
   }
 
-  addInstanced('remaster-shore-rocks', rockGeo, shoreRockMat, rockItems, 'all', false);
-  const foamMesh = addInstanced('remaster-shore-foam', boxGeo, foamMat, foamItems, 'high', false);
+  addInstanced('remaster-shore-rocks', rockGeo0, shoreRockMat, rockItems0, 'all', false);
+  addInstanced('remaster-shore-rocks-1', rockGeo1, shoreRockMat, rockItems1, 'all', false);
+  addInstanced('remaster-shore-rocks-2', rockGeo2, shoreRockMat, rockItems2, 'all', false);
+  const foamMesh = addInstanced('remaster-shore-foam', surfGeo, foamMat, foamItems, 'high', false);
   if (foamMesh) foamStrips.push(foamMesh);
 
   // 3. Unified Road Curbs, Sloped Bridge Approach Ramps, 4-Way Crosswalks & Streetlamps
@@ -525,28 +622,56 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
       });
     }
   }
-  addInstanced('remaster-snow-berms', rockGeo, snowMat, [...snowBermItems, ...roofSnowItems], 'all', false);
+  addInstanced('remaster-snow-berms', rockGeo0, snowMat, [...snowBermItems, ...roofSnowItems], 'all', false);
 
-  // 5. Open, unequal branch whorls replace the three uninterrupted cone tiers.
-  // Existing planting rejection, random calls and total crown bounds stay fixed.
+  // 5. Open, unequal branch whorls with organic wind sway
   if (['snow', 'glacier', 'harbor', 'rain', 'citadel'].includes(kind)) {
     const foliageColor = kind === 'snow' || kind === 'glacier' ? '#4b6857'
       : kind === 'rain' ? '#4e7154'
       : kind === 'citadel' ? '#617b4d' : '#4c6f54';
+    const attachPineSway = (mat, tag) => {
+      const u = { value: 0 };
+      windUniforms.push(u);
+      mat.customProgramCacheKey = () => `nc-remaster-pine-sway-v1-${tag}`;
+      mat.onBeforeCompile = shader => {
+        shader.uniforms.uWindTime = u;
+        shader.vertexShader = 'uniform float uWindTime;\n' + shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          float crownFlex = clamp((position.y + 0.8) * 0.42, 0.0, 1.0);
+          float phase = 0.0;
+          #ifdef USE_INSTANCING
+            phase = instanceMatrix[3][0] * 0.19 + instanceMatrix[3][2] * 0.13;
+          #endif
+          transformed.x += sin(uWindTime * 1.7 + phase + position.y * 0.8) * 0.14 * crownFlex;
+          transformed.z += cos(uWindTime * 1.4 + phase * 1.3) * 0.11 * crownFlex;`
+        );
+      };
+    };
     const pineMat = registerMat(new THREE.MeshStandardMaterial({
       color: foliageColor,
       vertexColors: true,
       roughness: .94,
       metalness: 0
     }));
+    attachPineSway(pineMat, 'boughs');
     const pineTrunkMat = registerMat(new THREE.MeshStandardMaterial({
       color: '#463935',
       roughness: 0.92
     }));
+    const winter = kind === 'snow' || kind === 'glacier';
+    const pineSnowMat = winter ? registerMat(new THREE.MeshStandardMaterial({
+      color: kind === 'glacier' ? '#e7f6fa' : '#dcecf2',
+      roughness: 0.62,
+      metalness: 0.06,
+      normalMap: snowPbr.normalMap,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      roughnessMap: snowPbr.roughnessMap
+    })) : null;
+    if (pineSnowMat) attachPineSway(pineSnowMat, 'snow');
     const crowns = [];
     const snowCaps = [];
     const trunks = [];
-    const winter = kind === 'snow' || kind === 'glacier';
     const crownGeo = registerGeo(createConiferCrownGeometry());
     const snowCrownGeo = winter ? registerGeo(createConiferCrownGeometry({ snow: true })) : null;
 
@@ -568,7 +693,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     }
     addInstanced('remaster-pine-trunks', cylGeo, pineTrunkMat, trunks, 'high', true);
     addInstanced('remaster-pine-boughs', crownGeo, pineMat, crowns, 'high', true);
-    if (winter) addInstanced('remaster-pine-snow', snowCrownGeo, snowMat, snowCaps, 'high', false);
+    if (winter) addInstanced('remaster-pine-snow', snowCrownGeo, pineSnowMat, snowCaps, 'high', false);
   }
 
   // 6. 2-Axis Z-Avenue Living Traffic Vehicles & Interior Street Fabric
@@ -658,6 +783,83 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
   addInstanced('remaster-parked-cabins', boxGeo, propGlassMat, parkedCarCabItems, 'high', false);
   addInstanced('remaster-utility-cabinets', boxGeo, trussMat, cabinetItems, 'high', true);
 
+  // Biome ground clutter (reeds, snags, talus, or ice crystal shards)
+  const clutterItems = [];
+  const clutterColors = (kind === 'snow' || kind === 'glacier') ? ['#9be2fa', '#c5f0ff', '#74c4e4']
+    : (kind === 'canyon' || kind === 'wildfire' || kind === 'volcano') ? ['#524840', '#705849', '#3d3834']
+    : ['#42684b', '#57784d', '#6f8556'];
+  for (let i = 0; i < 64; i++) {
+    const cx = -96 + random() * 192;
+    const cz = -82 + random() * 158;
+    if (!canPlaceProp(cx, cz, 1.5, 1.5)) continue;
+    const sc = 0.75 + random() * 0.75;
+    clutterItems.push({
+      x: cx, y: 1.06, z: cz, ry: random() * TAU,
+      sx: sc, sy: sc * (0.85 + random() * 0.45), sz: sc,
+      color: clutterColors[i % clutterColors.length]
+    });
+  }
+  if (clutterItems.length) {
+    const clutterGeo = registerGeo(createBiomeClutterGeometry(kind));
+    const clutterMat = registerMat(new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: (kind === 'snow' || kind === 'glacier') ? 0.25 : 0.88,
+      metalness: (kind === 'snow' || kind === 'glacier') ? 0.16 : 0.02,
+      side: THREE.DoubleSide
+    }));
+    addInstanced('remaster-biome-clutter', clutterGeo, clutterMat, clutterItems, 'high', false);
+  }
+
+  // Drifting valley mist cards over water channels, canyons & glaciers
+  const mistItems = [];
+  const mistY = kind === 'canyon' ? -2.2 : kind === 'volcano' ? -1.4 : waterLevel + 0.68;
+  for (let i = 0; i < 12; i++) {
+    const mx = -98 + random() * 196;
+    const mz = -82 + random() * 164;
+    if (layout.land.some(r => nearRect(mx, mz, r, -2.0)) && kind !== 'canyon' && kind !== 'rain') continue;
+    mistItems.push({
+      x: mx, y: mistY + (i % 3) * 0.35, z: mz,
+      ry: random() * TAU,
+      sx: 22 + random() * 16, sy: 1, sz: 14 + random() * 12
+    });
+  }
+  if (mistItems.length) {
+    const mistGeo = registerGeo(new THREE.PlaneGeometry(1, 1));
+    mistGeo.rotateX(-Math.PI / 2);
+    const mistColorHex = kind === 'volcano' ? '#ff9d6a' : kind === 'canyon' ? '#e7b690' : '#bde4ef';
+    mistUniform = {
+      uTime: { value: 0 },
+      uOpacity: { value: kind === 'rain' || kind === 'glacier' || kind === 'snow' ? 0.16 : 0.10 },
+      uColor: { value: new THREE.Color(mistColorHex) }
+    };
+    const mistMat = registerMat(new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: mistUniform,
+      vertexShader: `varying vec2 vUv; varying float vSeed;
+        void main() {
+          vUv = uv;
+          vec4 p = vec4(position, 1.0);
+          vSeed = 0.0;
+          #ifdef USE_INSTANCING
+            vSeed = instanceMatrix[3][0] * 0.11 + instanceMatrix[3][2] * 0.07;
+            p = instanceMatrix * p;
+          #endif
+          gl_Position = projectionMatrix * modelViewMatrix * p;
+        }`,
+      fragmentShader: `uniform float uTime; uniform float uOpacity; uniform vec3 uColor;
+        varying vec2 vUv; varying float vSeed;
+        void main() {
+          vec2 c = vUv - 0.5;
+          float radial = smoothstep(0.5, 0.06, length(c));
+          float drift = 0.55 + 0.45 * sin(vUv.x * 7.5 + uTime * 0.32 + vSeed) * cos(vUv.y * 6.5 - uTime * 0.24 + vSeed * 1.4);
+          gl_FragColor = vec4(uColor, clamp(radial * drift * uOpacity, 0.0, 0.45));
+        }`
+    }));
+    addInstanced('remaster-valley-mist', mistGeo, mistMat, mistItems, 'high', false);
+  }
+
   let zCarBodyMesh = null, zCarCabinMesh = null, zCarHeadMesh = null, zCarTailMesh = null;
   if (zCars.length) {
     const zBodies = zCars.map(c => ({ x: c.x, y: 1.76, z: c.z, sx: 1.3, sy: 0.66, sz: 2.7, color: c.color }));
@@ -745,12 +947,13 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
       for (const lm of lavaMats) lm.userData.uTime.value = reduced ? 0 : time;
 
       if (!reduced) {
+        surfUniforms.uTime.value = time;
+        surfUniforms.uOpacity.value = (kind === 'volcano' ? 0.50 : 0.30) + 0.07 * Math.sin(time * 2.0);
+        for (let i = 0; i < windUniforms.length; i++) windUniforms[i].value = time;
+        if (mistUniform) mistUniform.uTime.value = time;
         for (const b of animatedBoats) {
           b.ship.position.y = b.baseY + Math.sin(time * 1.1 + b.phase) * 0.14;
           b.ship.rotation.z = Math.sin(time * 0.8 + b.phase) * 0.025;
-        }
-        for (const f of foamStrips) {
-          if (f.material) f.material.opacity = (kind === 'volcano' ? 0.48 : 0.22) + 0.09 * Math.sin(time * 2.1);
         }
         const dt = Math.max(0, Math.min(0.1, time - lastTrafficTime));
         if (dt > 0 && zCars.length) {

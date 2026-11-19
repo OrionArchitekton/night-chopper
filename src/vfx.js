@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { getRenderQuality } from './render-quality.js';
 
-const MAX_SPRITES = 240;
-const MAX_SMOKE = 140;
-const MAX_RINGS = 28;
+const MAX_SPRITES = 260;
+const MAX_SMOKE = 150;
+const MAX_RINGS = 32;
+const MAX_DEBRIS = 96;
 const LIGHT_POOL = 3;
 
 function radialTexture(stops, size = 64) {
@@ -24,16 +25,18 @@ function radialTexture(stops, size = 64) {
 }
 
 export function createSearchlightCone() {
-  const geo = new THREE.ConeGeometry(7.2, 22, 24, 1, true);
-  geo.translate(0, -11, 0);
+  const geo = new THREE.ConeGeometry(7.6, 23, 28, 1, true);
+  geo.translate(0, -11.5, 0);
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     uniforms: {
-      uColor: { value: new THREE.Color('#e4edf2') },
-      uIntensity: { value: 0.075 }
+      uColor: { value: new THREE.Color('#d8f2f8') },
+      uIntensity: { value: 0.088 },
+      uTime: { value: 0 },
+      uBoost: { value: 0 }
     },
     vertexShader: `
       varying vec2 vUv;
@@ -50,13 +53,17 @@ export function createSearchlightCone() {
     fragmentShader: `
       uniform vec3 uColor;
       uniform float uIntensity;
+      uniform float uTime;
+      uniform float uBoost;
       varying vec2 vUv;
       varying vec3 vNormalView;
       varying vec3 vViewPos;
       void main() {
         float vertical = smoothstep(0.0, 0.72, vUv.y) * (1.0 - smoothstep(0.88, 1.0, vUv.y));
-        float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 1.35);
-        float alpha = vertical * edge * uIntensity;
+        float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 1.45);
+        float dust = 0.78 + 0.22 * sin(vUv.y * 24.0 + uTime * 3.8 + sin(vUv.x * 18.0) * 1.4);
+        float shaft = 0.85 + 0.15 * sin(vUv.x * 37.699 + uTime * 0.9);
+        float alpha = vertical * edge * dust * shaft * uIntensity * (1.0 + 0.25 * uBoost);
         gl_FragColor = vec4(uColor, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -78,13 +85,13 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
 
   const glowTex = radialTexture([
     [0.0, 'rgba(255,255,255,1)'],
-    [0.25, 'rgba(255,232,175,0.9)'],
-    [0.55, 'rgba(255,130,60,0.38)'],
+    [0.24, 'rgba(255,236,184,0.92)'],
+    [0.56, 'rgba(255,134,62,0.40)'],
     [1.0, 'rgba(255,80,20,0)']
   ]);
   const smokeTex = radialTexture([
-    [0.0, 'rgba(210,220,232,0.55)'],
-    [0.45, 'rgba(120,132,148,0.32)'],
+    [0.0, 'rgba(214,224,236,0.58)'],
+    [0.45, 'rgba(122,134,150,0.34)'],
     [1.0, 'rgba(40,48,60,0)']
   ]);
 
@@ -102,7 +109,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     map: smokeTex,
     color: '#ffffff',
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.5,
     depthWrite: false
   });
   const ringGeo = new THREE.RingGeometry(0.72, 1.0, 32);
@@ -110,28 +117,35 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   const ringMat = new THREE.MeshBasicMaterial({
     color: '#ffffff',
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.74,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     depthWrite: false,
+    toneMapped: false
+  });
+  const debrisGeo = new THREE.OctahedronGeometry(0.42, 0);
+  const debrisMat = new THREE.MeshBasicMaterial({
+    color: '#ffffff',
     toneMapped: false
   });
 
   const spriteMesh = new THREE.InstancedMesh(quadGeo, spriteMat, MAX_SPRITES);
   const smokeMesh = new THREE.InstancedMesh(quadGeo, smokeMat, MAX_SMOKE);
   const ringMesh = new THREE.InstancedMesh(ringGeo, ringMat, MAX_RINGS);
-  for (const m of [spriteMesh, smokeMesh, ringMesh]) {
+  const debrisMesh = new THREE.InstancedMesh(debrisGeo, debrisMat, MAX_DEBRIS);
+  // Keep child indices [0]=spriteMesh, [1]=smokeMesh, [2]=ringMesh for callers/tests.
+  for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh]) {
     m.frustumCulled = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.count = 0;
     group.add(m);
   }
 
-  // Pooled dynamic lights for explosions, rockets, and impact flashes.
+  // Pooled dynamic lights for explosions, rockets, flares, and impact flashes.
   const lights = [];
   if (!compatibility) {
     for (let i = 0; i < LIGHT_POOL; i++) {
-      const light = new THREE.PointLight('#ffaa60', 0, 46, 1.6);
+      const light = new THREE.PointLight('#ffaa60', 0, 48, 1.55);
       light.castShadow = false;
       scene.add(light);
       lights.push({ light, life: 0, max: 1, baseIntensity: 0 });
@@ -141,6 +155,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   const sprites = [];
   const smokes = [];
   const rings = [];
+  const debris = [];
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
@@ -168,6 +183,10 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   function pushRing(p) {
     if (rings.length >= MAX_RINGS) rings.shift();
     rings.push(p);
+  }
+  function pushDebris(p) {
+    if (debris.length >= MAX_DEBRIS) debris.shift();
+    debris.push(p);
   }
 
   function spawnExplosion(x, y, z, big = false, kind = 'explosion', quality = 'high', reduceMotion = false) {
@@ -208,16 +227,22 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       return;
     }
 
-    // Core fireball + expanding shockwave ring + smoke + hot sparks
-    const coreSize = big ? 13 : 6.8;
+    // Core fireball + expanding shockwave ring + smoke + hot sparks + tumbling shrapnel
+    const coreSize = big ? 13.5 : 7.0;
     pushSprite({
-      x, y, z, vx: 0, vy: 1.5, vz: 0, life: big ? 0.42 : 0.26, max: big ? 0.42 : 0.26,
+      x, y, z, vx: 0, vy: 1.5, vz: 0, life: big ? 0.44 : 0.28, max: big ? 0.44 : 0.28,
       size0: coreSize * 0.35, size1: coreSize, color: '#fff3c4', gravity: -1
     });
     pushRing({
-      x, y, z, radius: big ? 2.5 : 1.2, maxRadius: big ? 22 : 11,
-      life: big ? 0.55 : 0.35, max: big ? 0.55 : 0.35, color: big ? '#ffb86b' : '#ff9854'
+      x, y, z, radius: big ? 2.5 : 1.2, maxRadius: big ? 23 : 11.5,
+      life: big ? 0.56 : 0.36, max: big ? 0.56 : 0.36, color: big ? '#ffb86b' : '#ff9854'
     });
+    if (big) {
+      pushRing({
+        x, y: y + 0.3, z, radius: 1.4, maxRadius: 14,
+        life: 0.38, max: 0.38, color: '#fff0bd'
+      });
+    }
 
     const fireballs = Math.max(4, Math.round((big ? 18 : 9) * scale));
     for (let i = 0; i < fireballs; i++) {
@@ -229,6 +254,20 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
         vx: Math.cos(a) * spd, vy: (Math.random() - 0.2) * (big ? 11 : 6), vz: Math.sin(a) * spd,
         life, max: life, size0: big ? 4.4 : 2.6, size1: 0.4,
         color: Math.random() > 0.35 ? '#ff9f4d' : '#ff5f3d', gravity: 3
+      });
+    }
+
+    const debrisCount = Math.max(3, Math.round((big ? 12 : 6) * scale));
+    for (let i = 0; i < debrisCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = (big ? 18 : 11) * (0.4 + Math.random() * 0.8);
+      const life = 0.45 + Math.random() * (big ? 0.65 : 0.4);
+      pushDebris({
+        x, y, z,
+        vx: Math.cos(a) * spd, vy: 5 + Math.random() * (big ? 14 : 9), vz: Math.sin(a) * spd,
+        rx: Math.random() * 6, ry: Math.random() * 6, spin: (Math.random() - 0.5) * 14,
+        life, max: life, size: big ? (0.85 + Math.random() * 0.75) : (0.55 + Math.random() * 0.45),
+        color: Math.random() > 0.4 ? '#ff9955' : '#4f5866', gravity: 24
       });
     }
 
@@ -300,6 +339,42 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       });
     }
     flashLight(x, y, z, '#7eefff', 26, 36, 0.22);
+  }
+
+  function spawnFlare(x, y, z, angle = 0) {
+    pushRing({ x, y, z, radius: 2.0, maxRadius: 22, life: 0.46, max: 0.46, color: '#ffe5a3' });
+    const bx = -Math.sin(angle), bz = Math.cos(angle);
+    const rx = Math.cos(angle), rz = Math.sin(angle);
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 ? 1 : -1;
+      const spread = 8 + (i >> 1) * 4.5;
+      const vx = bx * 9 + rx * side * spread;
+      const vz = bz * 9 + rz * side * spread;
+      const vy = 2 + (i >> 1) * 1.4;
+      pushSprite({
+        x, y, z, vx, vy, vz, life: 0.65, max: 0.65, size0: 2.7, size1: 0.4, color: '#fff1b5', gravity: 8
+      });
+      pushSmoke({
+        x, y, z, vx: vx * 0.55, vy: 1.5, vz: vz * 0.55, life: 0.85, max: 0.85, size0: 1.2, size1: 3.6, color: '#d5e4ee'
+      });
+      pushDebris({
+        x, y, z, vx, vy: vy + 3, vz, rx: i, ry: i * 0.5, spin: 12,
+        life: 0.65, max: 0.65, size: 0.72, color: '#ffe89c', gravity: 14
+      });
+    }
+    flashLight(x, y + 1, z, '#ffe69e', 56, 60, 0.34);
+  }
+
+  function spawnWingmateOrder(x, y, z) {
+    pushRing({ x, y: y + 0.3, z, radius: 1.6, maxRadius: 12.5, life: 0.4, max: 0.4, color: '#8fffd8' });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      pushSprite({
+        x, y, z, vx: Math.cos(a) * 9, vy: 3, vz: Math.sin(a) * 9,
+        life: 0.32, max: 0.32, size0: 1.6, size1: 0.25, color: '#a8ffdf', gravity: 1
+      });
+    }
+    flashLight(x, y + 1, z, '#80ffce', 34, 42, 0.25);
   }
 
   function update(dt, camera) {
@@ -384,11 +459,37 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       ringMesh.instanceMatrix.needsUpdate = true;
       if (ringMesh.instanceColor) ringMesh.instanceColor.needsUpdate = true;
     }
+
+    let dCount = 0;
+    for (let i = 0; i < debris.length; i++) {
+      const d = debris[i];
+      d.life -= dt;
+      if (d.life <= 0) continue;
+      debris[dCount] = d;
+      d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+      d.vy -= dt * (d.gravity ?? 20);
+      d.rx += dt * d.spin;
+      d.ry += dt * d.spin * 0.7;
+      const fade = Math.min(1, (d.life / d.max) * 2.2);
+      dummy.position.set(d.x, d.y, d.z);
+      dummy.rotation.set(d.rx, d.ry, 0);
+      dummy.scale.setScalar(Math.max(0.05, d.size * fade));
+      dummy.updateMatrix();
+      debrisMesh.setMatrixAt(dCount, dummy.matrix);
+      debrisMesh.setColorAt(dCount, color.set(d.color).multiplyScalar(0.35 + 0.65 * (d.life / d.max)));
+      dCount++;
+    }
+    debris.length = dCount;
+    debrisMesh.count = dCount;
+    if (dCount) {
+      debrisMesh.instanceMatrix.needsUpdate = true;
+      if (debrisMesh.instanceColor) debrisMesh.instanceColor.needsUpdate = true;
+    }
   }
 
   function clear() {
-    sprites.length = smokes.length = rings.length = 0;
-    spriteMesh.count = smokeMesh.count = ringMesh.count = 0;
+    sprites.length = smokes.length = rings.length = debris.length = 0;
+    spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = 0;
     for (const slot of lights) { slot.life = 0; slot.light.intensity = 0; }
   }
 
@@ -396,12 +497,14 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     clear();
     for (const slot of lights) slot.light.removeFromParent();
     lights.length = 0;
-    for (const m of [spriteMesh, smokeMesh, ringMesh]) m.dispose();
+    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh]) m.dispose();
     quadGeo.dispose();
     ringGeo.dispose();
+    debrisGeo.dispose();
     spriteMat.dispose();
     smokeMat.dispose();
     ringMat.dispose();
+    debrisMat.dispose();
     glowTex?.dispose();
     smokeTex?.dispose();
     group.removeFromParent();
@@ -414,6 +517,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     spawnRocketTrail,
     spawnScrape,
     spawnEvade,
+    spawnFlare,
+    spawnWingmateOrder,
     flashLight,
     update,
     clear,

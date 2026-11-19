@@ -200,6 +200,18 @@ export function createOrdinaryAirframe(type, compatibility=false) {
     mesh.name=name;mesh.castShadow=name==='hull';mesh.receiveShadow=name!=='lamps';
     root.add(mesh);parts[name]=mesh;
   }
+  const plume = (type==='chaser'||type==='bomber'||type==='interceptor')
+    ? new THREE.Mesh(
+        new THREE.ConeGeometry(type==='bomber'?.29:.22, type==='bomber'?1.35:1.05, 10, 1, true),
+        new THREE.MeshBasicMaterial({color:type==='interceptor'?'#ff8f5c':'#ffbe7a',transparent:true,opacity:.72,blending:compatibility?THREE.NormalBlending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false})
+      )
+    : null;
+  if(plume){
+    plume.geometry.rotateX(Math.PI/2);
+    plume.name='exhaust-plume';
+    plume.position.set(0,.12,type==='bomber'?2.55:2.15);
+    root.add(plume);
+  }
   root.name=labels[type];
   root.userData.enemyType=type;
   root.userData.forward='-Z';
@@ -215,12 +227,19 @@ export function createOrdinaryAirframe(type, compatibility=false) {
     }else if(type==='interceptor'){
       bright=e.pass?.phase==='tell'||e.pass?.phase==='commit';
     }
+    if(plume){
+      const pulse=reduced?1:.88+.22*Math.sin(time*26+e.id);
+      const boostScale=bright?1.55:1.0;
+      plume.scale.set(bright?1.2:1,bright?1.2:1,boostScale*pulse);
+      plume.material.opacity=bright?.92:.58;
+    }
     parts.lamps.material.color.setHex(bright?0xffffff:0xd49a76);
   };
   let disposed=false;
   root.userData.dispose=()=>{
     if(disposed)return;
     disposed=true;
+    if(plume){plume.geometry.dispose();plume.material.dispose();}
     for(const mesh of Object.values(parts)){mesh.geometry.dispose();mesh.material.dispose();}
     root.removeFromParent();
   };

@@ -122,12 +122,20 @@ function finishFacade(material, kind) {
         vec3 intersections=(sign(safeRay)-roomStart)/safeRay;
         float depth=max(0.,min(intersections.x,min(intersections.y,intersections.z)));
         vec3 roomHit=clamp(roomStart+roomRay*depth,-1.,1.);
+        float roomHitHash=facadeHash(floor(vec2(vFacadeWorld.x+vFacadeWorld.z,vFacadeWorld.y)/3.2));
+        float occupied=step(.34,roomHitHash);
+        float roomTone=facadeHash(floor(vec2(vFacadeWorld.x*1.3-vFacadeWorld.z,vFacadeWorld.y*.7)/2.8));
         float backWall=1.-smoothstep(.92,.995,max(abs(roomHit.x),abs(roomHit.y)));
         float ceiling=smoothstep(.90,.995,roomHit.y);
         float floorShade=smoothstep(.90,.995,-roomHit.y);
-        facadeRoomLight=clamp(.40+.60*backWall-.20*ceiling+.10*floorShade,.20,1.);
-        facadeInterior=mix(vec3(.055,.073,.078),vec3(.15,.17,.17),backWall)
-          *(1.-ceiling*.28+floorShade*.10);
+        float pillar=1.-smoothstep(.04,.16,abs(roomHit.x-(roomTone-.5)*1.1))*step(.2,backWall);
+        float fixture=ceiling*smoothstep(.45,.75,1.-abs(roomHit.x))*step(.15,1.-abs(roomHit.z))*(.45+.55*occupied);
+        float blinds=step(.48,roomTone)*smoothstep(.15,.85,roomUv.y)*pow(.5+.5*sin(roomUv.y*36.),3.)*.45;
+        vec3 warmWall=mix(vec3(.24,.19,.13),vec3(.13,.20,.23),step(.58,roomTone));
+        vec3 roomBase=mix(vec3(.04,.055,.065),warmWall,occupied*(.45+.55*backWall));
+        roomBase*=(1.-ceiling*.24+floorShade*.12)*(1.-.32*pillar)*(1.-blinds);
+        facadeRoomLight=clamp((.35+.65*backWall-.18*ceiling+.10*floorShade+fixture*.35)*(1.-blinds*.55)*mix(.45,1.08,occupied),.18,1.18);
+        facadeInterior=roomBase+vec3(.28,.24,.16)*fixture;
       }
       #ifdef USE_MAP
         vec4 facadeTexel=textureGrad(map,facadeAtlasUv,facadeDx,facadeDy);

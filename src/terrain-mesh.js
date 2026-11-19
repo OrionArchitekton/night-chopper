@@ -154,14 +154,16 @@ export function createTerrainSampler(mission = {}, obstacles = []) {
       ao = 1 - 0.18 * Math.sin(t * Math.PI);
     } else {
       // Inland: strictly level at y = 1.065 on roads, building pads, sites, base, runway.
-      // Between roads & pads, sculpt natural low-amplitude berms/snowdrifts/dunes.
+      // Between roads & pads, sculpt natural low-amplitude berms/terraces/snowdrifts.
       const coastBevel = Math.min(1, -sculptedCoast / (isUrban ? 1.0 : 2.6));
       const interiorWeight = coastBevel * (1 - padLock);
-      const hill = (fbm2(x * 0.055, z * 0.055, seed + 91) - 0.32) * (isUrban ? 0.36 : 0.82);
-      const micro = (noise2(x * 0.22, z * 0.22, seed + 17) - 0.5) * 0.12;
-      y = 1.065 - (1 - coastBevel) * (1 - padLock) * (isUrban ? 0.06 : 0.14) + Math.max(-0.08, hill + micro) * interiorWeight;
-      // Subtle ambient occlusion hugging building/road curbs
-      if (dPad > 0 && dPad < 1.8) ao = 0.86 + 0.14 * (dPad / 1.8);
+      const hill = (fbm2(x * 0.055, z * 0.055, seed + 91) - 0.30) * (isUrban ? 0.42 : 0.96);
+      const terrace = !isUrban ? Math.sin(hill * 4.2) * 0.11 : 0;
+      const micro = (noise2(x * 0.24, z * 0.24, seed + 17) - 0.5) * 0.16;
+      y = 1.065 - (1 - coastBevel) * (1 - padLock) * (isUrban ? 0.06 : 0.14) + Math.max(-0.10, hill + terrace + micro) * interiorWeight;
+      // Subtle ambient occlusion hugging building/road curbs and berm creases
+      if (dPad > 0 && dPad < 2.2) ao = 0.80 + 0.20 * (dPad / 2.2);
+      if (interiorWeight > 0.2 && hill < -0.1) ao *= 0.94;
     }
 
     if (kind === 'volcano' && calderaMask < 1) {
@@ -219,16 +221,17 @@ export function createSculptedTerrain(world, mission = {}, {createImage, mineral
       transitionMasks[idx * 4 + 1] = s.dPad;
 
       const patch = noise2(x * 0.09, z * 0.09, 77);
+      const fine = noise2(x * 0.31, z * 0.31, 149);
       if (s.dLand <= 0) {
-        const bermMix = Math.max(0, Math.min(1, (s.y - 1.06) * 1.4 + patch * 0.35));
+        const bermMix = Math.max(0, Math.min(1, (s.y - 1.06) * 1.6 + patch * 0.38 + (fine - 0.5) * 0.14));
         tmp.copy(cTop).lerp(cLawn, bermMix);
-        if (s.dLand > -1.8) tmp.lerp(cCliff, (1 + s.dLand / 1.8) * 0.25);
+        if (s.dLand > -2.0) tmp.lerp(cCliff, (1 + s.dLand / 2.0) * 0.32);
       } else {
         const depthT = Math.max(0, Math.min(1, (1.065 - s.y) / Math.max(0.5, 1.065 - s.floorY)));
         tmp.copy(cCliff).lerp(cShore, depthT);
       }
 
-      if (s.ao < 1) tmp.lerp(cAo, (1 - s.ao) * 1.4);
+      if (s.ao < 1) tmp.lerp(cAo, (1 - s.ao) * 1.55);
       colors[idx * 3] = Math.max(0, Math.min(1, tmp.r));
       colors[idx * 3 + 1] = Math.max(0, Math.min(1, tmp.g));
       colors[idx * 3 + 2] = Math.max(0, Math.min(1, tmp.b));

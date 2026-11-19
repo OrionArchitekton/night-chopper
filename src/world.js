@@ -222,6 +222,36 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const mat={ground:solid('#243f4e'),edge:solid('#193344'),road:solid('#142937'),sidewalk:solid('#3a535c'),paint:solid('#84908c'),building:solid('#496375'),roof:solid('#334c5d'),utility:solid('#263f52'),glass:solid('#193f53',.22,.55),window:glow('#a5e7ed',.95),warm:glow('#ffcf8d',1.25),orange:solid('#dc8052'),teal:solid('#386c75'),navy:solid('#253c5a'),white:solid('#d8e5dd'),metal:solid('#5d7480',.44,.62),black:solid('#112b3c'),tree:solid('#2e6868'),trunk:solid('#345258'),neon:glow('#61ded8',2.1),red:glow('#ff5972',2.1),yellow:glow('#ffc881',1.8)};
   configureWorldTheme(kind,mat);
   mat.tree.vertexColors=true;
+  const treeUniforms={uTreeTime:{value:0},uTreeWash:{value:new THREE.Vector4(0,-999,0,0)}};
+  if(texturedFacades){
+    mat.tree.customProgramCacheKey=()=>'afterlight-tree-wind-v1';
+    mat.tree.onBeforeCompile=shader=>{
+      shader.uniforms.uTreeTime=treeUniforms.uTreeTime;
+      shader.uniforms.uTreeWash=treeUniforms.uTreeWash;
+      shader.vertexShader=`uniform float uTreeTime;\nuniform vec4 uTreeWash;\n${shader.vertexShader}`.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec3 treeOrigin=vec3(0.0);
+        #ifdef USE_INSTANCING
+          treeOrigin=vec3(instanceMatrix[3][0],instanceMatrix[3][1],instanceMatrix[3][2]);
+        #endif
+        float crownLift=clamp(transformed.y+0.6,0.0,1.6);
+        float swayPhase=uTreeTime*1.55+treeOrigin.x*0.23+treeOrigin.z*0.19;
+        transformed.x+=sin(swayPhase)*0.075*crownLift;
+        transformed.z+=cos(swayPhase*0.82)*0.055*crownLift;
+        if(uTreeWash.w>0.01){
+          vec2 toTree=treeOrigin.xz-uTreeWash.xz;
+          float dWash=length(toTree);
+          if(dWash>0.1&&dWash<19.0){
+            float push=(1.0-smoothstep(2.0,19.0,dWash))*uTreeWash.w*0.28*crownLift;
+            vec2 dir=toTree/dWash;
+            transformed.x+=dir.x*push;
+            transformed.z+=dir.y*push;
+          }
+        }`
+      );
+    };
+  }
   const groundKind=['snow','glacier'].includes(kind)?'snow':['canyon','wildfire','volcano'].includes(kind)?'rock':kind==='citadel'?'stone':'plate';
   const groundPbr=createSurfacePbrMaps(groundKind,128,12);
   mat.ground.normalMap=groundPbr.normalMap;mat.ground.normalScale=new THREE.Vector2(.65,.65);
@@ -322,9 +352,10 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float w1=sin(p.x*.15+p.y*.06+t*.82+sin(p.y*.13-p.x*.05+t*.42)*1.3);
         float w2=sin(p.y*.22-p.x*.09-t*.71);
         float w3=sin((p.x*.8-p.y*.6)*.41+t*1.35)*.4;
-        float w4=sin((p.x*.52+p.y*.85)*.82-t*1.85)*.13;
-        float w5=cos((p.x*.74-p.y*.67)*1.45+t*2.2)*.06;
-        return w1*.46+w2*.34+w3*.24+w4+w5;
+        float w4=sin((p.x*.52+p.y*.85)*.82-t*1.85)*.14;
+        float w5=cos((p.x*.74-p.y*.67)*1.45+t*2.2)*.07;
+        float w6=sin((p.x*.91+p.y*.41)*2.35-t*2.7)*.032;
+        return w1*.46+w2*.34+w3*.24+w4+w5+w6;
       }
       void main(){
         vec2 p=vPos.xy;
@@ -393,19 +424,19 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
           skyRef=mix(skyRef,reflected,valid);
         }
         float wave=.5+.5*h0;
-        float crest=smoothstep(.66,1.02,wave);
+        float crest=smoothstep(.62,1.02,wave);
         float lane=sin(p.x*.019+p.y*.023)*.5+.5;
-        vec3 base=mix(uDeep,uLight,.24+wave*.075+lane*.035+shallow*.18);
-        base+=uLight*crest*.045;
-        vec3 col=mix(base,skyRef,clamp(.12+fresnel*.86,0.,.94));
+        vec3 base=mix(uDeep,uLight,.26+wave*.09+lane*.04+shallow*.22);
+        base+=uLight*crest*(.055+shallow*.08);
+        vec3 col=mix(base,skyRef,clamp(.12+fresnel*.85,0.,.94));
         vec3 L=normalize(uSunDir);
         vec3 H=normalize(L+V);
-        float spec=pow(max(dot(n,H),0.),240.)*.85+pow(max(dot(n,H),0.),64.)*.12;
+        float spec=pow(max(dot(n,H),0.),360.)*.95+pow(max(dot(n,H),0.),72.)*.15;
         col+=uSunColor*spec;
         // Shoreline lap rings and surf edge
-        float shoreRipple=(1.-smoothstep(.02,.24,shore))*max(0.,sin(shore*36.-t*2.8));
-        float shoreEdge=1.-smoothstep(.008,.075,shore);
-        col=mix(col,mix(uLight,vec3(.82,.95,.98),.52),clamp(shoreEdge*.25+shoreRipple*.10,0.,.36));
+        float shoreRipple=(1.-smoothstep(.015,.26,shore))*max(0.,sin(shore*38.-t*2.9+sin(p.x*.14+p.y*.14)*.9));
+        float shoreEdge=1.-smoothstep(.008,.085,shore);
+        col=mix(col,mix(uLight,vec3(.84,.96,.99),.56),clamp(shoreEdge*.30+shoreRipple*.13,0.,.42));
         if(boatWake>.01)col=mix(col,vec3(.82,.94,.98),clamp(boatWake*.45,0.,.55));
         if(uWashPos.z>.01&&washD<18.){
           float foam=pow(max(0.,sin(washD*2.3-t*14.)),4.)*(1.-smoothstep(1.,18.,washD))*uWashPos.z*.32;
@@ -624,8 +655,8 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const roads={x:roadXs,z:roadZs,width:5.3,segments:layout.roads.map(r=>({x1:r.x-(r.axis==='x'?r.length/2:0),z1:r.z-(r.axis==='z'?r.length/2:0),x2:r.x+(r.axis==='x'?r.length/2:0),z2:r.z+(r.axis==='z'?r.length/2:0),width:r.width,bridge:!!r.bridge})).concat((layout.paths??[]).map(p=>({...p,bridge:false})))};
   group.userData={roads,radarLand,mapKind:kind,base,rescueSites,landBounds:{minX:-100,maxX:100,minZ:-85,maxZ:78},seed:mission.seed};
   let disposed=false;
-  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},update(dt,time){
-    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);
+  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time){
+    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);treeUniforms.uTreeTime.value=time;
     if(strobeMesh&&towerStrobes.length){for(const s of towerStrobes){const pulse=Math.pow(.5+.5*Math.sin(time*4.2+s.phase),5);strobeColor.setRGB(.25+pulse*2.2,.08+pulse*.35,.1+pulse*.35);strobeMesh.setColorAt(s.id,strobeColor);}if(strobeMesh.instanceColor)strobeMesh.instanceColor.needsUpdate=true;}
     for(const boat of boats){boat.rotation.z=Math.sin(time*.6)*.018;boat.position.y=-.05+Math.sin(time*.85)*.08;}if(railTrain)railTrain.position.x=-68+(time*5%138);
     for(const c of carEntries){c.x+=c.direction*c.speed*dt;if(c.x>c.max)c.x=c.min;if(c.x<c.min)c.x=c.max;updateCar(carMeshes.body,c.bodyIndex,c.x,1.76,c.z,2.7,.66,1.3);updateCar(carMeshes.cabin,c.cabinIndex,c.x-.18*c.direction,2.18,c.z,1.32,.42,1.12);updateCar(carMeshes.lamp,c.lampIndex,c.x+c.direction*1.38,1.72,c.z,.07,.14,1.04);if(carMeshes.tail)updateCar(carMeshes.tail,c.tailIndex,c.x-c.direction*1.38,1.74,c.z,.07,.13,.98);}if(carEntries.length)Object.values(carMeshes).filter(Boolean).forEach(m=>m.instanceMatrix.needsUpdate=true);

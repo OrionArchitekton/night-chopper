@@ -86,10 +86,38 @@ export function createFlightEffects(){
     trails.count=rendered;if(rendered){trails.instanceMatrix.needsUpdate=true;trails.instanceColor.needsUpdate=true;}
   }
   function updateWash(game,model,time,budget){
-    const p=game.player;
-    if(game.aircraft==='airplane'){wash.count=drift.count=0;return;}
+    const p=game.player,plane=game.aircraft==='airplane';
     sampleSurface(p.x,p.z,model.position.y);
     const height=Math.max(0,model.position.y-surface.y),speed=Math.hypot(p.vx,p.vz);
+    if(plane){
+      const lowRatio=clamp(1-(height-3)/13,0,1)*clamp((speed-16)/22,0,1);
+      if(lowRatio<.06||surface.maxRadius<1.6){wash.count=drift.count=0;return;}
+      const water=surface.kind==='water',snow=surface.kind==='snow';
+      const arcCount=Math.min(6,budget.washArcs);
+      const radius=Math.min(4.2+height*.16,surface.maxRadius-.2);
+      const phase=time*1.2,baseColor=SURFACE_COLORS[surface.kind];
+      wash.material.opacity=(water?.22:snow?.14:.11)*lowRatio;
+      let rendered=0;
+      const fx=-Math.sin(p.angle),fz=Math.cos(p.angle);
+      for(let i=0;i<arcCount;i++){
+        const age=(phase+i/arcCount)%1,r=radius*(.5+age*.65),spread=(i%2?1:-1)*(.35+age*.55);
+        transform.position.set(p.x+fx*(2+age*9)+Math.cos(p.angle)*spread,surface.y,p.z+fz*(2+age*9)+Math.sin(p.angle)*spread);
+        transform.rotation.set(0,-p.angle+(i%2?.45:-.45),0);transform.scale.set(r,1,r);transform.updateMatrix();
+        wash.setMatrixAt(rendered,transform.matrix);wash.setColorAt(rendered,tint.copy(baseColor).multiplyScalar(.7+.3*(1-age)));rendered++;
+      }
+      wash.count=rendered;wash.instanceMatrix.needsUpdate=true;wash.instanceColor.needsUpdate=true;
+      const driftCount=Math.min(8,budget.driftCount);
+      drift.material.color.copy(water?SURFACE_COLORS.water:snow?SNOW_COLOR:surface.kind==='ash'?ASH_COLOR:DUST_COLOR);
+      drift.material.opacity=(water?.38:snow?.46:.24)*lowRatio;
+      for(let i=0;i<driftCount;i++){
+        const age=(time*1.35+i/driftCount)%1,side=(i%2?1:-1)*(1.2+age*3.4),lift=Math.sin(age*Math.PI)*(.6+height*.05);
+        transform.position.set(p.x+fx*(1+age*10)+Math.cos(p.angle)*side,surface.y+lift,p.z+fz*(1+age*10)+Math.sin(p.angle)*side);
+        transform.rotation.set(age*.3,p.angle,0);const sz=(water?.26:.20)*Math.sin(age*Math.PI);
+        transform.scale.set(sz*1.3,sz*.55,sz*1.7);transform.updateMatrix();drift.setMatrixAt(i,transform.matrix);
+      }
+      drift.count=driftCount;if(driftCount)drift.instanceMatrix.needsUpdate=true;
+      return;
+    }
     const strength=clamp(1-speed/37,0,1)*clamp(1-(height-5)/25,0,1);
     if(strength<.055||surface.maxRadius<1.8){wash.count=drift.count=0;return;}
     const water=surface.kind==='water',snow=surface.kind==='snow';

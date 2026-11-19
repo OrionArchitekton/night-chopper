@@ -52,8 +52,8 @@ export class FlightGame {
     this.random=rng(210+this.stage*73);this.spawnClock=10;this.refillClock=0;this.baseProgress=0;this.baseVisit=false;
     this.bossSpawned=false;this.bossDefeated=false;this.bossWarning=0;this.combo=0;this.comboTime=0;
     this.player={...this.mission.base,y:CRUISE_ALTITUDE,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:100+this.upgrades.armor*40,maxHp:100+this.upgrades.armor*40,
-      energy:100,rockets:6+this.upgrades.rockets*4,fireCd:0,rocketCd:0,shieldCd:0,shield:0,invulnerable:3,hitFlash:0,
-      evadeTimer:0,evadeCd:0,wasBoosting:false,scrapeCd:0,shotSeq:0};
+      energy:100,rockets:6+this.upgrades.rockets*4,fireCd:0,rocketCd:0,shieldCd:0,shield:0,flareCd:0,flareActive:0,wingmateCmdCd:0,invulnerable:3,hitFlash:0,
+      evadeTimer:0,evadeCd:0,wasBoosting:false,scrapeCd:0,shotSeq:0,lowCover:false};
     this.deployEnemies();
     this.destructibles=this.spawnDestructibles();
   }
@@ -299,6 +299,38 @@ export class FlightGame {
     if(input.shield&&p.shieldCd<=0){p.shield=3.4;p.shieldCd=16;this.emit('shield');
       for(const s of this.shots)if(s.enemy&&airDistance(s,p)<32)s.dead=true;
     }
+    if(input.flare&&p.flareCd<=0){
+      p.flareCd=10;p.flareActive=.65;
+      let cleared=0;
+      for(const s of this.shots)if(s.enemy&&!s.dead&&airDistance(s,p)<28){s.dead=true;cleared++;}
+      for(const e of this.enemies){
+        if(e.dead)continue;
+        if(e.pass&&(e.pass.phase==='approach'||e.pass.phase==='commit')&&airDistance(e,p)<42){
+          e.pass.phase='recover';e.cd=Math.max(e.cd??0,2.2);cleared++;
+        }
+      }
+      if(cleared>0)this.score+=cleared*50;
+      this.emit('flare',{x:p.x,y:p.y,z:p.z,angle:p.angle,cleared,text:cleared?`FLARE DECOY · +${cleared*50}`:undefined});
+    }
+    if(input.wingmateCmd&&p.wingmateCmdCd<=0&&this.relay?.pose&&this.relay.phase!=='complete'){
+      p.wingmateCmdCd=14;
+      const pose=this.relay.pose,callsign=PILOTS[this.relay.pilot]?.callsign||'Wingmate';
+      const targets=this.enemies.filter(e=>!e.dead&&airDistance(pose,e)<92)
+        .sort((a,b)=>airDistance(pose,a)-airDistance(pose,b));
+      let ordered='support';
+      if(targets.length){
+        const lead=targets[0];
+        for(let i=-1;i<=1;i++){
+          this.shoot(pose,angleTo(pose,lead)+i*.08,{pitch:elevationTo(pose,lead),damage:18,speed:155,crit:i===0,wingmate:true});
+        }
+        ordered='strike';
+      }else{
+        const dropKind=p.hp<p.maxHp*.7?'repair':'rocket';
+        this.pickups.push({id:this.nextId++,x:clamp(p.x+Math.cos(p.angle)*8,WORLD.minX+12,WORLD.maxX-12),z:clamp(p.z+Math.sin(p.angle)*8,WORLD.minZ+12,WORLD.maxZ-12),y:clamp(p.y,14,24),kind:dropKind,life:24});
+        ordered='supply';
+      }
+      this.emit('wingmateOrder',{x:pose.x,y:pose.y,z:pose.z,mode:ordered,text:ordered==='strike'?`${callsign}: ENGAGING TARGET`:`${callsign}: TACTICAL DROP INBOUND`});
+    }
   }
   hitEnemy(e,damage,source){
     if(e.dead)return;
@@ -341,7 +373,7 @@ export class FlightGame {
     if(p.hp>0)return;
     this.lives--;this.emit('explosion',{x:p.x,z:p.z,y:p.y,big:true});
     if(this.lives<=0){finishContract(this.contract);this.state='defeat';this.emit('lose');return;}
-    Object.assign(p,{...this.mission.base,y:18,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,invulnerable:5,shield:0});
+    Object.assign(p,{...this.mission.base,y:18,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,flareCd:0,flareActive:0,wingmateCmdCd:0,invulnerable:5,shield:0,lowCover:false});
     // Replacement aircraft appear on the pad with the stock cargo intact.
     // An automatic handoff there is not a flown return.
     if(this.contract.type==='critical-evacuation'&&this.contract.status==='active'&&this.contract.progress===1){
@@ -352,7 +384,7 @@ export class FlightGame {
     this.emit('respawn',{text:'Replacement aircraft ready. Your rescued crew is safe.'});
   }
   updateEnemies(dt,previousPlayer=this.player){
-    const p=this.player, lives=this.lives, aggroScale=p.lowCover?.82:1;
+    const p=this.player, lives=this.lives, aggroScale=p.lowCover?.76:1;
     for(const e of this.enemies){
       if(e.dead)continue;
       e.cryoSlow=Math.max(0,(e.cryoSlow??0)-dt);
@@ -727,7 +759,8 @@ export class FlightGame {
         if((input.vertical??0)>=0)p.y=clamp(p.y+1.8*dt,limits.min,limits.max);
       }
     }
-    p.lowCover=(kind==='canal'||kind==='rain')&&p.y<13.5;
+    const nearTallCover=p.y<12&&this.obstacles.some(o=>o.h>=p.y+2.5&&Math.hypot(o.x-p.x,o.z-p.z)<Math.max(o.w,o.d)*.5+14);
+    p.lowCover=((kind==='canal'||kind==='rain')&&p.y<13.5)||(p.y<11.5&&(kind==='canyon'||nearTallCover));
     let mx=Number.isFinite(input.moveX)?clamp(input.moveX,-1,1):0,mz=Number.isFinite(input.moveZ)?clamp(input.moveZ,-1,1):0;
     const n=Math.hypot(mx,mz);if(!plane&&n>1){mx/=n;mz/=n;}
     const moving=plane||n>.1,boost=!!input.boost&&p.energy>2&&moving;
@@ -748,9 +781,10 @@ export class FlightGame {
     if(plane){
       const throttle=mz>0?1-.42*mz:1-.28*mz;
       p.throttle+=(throttle-p.throttle)*(1-Math.exp(-4*dt));
-      const desiredSpeed=this.speed*p.throttle*(boost?1.55*slipstream:1)-p.vy*.28;
+      const diveBonus=p.vy<0?-p.vy*.42:-p.vy*.26;
+      const desiredSpeed=this.speed*p.throttle*(boost?1.55*slipstream:1)+diveBonus;
       const speed=(Math.hypot(p.vx,p.vz)||this.speed)+(desiredSpeed-(Math.hypot(p.vx,p.vz)||this.speed))*(1-Math.exp(-4*dt));
-      const maxTurn=boost?1.55:1.8;
+      const maxTurn=boost?1.62:1.85;
       // Start a gentle turn before the edge. At the boundary the assist wins
       // over an outward command, so a fixed-wing aircraft cannot get pinned.
       const aheadX=p.x+Math.sin(p.angle)*speed*.85,aheadZ=p.z-Math.cos(p.angle)*speed*.85;
@@ -817,7 +851,7 @@ export class FlightGame {
   }
   tick(dt,input={}){
     if(this.state!=='playing'||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(dt,.05);this.time+=dt;const p=this.player;
-    for(const key of ['fireCd','rocketCd','shieldCd','shield','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd'])p[key]=Math.max(0,(p[key]??0)-dt);
+    for(const key of ['fireCd','rocketCd','shieldCd','shield','flareCd','flareActive','wingmateCmdCd','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd'])p[key]=Math.max(0,(p[key]??0)-dt);
     this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;
     const previousPosition={x:p.x,y:p.y,z:p.z};
     this.updateMovingRescues();this.updateMapHazards();

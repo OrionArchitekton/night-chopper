@@ -93,10 +93,11 @@
 #hud .hull-value { margin: 6px 0; }
 #hud .hull-value > strong { font-size: 38px; }
 #hud .boost-meter { margin-top: 8px; color: #b8d0dc; font-size: 8px; }
-#hud .weapon-readouts { padding: 11px 14px; gap: 18px; }
-#hud .weapon-readouts > div:last-child { padding-left: 13px; border-left: 1px solid var(--seam); }
+#hud .weapon-readouts { padding: 11px 14px; gap: 15px; }
+#hud .weapon-readouts > div + div { padding-left: 12px; border-left: 1px solid var(--seam); }
 #hud .weapon-readouts b { margin-top: 4px; }
-#hud .weapon-readouts > div:last-child b { margin-top: 10px; }
+#hud .weapon-readouts > div + div b { margin-top: 10px; }
+#hud #stealth-status { color: #9bf5d0; font-size: 8px; letter-spacing: .6px; border: 1px solid #65bfa055; padding: 1px 5px; border-radius: 3px; background: #0f2c26cc; }
 #hud .minimap-wrap > span { color: #bdd3da; font-size: 8px; }
 #hud .flight-shortcuts { color: #d7e1e3; font-size: 8px; text-shadow: 0 1px 2px #08111c; }
 
@@ -127,7 +128,7 @@
   .touch #hud .hull-value { margin: 3px 0; }
   .touch #hud .hull-value > strong { font-size: 30px; }
   .touch #hud .weapon-readouts { gap: 9px; padding: 7px 10px; }
-  .touch #hud .weapon-readouts > div:last-child { padding-left: 8px; }
+  .touch #hud .weapon-readouts > div + div { padding-left: 8px; }
   .touch #hud #flight-objective, .touch #hud #rescue-progress { bottom: calc(268px + var(--safe-bottom)); }
 }
 @media (orientation: landscape) and (max-height: 500px) {

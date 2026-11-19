@@ -254,6 +254,35 @@ export function createHorizonLandscape(kind = 'harbor', seed = 47, layer = 0) {
     metalness: 0, normalMap: pbr.normalMap, normalScale: new THREE.Vector2(.16, .16),
     roughnessMap: pbr.roughnessMap, side: THREE.DoubleSide });
   material.name = `Horizon ${profile.landform} / ${cfg.layer}`;
+  const isCold = kind === 'snow' || kind === 'glacier';
+  const isWarm = kind === 'canyon' || kind === 'volcano' || kind === 'wildfire';
+  material.customProgramCacheKey = () => `nc-horizon-strata-v1-${kind}-${cfg.layer}`;
+  material.onBeforeCompile = shader => {
+    const begin = '#include <begin_vertex>';
+    const color = '#include <color_fragment>';
+    const roughness = '#include <roughnessmap_fragment>';
+    if (!shader.vertexShader.includes(begin) || !shader.fragmentShader.includes(color)) return;
+    shader.vertexShader = 'varying vec3 vHorWorld, vHorNormal;\n' + shader.vertexShader.replace(begin, begin + `
+      vHorWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      vHorNormal = normalize(mat3(modelMatrix) * normal);
+    `);
+    shader.fragmentShader = 'varying vec3 vHorWorld, vHorNormal;\n' + shader.fragmentShader
+      .replace(color, color + `
+        float hSteep = clamp(1.0 - max(0.0, vHorNormal.y), 0.0, 1.0);
+        float strataWave = sin(vHorWorld.y * 0.42 + sin(vHorWorld.x * 0.03 + vHorWorld.z * 0.025) * 1.9);
+        float strataBand = mix(0.91, 1.09, 0.5 + 0.5 * strataWave);
+        float ridgeDetail = 0.94 + 0.12 * sin(vHorWorld.x * 0.11 + vHorWorld.z * 0.09);
+        diffuseColor.rgb *= mix(1.0, strataBand, smoothstep(0.14, 0.52, hSteep)) * ridgeDetail;
+        vec3 hView = normalize(cameraPosition - vHorWorld);
+        float hRim = pow(1.0 - abs(dot(normalize(vHorNormal), hView)), 2.6);
+        float valleyMist = exp(-max(0.0, vHorWorld.y + 2.0) * 0.048);
+        vec3 rimTint = ${isWarm ? 'vec3(0.76, 0.52, 0.42)' : isCold ? 'vec3(0.68, 0.84, 0.95)' : 'vec3(0.42, 0.56, 0.68)'};
+        diffuseColor.rgb = mix(diffuseColor.rgb, rimTint, clamp(hRim * 0.24 + valleyMist * 0.22, 0.0, 0.36));
+      `)
+      .replace(roughness, roughness + `
+        ${isCold ? 'roughnessFactor = mix(roughnessFactor, 0.52, smoothstep(0.0, 0.25, 1.0 - hSteep) * 0.45);' : 'roughnessFactor = clamp(roughnessFactor + hSteep * 0.05, 0.4, 0.99);'}
+      `);
+  };
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'remaster-mountain-' + layer;
   mesh.castShadow = false; mesh.receiveShadow = true;

@@ -72,56 +72,61 @@ export function createRescuePlatform(type='boat',mapKind){
  const glow=k.light('#a5f7cf'), amber=k.light('#ffd07a');
  navy.flatShading=false; cream.flatShading=false;
  let wake=null,reverseMaterial=null;
- if(type==='boat'){
-  // Multi-station flared V-hull fitting strictly inside [-3.2..3.2] x [-7.4..6.2]
-  const hullStations=[
-   [[0,-7.0],[1.7,-4.2],[2.05,5.9],[-2.05,5.9],[-1.7,-4.2]].map(([x,z])=>[x,-3.25,z]),
-   [[0,-7.25],[2.65,-4.3],[2.95,6.05],[-2.95,6.05],[-2.65,-4.3]].map(([x,z])=>[x,-1.65,z]),
-   [[0,-7.4],[3.15,-4.5],[3.15,6.15],[-3.15,6.15],[-3.15,-4.5]].map(([x,z])=>[x,-.18,z]),
-   [[0,-7.4],[3.16,-4.5],[3.16,6.15],[-3.16,6.15],[-3.16,-4.5]].map(([x,z])=>[x,.06,z])
-  ];
-  k.mesh(loftSections(hullStations),navy);
-  // Waterline rub-rail & non-slip rescue deck
-  const belt=[[0,-7.4],[3.19,-4.5],[3.19,6.15],[-3.19,6.15],[-3.19,-4.5]];
-  k.mesh(prism(belt,-.34,-.08),orange);
-  k.mesh(prism([[0,-7.05],[2.92,-4.35],[2.92,5.95],[-2.92,5.95],[-2.92,-4.35]],-.02,.04),k.paint('#657974',0,finishes.nonskid));
-  // Sculpted forward pilothouse + brow visor + aft observation deck
-  k.mesh(prism([[-2.05,-5.15],[2.05,-5.15],[2.2,-2.15],[-2.2,-2.15]],.04,1.35),cream);
-  k.mesh(prism([[-1.78,-4.92],[1.78,-4.92],[1.92,-2.35],[-1.92,-2.35]],1.35,2.05),cream);
-  k.box(green,[0,2.14,-3.6],[4.15,.16,3.0]);
-  k.box(orange,[0,2.24,-3.6],[3.6,.07,2.4]);
-  k.box(glass,[0,1.62,-4.94],[3.15,.52,.08],[-.18,0,0]);
-  k.box(glass,[0,.82,-5.17],[3.65,.48,.07],[-.08,0,0]);
-  // Twin funnel stacks & radar mast
-  for(const side of [-1,1]){
-   k.cyl(hullDark,[side*1.35,1.25,-1.9],[.22,1.65,.28],[.08,0,0]);
-   k.box(glass,[side*2.1,.95,-3.65],[.07,.62,2.4]);
-   k.box(orange,[side*3.14,-.25,1.1],[.11,.3,9.2]);
-   k.beam(metal,[side*2.92,.62,-1.6],[side*2.92,.62,5.65],.065);
-   k.beam(metal,[side*2.92,.32,-1.6],[side*2.92,.32,5.65],.045);
-   for(const z of [-1.5,1.0,3.4,5.6])k.beam(metal,[side*2.92,0,z],[side*2.92,.64,z],.05);
-   k.mesh(k.geometry('lifebuoy',()=>new THREE.TorusGeometry(.44,.12,6,14)),orange,[side*3.04,.16,2.8],[1,1,1],[0,Math.PI/2,0]);
-   k.ball(k.light(side<0?'#ff5e62':'#5df7bc'),[side*2.18,1.88,-3.9],[.13,.13,.13]);
-   k.ball(glow,[side*2.72,.2,-4.45],[.14,.12,.14]);
-  }
-  k.beam(metal,[0,2.2,-3.2],[-.95,3.25,-3.2],.06);k.beam(metal,[0,2.2,-3.2],[.95,3.25,-3.2],.06);
-  k.box(cream,[0,3.28,-3.2],[2.1,.12,.28]);
-  k.cyl(metal,[0,3.62,-3.2],[.055,.65,.055]);
-  k.box(glow,[0,3.98,-3.2],[1.2,.12,.16]);
-  k.ball(amber,[0,4.16,-3.2],[.14,.14,.14]);
-  if(mapKind==='rain')fitFloodBoat(k,{orange,cream,metal,black});
-  rescueMark(k,green,glow,3.7,1.9);
-  wake=new THREE.Group();root.add(wake);
-  const foam=k.light('#b7e6ee',.34),crest=k.light('#e3faff',.22);
-  for(const side of [-1,1]){
-   const g=new THREE.BufferGeometry();
-   g.setAttribute('position',new THREE.Float32BufferAttribute([side*2.2,0,5.6,side*5.8,0,17.5,side*3.8,0,15.5],3));
-   g.computeVertexNormals();k.mesh(g,foam,[0,0,0],[1,1,1],[0,0,0],wake);
-   const g2=new THREE.BufferGeometry();
-   g2.setAttribute('position',new THREE.Float32BufferAttribute([side*1.1,.02,6.0,side*3.1,.02,13.5,side*1.8,.02,12.5],3));
-   g2.computeVertexNormals();k.mesh(g2,crest,[0,0,0],[1,1,1],[0,0,0],wake);
-  }
- }else if(type==='train'){
+  // Duplicate outer hull surfaces get smooth shading; trims remain crisp.
+  orange.flatShading=false; green.flatShading=false; hullDark.flatShading=false;
+  const radarSpinner=new THREE.Group();radarSpinner.position.set(0,3.98,-3.2);
+  let spinRadar=false;
+  if(type==='boat'){
+   spinRadar=true;
+   // Multi-station flared V-hull fitting strictly inside [-3.2..3.2] x [-7.4..6.2]
+   const hullStations=[
+    [[0,-7.0],[1.7,-4.2],[2.05,5.9],[-2.05,5.9],[-1.7,-4.2]].map(([x,z])=>[x,-3.25,z]),
+    [[0,-7.25],[2.65,-4.3],[2.95,6.05],[-2.95,6.05],[-2.65,-4.3]].map(([x,z])=>[x,-1.65,z]),
+    [[0,-7.4],[3.15,-4.5],[3.15,6.15],[-3.15,6.15],[-3.15,-4.5]].map(([x,z])=>[x,-.18,z]),
+    [[0,-7.4],[3.16,-4.5],[3.16,6.15],[-3.16,6.15],[-3.16,-4.5]].map(([x,z])=>[x,.06,z])
+   ];
+   k.mesh(loftSections(hullStations),navy);
+   // Waterline rub-rail & non-slip rescue deck
+   const belt=[[0,-7.4],[3.19,-4.5],[3.19,6.15],[-3.19,6.15],[-3.19,-4.5]];
+   k.mesh(prism(belt,-.34,-.08),orange);
+   k.mesh(prism([[0,-7.05],[2.92,-4.35],[2.92,5.95],[-2.92,5.95],[-2.92,-4.35]],-.02,.04),k.paint('#657974',0,finishes.nonskid));
+   // Sculpted forward pilothouse + brow visor + aft observation deck
+   k.mesh(prism([[-2.05,-5.15],[2.05,-5.15],[2.2,-2.15],[-2.2,-2.15]],.04,1.35),cream);
+   k.mesh(prism([[-1.78,-4.92],[1.78,-4.92],[1.92,-2.35],[-1.92,-2.35]],1.35,2.05),cream);
+   k.box(green,[0,2.14,-3.6],[4.15,.16,3.0]);
+   k.box(orange,[0,2.24,-3.6],[3.6,.07,2.4]);
+   k.box(glass,[0,1.62,-4.94],[3.15,.52,.08],[-.18,0,0]);
+   k.box(glass,[0,.82,-5.17],[3.65,.48,.07],[-.08,0,0]);
+   // Twin funnel stacks & radar mast
+   for(const side of [-1,1]){
+    k.cyl(hullDark,[side*1.35,1.25,-1.9],[.22,1.65,.28],[.08,0,0]);
+    k.box(glass,[side*2.1,.95,-3.65],[.07,.62,2.4]);
+    k.box(orange,[side*3.14,-.25,1.1],[.11,.3,9.2]);
+    k.beam(metal,[side*2.92,.62,-1.6],[side*2.92,.62,5.65],.065);
+    k.beam(metal,[side*2.92,.32,-1.6],[side*2.92,.32,5.65],.045);
+    for(const z of [-1.5,1.0,3.4,5.6])k.beam(metal,[side*2.92,0,z],[side*2.92,.64,z],.05);
+    k.mesh(k.geometry('lifebuoy',()=>new THREE.TorusGeometry(.44,.12,6,14)),orange,[side*3.04,.16,2.8],[1,1,1],[0,Math.PI/2,0]);
+    k.ball(k.light(side<0?'#ff5e62':'#5df7bc'),[side*2.18,1.88,-3.9],[.13,.13,.13]);
+    k.ball(glow,[side*2.72,.2,-4.45],[.14,.12,.14]);
+   }
+   k.beam(metal,[0,2.2,-3.2],[-.95,3.25,-3.2],.06);k.beam(metal,[0,2.2,-3.2],[.95,3.25,-3.2],.06);
+   k.box(cream,[0,3.28,-3.2],[2.1,.12,.28]);
+   k.cyl(metal,[0,3.62,-3.2],[.055,.65,.055]);
+   root.add(radarSpinner);
+   const rBar=k.box(glow,[0,0,0],[1.32,.13,.18],[0,0,0],radarSpinner);rBar.userData.dynamic=true;
+   k.ball(amber,[0,4.16,-3.2],[.14,.14,.14]);
+   if(mapKind==='rain')fitFloodBoat(k,{orange,cream,metal,black});
+   rescueMark(k,green,glow,3.7,1.9);
+   wake=new THREE.Group();root.add(wake);
+   const foam=k.light('#b7e6ee',.38),crest=k.light('#e3faff',.26);
+   for(const side of [-1,1]){
+    for(const [z0,z1,w0,w1,w2,matRef,h] of [[5.6,18.2,2.1,6.2,3.9,foam,0],[6.0,14.8,1.0,3.5,1.9,crest,.02],[6.4,11.6,.4,1.8,.9,crest,.03]]){
+     const g=new THREE.BufferGeometry();
+     g.setAttribute('position',new THREE.Float32BufferAttribute([side*w0,h,z0,side*w1,h,z1,side*w2,h,z1-1.6],3));
+     g.computeVertexNormals();k.mesh(g,matRef,[0,0,0],[1,1,1],[0,0,0],wake);
+    }
+   }
+  }else if(type==='train'){
   for(let carriage=0;carriage<3;carriage++){
    const z=carriage*6.1;
    // Sculpted coach shell + chamfered roof + nose cone on lead car
@@ -186,7 +191,8 @@ export function createRescuePlatform(type='boat',mapKind){
  }
  Object.assign(root.userData,{platformType:type,wake,deckY:0});
  return k.finish((state,time,reducedMotion=false)=>{
-  if(wake){wake.position.y=-.69-(state.y??2.3);wake.visible=Math.hypot(state.vx??0,state.vz??0)>.1;wake.scale.x=reducedMotion?1:1+Math.sin(time*2.2)*.035;}
+  if(spinRadar)radarSpinner.rotation.y=reducedMotion?.35:time*2.6;
+  if(wake){wake.position.y=-.69-(state.y??2.3);wake.visible=Math.hypot(state.vx??0,state.vz??0)>.1;const pulse=reducedMotion?1:1+Math.sin(time*2.6)*.045;wake.scale.set(pulse,1,reducedMotion?1:1+Math.cos(time*2.1)*.035);}
   if(reverseMaterial){const a=root.userData.trackAngle??state.angle??0,reversing=(state.vx??0)*Math.sin(a)-(state.vz??0)*Math.cos(a)<-.1;if(root.userData.reversing!==reversing){reverseMaterial.color.set(reversing?'#fff0c9':'#e67d65');root.userData.reversing=reversing;}}
  });
 }
@@ -198,8 +204,47 @@ export function createRoleEnemy(type,compatibility=false){
  const model=createOrdinaryAirframe(type,compatibility);
  if(type!=='shield')return model;
  const k=kit('Escort shield field'),shield=k.root;
- const barrier=k.light('#83c0ff',.11),rim=k.light('#96c9ff',.74);
- k.mesh(new THREE.CylinderGeometry(12,12,3.4,22,1,true,Math.PI-1.05,2.1),barrier);
+ const shieldUniforms=compatibility?null:{
+  uTime:{value:0},
+  uFlash:{value:0},
+  uCharge:{value:1}
+ };
+ const barrier=compatibility
+  ? k.light('#83c0ff',.11)
+  : new THREE.ShaderMaterial({
+   transparent:true,
+   depthWrite:false,
+   side:THREE.DoubleSide,
+   blending:THREE.AdditiveBlending,
+   uniforms:shieldUniforms,
+   vertexShader:`varying vec2 vUv; varying vec3 vViewPos; varying vec3 vNormalDir;
+    void main(){
+     vUv=uv;
+     vec4 mv=modelViewMatrix*vec4(position,1.0);
+     vViewPos=-mv.xyz;
+     vNormalDir=normalize(normalMatrix*normal);
+     gl_Position=projectionMatrix*mv;
+    }`,
+   fragmentShader:`uniform float uTime; uniform float uFlash; uniform float uCharge;
+    varying vec2 vUv; varying vec3 vViewPos; varying vec3 vNormalDir;
+    void main(){
+     vec3 V=normalize(vViewPos);
+     vec3 N=normalize(vNormalDir);
+     float fresnel=pow(1.0-abs(dot(N,V)),2.1);
+     vec2 g=vec2(vUv.x*18.0,vUv.y*5.2);
+     vec2 h1=abs(fract(g)-0.5);
+     vec2 h2=abs(fract(g+vec2(0.5,0.5))-0.5);
+     float hex=min(max(h1.x,h1.y),max(h2.x,h2.y));
+     float lattice=smoothstep(0.41,0.49,hex);
+     float scan=0.5+0.5*sin(vUv.y*12.566-uTime*4.2+vUv.x*6.283);
+     float pulse=mix(0.45,1.0,scan)*clamp(uCharge,0.2,1.0);
+     vec3 col=mix(vec3(0.32,0.72,1.0),vec3(0.88,0.97,1.0),uFlash*0.75+lattice*0.45);
+     float alpha=(0.06+fresnel*0.26+lattice*0.18*pulse+uFlash*0.22)*smoothstep(0.0,0.12,vUv.x)*(1.0-smoothstep(0.88,1.0,vUv.x));
+     gl_FragColor=vec4(col,clamp(alpha,0.0,0.78));
+    }`
+  });
+ const rim=k.light('#96c9ff',.74);
+ k.mesh(new THREE.CylinderGeometry(12,12,3.4,26,1,true,Math.PI-1.05,2.1),barrier);
  for(const y of [-1.7,1.7])k.mesh(arcBand(12,.13,-1.05,1.05,24),rim,[0,y,0]);
  for(const a of [-1.05,0,1.05])k.beam(rim,[Math.sin(a)*12,-1.7,-Math.cos(a)*12],[Math.sin(a)*12,1.7,-Math.cos(a)*12],.055);
  k.finish();shield.visible=false;model.add(shield);
@@ -208,7 +253,15 @@ export function createRoleEnemy(type,compatibility=false){
  model.userData.update=(e,time,reduced)=>{
   updateHull(e,time,reduced);
   shield.visible=!!e.shieldActive;shield.rotation.y=-((e.shieldAngle??e.angle)-e.angle);shield.scale.setScalar((e.shieldRadius??12)/12);
-  const flash=(e.shieldFlash??0)>0;barrier.opacity=flash?.22:.09+.05*(e.shieldCharge??1);rim.opacity=flash?.95:.7;rim.color.set(flash?'#eef7ff':'#96c9ff');
+  const flash=(e.shieldFlash??0)>0;
+  if(shieldUniforms){
+   shieldUniforms.uTime.value=reduced?0:time;
+   shieldUniforms.uFlash.value=flash?1:0;
+   shieldUniforms.uCharge.value=e.shieldCharge??1;
+  }else{
+   barrier.opacity=flash?.22:.09+.05*(e.shieldCharge??1);
+  }
+  rim.opacity=flash?.95:.7;rim.color.set(flash?'#eef7ff':'#96c9ff');
  };
  model.userData.dispose=()=>{shield.userData.dispose();disposeHull();};
  return model;
