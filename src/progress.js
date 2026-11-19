@@ -56,6 +56,14 @@ export function markMissionStarted(progress, aircraft, difficulty, stage) {
   return true;
 }
 
+function cleanEndless(value) {
+  const source = object(value);
+  return {
+    bestWave: integer(source.bestWave, 0, 999),
+    bestScore: integer(source.bestScore, 0, 1e9)
+  };
+}
+
 /** Each aircraft and difficulty has its own campaign. Keep existing helicopter progress. */
 export function readProgress(saved = {}) {
   const source = object(saved), campaigns = {};
@@ -67,7 +75,10 @@ export function readProgress(saved = {}) {
     const difficulty = typeof source.difficulty === 'string' && Object.hasOwn(DIFFICULTIES, source.difficulty) ? source.difficulty : 'rookie';
     campaigns[`helicopter:${difficulty}`] = cleanCampaign(source);
   }
-  return { best: integer(source.best, 0, 1e9), campaigns };
+  const anyVictory = Object.values(campaigns).some(c => MISSIONS.every((_, stage) => c.records[stage]));
+  const aceUnlocked = source.aceUnlocked === true || anyVictory;
+  const livery = aceUnlocked && source.livery === 'ace' ? 'ace' : 'stock';
+  return { best: integer(source.best, 0, 1e9), aceUnlocked, livery, endless: cleanEndless(source.endless), campaigns };
 }
 
 export function campaignFor(progress, aircraft, difficulty) {
@@ -96,5 +107,18 @@ export function recordMission(progress, game) {
   campaign.started = true; campaign.resumeStage = Math.min(game.stage + 1,MISSIONS.length - 1);
   campaign.inProgress = !(game.state === 'victory' && game.stage === MISSIONS.length - 1);
   campaign.loadouts[game.stage] = cleanLoadout(game.upgrades);
+  if (game.state === 'victory' || stats.rank === 'S') progress.aceUnlocked = true;
   progress.best = Math.max(progress.best, game.score);
+}
+
+export function recordEndless(progress, game) {
+  if (!progress || !game?.endless) return;
+  const endless = cleanEndless(progress.endless);
+  const wave = integer(game.wave, 1, 999);
+  const score = integer(game.score, 0, 1e9);
+  endless.bestWave = Math.max(endless.bestWave, wave);
+  endless.bestScore = Math.max(endless.bestScore, score);
+  progress.endless = endless;
+  progress.best = Math.max(progress.best, score);
+  if (wave >= 3) progress.aceUnlocked = true;
 }

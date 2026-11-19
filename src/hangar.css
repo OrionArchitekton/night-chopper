@@ -54,9 +54,12 @@
 #menu .pilot-patch path { fill: currentColor; stroke: none; }
 #menu #aircraft-help { margin: 6px 0 0; color: #bdd2de; min-height: 0; font: 11px/1.45 var(--ui); }
 #menu .deck-difficulty { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+#menu #livery-row[hidden] { display: none; }
 #menu .level-options { display: flex; gap: 2px; }
 #menu .level-options button { min-height: 30px; min-width: 43px; padding: 4px 7px; color: #b7cad6; font: 12px var(--ui); }
 #menu .level-options [aria-pressed=true] { background: #d3e1df; color: #112434; font-weight: bold; }
+#menu .deck-livery [data-livery="ace"][aria-pressed=true] { background: #ffd480; color: #1a1912; }
+#menu #endless-best { color: #9edeea; }
 #menu .dispatch-area { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; align-items: end; gap: 12px; }
 #menu .airframe-tag { display: grid; grid-template-columns: auto auto; border-left: 2px solid var(--pilot-accent); padding: 6px 12px; background: #0b1c2bd9; column-gap: 8px; color: #d8e5ea; font: 11px var(--mono); }
 #menu .airframe-tag b { color: var(--pilot-accent); letter-spacing: .1em; }

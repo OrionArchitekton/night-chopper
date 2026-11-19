@@ -144,6 +144,43 @@
   margin: 10px 0;
   border-block: 1px solid var(--sheet-line);
 }
+.sortie-stats.tactical {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px 16px;
+}
+.sortie-rank {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #597280;
+  border-radius: 6px;
+  background: linear-gradient(95deg, #1b3140, #132330);
+}
+.sortie-rank-badge {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 6px;
+  border: 1px solid #ffd39b;
+  background: #2d261a;
+  color: #ffe2a8;
+  font: bold 28px/1 var(--display);
+}
+.sortie-rank[data-rank="S"] .sortie-rank-badge {
+  border-color: #ffe28a;
+  background: linear-gradient(135deg, #4b3915, #2a200c);
+  color: #fff2b2;
+  box-shadow: 0 0 18px #ffcf6638;
+}
+.sortie-rank[data-rank="A"] .sortie-rank-badge { border-color: #9bf2cb; background: #14322a; color: #b9f7dc; }
+.sortie-rank[data-rank="B"] .sortie-rank-badge { border-color: #8ccae8; background: #152b3b; color: #bfe8fb; }
+.sortie-rank-copy { display: grid; gap: 2px; min-width: 0; }
+.sortie-rank-copy strong { font: 18px/1.1 var(--display); letter-spacing: .6px; color: #faf6e9; }
+.sortie-rank-copy small { font: 10px/1.35 var(--mono); color: #bed0da; letter-spacing: .4px; }
 .sortie-stats dt, #overlay .medals small, #overlay .upgrade-card>span {
   color: #cadae0;
   font: 10px/1.5 var(--mono);
@@ -215,7 +252,7 @@
   #overlay #dialog-actions .primary {flex-basis: 100%;}
   #overlay #dialog-description {font-size: 13px; margin-bottom: 14px;}
   #overlay .dialog-kicker {font-size: 9px;}
-  .sortie-stats {grid-template-columns: 1fr 1fr; padding-block: 12px; row-gap: 13px;}
+  .sortie-stats, .sortie-stats.tactical {grid-template-columns: 1fr 1fr; padding-block: 12px; row-gap: 13px;}
   #overlay .upgrade-card {padding: 10px;}
   #overlay .upgrade-card strong {font-size: 19px;}
   .brief-route li {grid-template-columns: 25px 1fr; column-gap: 10px;}

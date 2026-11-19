@@ -112,6 +112,8 @@
 #hud .weapon-readouts b { margin-top: 4px; }
 #hud .weapon-readouts > div + div b { margin-top: 10px; }
 #hud #stealth-status { color: #9bf5d0; font-size: 8px; letter-spacing: .6px; border: 1px solid #65bfa055; padding: 1px 5px; border-radius: 3px; background: #0f2c26cc; }
+#hud #spotted-status { color: #ffb488; font-size: 8px; letter-spacing: .6px; border: 1px solid #ff7a6680; padding: 1px 5px; border-radius: 3px; background: #3b1718e0; }
+#hud #jammed-status { color: #d5b4ff; font-size: 8px; letter-spacing: .6px; border: 1px solid #9f75ff80; padding: 1px 5px; border-radius: 3px; background: #26183de0; }
 #hud #flight-warning[data-kind="sam"] { border-color: #d9534f; border-left: 3px solid #ff5a5f; background: #2c1419f4; color: #ffd4d4; }
 #hud #flight-warning[data-kind="sam"][data-phase="active"] { border-color: #ff6a6a; background: #3b151cf6; }
 #hud #flight-warning[data-kind="weather"] { border-color: #5b8fa8; border-left: 3px solid #7ed8f5; background: #0e2433f4; color: #d5f0fa; }

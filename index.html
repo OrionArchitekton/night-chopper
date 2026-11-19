@@ -61,6 +61,8 @@
               <p id="aircraft-help"></p>
             </div>
             <div class="deck-difficulty" role="group" aria-label="Choose difficulty"><span class="deck-label">DIFFICULTY</span><div class="level-options"><button data-difficulty="rookie" aria-pressed="true">Rookie</button><button data-difficulty="pilot" aria-pressed="false">Pilot</button><button data-difficulty="ace" aria-pressed="false">Ace</button></div></div>
+            <div class="deck-difficulty deck-mode" role="group" aria-label="Choose flight mode"><span class="deck-label">MODE</span><div id="mode-options" class="level-options"><button data-mode="campaign" aria-pressed="true">Campaign</button><button data-mode="endless" aria-pressed="false">Night-Shift</button></div></div>
+            <div id="livery-row" class="deck-difficulty deck-livery" role="group" aria-label="Choose airframe finish" hidden><span class="deck-label">FINISH</span><div class="level-options"><button data-livery="stock" aria-pressed="true">Standard</button><button data-livery="ace" aria-pressed="false">Ace Gold</button></div></div>
           </div>
         </details>
       </div>
@@ -85,7 +87,7 @@
     <footer class="route-footer">
       <div class="route-heading"><h2>Campaign route</h2><span id="campaign-map-count"></span></div>
       <div id="mission-list" class="missions" role="group" aria-label="Choose a map"></div>
-      <div class="deck-baseline"><span id="campaign-summary"></span><span id="best-flight"></span><span id="edition-version"></span></div>
+      <div class="deck-baseline"><span id="campaign-summary"></span><span id="endless-best" hidden></span><span id="best-flight"></span><span id="edition-version"></span></div>
     </footer>
   </main>
   <section id="hud" hidden aria-label="Flight instruments">
@@ -110,6 +112,8 @@
       <span id="aircraft-status">HELICOPTER</span>
       <span id="perfect-count" hidden title="Perfect rescues this run · +250 points each">✦ <b id="perfect-value">0</b> PERFECT</span>
       <span id="stealth-status" hidden title="Terrain-hugging low cover reduces enemy detection range">LOW COVER</span>
+      <span id="spotted-status" hidden title="Spotted by ground searchlight · flares clear lock">SPOTTED</span>
+      <span id="jammed-status" hidden title="Radar jammed by EMP · fire flares or break boss hardpoint">RADAR JAMMED</span>
     </div>
     <aside id="flight-objective" hidden aria-label="Flight guidance"><span id="guide-icon" aria-hidden="true">◇</span><div><small id="guide-title"></small><strong id="guide-text"></strong></div></aside>
     <div class="flight-alerts">

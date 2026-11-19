@@ -83,8 +83,8 @@ export function createProjectileMeshes(compatibility = false) {
       if (!s.enemy) {
         pose.position.set(s.x, s.y, s.z);
         pose.rotation.set(s.pitch ?? 0, -s.angle, 0, 'YXZ');
-        const sx = s.rocket ? 3 : s.overdrive ? 1.35 : 1;
-        const sz = s.rocket ? 3.1 : s.rail ? 4.4 : s.overdrive ? 3.8 : 3.2;
+        const sx = s.rocket ? 2.8 : s.overdrive ? 1.25 : 0.92;
+        const sz = s.rocket ? 3.1 : s.rail ? 5.2 : s.overdrive ? 4.4 : 3.8;
         pose.scale.set(sx, sx, sz);
         pose.updateMatrix();
         player.setMatrixAt(player.count, pose.matrix);

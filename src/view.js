@@ -334,6 +334,103 @@ const createRescueLock=()=>{
   group.userData.core=core;
   group.visible=false;return group;
 };
+
+function createUpgradeRig() {
+  const group = new THREE.Group();
+  group.name = 'Aircraft upgrade rig';
+  const armorMat = new THREE.MeshStandardMaterial({ color: '#465d70', roughness: .36, metalness: .68 });
+  const gunMat = new THREE.MeshStandardMaterial({ color: '#293744', roughness: .32, metalness: .78 });
+  const muzzleMat = new THREE.MeshBasicMaterial({ color: '#9fffe4', toneMapped: false });
+  const exhaustMat = new THREE.MeshBasicMaterial({ color: '#ffae5a', transparent: true, opacity: .82, toneMapped: false });
+  const podMat = new THREE.MeshStandardMaterial({ color: '#69493b', roughness: .42, metalness: .52 });
+  const aceMat = new THREE.MeshStandardMaterial({ color: '#ffd36b', emissive: '#a87216', emissiveIntensity: .38, roughness: .28, metalness: .74 });
+
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const cylGeo = new THREE.CylinderGeometry(.085, .095, 1.35, 8);
+  cylGeo.rotateX(Math.PI / 2);
+  const coneGeo = new THREE.ConeGeometry(.24, 1.05, 8);
+  coneGeo.rotateX(Math.PI / 2);
+  const podGeo = new THREE.CylinderGeometry(.22, .22, 1.25, 8);
+  podGeo.rotateX(Math.PI / 2);
+
+  const armorGroup = new THREE.Group();
+  const cheekL = new THREE.Mesh(boxGeo, armorMat); cheekL.position.set(-.86, -.08, -.35); cheekL.scale.set(.18, .44, 1.85);
+  const cheekR = new THREE.Mesh(boxGeo, armorMat); cheekR.position.set(.86, -.08, -.35); cheekR.scale.set(.18, .44, 1.85);
+  const belly = new THREE.Mesh(boxGeo, armorMat); belly.position.set(0, -.58, -.1); belly.scale.set(1.05, .14, 2.2);
+  armorGroup.add(cheekL, cheekR, belly);
+
+  const gunsGroup = new THREE.Group();
+  const gunL = new THREE.Mesh(cylGeo, gunMat); gunL.position.set(-.96, -.36, -.95);
+  const gunR = new THREE.Mesh(cylGeo, gunMat); gunR.position.set(.96, -.36, -.95);
+  const tipL = new THREE.Mesh(boxGeo, muzzleMat); tipL.position.set(-.96, -.36, -1.66); tipL.scale.set(.14, .14, .18);
+  const tipR = new THREE.Mesh(boxGeo, muzzleMat); tipR.position.set(.96, -.36, -1.66); tipR.scale.set(.14, .14, .18);
+  gunsGroup.add(gunL, gunR, tipL, tipR);
+
+  const rotorGroup = new THREE.Group();
+  const flameL = new THREE.Mesh(coneGeo, exhaustMat); flameL.position.set(-.44, .18, 2.05);
+  const flameR = new THREE.Mesh(coneGeo, exhaustMat); flameR.position.set(.44, .18, 2.05);
+  rotorGroup.add(flameL, flameR);
+
+  const rocketsGroup = new THREE.Group();
+  const podL = new THREE.Mesh(podGeo, podMat); podL.position.set(-1.32, -.28, -.15);
+  const podR = new THREE.Mesh(podGeo, podMat); podR.position.set(1.32, -.28, -.15);
+  rocketsGroup.add(podL, podR);
+
+  const aceGroup = new THREE.Group();
+  const stripeL = new THREE.Mesh(boxGeo, aceMat); stripeL.position.set(-.76, .34, -.2); stripeL.scale.set(.14, .09, 2.45);
+  const stripeR = new THREE.Mesh(boxGeo, aceMat); stripeR.position.set(.76, .34, -.2); stripeR.scale.set(.14, .09, 2.45);
+  const finCap = new THREE.Mesh(boxGeo, aceMat); finCap.position.set(0, .66, 2.55); finCap.scale.set(.14, .46, .72);
+  aceGroup.add(stripeL, stripeR, finCap);
+
+  armorGroup.visible = gunsGroup.visible = rotorGroup.visible = rocketsGroup.visible = aceGroup.visible = false;
+  group.add(armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup);
+  group.userData = {
+    armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, flameL, flameR, podL, podR, gunL, gunR, tipL, tipR, stripeL, stripeR,
+    dispose() {
+      for (const g of [boxGeo, cylGeo, coneGeo, podGeo]) g.dispose();
+      for (const m of [armorMat, gunMat, muzzleMat, exhaustMat, podMat, aceMat]) m.dispose();
+      group.removeFromParent();
+    }
+  };
+  return group;
+}
+
+function createPatrolSearchlight() {
+  const group = new THREE.Group();
+  group.name = 'Enemy patrol searchlight';
+  const baseMat = new THREE.MeshStandardMaterial({ color: '#1b2734', roughness: .55, metalness: .55 });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffe5a8', toneMapped: false });
+  const coneMat = new THREE.MeshBasicMaterial({ color: '#ffe5a8', transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const spotMat = new THREE.MeshBasicMaterial({ color: '#ffe5a8', transparent: true, opacity: .24, blending: THREE.AdditiveBlending, depthWrite: false });
+  const postGeo = new THREE.CylinderGeometry(.45, .75, 2.6, 8);
+  const headGeo = new THREE.SphereGeometry(.55, 10, 8);
+  const coneGeo = new THREE.ConeGeometry(7.2, 24, 18, 1, true);
+  coneGeo.translate(0, -12, 0);
+  coneGeo.rotateX(Math.PI / 2);
+  const spotGeo = new THREE.CircleGeometry(6.8, 24);
+  spotGeo.rotateX(-Math.PI / 2);
+
+  const post = new THREE.Mesh(postGeo, baseMat); post.position.y = 1.3;
+  const pivot = new THREE.Group(); pivot.position.y = 2.6;
+  const bulb = new THREE.Mesh(headGeo, bulbMat);
+  const cone = new THREE.Mesh(coneGeo, coneMat);
+  cone.rotation.x = .24;
+  pivot.add(bulb, cone);
+  const spot = new THREE.Mesh(spotGeo, spotMat);
+  spot.position.set(0, .22, -20);
+  pivot.add(spot);
+  group.add(post, pivot);
+  group.visible = false;
+  group.userData = {
+    pivot, bulbMat, coneMat, spotMat,
+    dispose() {
+      for (const g of [postGeo, headGeo, coneGeo, spotGeo]) g.dispose();
+      for (const m of [baseMat, bulbMat, coneMat, spotMat]) m.dispose();
+      group.removeFromParent();
+    }
+  };
+  return group;
+}
 export class FlightView {
   constructor(canvas,settings){
     this.canvas=canvas;this.settings=settings;this.qualityLevel='high';this.renderSettings={quality:'high',reduceMotion:!!settings.reduceMotion};this.cameraTarget=new THREE.Vector3();this.lookTarget=new THREE.Vector3();this.weatherCenter={x:0,z:0};this.time=0;this.game=null;this.menu=true;this.selectedPilot='niko';this.selectedAircraft='helicopter';this.shake=0;this.camRecoil=0;
@@ -459,7 +556,10 @@ export class FlightView {
     this.samLaser=new THREE.Mesh(new THREE.CylinderGeometry(.075,.14,1,6),new THREE.MeshBasicMaterial({color:'#ff4d4d',transparent:true,opacity:.68,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
     this.samLaser.visible=false;
     this.scene.add(this.samLaser);
-    this.smokeTimer=0;
+    this.smokeTimer=0;this.flareSpawnTimer=0;this.hitStopTimer=0;
+    this.activeUpgrades={armor:0,guns:0,rotor:0,rockets:0};this.activeLivery='stock';
+    this.upgradeRig=createUpgradeRig();(this.helicopter.userData.visual||this.helicopter).add(this.upgradeRig);
+    this.enemySearchlights=this.compatibility?[]:Array.from({length:3},()=>{const sl=createPatrolSearchlight();this.scene.add(sl);return sl;});
     this.projectiles = createProjectileMeshes(this.compatibility);
     this.scene.add(this.projectiles.group);
     this.particles=[];this.particleMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:'#ffffff'}),360);this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.particleMesh.frustumCulled=false;this.particleMesh.count=0;this.scene.add(this.particleMesh);
@@ -738,20 +838,47 @@ export class FlightView {
     this.selectedAircraft=aircraft;this.selectedPilot=pilot;
     if(this.searchlightCone)this.searchlightCone.removeFromParent();
     if(this.rotorBlurDisc)this.rotorBlurDisc.removeFromParent();
+    if(this.upgradeRig)this.upgradeRig.removeFromParent();
     disposeModel(this.helicopter);const fallback=aircraft==='airplane'?createAirplane(PILOTS[pilot].color):createHelicopter(PILOTS[pilot].color);this.helicopter=this.assets?this.assets.create(aircraft+'-'+pilot,fallback):fallback;this.scene.add(this.helicopter);this.flightEffects?.userData.reset();
     const shadows=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
     if(this.helicopter.userData.light)this.helicopter.userData.light.visible=shadows;
     if(this.searchlightCone){this.helicopter.add(this.searchlightCone);this.searchlightCone.visible=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&aircraft==='helicopter';}
     if(this.rotorBlurDisc){(this.helicopter.userData.visual||this.helicopter).add(this.rotorBlurDisc);this.rotorBlurDisc.visible=false;}
+    if(this.upgradeRig){(this.helicopter.userData.visual||this.helicopter).add(this.upgradeRig);this.setUpgrades(this.activeUpgrades,this.activeLivery);}
+  }
+  setUpgrades(upgrades={},livery=this.activeLivery||'stock'){
+    this.activeUpgrades={armor:upgrades?.armor||0,guns:upgrades?.guns||0,rotor:upgrades?.rotor||0,rockets:upgrades?.rockets||0};
+    this.activeLivery=livery==='ace'?'ace':'stock';
+    if(!this.upgradeRig)return;
+    const u=this.activeUpgrades,d=this.upgradeRig.userData,plane=this.selectedAircraft==='airplane';
+    const wide=plane?1.45:1;
+    d.armorGroup.visible=u.armor>0;
+    d.armorGroup.scale.set(plane?1.15:1,u.armor>=2?1.25:1,1);
+    d.gunsGroup.visible=u.guns>0;
+    d.gunL.position.x=-.96*wide;d.gunR.position.x=.96*wide;
+    d.tipL.position.x=-.96*wide;d.tipR.position.x=.96*wide;
+    d.gunsGroup.scale.set(1,1,u.guns>=2?1.24:1);
+    d.rotorGroup.visible=u.rotor>0;
+    d.flameL.position.set(plane?-.58:-.44,plane?.12:.18,plane?2.35:2.05);
+    d.flameR.position.set(plane?.58:.44,plane?.12:.18,plane?2.35:2.05);
+    d.flameL.scale.setScalar(u.rotor>=2?1.28:1);
+    d.flameR.scale.setScalar(u.rotor>=2?1.28:1);
+    d.rocketsGroup.visible=u.rockets>0;
+    d.podL.position.x=-1.32*wide;d.podR.position.x=1.32*wide;
+    d.podL.scale.setScalar(u.rockets>=2?1.25:1);
+    d.podR.scale.setScalar(u.rockets>=2?1.25:1);
+    d.aceGroup.visible=this.activeLivery==='ace';
+    d.stripeL.position.x=plane?-2.1:-.76;
+    d.stripeR.position.x=plane?2.1:.76;
   }
   setPilot(pilot){this.setAircraft(this.selectedAircraft,pilot);}
-  setGame(game){disposeModel(this.wingmate);this.wingmate=null;this.flightEffects?.userData.reset();this.vfx?.clear();this.game=game;this.menu=false;if(this.currentMission!==game.stage)this.loadWorld(game.mission);this.setAircraft(game.aircraft,game.pilot);game.setObstacles(this.world.obstacles);this.helicopter.position.set(game.player.x,game.player.y,game.player.z);this.camera.position.set(game.player.x,game.player.y+66,game.player.z+59);this.look.set(game.player.x,6,game.player.z-10);this.helicopter.scale.setScalar(1);this.helicopter.visible=true;this.shake=0;this.camRecoil=0;this.frozenTime=null;}
+  setGame(game){const fromMenu=this.menu;disposeModel(this.wingmate);this.wingmate=null;this.flightEffects?.userData.reset();this.vfx?.clear();this.game=game;this.menu=false;if(this.currentMission!==game.stage)this.loadWorld(game.mission);this.setAircraft(game.aircraft,game.pilot);this.setUpgrades?.(game.upgrades,this.activeLivery);game.setObstacles(this.world.obstacles);this.helicopter.position.set(game.player.x,game.player.y,game.player.z);if(!fromMenu||this.settings?.reduceMotion){this.camera.position.set(game.player.x,game.player.y+66,game.player.z+59);this.look.set(game.player.x,6,game.player.z-10);}this.helicopter.scale.setScalar(1);this.helicopter.visible=true;this.shake=0;this.camRecoil=0;this.hitStopTimer=0;this.frozenTime=null;}
   setMenu(pilot,stage=0,aircraft=this.selectedAircraft){
     if (this.interceptorLabels) {
       this.interceptorLabels.warning.hidden = true;
       this.interceptorLabels.nearMiss.hidden = true;
     }
-    disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;if(this.samLaser)this.samLaser.visible=false;if(this.hazardGlowLight)this.hazardGlowLight.intensity=0;const threatPtr=document.querySelector('#threat-pointer');if(threatPtr)threatPtr.hidden=true;this.flightEffects?.userData.reset();this.vfx?.clear();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.destructibleModels?.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;if(this.winchBasket)this.winchBasket.visible=false;this.winchArc.visible=false;if(this.searchlightSpot)this.searchlightSpot.visible=false;this.projectiles.clear();this.particles=[];this.shadow.visible=true;}
+    disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;if(this.samLaser)this.samLaser.visible=false;if(this.hazardGlowLight)this.hazardGlowLight.intensity=0;for(const sl of this.enemySearchlights??[])sl.visible=false;const threatPtr=document.querySelector('#threat-pointer');if(threatPtr)threatPtr.hidden=true;this.flightEffects?.userData.reset();this.vfx?.clear();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.destructibleModels?.forEach(m=>m.visible=false);this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;if(this.winchBasket)this.winchBasket.visible=false;this.winchArc.visible=false;if(this.searchlightSpot)this.searchlightSpot.visible=false;this.projectiles.clear();this.particles=[];this.shadow.visible=true;}
   aimAt(x,y){
     this.screenPoint.set(x/this.width*2-1,-y/this.height*2+1);
     this.raycaster.setFromCamera(this.screenPoint,this.camera);
@@ -815,18 +942,24 @@ export class FlightView {
     }else if(e.type==='hardpointBreak'){
       this.burst({...e,big:true},'explosion');
       this.vfx?.spawnHardpointBreak(e.x??0,e.y??18,e.z??0);
-      if(!reduce)this.camRecoil=Math.max(this.camRecoil,.85);
+      if(!reduce){this.camRecoil=Math.max(this.camRecoil,.85);this.hitStopTimer=.055;}
+    }else if(e.type==='bossDown'){
+      if(!reduce)this.hitStopTimer=.085;
+    }else if(e.type==='bossSignature'||e.type==='radarJam'){
+      const col=e.kind==='cryo'?'#8ef5ff':(e.kind==='emp'||e.type==='radarJam')?'#b38cff':e.kind==='fire'?'#ff8b4a':'#ffe094';
+      this.vfx?.spawnShockwave(e.x??0,e.y??18,e.z??0,col,e.type==='radarJam'?38:30);
+      if(!reduce)this.camRecoil=Math.max(this.camRecoil,.42);
     }else if(e.type==='samLaunch'){
       this.vfx?.spawnMuzzle(e.x??0,e.y??12,e.z??0,0,'#ff6654',true);
     }else if(e.type==='wingmateOrder'){
       this.vfx?.spawnWingmateOrder(e.x??this.game?.player.x??0,e.y??this.game?.player.y??18,e.z??this.game?.player.z??0);
     }else if(e.type==='crit'){
-      this.vfx?.spawnScrape(e.x,e.y??18,e.z,'#7ef8ff');
+      this.vfx?.spawnRicochet(e.x,e.y??18,e.z,'#7ef8ff');
     }else if(e.type==='missileIntercept'){
       this.burst({...e,y:e.y??18,big:false},'explosion');
       this.vfx?.spawnExplosion(e.x,e.y??18,e.z,false,'explosion',this.qualityLevel,reduce);
     }else if(e.type==='shieldBlock'){
-      this.vfx?.spawnScrape(e.x,e.y??18,e.z,'#8bc8ff');
+      this.vfx?.spawnRicochet(e.x,e.y??18,e.z,'#8ed4ff');
     }
     if((e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow'||(e.type==='weatherFront'&&e.phase==='active'&&e.lightning))&&!reduce){
       this.lightningFlash=1;
@@ -839,7 +972,10 @@ export class FlightView {
   }
   update(dt,time){
     if(this.disposed)return;
-    time=this.menu?time:(this.game?.time??0);const simDt=this.menu||this.game?.state==='playing'?dt:0;const cameraDt=this.menu||this.game?.state==='briefing'?dt:simDt;this.time=time;
+    time=this.menu?time:(this.game?.time??0);
+    if(this.hitStopTimer>0){this.hitStopTimer=Math.max(0,this.hitStopTimer-dt);}
+    const hitStopScale=this.hitStopTimer>0?.25:1;
+    const simDt=(this.menu||this.game?.state==='playing'?dt:0)*hitStopScale;const cameraDt=this.menu||this.game?.state==='briefing'?dt:simDt;this.time=time;
     const wf=!this.menu?this.game?.weatherFront:null;
     const frontIntensity=wf?.intensity??0;
     this.world.update(simDt,time,wf?.kind==='squall'?frontIntensity:0);this.surfacePolish?.userData.update(time,this.renderSettings);if(this.skyMaterial?.uniforms?.uTime)this.skyMaterial.uniforms.uTime.value=this.settings.reduceMotion?0:time;
@@ -1054,6 +1190,11 @@ export class FlightView {
       this.updateEntities(simDt,time);
       if(simDt>0&&this.vfx){
         for(const s of this.game.shots)if((s.rocket||s.sam)&&!s.dead)this.vfx.spawnRocketTrail(s.x,s.y,s.z,this.qualityLevel,Boolean(s.sam));
+        this.flareSpawnTimer=(this.flareSpawnTimer??0)-simDt;
+        if(this.flareSpawnTimer<=0){
+          this.flareSpawnTimer=.36;
+          for(const r of this.game.rescues)if(r.status==='waiting')this.vfx.spawnRescueFlare(r.x,r.y,r.z,this.game.isRescueLocked(r));
+        }
         this.smokeTimer=(this.smokeTimer??0)-simDt;
         if(this.smokeTimer<=0){
           const criticalPlayer=p.hp<p.maxHp*.35;
@@ -1066,15 +1207,40 @@ export class FlightView {
             for(const part of boss.hardpoints??[]){
               if(part.broken){
                 const cos=Math.cos(boss.angle),sin=Math.sin(boss.angle);
-                this.vfx.spawnDamageSmoke(boss.x+part.ox*cos-part.oz*sin,boss.y+part.oy,boss.z+part.ox*sin+part.oz*cos,.95);
+                this.vfx.spawnHardpointDamage(boss.x+part.ox*cos-part.oz*sin,boss.y+part.oy,boss.z+part.ox*sin+part.oz*cos);
               }
             }
           }
         }
       }
+      if(this.enemySearchlights){
+        const lights=this.game.searchlights??[];
+        for(let i=0;i<this.enemySearchlights.length;i++){
+          const sl=this.enemySearchlights[i],data=lights[i];
+          sl.visible=Boolean(data);
+          if(!data)continue;
+          const groundY=Math.max(0,this.game.altitudeLimits(data.x,data.z,18,0).surface);
+          sl.position.set(data.x,groundY,data.z);
+          sl.userData.pivot.rotation.y=-data.angle;
+          const tint=data.alert?'#ff4c4c':'#ffe5a8';
+          sl.userData.bulbMat.color.set(tint);
+          sl.userData.coneMat.color.set(tint);
+          sl.userData.spotMat.color.set(tint);
+          sl.userData.coneMat.opacity=data.alert?.24:.14;
+          sl.userData.spotMat.opacity=data.alert?.34:.2;
+        }
+      }
     }
-    const targetFov=(!this.menu&&p&&!this.settings.reduceMotion)?(close?49.5:46.5)+(p.boosting?5.5:0)+Math.max(0,clamp(Math.hypot(p.vx,p.vz)/Math.max(1,this.game.speed),0,1.6)-.9)*3:47;
+    const targetFov=(!this.menu&&p&&!this.settings.reduceMotion)?(close?49.5:46.5)+(p.boosting?5.5:0)+(this.hitStopTimer>0?-2.2:0)+Math.max(0,clamp(Math.hypot(p.vx,p.vz)/Math.max(1,this.game.speed),0,1.6)-.9)*3:47;
     if(Math.abs(this.camera.fov-targetFov)>.04){this.camera.fov+=(targetFov-this.camera.fov)*(1-Math.exp(-dt*5));this.camera.updateProjectionMatrix();}
+    if(this.bloomPass&&this.qualityLevel==='high'){
+      const mk=this.mission?.mapKind;
+      const snowyBloom=mk==='snow'||mk==='glacier';
+      const baseStr=snowyBloom?.26:(mk==='volcano'||mk==='wildfire')?.44:.36;
+      const openCore=this.game?.boss?.encounter?.coreOpen?.08:0;
+      this.bloomPass.threshold=snowyBloom?.93:.87;
+      this.bloomPass.strength=baseStr+openCore+(p?.boosting?.05:0);
+    }
     if(this.helicopter.userData.rotor)this.helicopter.userData.rotor.rotation.y=time*(p?.boosting?72:54);
     if(this.helicopter.userData.tailRotor)this.helicopter.userData.tailRotor.rotation.x=time*70;
     if(this.helicopter.userData.propeller)this.helicopter.userData.propeller.rotation.z=time*(p?.boosting?100:72);
@@ -1423,8 +1589,24 @@ export class FlightView {
     for(const d of g.destructibles??[]){if(d.dead)continue;c.fillStyle=d.kind==='cryo'?'#9ffaff':d.kind==='capacitor'?'#79f6ff':'#ff9d4f';c.fillRect(X(d.x)-2,Z(d.z)-2,4,4);}
     for(const r of g.rescues)if(r.status==='waiting'){const locked=g.isRescueLocked(r);c.fillStyle=locked?'#ffc477':'#b0f9d0';if(locked){c.strokeStyle='#ffc477';c.lineWidth=1.2;c.strokeRect(X(r.x)-3,Z(r.z)-4.5,6,4);c.fillRect(X(r.x)-4,Z(r.z)-1,8,6);}else{c.beginPath();c.arc(X(r.x),Z(r.z),3.1,0,Math.PI*2);c.fill();}if(r===g.target){c.strokeStyle=locked?'#ffc47788':'#b0f9d055';c.beginPath();c.arc(X(r.x),Z(r.z),6+(this.settings.reduceMotion?0:Math.sin(this.time*3)),0,Math.PI*2);c.stroke();}}
     for(const e of g.enemies){if(e.dead)continue;const ex=X(e.x),ez=Z(e.z);if(e.type==='sam'){c.fillStyle='#ff5a5f';c.beginPath();c.moveTo(ex,ez-3.4);c.lineTo(ex+3.4,ez);c.lineTo(ex,ez+3.4);c.lineTo(ex-3.4,ez);c.closePath();c.fill();if((e.lockProgress??0)>.25){c.strokeStyle='#ff5a5f99';c.lineWidth=1.2;c.beginPath();c.arc(ex,ez,6.5,0,Math.PI*2);c.stroke();}continue;}c.fillStyle=e.type==='boss'?'#ffb782':e.type==='shield'?'#96c9ff':e.type==='bomber'?'#f0c579':'#f68f72';c.beginPath();c.arc(ex,ez,e.type==='boss'?4:1.8,0,Math.PI*2);c.fill();if(e===g.target){c.strokeStyle='#ffb782';c.beginPath();c.arc(ex,ez,7,0,Math.PI*2);c.stroke();}}
+    for(const l of g.searchlights??[]){
+      const lx=X(l.x),lz=Z(l.z),rPx=l.range/226*w;
+      c.save();c.fillStyle=l.alert?'rgba(255,76,76,0.28)':'rgba(255,229,168,0.18)';
+      c.beginPath();c.moveTo(lx,lz);c.arc(lx,lz,rPx,l.angle-Math.PI/2-.34,l.angle-Math.PI/2+.34);c.closePath();c.fill();c.restore();
+    }
     for(const s of g.shots){if(!s.enemy||!s.sam||s.dead)continue;const sx=X(s.x),sz=Z(s.z);c.save();c.translate(sx,sz);c.rotate(s.angle);c.fillStyle='#ff5244';c.beginPath();c.moveTo(0,-3.5);c.lineTo(2.2,2.8);c.lineTo(-2.2,2.8);c.closePath();c.fill();c.restore();}
-    c.save();c.translate(X(p.x),Z(p.z));c.rotate(p.angle);c.fillStyle='#ffffff';c.beginPath();c.moveTo(0,-5);c.lineTo(-3.5,4);c.lineTo(0,2);c.lineTo(3.5,4);c.closePath();c.fill();c.restore();
+    c.save();c.translate(X(p.x),Z(p.z));c.rotate(p.angle);c.fillStyle=(p.spotted??0)>0?'#ff7878':'#ffffff';c.beginPath();c.moveTo(0,-5);c.lineTo(-3.5,4);c.lineTo(0,2);c.lineTo(3.5,4);c.closePath();c.fill();c.restore();
+    if((g.radarJammed??0)>0){
+      c.save();
+      for(let band=0;band<5;band++){
+        const yPos=((this.time*95+band*23)%h);
+        c.fillStyle='rgba(176,136,255,0.24)';
+        c.fillRect(0,yPos,w,3);
+      }
+      c.fillStyle='rgba(205,176,255,0.85)';c.font='bold 9px monospace';c.textAlign='center';
+      c.fillText('JAMMED',w/2,h/2);
+      c.restore();
+    }
   }
   // Release old-generation GPU handles while WebGL is still lost. Keep CPU
   // geometry/material data and scene identity for Three's normal re-upload.
@@ -1511,6 +1693,9 @@ export class FlightView {
     if(this.rotorBlurDisc){this.rotorBlurDisc.geometry.dispose();this.rotorBlurDisc.material.dispose();this.rotorBlurDisc.removeFromParent();this.rotorBlurDisc=null;}
     if(this.searchlightSpot){this.searchlightSpot.geometry.dispose();this.searchlightSpot.material.dispose();this.searchlightSpot.removeFromParent();this.searchlightSpot=null;}
     if(this.winchBasket){disposeModel(this.winchBasket);this.winchBasket=null;}
+    if(this.upgradeRig){this.upgradeRig.userData.dispose();this.upgradeRig=null;}
+    for(const sl of this.enemySearchlights??[])sl.userData.dispose();
+    this.enemySearchlights=[];
     if(this.samLaser){this.samLaser.geometry.dispose();this.samLaser.material.dispose();this.samLaser.removeFromParent();this.samLaser=null;}
     if(this.hazardGlowLight){this.hazardGlowLight.removeFromParent();this.hazardGlowLight.dispose?.();this.hazardGlowLight=null;}
     this.backdropAssets?.dispose();this.backdropAssets=null;

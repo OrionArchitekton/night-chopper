@@ -22,14 +22,28 @@ export function createFlightEffects(){
   const trails=new THREE.InstancedMesh(ribbonGeometry,makeMaterial(.24),2*(POINTS-1));
   const wash=new THREE.InstancedMesh(arcGeometry,makeMaterial(.17),12);
   const drift=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),makeMaterial(.3),20);
-  trails.name='wingtip-ribbons';wash.name='rotor-surface-arcs';drift.name='rotor-surface-drift';
-  for(const mesh of [trails,wash,drift]){mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);}
+  const mist=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),makeMaterial(.11),18);
+  trails.name='wingtip-ribbons';wash.name='rotor-surface-arcs';drift.name='rotor-surface-drift';mist.name='valley-mist';
+  for(const mesh of [trails,wash,drift,mist]){mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);}
   const points=new Float32Array(POINTS*6),times=new Float64Array(POINTS);
   const transform=new THREE.Object3D(),delta=new THREE.Vector3(),left=new THREE.Vector3(),right=new THREE.Vector3(),tint=new THREE.Color();
   const surface={kind:'dust',y:1.17,maxRadius:12};
-  let world=null,mission=null,layout=null,head=-1,count=0,lastSample=-Infinity,lastTime=NaN,lastX=NaN,lastZ=NaN,disposed=false;
-  function reset(){head=-1;count=0;lastSample=-Infinity;lastTime=NaN;lastX=NaN;lastZ=NaN;trails.count=wash.count=drift.count=0;}
-  function setWorld(nextMission,nextWorld){mission=nextMission;world=nextWorld;layout=getMapLayout(mission.mapKind,mission.base);reset();}
+  let world=null,mission=null,layout=null,mistAnchors=[],head=-1,count=0,lastSample=-Infinity,lastTime=NaN,lastX=NaN,lastZ=NaN,disposed=false;
+  function reset(){head=-1;count=0;lastSample=-Infinity;lastTime=NaN;lastX=NaN;lastZ=NaN;trails.count=wash.count=drift.count=mist.count=0;}
+  function setWorld(nextMission,nextWorld){
+    mission=nextMission;world=nextWorld;layout=getMapLayout(mission.mapKind,mission.base);
+    mistAnchors=[];
+    const baseY=layout.terrain==='lava'?4:(layout.waterY??-.75)+1.9;
+    const isHeat=mission.mapKind==='volcano'||mission.mapKind==='wildfire';
+    const isSnow=mission.weather?.kind==='snow';
+    mist.material.color.set(isHeat?'#ffd4b0':isSnow?'#d6ecf8':'#bcd8ea');
+    mist.material.opacity=isHeat?.075:isSnow?.13:.105;
+    for(let i=0;i<18;i++){
+      const a=i*2.39996+(mission.index||0)*.7,rad=16+(i%6)*12;
+      mistAnchors.push({x:Math.cos(a)*rad,z:Math.sin(a)*rad,y:baseY+(i%3)*.85,s:4.4+(i%4)*1.3,phase:i*.85});
+    }
+    reset();
+  }
   function sampleSurface(x,z,aircraftY){
     surface.kind=mission.weather?.kind==='snow'?'snow':(mission.weather?.kind==='ash'||mission.weather?.kind==='embers')?'ash':mission.mapKind==='canyon'?'canyon':'dust';surface.y=1.17;surface.maxRadius=0;
     let land=false;
@@ -53,8 +67,8 @@ export function createFlightEffects(){
     }
   }
   function updateTrails(game,model,time,dt,budget){
-    const p=game.player,plane=game.aircraft==='airplane',speed=Math.hypot(p.vx,p.vz),emitting=plane||p.boosting;
-    const ratio=speed/Math.max(1,game.speed||31),strength=clamp(.15+(ratio-.7)*.55+Math.abs(p.bank||0)*.25+(p.boosting?.25:0),.1,1);
+    const p=game.player,plane=game.aircraft==='airplane',speed=Math.hypot(p.vx,p.vz),bank=Math.abs(p.bank||0),emitting=plane||p.boosting||bank>.12;
+    const ratio=speed/Math.max(1,game.speed||31),strength=clamp(.15+(ratio-.7)*.55+bank*.55+(p.boosting?.28:0),.1,1);
     model.updateWorldMatrix(true,false);
     const span=plane?4.95:.65,y=plane?.93:.3,z=plane?.58:1.7;
     left.set(-span,y,z).applyMatrix4(model.matrixWorld);right.set(span,y,z).applyMatrix4(model.matrixWorld);
@@ -63,8 +77,8 @@ export function createFlightEffects(){
       head=(head+1)%POINTS;const at=head*6;points[at]=left.x;points[at+1]=left.y;points[at+2]=left.z;points[at+3]=right.x;points[at+4]=right.y;points[at+5]=right.z;times[head]=time;count=Math.min(POINTS,count+1);lastSample=time;
     }
     const maxLength=plane?clamp(8+speed*.12+(p.boosting?6:0),8,22):9;
-    const lifetime=Math.min(plane?.9:.42,maxLength/Math.max(speed,12)+.12);
-    trails.material.opacity=plane?.13+strength*.2:.19;
+    const lifetime=Math.min(plane?.9:.46,maxLength/Math.max(speed,12)+.12);
+    trails.material.opacity=plane?.15+strength*.24:.18+bank*.2;
     let rendered=0;
     for(let side=0;side<2;side++){
       const tip=side?right:left;let ax=tip.x,ay=tip.y,az=tip.z,distance=0,segments=0;
@@ -76,7 +90,7 @@ export function createFlightEffects(){
           const visibleLength=Math.min(length,maxLength-distance);if(visibleLength<=.025)break;
           const fraction=visibleLength/length,fade=Math.max(0,1-age/lifetime)*(1-(distance+visibleLength*.5)/maxLength);
           transform.position.set(ax+(bx-ax)*fraction*.5,ay+(by-ay)*fraction*.5,az+(bz-az)*fraction*.5);
-          transform.quaternion.setFromUnitVectors(Z_AXIS,delta.multiplyScalar(1/length));transform.scale.set((plane?.18+strength*.14:.19)*fade,1,visibleLength+.035);transform.updateMatrix();
+          transform.quaternion.setFromUnitVectors(Z_AXIS,delta.multiplyScalar(1/length));transform.scale.set((plane?.18+strength*.16:.19)*fade,1,visibleLength+.035);transform.updateMatrix();
           tint.copy(TRAIL_COLOR);
           if(p.boosting)tint.lerp(BOOST_TRAIL_COLOR,.55);
           trails.setMatrixAt(rendered,transform.matrix);trails.setColorAt(rendered,tint.multiplyScalar(.6+.4*fade));rendered++;segments++;distance+=visibleLength;
@@ -143,6 +157,27 @@ export function createFlightEffects(){
     }
     drift.count=driftCount;if(driftCount)drift.instanceMatrix.needsUpdate=true;
   }
+  function updateMist(game,time,quality){
+    const countLimit=quality==='low'?8:18;
+    if(!mistAnchors.length){mist.count=0;return;}
+    const p=game.player,downwashReach=18;
+    for(let i=0;i<countLimit;i++){
+      const a=mistAnchors[i];
+      const wx=a.x+Math.sin(time*.12+a.phase)*4.5,wz=a.z+Math.cos(time*.1+a.phase)*3.8;
+      const dx=wx-p.x,dz=wz-p.z,d=Math.hypot(dx,dz);
+      const wash=d<downwashReach&&p.y<26?(1-d/downwashReach)*clamp(1-(p.y-4)/22,0,1):0;
+      const push=wash*8;
+      const px=d>.01?wx+dx/d*push:wx+push,pz=d>.01?wz+dz/d*push:wz;
+      const scale=a.s*(1+wash*.35);
+      transform.position.set(px,a.y+Math.sin(time*.4+a.phase)*.35-wash*1.1,pz);
+      transform.rotation.set(0,a.phase+time*.04,0);
+      transform.scale.set(scale,Math.max(.35,a.s*.22*(1-wash*.5)),scale*.82);
+      transform.updateMatrix();
+      mist.setMatrixAt(i,transform.matrix);
+    }
+    mist.count=countLimit;
+    mist.instanceMatrix.needsUpdate=true;
+  }
   let lastQuality=null;
   function update(game,model,time,dt,options={}){
     if(disposed)return;
@@ -155,14 +190,14 @@ export function createFlightEffects(){
     if(time===lastTime&&dt===0&&quality===lastQuality&&p.x===lastX&&p.z===lastZ)return;
     if(time<lastTime||Math.hypot(p.x-lastX,p.z-lastZ)>24)reset();
     const budget=getRenderQuality(quality);
-    updateTrails(game,model,time,dt,budget);updateWash(game,model,time,budget);
+    updateTrails(game,model,time,dt,budget);updateWash(game,model,time,budget);updateMist(game,time,quality);
     lastTime=time;lastX=p.x;lastZ=p.z;lastQuality=quality;
   }
   function dispose(){
     if(disposed)return;disposed=true;
-    for(const mesh of [trails,wash,drift]){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
-    group.removeFromParent();world=mission=layout=null;
+    for(const mesh of [trails,wash,drift,mist]){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
+    group.removeFromParent();world=mission=layout=null;mistAnchors=[];
   }
-  group.userData={setWorld,reset,update,dispose,trails,wash,drift,getSurfaceKind:()=>surface.kind};
+  group.userData={setWorld,reset,update,dispose,trails,wash,drift,mist,getSurfaceKind:()=>surface.kind};
   return group;
 }

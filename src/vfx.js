@@ -524,6 +524,64 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     flashLight(x, y, z, '#ffd178', 58, 60, 0.38);
   }
 
+  function spawnRicochet(x, y, z, color = '#9ee2ff') {
+    pushRing({ x, y, z, radius: 0.7, maxRadius: 4.8, life: 0.22, max: 0.22, color });
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 12 + Math.random() * 14;
+      pushSprite({
+        x, y, z, vx: Math.cos(a) * spd, vy: 2 + Math.random() * 7, vz: Math.sin(a) * spd,
+        life: 0.16 + Math.random() * 0.12, max: 0.28, size0: 0.95, size1: 0.12,
+        color, gravity: 12
+      });
+    }
+  }
+
+  function spawnShockwave(x, y, z, color = '#7fe7ff', maxRadius = 28) {
+    pushRing({ x, y, z, radius: 2.2, maxRadius, life: 0.56, max: 0.56, color });
+    pushRing({ x, y: y + 0.4, z, radius: 1.4, maxRadius: maxRadius * 0.68, life: 0.42, max: 0.42, color: '#ffffff' });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const spd = Math.max(8, maxRadius * 0.55);
+      pushSprite({
+        x, y, z, vx: Math.cos(a) * spd, vy: (Math.random() - 0.5) * 3, vz: Math.sin(a) * spd,
+        life: 0.36, max: 0.36, size0: 1.9, size1: 0.3, color, gravity: 0
+      });
+    }
+    flashLight(x, y, z, color, 46, Math.max(40, maxRadius * 1.4), 0.34);
+  }
+
+  function spawnRescueFlare(x, y, z, locked = false) {
+    const col = locked ? '#ffb570' : '#7bffc8';
+    const smokeCol = locked ? '#6e5245' : '#8fd6c6';
+    pushSprite({
+      x: x + (Math.random() - 0.5) * 0.6, y: y + 1.1, z: z + (Math.random() - 0.5) * 0.6,
+      vx: (Math.random() - 0.5) * 0.9, vy: 3.4 + Math.random() * 1.8, vz: (Math.random() - 0.5) * 0.9,
+      life: 0.55, max: 0.55, size0: 1.1, size1: 0.28, color: col, gravity: -0.8
+    });
+    pushSmoke({
+      x: x + (Math.random() - 0.5) * 0.8, y: y + 1.5, z: z + (Math.random() - 0.5) * 0.8,
+      vx: (Math.random() - 0.5) * 1.4, vy: 2.8 + Math.random() * 1.6, vz: (Math.random() - 0.5) * 1.4,
+      life: 0.95, max: 0.95, size0: 0.95, size1: 3.1, color: smokeCol
+    });
+  }
+
+  function spawnHardpointDamage(x, y, z) {
+    pushSmoke({
+      x: x + (Math.random() - 0.5) * 0.5, y, z: z + (Math.random() - 0.5) * 0.5,
+      vx: (Math.random() - 0.5) * 2.5, vy: 2 + Math.random() * 2, vz: (Math.random() - 0.5) * 2.5,
+      life: 0.6, max: 0.6, size0: 1.0, size1: 3.2, color: '#242933'
+    });
+    if (Math.random() < 0.65) {
+      pushSprite({
+        x, y, z,
+        vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.2) * 6, vz: (Math.random() - 0.5) * 7,
+        life: 0.16, max: 0.16, size0: 1.1, size1: 0.18,
+        color: Math.random() > 0.45 ? '#84f3ff' : '#ffd27a', gravity: 10
+      });
+    }
+  }
+
   function update(dt, camera) {
     for (const slot of lights) {
       if (slot.life <= 0) continue;
@@ -669,6 +727,10 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     spawnDamageSmoke,
     spawnRetardant,
     spawnHardpointBreak,
+    spawnRicochet,
+    spawnShockwave,
+    spawnRescueFlare,
+    spawnHardpointDamage,
     flashLight,
     update,
     clear,
