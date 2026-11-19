@@ -12,17 +12,39 @@ const WATER_SPRAY_COLOR=new THREE.Color('#d2f3f8'),SNOW_COLOR=new THREE.Color('#
 const contains=(r,x,z)=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2;
 const clearance=(r,x,z)=>Math.min(r.w/2-Math.abs(x-r.x),r.d/2-Math.abs(z-r.z));
 
+function softMistTexture(size = 96) {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const c = size / 2;
+  const g = ctx.createRadialGradient(c, c, c * 0.08, c, c, c);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.82)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.42)');
+  g.addColorStop(0.8, 'rgba(255,255,255,0.10)');
+  g.addColorStop(1.0, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /** One fixed pool for each effect; only instance matrices change during flight.
  * These are cosmetic meshes and never participate in collisions or rescue logic. */
 export function createFlightEffects(){
   const group=new THREE.Group();group.name='aircraft-airflow';
   const ribbonGeometry=new THREE.PlaneGeometry(1,1);ribbonGeometry.rotateX(-Math.PI/2);
   const arcGeometry=new THREE.RingGeometry(.94,1,5,1,0,Math.PI*.26);arcGeometry.rotateX(-Math.PI/2);
-  const makeMaterial=opacity=>new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide});
+  const mistGeometry=new THREE.PlaneGeometry(2.2,2.2);mistGeometry.rotateX(-Math.PI/2);
+  const mistTex=softMistTexture(96);
+  const makeMaterial=(opacity,map=null)=>new THREE.MeshBasicMaterial({color:'#ffffff',map,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide});
   const trails=new THREE.InstancedMesh(ribbonGeometry,makeMaterial(.24),2*(POINTS-1));
   const wash=new THREE.InstancedMesh(arcGeometry,makeMaterial(.17),12);
   const drift=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),makeMaterial(.3),20);
-  const mist=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),makeMaterial(.11),18);
+  const mist=new THREE.InstancedMesh(mistGeometry,makeMaterial(.14,mistTex),18);
   trails.name='wingtip-ribbons';wash.name='rotor-surface-arcs';drift.name='rotor-surface-drift';mist.name='valley-mist';
   for(const mesh of [trails,wash,drift,mist]){mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);}
   const points=new Float32Array(POINTS*6),times=new Float64Array(POINTS);
@@ -161,17 +183,19 @@ export function createFlightEffects(){
     const countLimit=quality==='low'?8:18;
     if(!mistAnchors.length){mist.count=0;return;}
     const p=game.player,downwashReach=18;
+    const wf=game.weatherFront,windShiftX=(wf?.windX||0)*.6,windShiftZ=(wf?.windZ||0)*.6;
     for(let i=0;i<countLimit;i++){
       const a=mistAnchors[i];
-      const wx=a.x+Math.sin(time*.12+a.phase)*4.5,wz=a.z+Math.cos(time*.1+a.phase)*3.8;
+      const wx=a.x+Math.sin(time*.12+a.phase)*4.5+Math.sin(time*.22+a.phase)*windShiftX*.35;
+      const wz=a.z+Math.cos(time*.1+a.phase)*3.8+Math.cos(time*.2+a.phase)*windShiftZ*.35;
       const dx=wx-p.x,dz=wz-p.z,d=Math.hypot(dx,dz);
       const wash=d<downwashReach&&p.y<26?(1-d/downwashReach)*clamp(1-(p.y-4)/22,0,1):0;
       const push=wash*8;
       const px=d>.01?wx+dx/d*push:wx+push,pz=d>.01?wz+dz/d*push:wz;
       const scale=a.s*(1+wash*.35);
-      transform.position.set(px,a.y+Math.sin(time*.4+a.phase)*.35-wash*1.1,pz);
+      transform.position.set(px,a.y+Math.sin(time*.4+a.phase)*.35-wash*.85,pz);
       transform.rotation.set(0,a.phase+time*.04,0);
-      transform.scale.set(scale,Math.max(.35,a.s*.22*(1-wash*.5)),scale*.82);
+      transform.scale.set(scale,1,scale*.86);
       transform.updateMatrix();
       mist.setMatrixAt(i,transform.matrix);
     }
@@ -196,6 +220,7 @@ export function createFlightEffects(){
   function dispose(){
     if(disposed)return;disposed=true;
     for(const mesh of [trails,wash,drift,mist]){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
+    mistTex?.dispose();
     group.removeFromParent();world=mission=layout=null;mistAnchors=[];
   }
   group.userData={setWorld,reset,update,dispose,trails,wash,drift,mist,getSurfaceKind:()=>surface.kind};

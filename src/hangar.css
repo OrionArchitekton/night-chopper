@@ -52,8 +52,11 @@
 #menu [data-pilot=kyrie] .pilot-patch { color: var(--deck-blue); }
 #menu .pilot-patch circle { stroke: currentColor; fill: #091827; stroke-width: 1.2px; }
 #menu .pilot-patch path { fill: currentColor; stroke: none; }
-#menu #aircraft-help { margin: 6px 0 0; color: #bdd2de; min-height: 0; font: 11px/1.45 var(--ui); }
+#menu #aircraft-help, #menu .deck-note { margin: 4px 0 0; color: #bdd2de; min-height: 0; font: 11px/1.4 var(--ui); }
 #menu .deck-difficulty { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+#menu .deck-mod { display: grid; gap: 4px; }
+#menu .mod-options { flex-wrap: wrap; }
+#menu .mod-options button { flex: 1 1 auto; min-width: 54px; padding: 4px 6px; font-size: 11px; }
 #menu #livery-row[hidden] { display: none; }
 #menu .level-options { display: flex; gap: 2px; }
 #menu .level-options button { min-height: 30px; min-width: 43px; padding: 4px 7px; color: #b7cad6; font: 12px var(--ui); }

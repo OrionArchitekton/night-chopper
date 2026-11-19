@@ -61,6 +61,8 @@
               <p id="aircraft-help"></p>
             </div>
             <div class="deck-difficulty" role="group" aria-label="Choose difficulty"><span class="deck-label">DIFFICULTY</span><div class="level-options"><button data-difficulty="rookie" aria-pressed="true">Rookie</button><button data-difficulty="pilot" aria-pressed="false">Pilot</button><button data-difficulty="ace" aria-pressed="false">Ace</button></div></div>
+            <p id="difficulty-help" class="deck-note"></p>
+            <div id="mod-row" class="deck-mod" role="group" aria-label="Choose tactical mod"><span class="deck-label">TACTICAL MOD</span><div class="level-options mod-options"><button data-mod="standard" aria-pressed="true">Balanced</button><button data-mod="cluster" aria-pressed="false">Cluster</button><button data-mod="emp_flares" aria-pressed="false">EMP</button><button data-mod="stealth_rotor" aria-pressed="false">Stealth</button><button data-mod="heavy_winch" aria-pressed="false">Winch</button></div><p id="mod-help" class="deck-note"></p></div>
             <div class="deck-difficulty deck-mode" role="group" aria-label="Choose flight mode"><span class="deck-label">MODE</span><div id="mode-options" class="level-options"><button data-mode="campaign" aria-pressed="true">Campaign</button><button data-mode="endless" aria-pressed="false">Night-Shift</button></div></div>
             <div id="livery-row" class="deck-difficulty deck-livery" role="group" aria-label="Choose airframe finish" hidden><span class="deck-label">FINISH</span><div class="level-options"><button data-livery="stock" aria-pressed="true">Standard</button><button data-livery="ace" aria-pressed="false">Ace Gold</button></div></div>
           </div>
@@ -117,6 +119,7 @@
     </div>
     <aside id="flight-objective" hidden aria-label="Flight guidance"><span id="guide-icon" aria-hidden="true">◇</span><div><small id="guide-title"></small><strong id="guide-text"></strong></div></aside>
     <div class="flight-alerts">
+      <aside id="exfil-banner" hidden role="status" aria-live="polite" aria-atomic="true"><span>HOT EXTRACTION · FLY TO BLUE H</span><strong id="exfil-timer">50s</strong></aside>
       <aside id="flight-warning" hidden role="status" aria-live="polite" aria-atomic="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 21H2Z"/><path d="M12 9v5m0 3v1"/></svg><div class="warning-copy"><span id="warning-label">FLIGHT WARNING</span><p id="warning-text"></p></div><b id="warning-time" aria-hidden="true"></b></aside>
       <div id="boss-hud" hidden aria-label="Required boss">
         <div class="boss-ident"><span id="boss-name">Harbor Warden</span><strong id="boss-phase">Phase 1</strong></div>
@@ -126,6 +129,7 @@
       <div id="contract-progress" role="status" aria-atomic="true" hidden></div>
       <div id="toast" role="status" aria-live="polite"></div>
     </div>
+    <div id="damage-arcs" aria-hidden="true"><i data-arc="top"></i><i data-arc="right"></i><i data-arc="bottom"></i><i data-arc="left"></i></div>
     <div id="world-labels" aria-hidden="true"></div>
     <div id="target-pointer" aria-hidden="true"><span>↑</span><small>RESCUE · 90 M</small></div>
     <div id="threat-pointer" aria-hidden="true" hidden><span>▲</span><small>SAM INBOUND</small></div>

@@ -5,6 +5,7 @@ const MAX_SPRITES = 260;
 const MAX_SMOKE = 150;
 const MAX_RINGS = 32;
 const MAX_DEBRIS = 96;
+const MAX_DECALS = 48;
 const LIGHT_POOL = 5;
 
 function radialTexture(stops, size = 64) {
@@ -183,6 +184,34 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   const smokes = [];
   const rings = [];
   const debris = [];
+  const decals = [];
+  const decalGroup = new THREE.Group();
+  decalGroup.name = 'VFX surface decals';
+  scene.add(decalGroup);
+  const decalTex = radialTexture([
+    [0.0, 'rgba(255,255,255,0.92)'],
+    [0.38, 'rgba(255,255,255,0.68)'],
+    [0.74, 'rgba(255,255,255,0.22)'],
+    [1.0, 'rgba(255,255,255,0)']
+  ], 64);
+  const decalGeo = new THREE.PlaneGeometry(1, 1);
+  decalGeo.rotateX(-Math.PI / 2);
+  const decalMat = new THREE.MeshBasicMaterial({
+    map: decalTex,
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+  });
+  const decalMesh = new THREE.InstancedMesh(decalGeo, decalMat, MAX_DECALS);
+  decalMesh.frustumCulled = false;
+  decalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  decalMesh.count = 0;
+  decalGroup.add(decalMesh);
+
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
 
@@ -214,6 +243,39 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   function pushDebris(p) {
     if (debris.length >= MAX_DEBRIS) debris.shift();
     debris.push(p);
+  }
+  function spawnDecal(x, y, z, radius = 4.5, colorHex = '#1c1816', duration = 12) {
+    if (decals.length >= MAX_DECALS) decals.shift();
+    decals.push({
+      x, y: y + 0.08, z, radius: Math.max(1.2, radius),
+      color: colorHex, life: duration, max: Math.max(0.5, duration),
+      yaw: Math.random() * Math.PI * 2
+    });
+  }
+  function spawnWaterSpray(x, y, z, big = false) {
+    pushRing({
+      x, y: y + 0.12, z, radius: big ? 2.2 : 1.2, maxRadius: big ? 16 : 9.5,
+      life: big ? 0.65 : 0.45, max: big ? 0.65 : 0.45, color: '#d2f4fc'
+    });
+    const drops = big ? 12 : 7;
+    for (let i = 0; i < drops; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = (big ? 11 : 6.5) * (0.3 + Math.random() * 0.7);
+      const life = 0.35 + Math.random() * 0.32;
+      pushSprite({
+        x: x + (Math.random() - 0.5) * 1.4,
+        y: y + 0.4,
+        z: z + (Math.random() - 0.5) * 1.4,
+        vx: Math.cos(a) * spd,
+        vy: (big ? 9 : 6) + Math.random() * 6,
+        vz: Math.sin(a) * spd,
+        life, max: life,
+        size0: big ? 1.8 : 1.15,
+        size1: 0.35,
+        color: i % 2 ? '#e8fbff' : '#bfefff',
+        gravity: 22
+      });
+    }
   }
 
   function spawnExplosion(x, y, z, big = false, kind = 'explosion', quality = 'high', reduceMotion = false) {
@@ -690,11 +752,32 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       debrisMesh.instanceMatrix.needsUpdate = true;
       if (debrisMesh.instanceColor) debrisMesh.instanceColor.needsUpdate = true;
     }
+    let decCount = 0;
+    for (let i = 0; i < decals.length; i++) {
+      const dec = decals[i];
+      dec.life -= dt;
+      if (dec.life <= 0) continue;
+      decals[decCount] = dec;
+      const fade = Math.min(1, (dec.life / dec.max) * 2.4);
+      dummy.position.set(dec.x, dec.y, dec.z);
+      dummy.rotation.set(0, dec.yaw, 0);
+      dummy.scale.set(dec.radius * 2, 1, dec.radius * 2);
+      dummy.updateMatrix();
+      decalMesh.setMatrixAt(decCount, dummy.matrix);
+      decalMesh.setColorAt(decCount, color.set(dec.color).multiplyScalar(0.35 + 0.65 * fade));
+      decCount++;
+    }
+    decals.length = decCount;
+    decalMesh.count = decCount;
+    if (decCount) {
+      decalMesh.instanceMatrix.needsUpdate = true;
+      if (decalMesh.instanceColor) decalMesh.instanceColor.needsUpdate = true;
+    }
   }
 
   function clear() {
-    sprites.length = smokes.length = rings.length = debris.length = 0;
-    spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = 0;
+    sprites.length = smokes.length = rings.length = debris.length = decals.length = 0;
+    spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = 0;
     for (const slot of lights) { slot.life = 0; slot.light.intensity = 0; }
   }
 
@@ -702,21 +785,26 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     clear();
     for (const slot of lights) slot.light.removeFromParent();
     lights.length = 0;
-    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh]) m.dispose();
+    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh, decalMesh]) m.dispose();
     quadGeo.dispose();
     ringGeo.dispose();
     debrisGeo.dispose();
+    decalGeo.dispose();
     spriteMat.dispose();
     smokeMat.dispose();
     ringMat.dispose();
     debrisMat.dispose();
+    decalMat.dispose();
     glowTex?.dispose();
     smokeTex?.dispose();
+    decalTex?.dispose();
     group.removeFromParent();
+    decalGroup.removeFromParent();
   }
 
   return {
     group,
+    decalGroup,
     spawnExplosion,
     spawnMuzzle,
     spawnRocketTrail,
@@ -731,6 +819,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     spawnShockwave,
     spawnRescueFlare,
     spawnHardpointDamage,
+    spawnDecal,
+    spawnWaterSpray,
     flashLight,
     update,
     clear,

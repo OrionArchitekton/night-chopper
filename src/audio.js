@@ -31,16 +31,22 @@ export class AudioEngine {
     this._intensity = 0;
     this._biome = 'harbor';
     this._bossActive = false;
-    this._threat = { boss: false, samLock: 0, criticalHull: false, spotted: false };
+    this._hotExfil = false;
+    this._threat = { boss: false, samLock: 0, criticalHull: false, spotted: false, missileDist: Infinity };
     this._disposed = false;
     this._hidden = typeof document !== 'undefined' && document.hidden;
-    this._rotorState = { speed: 0, boost: false, active: false, altitude: 18, climb: 0, lowCover: false, surface: 'dust' };
+    this._rotorState = { speed: 0, boost: false, active: false, altitude: 18, climb: 0, lowCover: false, surface: 'dust', winching: false };
     this._rotorNodes = [];
     this._weatherState = { kind: 'none', intensity: 0, active: false };
     this._frontIntensity = 0;
     this._weatherNodes = [];
     this._fxNodes = [];
     this._weatherBuffer = null;
+    this.reverbNode = null;
+    this.reverbGain = null;
+    this.musicFilter = null;
+    this.punchBus = null;
+    this.punchShaper = null;
     this._voices = new Set();
     this._lastSound = new Map();
     this._nextStepTime = 0;
@@ -110,9 +116,48 @@ export class AudioEngine {
     this.weatherBus = ctx.createGain();
     this.weatherBus.gain.value = 0;
     this.effectsBus.connect(this.master);
-    this.musicBus.connect(this.master);
+    if (typeof ctx.createBiquadFilter === 'function') {
+      this.musicFilter = ctx.createBiquadFilter();
+      this.musicFilter.type = 'lowpass';
+      this.musicFilter.frequency.value = 18000;
+      this.musicFilter.Q.value = 0.5;
+      this.musicBus.connect(this.musicFilter).connect(this.master);
+      this._fxNodes.push(this.musicFilter);
+    } else {
+      this.musicBus.connect(this.master);
+    }
     this.rotorBus.connect(this.master);
     this.weatherBus.connect(this.effectsBus);
+    if (typeof ctx.createWaveShaper === 'function') {
+      this.punchBus = ctx.createGain();
+      this.punchBus.gain.value = 0.92;
+      this.punchShaper = ctx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i / 128) - 1;
+        curve[i] = Math.tanh(x * 1.85);
+      }
+      this.punchShaper.curve = curve;
+      this.punchShaper.oversample = '2x';
+      this.punchBus.connect(this.punchShaper).connect(this.effectsBus);
+      this._fxNodes.push(this.punchBus, this.punchShaper);
+    } else {
+      this.punchBus = this.effectsBus;
+    }
+    if (typeof ctx.createConvolver === 'function') {
+      try {
+        this.reverbNode = ctx.createConvolver();
+        this.reverbGain = ctx.createGain();
+        this.reverbGain.gain.value = 0.16;
+        this._updateReverbBiome(this._biome);
+        this.effectsBus.connect(this.reverbNode);
+        this.reverbNode.connect(this.reverbGain).connect(this.master);
+        this._fxNodes.push(this.reverbNode, this.reverbGain);
+      } catch {
+        this.reverbNode = null;
+        this.reverbGain = null;
+      }
+    }
     if (typeof ctx.createDelay === 'function') {
       const delay = ctx.createDelay(0.5);
       delay.delayTime.value = 0.17;
@@ -122,7 +167,7 @@ export class AudioEngine {
       const fb = ctx.createGain();
       fb.gain.value = 0.21;
       const wet = ctx.createGain();
-      wet.gain.value = 0.18;
+      wet.gain.value = 0.16;
       this.effectsBus.connect(delay);
       delay.connect(toneFilter);
       toneFilter.connect(fb);
@@ -201,13 +246,75 @@ export class AudioEngine {
     const turbineGain = ctx.createGain();
     turbineGain.gain.value = 0.012;
     turbine.connect(turbineFilter).connect(turbineGain).connect(this.rotorBus);
+
+    // Afterburner boost noise swell + mechanical hoist hum + incoming SAM Doppler tone
+    const boostNoise = ctx.createBufferSource();
+    boostNoise.buffer = this._noiseBuffer;
+    boostNoise.loop = true;
+    const boostFilter = ctx.createBiquadFilter();
+    boostFilter.type = 'bandpass';
+    boostFilter.frequency.value = 780;
+    boostFilter.Q.value = 0.7;
+    const boostGain = ctx.createGain();
+    boostGain.gain.value = 0;
+    boostNoise.connect(boostFilter).connect(boostGain).connect(this.rotorBus);
+
+    const winchOsc = ctx.createOscillator();
+    winchOsc.type = 'sawtooth';
+    winchOsc.frequency.value = 165;
+    const winchFilter = ctx.createBiquadFilter();
+    winchFilter.type = 'bandpass';
+    winchFilter.frequency.value = 460;
+    winchFilter.Q.value = 2.0;
+    const winchGain = ctx.createGain();
+    winchGain.gain.value = 0;
+    winchOsc.connect(winchFilter).connect(winchGain).connect(this.rotorBus);
+
+    const samOsc = ctx.createOscillator();
+    samOsc.type = 'triangle';
+    samOsc.frequency.value = 880;
+    const samGain = ctx.createGain();
+    samGain.gain.value = 0;
+    samOsc.connect(samGain).connect(this.effectsBus);
+
     body.start();
     sub.start();
     blade.start();
     air.start();
     turbine.start();
-    this._rotor = { body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain, turbine, turbineFilter, turbineGain };
-    this._rotorNodes = [body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain, turbine, turbineFilter, turbineGain];
+    boostNoise.start(0, 0.4);
+    winchOsc.start();
+    samOsc.start();
+    this._rotor = { body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain, turbine, turbineFilter, turbineGain, boostFilter, boostGain, winchOsc, winchGain, samOsc, samGain };
+    this._rotorNodes = [body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain, turbine, turbineFilter, turbineGain, boostNoise, boostFilter, boostGain, winchOsc, winchFilter, winchGain, samOsc, samGain];
+  }
+
+  _createReverbIR(seconds = 1.2, decay = 2.8) {
+    const ctx = this.context;
+    const len = Math.max(1, Math.floor(ctx.sampleRate * seconds));
+    const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+      }
+    }
+    return ir;
+  }
+
+  _updateReverbBiome(kind) {
+    if (!this.reverbNode || !this.context || this._disposed) return;
+    const profiles = {
+      canyon: [1.85, 2.2, 0.21],
+      citadel: [1.75, 2.3, 0.2],
+      snow: [1.45, 2.7, 0.16],
+      glacier: [1.55, 2.5, 0.18],
+      wildfire: [1.15, 3.0, 0.15],
+      volcano: [1.3, 2.9, 0.17],
+    };
+    const [sec, dec, wet] = profiles[kind] || [1.1, 3.2, 0.14];
+    this.reverbNode.buffer = this._createReverbIR(sec, dec);
+    if (this.reverbGain) this.reverbGain.gain.value = wet;
   }
 
   _createWeather() {
@@ -337,19 +444,27 @@ export class AudioEngine {
   }
 
   setBiome(kind = 'harbor') {
-    this._biome = String(kind || 'harbor');
+    const next = String(kind || 'harbor');
+    if (this._biome === next) return;
+    this._biome = next;
+    this._updateReverbBiome(next);
   }
 
   setBossActive(active = false) {
     this._bossActive = Boolean(active);
   }
 
-  setThreat({ boss = false, samLock = 0, criticalHull = false, spotted = false } = {}) {
+  setHotExfil(active = false) {
+    this._hotExfil = Boolean(active);
+  }
+
+  setThreat({ boss = false, samLock = 0, criticalHull = false, spotted = false, missileDist = Infinity } = {}) {
     this._threat = {
       boss: Boolean(boss),
       samLock: clamp(samLock),
       criticalHull: Boolean(criticalHull),
-      spotted: Boolean(spotted)
+      spotted: Boolean(spotted),
+      missileDist: Number.isFinite(missileDist) ? missileDist : Infinity
     };
   }
 
@@ -362,7 +477,7 @@ export class AudioEngine {
   }
 
   // Kept for both aircraft so existing callers retain the same speed/boost API.
-  setRotor({ speed = 0, boost = false, active = true, altitude = 18, climb = 0, lowCover = false, surface = 'dust' } = {}) {
+  setRotor({ speed = 0, boost = false, active = true, altitude = 18, climb = 0, lowCover = false, surface = 'dust', winching = false } = {}) {
     this._rotorState = {
       speed: clamp(speed),
       boost: Boolean(boost),
@@ -370,7 +485,8 @@ export class AudioEngine {
       altitude: Number.isFinite(altitude) ? altitude : 18,
       climb: Number.isFinite(climb) ? climb : 0,
       lowCover: Boolean(lowCover),
-      surface: String(surface || 'dust')
+      surface: String(surface || 'dust'),
+      winching: Boolean(winching)
     };
   }
 
@@ -449,6 +565,28 @@ export class AudioEngine {
     this._target(this._rotor.turbineFilter.frequency, mix(520 + speed * 320 + (boost ? 280 : 0), 680 + speed * 480 + (boost ? 360 : 0)) * stealthDamp, 0.18);
     this._target(this._rotor.turbineGain.gain, mix(0.01 + speed * 0.012 + (boost ? 0.01 : 0), 0.016 + speed * 0.016 + (boost ? 0.012 : 0)) * (lowCover ? 0.55 : 1), 0.15);
 
+    const { winching = false } = this._rotorState;
+    if (this._rotor.boostGain) {
+      this._target(this._rotor.boostGain.gain, active && boost ? 0.075 : 0, 0.12);
+      this._target(this._rotor.boostFilter.frequency, boost ? 1150 + speed * 450 : 720, 0.14);
+    }
+    if (this._rotor.winchGain) {
+      this._target(this._rotor.winchGain.gain, active && winching ? 0.036 : 0, 0.1);
+      this._target(this._rotor.winchOsc.frequency, winching ? 175 + speed * 25 : 155, 0.12);
+    }
+    if (this._rotor.samGain) {
+      const mDist = this._threat?.missileDist ?? Infinity;
+      const prox = mDist < 65 ? clamp(1 - mDist / 65, 0, 1) : 0;
+      const samGate = active && (prox > 0.08 || (this._threat?.samLock ?? 0) > 0.45);
+      const pulseWave = 0.55 + 0.45 * Math.sin((this.context.currentTime || 0) * (10 + prox * 22));
+      this._target(this._rotor.samGain.gain, samGate ? (0.018 + prox * 0.032) * pulseWave : 0, 0.05);
+      this._target(this._rotor.samOsc.frequency, 840 + prox * 620, 0.06);
+    }
+    if (this.musicFilter) {
+      const duckCutoff = (lowCover || this._threat?.criticalHull) ? 1350 : 18000;
+      this._target(this.musicFilter.frequency, duckCutoff, 0.25);
+    }
+
     if (!this.musicEnabled) return;
     const now = this.context.currentTime;
     // Long frames resume at the next note rather than scheduling missed beats.
@@ -475,8 +613,9 @@ export class AudioEngine {
     const beat = step % 16;
     const threat = this._threat || {};
     const tension = clamp((threat.samLock || 0) * 0.6 + (threat.criticalHull ? 0.5 : 0) + (threat.spotted ? 0.35 : 0));
-    const bossOrThreat = this._bossActive || threat.boss;
-    const intensity = clamp(this._intensity + (bossOrThreat ? 0.22 : 0) + tension * 0.2);
+    const exfilBoost = this._hotExfil ? 0.28 : 0;
+    const bossOrThreat = this._bossActive || threat.boss || this._hotExfil;
+    const intensity = clamp(this._intensity + (bossOrThreat ? 0.22 : 0) + tension * 0.2 + exfilBoost);
     if (beat === 0) {
       for (let i = 1; i < 5; i++) {
         this._tone({ time, duration: NOTE_STEP * 15.7, frequency: midi(chord[i]), type: family === 'cold' ? 'sine' : 'triangle', gain: 0.036, attack: 0.45, release: 0.75, cutoff: 780 + intensity * 650 + tension * 260, pan: (i - 2.5) * 0.3, group: 'music', detune: i % 2 ? -4 : 4 });
@@ -485,10 +624,13 @@ export class AudioEngine {
     if (beat % 4 === 0 || (intensity > 0.5 && beat % 4 === 2) || ((bossOrThreat || tension > 0.45) && beat % 2 === 0)) {
       this._tone({ time, duration: bossOrThreat || tension > 0.45 ? 0.26 : 0.46, frequency: midi(chord[0] - 12), type: bossOrThreat || tension > 0.55 ? 'sawtooth' : 'triangle', gain: bossOrThreat ? 0.13 : 0.15, attack: 0.012, release: 0.22, cutoff: 340 + intensity * 320 + tension * 220, group: 'music' });
     }
-    if (beat % 2 === 0 || intensity > 0.6) {
+    if (beat % 2 === 0 || intensity > 0.6 || this._hotExfil) {
       const pattern = [1, 3, 2, 4, 3, 2, 4, 2];
-      const note = chord[pattern[Math.floor(beat / (intensity > 0.6 ? 1 : 2)) % pattern.length]] + 12;
-      this._tone({ time, duration: 0.5, frequency: midi(note), type: 'sine', gain: 0.073 + intensity * 0.025, attack: 0.008, release: 0.38, pan: beat % 4 ? 0.36 : -0.36, group: 'music' });
+      const note = chord[pattern[Math.floor(beat / (intensity > 0.6 || this._hotExfil ? 1 : 2)) % pattern.length]] + 12;
+      this._tone({ time, duration: 0.5, frequency: midi(note), type: family === 'cold' ? 'triangle' : 'sine', gain: 0.073 + intensity * 0.025, attack: 0.008, release: 0.38, pan: beat % 4 ? 0.36 : -0.36, group: 'music' });
+    }
+    if (family === 'cold' && (beat === 6 || beat === 14)) {
+      this._tone({ time, duration: 0.42, frequency: midi(chord[4] + 24), type: 'sine', gain: 0.032, attack: 0.004, release: 0.36, pan: beat === 6 ? -0.45 : 0.45, group: 'music' });
     }
     if ((tension > 0.25 || bossOrThreat) && beat % 4 === 2) {
       this._tone({ time, duration: 0.16, frequency: midi(chord[2] + 12), type: 'triangle', gain: 0.032 + tension * 0.036, attack: 0.004, release: 0.12, cutoff: 1450 + tension * 900, pan: beat % 8 === 2 ? -0.45 : 0.45, group: 'music' });
@@ -497,8 +639,8 @@ export class AudioEngine {
       this._tone({ time, duration: 0.11, frequency: 66, endFrequency: 38, gain: 0.11, attack: 0.004, release: 0.09, group: 'music' });
       this._tone({ time: time + 0.13, duration: 0.1, frequency: 60, endFrequency: 34, gain: 0.085, attack: 0.004, release: 0.08, group: 'music' });
     }
-    if (intensity > 0.23 && (beat % 4 === 0 || (bossOrThreat && beat === 14))) {
-      this._tone({ time, duration: 0.14, frequency: 94, endFrequency: 42, gain: 0.17 * intensity, attack: 0.002, release: 0.115, group: 'music' });
+    if (intensity > 0.23 && (beat % 4 === 0 || (bossOrThreat && beat === 14) || (family === 'hot' && beat % 4 === 3))) {
+      this._tone({ time, duration: 0.14, frequency: family === 'hot' ? 104 : 94, endFrequency: 42, gain: 0.17 * intensity, attack: 0.002, release: 0.115, group: 'music' });
     }
     if (intensity > 0.4 && (beat % 2 === 1 || bossOrThreat)) {
       this._noise({ time, duration: 0.055, gain: 0.026 * intensity, frequency: bossOrThreat ? 5400 : 6500, filterType: 'highpass', attack: 0.001, release: 0.04, pan: beat % 2 ? 0.2 : -0.2, group: 'music' });
@@ -512,38 +654,43 @@ export class AudioEngine {
   play(name, opts = {}) {
     if (!this._canPlay()) return false;
     const time = this.context.currentTime;
-    const intervals = { fire: 0.055, rocket: 0.12, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, missileIntercept: 0.08, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, bossIncoming: 0.8, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, hotZone: 0.35, endlessWave: 0.8 };
+    const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.12, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, missileIntercept: 0.08, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, bossIncoming: 0.8, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6 };
     if (time - (this._lastSound.get(name) ?? -Infinity) < (intervals[name] || 0.025)) return false;
     this._lastSound.set(name, time);
     const volume = clamp(opts.volume ?? 1);
     const power = clamp(opts.intensity ?? 1);
     const pan = clamp(opts.pan ?? 0, -1, 1);
+    const jitter = 0.94 + Math.random() * 0.12;
     const tone = (settings) => this._tone({ time, pan, ...settings, gain: (settings.gain ?? 0.15) * volume });
     const noise = (settings) => this._noise({ time, pan, ...settings, gain: (settings.gain ?? 0.15) * volume });
     const melody = (notes, spacing, duration, gain, type = 'sine') => notes.forEach((note, i) => tone({ time: time + i * spacing, frequency: midi(note), duration, gain, type, attack: 0.008, release: duration * 0.75 }));
 
     switch (name) {
       case 'fire':
-        tone({ frequency: opts.overdrive ? 260 : 195, endFrequency: 64, duration: 0.085, gain: 0.15, type: opts.overdrive ? 'sawtooth' : 'triangle', cutoff: opts.overdrive ? 2600 : 1800, attack: 0.002, release: 0.065 });
-        noise({ frequency: opts.overdrive ? 2600 : 2100, endFrequency: 680, duration: 0.06, gain: 0.11, filterType: 'bandpass', q: 0.75, attack: 0.001, release: 0.05 });
-        if (opts.overdrive) tone({ frequency: 980, endFrequency: 440, duration: 0.055, gain: 0.045, type: 'sine', attack: 0.001, release: 0.045 });
+        tone({ frequency: (opts.overdrive ? 260 : 195) * jitter, endFrequency: 64 * jitter, duration: 0.085, gain: 0.15, type: opts.overdrive ? 'sawtooth' : 'triangle', cutoff: opts.overdrive ? 2600 : 1800, attack: 0.002, release: 0.065 });
+        noise({ frequency: (opts.overdrive ? 2600 : 2100) * jitter, endFrequency: 680, duration: 0.06, gain: 0.11, filterType: 'bandpass', q: 0.75, attack: 0.001, release: 0.05 });
+        if (opts.overdrive) tone({ frequency: 980 * jitter, endFrequency: 440, duration: 0.055, gain: 0.045, type: 'sine', attack: 0.001, release: 0.045 });
+        break;
+      case 'enemyFire':
+        tone({ frequency: 340 * jitter, endFrequency: 115 * jitter, duration: 0.065, gain: 0.085, type: 'sawtooth', cutoff: 1450, attack: 0.001, release: 0.048 });
+        noise({ frequency: 1750 * jitter, endFrequency: 740, duration: 0.045, gain: 0.05, filterType: 'bandpass', q: 1.1, attack: 0.001, release: 0.036 });
         break;
       case 'rocket':
-        noise({ frequency: 720, endFrequency: 2800, duration: 0.4, gain: 0.2, filterType: 'bandpass', q: 0.65, attack: 0.014, release: 0.26 });
-        tone({ frequency: 195, endFrequency: 52, duration: 0.32, gain: 0.16, type: 'sawtooth', cutoff: 740, attack: 0.006, release: 0.24 });
+        noise({ frequency: 720, endFrequency: 2800, duration: 0.4, gain: 0.2, filterType: 'bandpass', q: 0.65, attack: 0.014, release: 0.26, group: 'punch' });
+        tone({ frequency: 195, endFrequency: 52, duration: 0.32, gain: 0.16, type: 'sawtooth', cutoff: 740, attack: 0.006, release: 0.24, group: 'punch' });
         break;
       case 'explosion':
-        noise({ frequency: 2100 + power * 1500, endFrequency: 95, duration: 0.5 + power * 0.36, gain: 0.24 + power * 0.12, filterType: 'lowpass', attack: 0.002, release: 0.46 + power * 0.26 });
-        tone({ frequency: 120 + power * 40, endFrequency: 28, duration: 0.4 + power * 0.22, gain: 0.29, type: 'sine', attack: 0.002, release: 0.35 + power * 0.18 });
+        noise({ frequency: (2100 + power * 1500) * jitter, endFrequency: 95, duration: 0.5 + power * 0.36, gain: 0.24 + power * 0.12, filterType: 'lowpass', attack: 0.002, release: 0.46 + power * 0.26, group: 'punch' });
+        tone({ frequency: (120 + power * 40) * jitter, endFrequency: 28, duration: 0.4 + power * 0.22, gain: 0.29, type: 'sine', attack: 0.002, release: 0.35 + power * 0.18, group: 'punch' });
         break;
       case 'chainBlast':
-        noise({ frequency: 2600, endFrequency: 80, duration: 0.75, gain: 0.28, filterType: 'lowpass', attack: 0.002, release: 0.65 });
-        tone({ frequency: 145, endFrequency: 26, duration: 0.62, gain: 0.32, type: 'sine', attack: 0.002, release: 0.55 });
-        tone({ time: time + 0.05, frequency: 320, endFrequency: 72, duration: 0.26, gain: 0.13, type: 'sawtooth', cutoff: 920, attack: 0.003, release: 0.2 });
+        noise({ frequency: 2600, endFrequency: 80, duration: 0.75, gain: 0.28, filterType: 'lowpass', attack: 0.002, release: 0.65, group: 'punch' });
+        tone({ frequency: 145, endFrequency: 26, duration: 0.62, gain: 0.32, type: 'sine', attack: 0.002, release: 0.55, group: 'punch' });
+        tone({ time: time + 0.05, frequency: 320, endFrequency: 72, duration: 0.26, gain: 0.13, type: 'sawtooth', cutoff: 920, attack: 0.003, release: 0.2, group: 'punch' });
         break;
       case 'hit':
-        tone({ frequency: 170, endFrequency: 65, duration: 0.18, gain: 0.2, type: 'triangle', attack: 0.001, release: 0.16 });
-        noise({ frequency: 900, duration: 0.13, gain: 0.13, filterType: 'bandpass', q: 1.5, attack: 0.002, release: 0.11 });
+        tone({ frequency: 170 * jitter, endFrequency: 65, duration: 0.18, gain: 0.2, type: 'triangle', attack: 0.001, release: 0.16 });
+        noise({ frequency: 900 * jitter, duration: 0.13, gain: 0.13, filterType: 'bandpass', q: 1.5, attack: 0.002, release: 0.11 });
         break;
       case 'scrape':
         noise({ frequency: 2900, endFrequency: 1100, duration: 0.15, gain: 0.11, filterType: 'bandpass', q: 1.9, attack: 0.003, release: 0.12 });
@@ -574,8 +721,8 @@ export class AudioEngine {
         [0, 0.09, 0.18].forEach((delay) => tone({ time: time + delay, frequency: 1480, duration: 0.055, gain: 0.1, type: 'sawtooth', cutoff: 2600, attack: 0.002, release: 0.04 }));
         break;
       case 'hardpointBreak':
-        noise({ frequency: 2800, endFrequency: 120, duration: 0.62, gain: 0.26, filterType: 'lowpass', attack: 0.002, release: 0.52 });
-        tone({ frequency: 185, endFrequency: 42, duration: 0.48, gain: 0.26, type: 'sine', attack: 0.002, release: 0.4 });
+        noise({ frequency: 2800, endFrequency: 120, duration: 0.62, gain: 0.26, filterType: 'lowpass', attack: 0.002, release: 0.52, group: 'punch' });
+        tone({ frequency: 185, endFrequency: 42, duration: 0.48, gain: 0.26, type: 'sine', attack: 0.002, release: 0.4, group: 'punch' });
         melody([86, 91], 0.055, 0.22, 0.11, 'triangle');
         break;
       case 'wingmateOrder':
@@ -609,6 +756,18 @@ export class AudioEngine {
       case 'bossDown':
         this._squelch(time, pan, volume);
         melody([74, 81, 86], 0.07, 0.24, 0.1, 'triangle');
+        break;
+      case 'hotExfil':
+        this._squelch(time, pan, volume);
+        [0, 0.14].forEach((delay) => tone({ time: time + delay, frequency: 740, endFrequency: 980, duration: 0.11, gain: 0.12, type: 'sawtooth', cutoff: 1900, attack: 0.004, release: 0.08 }));
+        melody([74, 81, 86], 0.08, 0.22, 0.09, 'triangle');
+        break;
+      case 'hotExfilComplete':
+        melody([74, 81, 86, 93], 0.065, 0.38, 0.13, 'triangle');
+        break;
+      case 'rookieGuard':
+        tone({ frequency: 520, endFrequency: 1460, duration: 0.26, gain: 0.14, type: 'sine', attack: 0.005, release: 0.2 });
+        melody([79, 86], 0.05, 0.22, 0.1, 'triangle');
         break;
       case 'rescue':
         melody([74, 77, 81], 0.075, 0.32, 0.16);
@@ -724,7 +883,8 @@ export class AudioEngine {
       tail = panner;
       nodes.push(panner);
     }
-    tail.connect(group === 'music' ? this.musicBus : this.effectsBus);
+    const targetBus = group === 'music' ? this.musicBus : (group === 'punch' && this.punchBus ? this.punchBus : this.effectsBus);
+    tail.connect(targetBus);
     const voice = { group, nodes, sources: [], envelope, end: time + duration, released: false };
     this._voices.add(voice);
     return voice;
@@ -817,6 +977,11 @@ export class AudioEngine {
     this._weatherNodes = [];
     this._fxNodes = [];
     this._weather = null;
+    this.reverbNode = null;
+    this.reverbGain = null;
+    this.musicFilter = null;
+    this.punchBus = null;
+    this.punchShaper = null;
     if (this.context) {
       this.context.onstatechange = null;
       for (const node of [this.effectsBus, this.musicBus, this.rotorBus, this.weatherBus, this.master, this.compressor]) {

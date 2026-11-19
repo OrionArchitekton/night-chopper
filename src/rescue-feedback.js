@@ -5,7 +5,7 @@ export function pickupNotice(game, event) {
   const contract = game.contract;
   const passenger = contract?.type === 'critical-evacuation' && contract.status === 'active' &&
     event.siteIndex === contract.siteIndex ? contract.passenger : null;
-  return { until: game.time + 1.75, perfect: event.perfect, count: game.rescuedCount, passenger };
+  return { until: game.time + 1.75, perfect: event.perfect, urgent: Boolean(event.urgent), count: game.rescuedCount, passenger };
 }
 
 export function rescueCue(game, pickup, touch, waypoint = game.target) {
@@ -22,11 +22,11 @@ export function rescueCue(game, pickup, touch, waypoint = game.target) {
       return {kind: 'aboard', title: pickup.passenger + ' aboard', detail: 'Return to the blue H', readout: pickup.count + '/' + game.totalRescues};
     }
     const title = plane ? 'Skyhook caught!' : 'Crew aboard!';
-    const detail = pickup.perfect ? 'Perfect moving pickup · +250 bonus' : (plane ? 'Survivor aboard' : 'Winch complete');
+    const detail = pickup.perfect ? 'Perfect moving pickup · +250 bonus' : pickup.urgent ? 'Priority pickup · +300 bonus' : (plane ? 'Survivor aboard' : 'Winch complete');
     return { kind: 'aboard', title, detail, readout: pickup.count + '/' + game.totalRescues };
   }
 
-  const returning = game.contract?.type === 'critical-evacuation' && game.contract.status === 'active' && waypoint === mission.base;
+  const returning = (game.hotExtractionActive || (game.contract?.type === 'critical-evacuation' && game.contract.status === 'active')) && waypoint === mission.base;
   const next = returning ? waypoint : nearby || waypoint;
   if (next?.status === 'waiting' && !game.isRescueLocked(next) && dist(player, next) < 36) {
     const { min, max } = game.rescueAltitudeRange(next);
@@ -56,14 +56,19 @@ export function rescueCue(game, pickup, touch, waypoint = game.target) {
     return { kind: 'interrupted', title: 'Winch slipping', detail: 'Fly back over the ring', value: slipping.progress };
   }
   if (nearby) {
+    const urgent = game.urgentSiteIndex === nearby.index && game.time <= (nearby.urgentUntil || 0);
     return plane
-      ? { kind: 'approach', title: 'Line up the skyhook', detail: 'Fly through the green ring' }
-      : { kind: 'approach', title: 'Line up the winch', detail: 'Hover inside the green ring' };
+      ? { kind: 'approach', title: urgent ? 'Priority skyhook (+300)' : 'Line up the skyhook', detail: 'Fly through the green ring' }
+      : { kind: 'approach', title: urgent ? 'Priority winch (+300)' : 'Line up the winch', detail: 'Hover inside the green ring' };
   }
   if (dist(player, mission.base) < (plane ? 12 : 9)) {
     if (!game.inBaseAltitudeRange()) return { kind: 'base', title: 'Above supply height', detail: touch ? 'Hold DOWN to reach the blue base' : 'Hold F to reach the blue base' };
+    if (game.hotExtractionActive) return { kind: 'base', title: 'Extraction landing', detail: plane ? 'Pass through the blue H' : 'Touch down over the blue H', value: game.baseProgress || 0.25 };
     if (game.cargo && !plane) return { kind: 'base', title: 'Crew disembarking', detail: returning ? 'Hold steady for ' + game.contract.passenger : 'Optional base stop', value: game.baseProgress };
     if (game.time > 5) return { kind: 'base', title: 'Repairing and rearming', detail: plane ? 'Supply pass' : 'Home base', value: player.hp / player.maxHp };
+  }
+  if (game.hotExtractionActive) {
+    return { kind: 'base', title: 'Hot extraction', detail: 'Fly fast to the blue H', readout: Math.ceil(game.hotExtractionTimer) + 's' };
   }
   return null;
 }

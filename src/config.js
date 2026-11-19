@@ -142,6 +142,18 @@ export const DIFFICULTIES = {
   pilot: { name: 'Pilot', damage: 1, enemyHealth: 1, enemyFire: 1, lives: 2, aimAssist: .14 },
   ace: { name: 'Ace', damage: 1.35, enemyHealth: 1.3, enemyFire: .8, lives: 2, aimAssist: .07 }
 };
+export const DIFFICULTY_PROFILES = {
+  rookie: { tag: 'FORGIVING + AUTO-GUARD', summary: '3 lives, wider pickup rings, emergency auto-flare shield once per life.' },
+  pilot: { tag: 'TACTICAL STANDARD', summary: '2 lives, balanced patrol pressure and full manual maneuvers.' },
+  ace: { tag: 'SMART AI + CLUTCH REWARDS', summary: 'Flanking interceptors, dual SAM ripples, +25% precision hits & evade rocket refunds.' }
+};
+export const TACTICAL_MODS = {
+  standard: { id: 'standard', name: 'Standard Issue', short: 'Standard', summary: 'Balanced sortie loadout with reserve thruster cells (+10% energy recovery).' },
+  cluster: { id: 'cluster', name: 'Cluster Warheads', short: 'Cluster', summary: 'Rockets deal +40% splash radius and crack enemy shields.' },
+  emp_flares: { id: 'emp_flares', name: 'EMP Flares', short: 'EMP Flare', summary: 'Faster 7.5s flares that shock nearby drones & break shields.' },
+  stealth_rotor: { id: 'stealth_rotor', name: 'Acoustic Stealth', short: 'Stealth', summary: 'Wider low-cover stealth envelope and +25% faster boost recharge.' },
+  heavy_winch: { id: 'heavy_winch', name: 'Twin-Reel Winch', short: 'Twin Winch', summary: '+35% winch lift speed, wider skyhook ring, zero cargo inertia.' }
+};
 export const UPGRADES = [
   { id: 'armor', name: 'Guardian armor', icon: 'shield', tag: 'STAY IN THE FIGHT', description: '+40 maximum hull. A full repair at every extraction.', max: 2 },
   { id: 'guns', name: 'Twin pulse cannons', icon: 'crosshair', tag: 'MAKE EVERY SHOT COUNT', description: 'Two-barrel fire. 35% more damage with every hit.', max: 2 },
