@@ -147,6 +147,7 @@ export function createFlightEffects(){
   function update(game,model,time,dt,options={}){
     if(disposed)return;
     const p=game?.player;
+    if(p&&world)sampleSurface(p.x,p.z,model?.position?.y??p.y??18);
     if(!p||!model||!world||options.reduceMotion){group.visible=false;reset();return;}
     group.visible=true;
     time=Number.isFinite(time)?time:0;dt=Number.isFinite(dt)?Math.max(0,dt):0;
@@ -162,6 +163,6 @@ export function createFlightEffects(){
     for(const mesh of [trails,wash,drift]){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
     group.removeFromParent();world=mission=layout=null;
   }
-  group.userData={setWorld,reset,update,dispose,trails,wash,drift};
+  group.userData={setWorld,reset,update,dispose,trails,wash,drift,getSurfaceKind:()=>surface.kind};
   return group;
 }

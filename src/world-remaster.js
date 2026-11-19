@@ -174,6 +174,9 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
   const windUniforms = [];
   let mistUniform = null;
   let plumeUniform = null;
+  let lighthousePivot = null;
+  let glacierFissureMat = null;
+  let thermalVentMat = null;
 
   const registerGeo = g => { ownedGeometries.push(g); return g; };
   const registerMat = m => { ownedMaterials.push(m); return m; };
@@ -1087,6 +1090,138 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     addInstanced('remaster-horizon-skyline-lights', boxGeo, skyLightMat, skylineLights, 'high', false);
   }
 
+  // 9. Living Biome Hero Details: Rotating Lighthouse Beam, Glacier Crevasse Glow, Magma/Wildfire Ember Vents
+  if (kind === 'harbor' || kind === 'islands') {
+    const beamGroup = new THREE.Group();
+    beamGroup.name = 'remaster-lighthouse-beam';
+    beamGroup.userData.tier = 'high';
+    const lx = kind === 'islands' ? 29 : 92;
+    const lz = kind === 'islands' ? 56 : 58;
+    const ly = kind === 'islands' ? 12.6 : 11.4;
+    if (kind === 'harbor') {
+      const towerMat = registerMat(new THREE.MeshStandardMaterial({ color: '#e5ecec', roughness: 0.48, metalness: 0.12 }));
+      const baseTower = new THREE.Mesh(cylGeo, towerMat);
+      baseTower.scale.set(1.5, 11.2, 1.5);
+      baseTower.position.set(lx, 5.4, lz);
+      baseTower.castShadow = true;
+      baseTower.receiveShadow = true;
+      beamGroup.add(baseTower);
+    }
+    const hub = new THREE.Group();
+    hub.position.set(lx, ly, lz);
+    const lanternMat = registerMat(new THREE.MeshBasicMaterial({ color: '#fff3c4', toneMapped: false }));
+    const lantern = new THREE.Mesh(boxGeo, lanternMat);
+    lantern.scale.set(0.9, 0.7, 0.9);
+    const beamConeGeo = registerGeo(new THREE.ConeGeometry(4.2, 34, 16, 1, true));
+    beamConeGeo.translate(0, -17, 0);
+    beamConeGeo.rotateX(-Math.PI / 2);
+    const beamConeMat = registerMat(new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color('#ffe8a8') } },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform vec3 uColor; varying vec2 vUv;
+        void main() {
+          float fade = pow(1.0 - vUv.y, 1.65) * smoothstep(0.0, 0.08, vUv.y);
+          gl_FragColor = vec4(uColor, fade * 0.22);
+        }`
+    }));
+    const coneA = new THREE.Mesh(beamConeGeo, beamConeMat);
+    const coneB = new THREE.Mesh(beamConeGeo, beamConeMat);
+    coneB.rotation.y = Math.PI;
+    hub.add(lantern, coneA, coneB);
+    beamGroup.add(hub);
+    root.add(beamGroup);
+    lighthousePivot = hub;
+  }
+
+  if (kind === 'snow' || kind === 'glacier') {
+    const fissureGeo = registerGeo(new THREE.PlaneGeometry(1, 1));
+    fissureGeo.rotateX(-Math.PI / 2);
+    glacierFissureMat = registerMat(new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color('#5ee8ff') } },
+      vertexShader: `varying vec2 vUv; varying float vSeed;
+        void main() {
+          vUv = uv;
+          vSeed = 0.0;
+          vec4 p = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+            vSeed = instanceMatrix[3][0] * 0.13 + instanceMatrix[3][2] * 0.09;
+            p = instanceMatrix * p;
+          #endif
+          gl_Position = projectionMatrix * modelViewMatrix * p;
+        }`,
+      fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec2 vUv; varying float vSeed;
+        void main() {
+          float across = 1.0 - smoothstep(0.0, 0.5, abs(vUv.y - 0.5));
+          float along = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
+          float pulse = 0.62 + 0.38 * sin(uTime * 1.4 + vSeed + vUv.x * 6.0);
+          gl_FragColor = vec4(uColor, pow(across, 2.2) * along * pulse * 0.42);
+        }`
+    }));
+    const fissureItems = [];
+    for (let i = 0; i < 16; i++) {
+      const fx = -86 + random() * 172;
+      const fz = -72 + random() * 144;
+      if (!canPlaceProp(fx, fz, 5.5, 2.0)) continue;
+      fissureItems.push({
+        x: fx, y: 1.12, z: fz, ry: random() * TAU,
+        sx: 5.5 + random() * 5.0, sy: 1, sz: 0.75 + random() * 0.55
+      });
+    }
+    addInstanced('remaster-glacier-fissures', fissureGeo, glacierFissureMat, fissureItems, 'high', false);
+  }
+
+  if (kind === 'volcano' || kind === 'wildfire') {
+    const ventGeo = registerGeo(new THREE.PlaneGeometry(1, 1));
+    thermalVentMat = registerMat(new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 },
+        uColor: { value: new THREE.Color(kind === 'volcano' ? '#ff642e' : '#ff9a3d') }
+      },
+      vertexShader: `varying vec2 vUv; varying float vSeed;
+        void main() {
+          vUv = uv;
+          vSeed = 0.0;
+          vec4 p = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+            vSeed = instanceMatrix[3][0] * 0.17 + instanceMatrix[3][2] * 0.11;
+            p = instanceMatrix * p;
+          #endif
+          gl_Position = projectionMatrix * modelViewMatrix * p;
+        }`,
+      fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec2 vUv; varying float vSeed;
+        void main() {
+          float colMask = smoothstep(0.5, 0.08, abs(vUv.x - 0.5));
+          float spark = pow(max(0.0, sin((vUv.y * 14.0 - uTime * 3.4) + vSeed) * cos(vUv.x * 18.0 + vSeed * 2.0)), 4.0);
+          float rise = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+          gl_FragColor = vec4(uColor, clamp(colMask * rise * (0.18 + spark * 0.65), 0.0, 0.65));
+        }`
+    }));
+    const ventItems = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * TAU + (random() - 0.5) * 0.2;
+      const rad = kind === 'volcano' ? 14 + random() * 14 : 26 + random() * 52;
+      const vx = Math.cos(a) * rad;
+      const vz = Math.sin(a) * rad;
+      ventItems.push({
+        x: vx, y: 3.4 + random() * 2.4, z: vz, ry: a + Math.PI * 0.5,
+        sx: 3.2 + random() * 2.5, sy: 5.2 + random() * 4.2, sz: 1
+      });
+    }
+    addInstanced('remaster-thermal-vents', ventGeo, thermalVentMat, ventItems, 'high', false);
+  }
+
   const carDummy = new THREE.Object3D();
   const lavaMats = ['box:lava', 'cylinder:lava', 'box:lavaCore', 'cylinder:lavaCore']
     .map(name => world?.group?.getObjectByName(name)?.material)
@@ -1113,6 +1248,9 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
         for (let i = 0; i < windUniforms.length; i++) windUniforms[i].value = time;
         if (mistUniform) mistUniform.uTime.value = time;
         if (plumeUniform) plumeUniform.uTime.value = time;
+        if (lighthousePivot) lighthousePivot.rotation.y = time * 0.72;
+        if (glacierFissureMat) glacierFissureMat.uniforms.uTime.value = time;
+        if (thermalVentMat) thermalVentMat.uniforms.uTime.value = time;
         for (const t of animatedTurbines) {
           t.hub.rotation.z = time * t.speed + t.phase;
           if (t.beacon) {

@@ -119,8 +119,10 @@ export function createHelicopter(color = '#ff8754') {
   surface(group,[[.02,1.48,5.38],[.02,1.8,5.6],[.02,1.78,5.97],[.02,1.44,5.9]],cream);
   rod(group,[0,1.02,.05],[0,1.77,.05],.11,metal);
   const rotor=new THREE.Group();rotor.position.set(0,1.79,.05);group.add(rotor);
+  const bladeBlack=black.clone();bladeBlack.transparent=true;
+  const bladeCream=cream.clone();bladeCream.transparent=true;
   addMesh(rotor,new THREE.CylinderGeometry(.24,.24,.13,10),black);
-  for(let i=0;i<4;i++){const blade=new THREE.Group();blade.rotation.y=i*Math.PI/2;rotor.add(blade);addMesh(blade,box,black,[2.3,.015,.08],[4.15,.045,.23],[0,-.025,0]);addMesh(blade,box,cream,[4.2,.017,.08],[.35,.047,.23]);}
+  for(let i=0;i<4;i++){const blade=new THREE.Group();blade.rotation.y=i*Math.PI/2;rotor.add(blade);addMesh(blade,box,bladeBlack,[2.3,.015,.08],[4.15,.045,.23],[0,-.025,0]);addMesh(blade,box,bladeCream,[4.2,.017,.08],[.35,.047,.23]);}
   const rotorBlurMat=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
     uniforms:{uTime:{value:0},uBoost:{value:0},uColor:{value:new THREE.Color('#dff6fa')},uTip:{value:new THREE.Color('#f7e8bc')}},
@@ -134,7 +136,7 @@ export function createHelicopter(color = '#ff8754') {
         float body=smoothstep(0.10,0.28,r)*(1.0-smoothstep(0.84,1.0,r));
         float tip=smoothstep(0.86,0.92,r)*(1.0-smoothstep(0.95,1.0,r));
         vec3 col=mix(uColor,uTip,tip);
-        float alpha=(body*(0.055+0.14*streak)+tip*(0.24+0.12*uBoost))*(1.0+0.3*uBoost);
+        float alpha=(body*(0.065+0.16*streak)+tip*(0.26+0.15*uBoost))*(1.0+0.38*uBoost);
         gl_FragColor=vec4(col,alpha);
       }`
   });
@@ -147,7 +149,7 @@ export function createHelicopter(color = '#ff8754') {
   // Cheap visual pool supplements the one real searchlight. No per-window lights.
   const light=new THREE.SpotLight('#c6f3ff',30,38,.53,.7,1.3);light.position.set(0,-.7,-1.4);light.target.position.set(0,-20,-4);group.add(light,light.target);light.castShadow=false;
   addMesh(group,box,trim,[0,.98,-.83],[.08,.25,.36]);
-  group.userData={rotor,tailRotor,light,rotorDisc:disc,forward:'-Z',dispose:()=>disposeGroup(group)};
+  group.userData={rotor,tailRotor,light,rotorDisc:disc,bladeMaterials:[bladeBlack,bladeCream],forward:'-Z',dispose:()=>disposeGroup(group)};
   return group;
 }
 
@@ -266,28 +268,30 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const roadPbr=createSurfacePbrMaps('asphalt',128,14);
   mat.road.normalMap=roadPbr.normalMap;mat.road.normalScale=new THREE.Vector2(.55,.55);mat.road.roughnessMap=roadPbr.roughnessMap;
   const roadTimeUniform={value:0};
+  const baseRoadWet=kind==='rain'?.88:(kind==='harbor'||kind==='canal')?.48:0;
+  const roadWetUniform={value:baseRoadWet};
   if(texturedFacades){
-    const wetRoad=kind==='rain'||kind==='harbor'||kind==='canal';
-    mat.road.customProgramCacheKey=()=>`afterlight-road-puddle-v1-${kind}`;
+    mat.road.customProgramCacheKey=()=>`afterlight-road-puddle-v2-${kind}`;
     mat.road.onBeforeCompile=shader=>{
       shader.uniforms.uRoadTime=roadTimeUniform;
+      shader.uniforms.uRoadWet=roadWetUniform;
       shader.vertexShader='varying vec3 vRoadWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vec4 rwp=vec4(transformed,1.0);
         #ifdef USE_INSTANCING
           rwp=instanceMatrix*rwp;
         #endif
         vRoadWorld=(modelMatrix*rwp).xyz;`);
-      shader.fragmentShader='uniform float uRoadTime;\nvarying vec3 vRoadWorld;\n'+shader.fragmentShader
+      shader.fragmentShader='uniform float uRoadTime,uRoadWet;\nvarying vec3 vRoadWorld;\n'+shader.fragmentShader
         .replace('#include <color_fragment>',`#include <color_fragment>
           vec2 rp=vRoadWorld.xz*0.095;
-          float puddleMask=smoothstep(0.18,0.68,sin(rp.x*1.7+sin(rp.y*1.4))*cos(rp.y*1.9-rp.x*0.7)*0.5+0.5);
-          ${wetRoad?`float rWet=puddleMask*${kind==='rain'?'0.88':'0.48'};
-          diffuseColor.rgb*=mix(1.0,0.68,rWet);`:'float rWet=0.0;'}
+          float puddleMask=smoothstep(0.16,0.66,sin(rp.x*1.7+sin(rp.y*1.4))*cos(rp.y*1.9-rp.x*0.7)*0.5+0.5);
+          float rWet=puddleMask*uRoadWet;
+          diffuseColor.rgb*=mix(1.0,0.64,rWet);
           vec2 rCloudUv=vRoadWorld.xz*0.017+vec2(uRoadTime*0.018,uRoadTime*0.011);
           float rCloud=sin(rCloudUv.x*2.1+sin(rCloudUv.y*1.7))*cos(rCloudUv.y*2.4-rCloudUv.x*0.9);
-          diffuseColor.rgb*=1.0-smoothstep(0.15,0.8,rCloud*0.5+0.5)*0.14;`)
+          diffuseColor.rgb*=1.0-smoothstep(0.15,0.8,rCloud*0.5+0.5)*0.15;`)
         .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-          ${wetRoad?`roughnessFactor=mix(roughnessFactor,${kind==='rain'?'0.07':'0.14'},rWet);`:''}`);
+          roughnessFactor=mix(roughnessFactor,0.06,clamp(rWet*1.15,0.0,1.0));`);
     };
   }
   if(texturedFacades&&kind==='volcano'&&mat.lava){
@@ -734,8 +738,8 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const roads={x:roadXs,z:roadZs,width:5.3,segments:layout.roads.map(r=>({x1:r.x-(r.axis==='x'?r.length/2:0),z1:r.z-(r.axis==='z'?r.length/2:0),x2:r.x+(r.axis==='x'?r.length/2:0),z2:r.z+(r.axis==='z'?r.length/2:0),width:r.width,bridge:!!r.bridge})).concat((layout.paths??[]).map(p=>({...p,bridge:false})))};
   group.userData={roads,radarLand,mapKind:kind,base,rescueSites,landBounds:{minX:-100,maxX:100,minZ:-85,maxZ:78},seed:mission.seed};
   let disposed=false;
-  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time){
-    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;
+  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
+    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;roadWetUniform.value=Math.min(1,baseRoadWet+(Number.isFinite(frontWet)?Math.max(0,frontWet)*.65:0));
     if(strobeMesh&&towerStrobes.length){for(const s of towerStrobes){const pulse=Math.pow(.5+.5*Math.sin(time*4.2+s.phase),5);strobeColor.setRGB(.25+pulse*2.2,.08+pulse*.35,.1+pulse*.35);strobeMesh.setColorAt(s.id,strobeColor);}if(strobeMesh.instanceColor)strobeMesh.instanceColor.needsUpdate=true;}
     for(const boat of boats){boat.rotation.z=Math.sin(time*.6)*.018;boat.position.y=-.05+Math.sin(time*.85)*.08;}if(railTrain)railTrain.position.x=-68+(time*5%138);
     for(const c of carEntries){c.x+=c.direction*c.speed*dt;if(c.x>c.max)c.x=c.min;if(c.x<c.min)c.x=c.max;updateCar(carMeshes.body,c.bodyIndex,c.x,1.76,c.z,2.7,.66,1.3);updateCar(carMeshes.cabin,c.cabinIndex,c.x-.18*c.direction,2.18,c.z,1.32,.42,1.12);updateCar(carMeshes.lamp,c.lampIndex,c.x+c.direction*1.38,1.72,c.z,.07,.14,1.04);if(carMeshes.tail)updateCar(carMeshes.tail,c.tailIndex,c.x-c.direction*1.38,1.74,c.z,.07,.13,.98);}if(carEntries.length)Object.values(carMeshes).filter(Boolean).forEach(m=>m.instanceMatrix.needsUpdate=true);

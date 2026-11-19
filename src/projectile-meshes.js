@@ -54,17 +54,25 @@ export function createProjectileMeshes(compatibility = false) {
     ? [rim, core].map(color => new THREE.MeshBasicMaterial({ color, fog: false }))
     : new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
   const hostile = batch(hostileGeometry(), material);
+  const samGeo = new THREE.ConeGeometry(.38, 2.2, 6);
+  samGeo.rotateX(-Math.PI / 2);
+  const samMat = new THREE.MeshBasicMaterial({ color: '#ff5c42', fog: false, toneMapped: compatibility });
+  const sam = new THREE.InstancedMesh(samGeo, samMat, 48);
+  sam.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  sam.frustumCulled = false;
+  sam.count = 0;
   const group = new THREE.Group();
   group.name = 'Projectiles';
   player.name = 'Player shots';
   hostile.name = 'Hostile tracers';
-  group.add(player, hostile);
+  sam.name = 'SAM missiles';
+  group.add(player, hostile, sam);
   const pose = new THREE.Object3D();
   const center = new THREE.Vector3(), direction = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
 
   function clear() {
-    player.count = hostile.count = 0;
+    player.count = hostile.count = sam.count = 0;
   }
 
   function update(shots, camera, viewportHeight) {
@@ -82,6 +90,15 @@ export function createProjectileMeshes(compatibility = false) {
         player.setMatrixAt(player.count, pose.matrix);
         const tint = s.rocket ? rocket : s.overdrive ? overdrive : s.rail ? railShot : s.wingmate ? wingmateShot : friendly;
         player.setColorAt(player.count++, tint);
+        continue;
+      }
+
+      if (s.sam && sam.count < 48) {
+        pose.position.set(s.x, s.y, s.z);
+        pose.rotation.set(s.pitch ?? 0, -s.angle, 0, 'YXZ');
+        pose.scale.set(1, 1, 1);
+        pose.updateMatrix();
+        sam.setMatrixAt(sam.count++, pose.matrix);
         continue;
       }
 
@@ -110,6 +127,7 @@ export function createProjectileMeshes(compatibility = false) {
       hostile.setMatrixAt(hostile.count++, matrix);
     }
     if (hostile.count) hostile.instanceMatrix.needsUpdate = true;
+    if (sam.count) sam.instanceMatrix.needsUpdate = true;
     if (player.count) {
       player.instanceMatrix.needsUpdate = true;
       player.instanceColor.needsUpdate = true;

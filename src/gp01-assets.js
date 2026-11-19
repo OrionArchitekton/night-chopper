@@ -14,10 +14,18 @@ export class GP01Assets {
  preload(){return Promise.all(MODEL_KEYS.map(k=>this.get(k)));}
  create(key,fallback){
   const root=new THREE.Group(),visual=new THREE.Group();root.name='GP01 visual adapter';root.add(visual);visual.add(fallback);
-  let dead=false,loaded=false,materials=[],rotors=[];const saved=[];
+  let dead=false,loaded=false,materials=[],rotors=[];const saved=[],bladeMats=[];
   root.userData={enemyType:key.startsWith('boss')?'boss':undefined,asset:key,status:'loading',visual,
-   animate(time,reduced=false,damage=0){if(!loaded){if(fallback.userData.rotor)fallback.userData.rotor.rotation.y=time*54;if(fallback.userData.tailRotor)fallback.userData.tailRotor.rotation.x=time*70;if(fallback.userData.propeller)fallback.userData.propeller.rotation.z=time*65;return;}
-    for(const r of rotors){spin.setFromAxisAngle(axis,time*(reduced?12:r.speed));r.node.quaternion.copy(r.rest).multiply(spin);}
+   animate(time,reduced=false,damage=0,boost=false){
+    if(!loaded){
+      if(fallback.userData.rotor)fallback.userData.rotor.rotation.y=time*(boost?72:54);
+      if(fallback.userData.tailRotor)fallback.userData.tailRotor.rotation.x=time*70;
+      if(fallback.userData.propeller)fallback.userData.propeller.rotation.z=time*(boost?96:65);
+      for(const bm of fallback.userData.bladeMaterials||[])bm.opacity=reduced?1:(boost?.42:.74);
+      return;
+    }
+    for(const r of rotors){spin.setFromAxisAngle(axis,time*(reduced?12:r.speed*(boost?1.25:1)));r.node.quaternion.copy(r.rest).multiply(spin);}
+    for(const bm of bladeMats)bm.opacity=reduced?1:(boost?.44:.78);
     for(let i=0;i<materials.length;i++){const m=materials[i];if(m.emissive){m.emissive.copy(saved[i]);if(damage>0)m.emissive.lerp(hitColor,.35);}}
    },
    dispose(){if(dead)return;dead=true;if(!loaded)fallback.userData.dispose?.();materials.forEach(m=>m.dispose());root.removeFromParent();visual.clear();root.clear();}
@@ -32,6 +40,27 @@ export class GP01Assets {
    // Art-only scale; root remains under the existing view transform and never enters simulation.
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
    model.scale.setScalar((key.startsWith('boss')?11:key.startsWith('airplane')?9:8.8)/Math.max(size.x,size.z));
+   model.updateMatrixWorld(true);
+   if(!key.startsWith('boss')){
+     const wp=new THREE.Vector3();
+     for(const r of rotors){
+       if(!/^(main-rotor|propeller)/.test(r.node.name))continue;
+       const isProp=r.node.name.startsWith('propeller');
+       r.node.traverse(child=>{
+         if(!child.isMesh)return;
+         for(const mat of Array.isArray(child.material)?child.material:[child.material]){
+           if(mat&&!bladeMats.includes(mat)){mat.transparent=true;bladeMats.push(mat);}
+         }
+       });
+       if(!root.userData.blurMount){
+         const box=new THREE.Box3().setFromObject(r.node),sz=box.getSize(new THREE.Vector3());
+         const rad=Math.max(.35,Math.min(isProp?1.35:3.9,Math.max(sz.x,sz.z)*.48));
+         r.node.getWorldPosition(wp);
+         visual.worldToLocal(wp);
+         root.userData.blurMount={pos:[wp.x,wp.y,wp.z],rad,isProp};
+       }
+     }
+   }
    fallback.userData.dispose?.();visual.remove(fallback);visual.add(model);loaded=true;root.userData.status='ready';root.userData.model=model;root.userData.rotorNodes=rotors;return true;
   });return root;
  }

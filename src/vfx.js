@@ -332,15 +332,15 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     }
   }
 
-  function spawnRocketTrail(x, y, z, quality = 'high') {
+  function spawnRocketTrail(x, y, z, quality = 'high', sam = false) {
     if (quality === 'low' && Math.random() > 0.5) return;
     pushSprite({
       x, y, z, vx: (Math.random() - 0.5) * 1.5, vy: (Math.random() - 0.5) * 1.5, vz: (Math.random() - 0.5) * 1.5,
-      life: 0.16, max: 0.16, size0: 1.45, size1: 0.25, color: '#ffbb6b', gravity: 0
+      life: 0.16, max: 0.16, size0: sam ? 1.85 : 1.45, size1: 0.25, color: sam ? '#ff5944' : '#ffbb6b', gravity: 0
     });
     pushSmoke({
       x, y, z, vx: (Math.random() - 0.5) * 1.2, vy: 0.8 + Math.random(), vz: (Math.random() - 0.5) * 1.2,
-      life: 0.42, max: 0.42, size0: 0.85, size1: 2.7, color: '#8f9cab'
+      life: sam ? 0.54 : 0.42, max: sam ? 0.54 : 0.42, size0: sam ? 1.05 : 0.85, size1: sam ? 3.2 : 2.7, color: sam ? '#6c494e' : '#8f9cab'
     });
   }
 
@@ -417,20 +417,30 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       max: 1.1,
       size0: 1.15 * s,
       size1: 3.9 * s,
-      color: '#2b3038'
+      color: s > 1.35 ? '#1c2026' : '#2b3038'
     });
-    if (Math.random() < 0.38 * s) {
+    if (Math.random() < 0.42 * s) {
       pushSprite({
         x, y, z,
-        vx: (Math.random() - 0.5) * 4.2,
-        vy: 1.5 + Math.random() * 3.5,
-        vz: (Math.random() - 0.5) * 4.2,
+        vx: (Math.random() - 0.5) * 4.8,
+        vy: 1.5 + Math.random() * 3.8,
+        vz: (Math.random() - 0.5) * 4.8,
         life: 0.22 + Math.random() * 0.16,
         max: 0.38,
-        size0: 0.9 * s,
+        size0: 0.95 * s,
         size1: 0.16,
-        color: '#ff9447',
+        color: s > 1.35 ? '#ff5f3d' : '#ff9447',
         gravity: 9
+      });
+    }
+    if (s > 1.35 && Math.random() < 0.5) {
+      pushDebris({
+        x, y, z,
+        vx: (Math.random() - 0.5) * 7,
+        vy: -1 + Math.random() * 4,
+        vz: (Math.random() - 0.5) * 7,
+        rx: x, ry: z, spin: 14,
+        life: 0.32, max: 0.32, size: 0.28, color: '#ffae52', gravity: 16
       });
     }
   }

@@ -208,10 +208,12 @@ export function createAirplane(color = '#ff8754') {
   const bladeOutline = [[.16, -.075, 0], [.94, -.13, 0], [1.31, .005, 0], [1.27, .165, 0], [.24, .11, 0]];
   const bladeGeometry = prism(bladeOutline, [0, 0, .055], 'Closed propeller blade');
   const tipGeometry = prism([[1.08, -.078, 0], [1.31, .005, 0], [1.27, .165, 0], [1.08, .155, 0]], [0, 0, .057], 'Closed propeller tip');
+  const propBladeDark = dark.clone(); propBladeDark.transparent = true;
+  const propBladeCream = cream.clone(); propBladeCream.transparent = true;
   for (let i = 0; i < 3; i++) {
     const blade = new THREE.Group(); blade.name = 'Propeller blade assembly'; blade.rotation.z = i * TAU / 3; propeller.add(blade);
-    add('Swept propeller blade', bladeGeometry, dark, [0, 0, 0], [1, 1, 1], [0, 0, 0], blade);
-    add('Propeller safety tip', tipGeometry, cream, [0, 0, 0], [1, 1, 1], [0, 0, 0], blade);
+    add('Swept propeller blade', bladeGeometry, propBladeDark, [0, 0, 0], [1, 1, 1], [0, 0, 0], blade);
+    add('Propeller safety tip', tipGeometry, propBladeCream, [0, 0, 0], [1, 1, 1], [0, 0, 0], blade);
   }
   add('Propeller hub', new THREE.CylinderGeometry(.26, .26, .15, 10), metal, [0, 0, -.005], [1, 1, 1], [Math.PI / 2, 0, 0], propeller);
   add('Nose spinner', new THREE.ConeGeometry(.3, .61, 12), paint, [0, 0, -.22], [1, 1, 1], [-Math.PI / 2, 0, 0], propeller);
@@ -228,7 +230,7 @@ export function createAirplane(color = '#ff8754') {
         float body = smoothstep(0.16, 0.34, r) * (1.0 - smoothstep(0.84, 1.0, r));
         float tip = smoothstep(0.86, 0.92, r) * (1.0 - smoothstep(0.95, 1.0, r));
         vec3 col = mix(uColor, uTip, tip);
-        float alpha = (body * (0.07 + 0.17 * streak) + tip * (0.28 + 0.14 * uBoost));
+        float alpha = (body * (0.08 + 0.19 * streak) + tip * (0.30 + 0.16 * uBoost)) * (1.0 + 0.35 * uBoost);
         gl_FragColor = vec4(col, alpha);
       }`
   });
@@ -237,7 +239,7 @@ export function createAirplane(color = '#ff8754') {
 
   let disposed = false;
   aircraft.userData = {
-    aircraft: 'airplane', forward: '-Z', propeller, propellerDisc, skyhook, navigationLights,
+    aircraft: 'airplane', forward: '-Z', propeller, propellerDisc, bladeMaterials: [propBladeDark, propBladeCream], skyhook, navigationLights,
     winchOrigin: new THREE.Vector3(0, -1.1, .5),
     dispose() {
       if (disposed) return;

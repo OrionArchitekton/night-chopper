@@ -690,7 +690,8 @@ function handleEvents(){for(const e of game.drainEvents()){
   if(e.type==='rescue'){recentPickup=pickupNotice(game,e);audio.play(e.perfect?'perfectRescue':'rescue',{pan});}
   else if(e.type==='winchTick')audio.play('winchTick',{pan,progress:e.progress});
   else if(e.type==='fire')audio.play('fire',{pan,overdrive:!!e.overdrive});
-  else if(['rocket','dryFire','explosion','chainBlast','hit','scrape','evade','flare','suppress','samLock','samLaunch','hardpointBreak','wingmateOrder','crit','approachGate','delivery','shield','pickup'].includes(e.type)){
+  else if(e.type==='samLock')audio.play('samLock',{pan,urgency:game.samLock??0.5});
+  else if(['rocket','dryFire','explosion','chainBlast','hit','scrape','evade','flare','suppress','samLaunch','hardpointBreak','wingmateOrder','crit','missileIntercept','ambushKill','approachGate','delivery','shield','pickup'].includes(e.type)){
     audio.play(e.type,{pan,intensity:e.big?1:.8});
   }
   const hazardWarning=e.type==='mapWarning'||e.type==='bombWarning';
@@ -705,7 +706,7 @@ function handleEvents(){for(const e of game.drainEvents()){
     else $('toast').classList.remove('visible');
   }else if(e.type==='bossDown'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect');
-  }else if(e.type==='evade'||e.type==='chainBlast'||e.type==='hardpointBreak'||e.type==='suppress'||(e.type==='flare'&&e.text)){
+  }else if(e.type==='evade'||e.type==='chainBlast'||e.type==='hardpointBreak'||e.type==='suppress'||e.type==='missileIntercept'||e.type==='ambushKill'||(e.type==='flare'&&e.text)){
     toast(e.text,2000,'perfect');
   }else if(e.type==='samLaunch'&&e.text){
     toast(e.text,2200,'boss');
@@ -716,7 +717,7 @@ function handleEvents(){for(const e of game.drainEvents()){
   }else if(e.type==='crit'&&e.text){
     toast(e.text,1400,'perfect');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
-  if(e.type==='bossIncoming'||e.type==='bossTell')audio.play('warning');if(e.type==='bossDown')audio.play('win');if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
+  if(e.type==='bossIncoming')audio.play('bossIncoming');if(e.type==='bossTell')audio.play('warning');if(e.type==='bossDown'){audio.play('bossDown');audio.play('win');}if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
 let frameTimer=0;
 function afterSoftwareDraw(cb){
@@ -743,9 +744,26 @@ function frame(now){
     accumulator=Math.min(accumulator+dt,.12);const aim=view.aimAt(input.mouse.x,input.mouse.y),controls=accumulator>=1/60?input.sample(aim):{};
     while(accumulator>=1/60&&game.state==='playing'){game.tick(1/60,controls);accumulator-=1/60;}handleEvents();
     const threat=game.boss?1:game.enemies.filter(e=>dist(e,game.player)<48).length*.14;
+    const surfaceKind=view?.flightEffects?.userData?.getSurfaceKind?.()||'dust';
     audio.setBossActive?.(!!game.boss);
-    audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing',altitude:game.player.y,climb:game.player.vy,lowCover:game.player.lowCover});
+    audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing',altitude:game.player.y,climb:game.player.vy,lowCover:game.player.lowCover,surface:surfaceKind});
     audio.setWeatherFront?.(game.weatherFront?.intensity??0);
+    if(game.hoverTarget?.progress>=0.12&&!game.hoverTarget._latched){
+      game.hoverTarget._latched=true;
+      audio.play('winchLatch',{pan:spatialPan(game.hoverTarget)});
+    }else if(game.hoverTarget?.progress<0.05){
+      game.hoverTarget._latched=false;
+    }
+    for(const s of game.shots){
+      if(s.enemy&&s.sam&&!s.dead&&!s._flyby&&dist(s,game.player)<15){
+        s._flyby=true;audio.play('flyby',{pan:spatialPan(s)});
+      }
+    }
+    for(const e of game.enemies){
+      if(!e.dead&&e.type==='interceptor'&&e.pass?.phase==='commit'&&!e._flybyCommit&&dist(e,game.player)<16){
+        e._flybyCommit=true;audio.play('flyby',{pan:spatialPan(e)});
+      }else if(e.pass?.phase!=='commit')e._flybyCommit=false;
+    }
   }else{accumulator=0;audio.setBossActive?.(false);audio.setWeatherFront?.(0);if(screen==='menu')audio.setRotor({active:false,speed:0,boost:false});}
   // Terminal screens follow simulation state as well as events: a drained event can never hide the result.
   if(game&&['complete','victory'].includes(game.state)&&!handledResults.has(game))missionComplete();

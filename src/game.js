@@ -480,6 +480,10 @@ export class FlightGame {
     if(e.hp>0)return;e.dead=true;this.kills++;this.totalKills++;this.combo++;this.comboTime=5;
     const points=({boss:3500,bomber:230,shield:220,sam:240,chaser:175}[e.type]||150)*Math.min(4,1+Math.floor(this.combo/3));this.score+=points;
     this.emit('explosion',{x:e.x,z:e.z,y:e.y,big:e.type==='boss',points});
+    if(!source?.enemy&&this.player.lowCover&&e.type!=='boss'){
+      this.score+=50;
+      this.emit('ambushKill',{x:e.x,y:e.y,z:e.z,points:50,text:'LOW-ALTITUDE AMBUSH · +50'});
+    }
     if(e.type==='boss'){
       const unlocked=!!this.mission.boss&&this.totalRescues-this.rescuedCount===1;
       this.bossDefeated=true;this.bossWarning=0;this.hazards=[];this.shots=this.shots.filter(s=>!s.enemy);
@@ -691,6 +695,11 @@ export class FlightGame {
           const t=sphereEntry(start,s,d,d,d.r+(s.rocket?1.6:.7));
           if(t<first){first=t;victim=d;}
         }
+        for(const m of this.shots){
+          if(!m.enemy||!m.sam||m.dead)continue;
+          const t=sphereEntry(start,s,m,m,s.rocket?2.6:1.9);
+          if(t<first){first=t;victim=m;}
+        }
       }
       if(first!==Infinity){
         s.dead=true;
@@ -700,6 +709,9 @@ export class FlightGame {
           else if(p.shield>0)this.emit('shieldHit',{x:s.x,y:s.y,z:s.z});
         }else if(victim&&(victim.kind==='fuel'||victim.kind==='capacitor'||victim.kind==='cryo')){
           this.detonateDestructible(victim,s);
+        }else if(victim&&victim.enemy&&victim.sam){
+          victim.dead=true;this.score+=75;
+          this.emit('missileIntercept',{x:s.x,y:s.y,z:s.z,points:75,text:'SAM INTERCEPTED · +75'});
         }else if(s.rocket){
           if (victim && !s.wingmate) interruptBlackoutRing(this, victim);
           for(const e of this.enemies){
@@ -734,6 +746,15 @@ export class FlightGame {
       const d=airDistance(e,canister);
       if(isEmp&&e.type==='sam'&&d<46){
         e.lockProgress=0;e.lockAlerted=false;e.cd=Math.max(e.cd??0,4.5);
+      }
+      if(isEmp&&e.type==='boss'&&d<46){
+        if(e.encounter&&(e.encounter.phase==='idle'||e.encounter.phase==='recovery')){
+          e.encounter.phase='vulnerable';
+          e.encounter.coreOpen=true;
+          e.encounter.timer=Math.max(e.encounter.timer??0,3.2);
+        }
+        this.hitEnemy(e,45,{x:canister.x,y:canister.y,z:canister.z});
+        this.emit('bossTell',{bossName:this.bossName,text:'EMP SHOCK · BOSS STAGGERED'});
       }
       if(d>=radius)continue;
       if(isEmp&&e.shieldActive){
@@ -932,7 +953,7 @@ export class FlightGame {
     let mx=Number.isFinite(input.moveX)?clamp(input.moveX,-1,1):0,mz=Number.isFinite(input.moveZ)?clamp(input.moveZ,-1,1):0;
     const n=Math.hypot(mx,mz);if(!plane&&n>1){mx/=n;mz/=n;}
     const moving=plane||n>.1,boost=!!input.boost&&p.energy>2&&moving;
-    if(boost)p.energy=Math.max(0,p.energy-dt*32);else p.energy=Math.min(100,p.energy+dt*(18+this.upgrades.rotor*6+(p.groundEffect?6:0)));
+    if(boost)p.energy=Math.max(0,p.energy-dt*32);else p.energy=Math.min(100,p.energy+dt*(18+this.upgrades.rotor*6+(p.groundEffect?6:0)+(p.lowCover?6:0)));
     p.boosting=boost;
     if(boost&&!p.wasBoosting&&(p.evadeCd??0)<=0){
       const threatNear=this.shots.some(s=>s.enemy&&!s.dead&&airDistance(s,p)<22)||
