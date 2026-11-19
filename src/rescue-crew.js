@@ -155,13 +155,18 @@ export function poseSurvivor(person, player, rescue, locked, reduced, time, inde
   if (!person.visible) return;
   const arm=person.userData.arm;
   if (!arm) return;
-  // Lower the hand when the final survivor is boss-locked. Once the winch has
-  // taken the load, hold the hand at the cable instead of continuing to wave.
-  if (locked) arm.rotation.z=-2.42;
-  else if (rescue.progress>0) arm.rotation.z=.48;
-  else arm.rotation.z=reduced ? -.11 : -.11 + .31*Math.sin(time*3.4 + index);
+  let downwash = 0;
   if (player) {
-    const dx=player.x-rescue.x, dz=player.z-rescue.z;
-    if (dx*dx+dz*dz>4) person.rotation.y=Math.atan2(-dx,-dz);
+    const dx = player.x - rescue.x, dz = player.z - rescue.z;
+    const distSq = dx * dx + dz * dz;
+    if (distSq > 4) person.rotation.y = Math.atan2(-dx, -dz);
+    if (!reduced && Number.isFinite(player.y) && rescue.progress <= 0 && !locked) {
+      const dy = Math.abs(player.y - (rescue.y ?? 0));
+      if (distSq < 256 && dy < 16) downwash = 1 - Math.sqrt(distSq) / 16;
+    }
   }
+  person.rotation.x = downwash > 0 ? -.16 * downwash : 0;
+  if (locked) arm.rotation.z = -2.42;
+  else if (rescue.progress > 0) arm.rotation.z = .48;
+  else arm.rotation.z = reduced ? -.11 : -.11 + (.31 + downwash * .14) * Math.sin(time * (3.4 + downwash * 2.2) + index);
 }

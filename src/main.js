@@ -293,7 +293,7 @@ function enterMission(next,autoStart=false){
   transition=null;game=next;selectedMission=next.stage;recentPickup=null;
   markMissionStarted(progress,next.aircraft,next.difficulty,next.stage);persist();
   entrySnapshot={score:next.score,totalRescued:next.totalRescued,totalKills:next.totalKills,perfectRescues:next.perfectRescues||0};
-  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setGame(game);audio.setAircraft(game.aircraft);resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false});
+  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setGame(game);audio.setAircraft(game.aircraft);audio.setBiome?.(game.mission.mapKind);audio.setBossActive?.(false);resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false});
   $('hud').dataset.mapKind=game.mission.mapKind;
   document.body.classList.toggle('airplane-mode',game.aircraft==='airplane');syncControlHints();
   const m=game.mission,plane=game.aircraft==='airplane',guide=fieldGuide(m),record=campaign().records[m.index];
@@ -324,7 +324,7 @@ function enterMission(next,autoStart=false){
   },true);action('BACK TO HANGAR',goMenu);focusDialog();updateHUD();
 }
 function startMission(){if(graphicsRecovery!=='ready'||selectedMission>campaign().unlocked)return;audioUnlock();enterMission(new FlightGame({pilot,difficulty,aircraft,stage:selectedMission,upgrades:loadoutForStage(campaign(),selectedMission)}));}
-function goMenu(){transition=null;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();$('launch').focus({preventScroll:true});}
+function goMenu(){transition=null;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);audio.setBossActive?.(false);resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();$('launch').focus({preventScroll:true});}
 function resume(){if(graphicsRecovery!=='ready'||!game||game.state!=='paused')return;closeDialog();screen='playing';game.resume();input.reset();input.setEnabled(true);audioUnlock();resumeAudio();audio.setWeather(game.mission.weather,true);document.body.classList.add('playing');$('game-canvas').focus({preventScroll:true});}
 function pause(){if(!game||game.state!=='playing')return;game.pause();screen='paused';audio.setPaused(true);showPause();}
 function showPause(){
@@ -688,8 +688,9 @@ function handleEvents(){for(const e of game.drainEvents()){
   view.event(e);
   const pan=spatialPan(e);
   if(e.type==='rescue'){recentPickup=pickupNotice(game,e);audio.play(e.perfect?'perfectRescue':'rescue',{pan});}
+  else if(e.type==='winchTick')audio.play('winchTick',{pan,progress:e.progress});
   else if(e.type==='fire')audio.play('fire',{pan,overdrive:!!e.overdrive});
-  else if(['rocket','explosion','chainBlast','hit','scrape','evade','flare','suppress','samLock','samLaunch','hardpointBreak','wingmateOrder','crit','delivery','shield','pickup'].includes(e.type)){
+  else if(['rocket','dryFire','explosion','chainBlast','hit','scrape','evade','flare','suppress','samLock','samLaunch','hardpointBreak','wingmateOrder','crit','approachGate','delivery','shield','pickup'].includes(e.type)){
     audio.play(e.type,{pan,intensity:e.big?1:.8});
   }
   const hazardWarning=e.type==='mapWarning'||e.type==='bombWarning';
@@ -742,9 +743,10 @@ function frame(now){
     accumulator=Math.min(accumulator+dt,.12);const aim=view.aimAt(input.mouse.x,input.mouse.y),controls=accumulator>=1/60?input.sample(aim):{};
     while(accumulator>=1/60&&game.state==='playing'){game.tick(1/60,controls);accumulator-=1/60;}handleEvents();
     const threat=game.boss?1:game.enemies.filter(e=>dist(e,game.player)<48).length*.14;
+    audio.setBossActive?.(!!game.boss);
     audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing',altitude:game.player.y,climb:game.player.vy,lowCover:game.player.lowCover});
     audio.setWeatherFront?.(game.weatherFront?.intensity??0);
-  }else{accumulator=0;audio.setWeatherFront?.(0);if(screen==='menu')audio.setRotor({active:false,speed:0,boost:false});}
+  }else{accumulator=0;audio.setBossActive?.(false);audio.setWeatherFront?.(0);if(screen==='menu')audio.setRotor({active:false,speed:0,boost:false});}
   // Terminal screens follow simulation state as well as events: a drained event can never hide the result.
   if(game&&['complete','victory'].includes(game.state)&&!handledResults.has(game))missionComplete();
   if(game?.state==='defeat'&&screen!=='defeat')showDefeat();

@@ -15,7 +15,8 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
  let tankMesh=null,tankGeo=null,tankMat=null,fanMesh=null,fanGeo=null,fanMat=null,beaconMesh=null,beaconGeo=null,beaconMat=null;
  let pentMesh=null,pentGeo=null,pentMat=null,dishMesh=null,dishGeo=null,dishMat=null,skyMesh=null,skyGeo=null,skyMat=null;
  let contactMesh=null,contactGeo=null,contactMat=null;
- const fanPlacements=[];
+ const fanPlacements=[],beaconPlacements=[],dishPlacements=[];
+ const beaconColor=new THREE.Color();
  if(!compatibility&&roofBuildings.length){
   const tankCap=Math.min(18,roofBuildings.length);
   tankGeo=new THREE.CylinderGeometry(.68,.72,1.15,10);
@@ -51,6 +52,8 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
    }
    if(b.h>14&&bIdx<beaconMesh.count){
     dummy.position.set(b.x-b.w*.26,b.h+.85,b.z-b.d*.22);dummy.rotation.set(0,0,0);dummy.scale.setScalar(1);dummy.updateMatrix();
+    beaconPlacements.push({x:dummy.position.x,y:dummy.position.y,z:dummy.position.z,phase:i*.95});
+    beaconMesh.setColorAt(bIdx,beaconColor.set('#ff6a45'));
     beaconMesh.setMatrixAt(bIdx++,dummy.matrix);
    }
    if(i%2===0&&pIdx<pentMesh.count&&b.w>=8&&b.d>=8){
@@ -59,7 +62,9 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
     pentMesh.setMatrixAt(pIdx++,dummy.matrix);
    }
    if(i%2===1&&dIdx<dishMesh.count&&b.w>=7&&b.d>=7){
-    dummy.position.set(b.x+b.w*.24,b.h+.62,b.z-b.d*.22);dummy.rotation.set(-.58,(i*1.3)%6.28,0);dummy.scale.setScalar(.85+(i%3)*.18);dummy.updateMatrix();
+    const baseYaw=(i*1.3)%6.28,ds=.85+(i%3)*.18;
+    dummy.position.set(b.x+b.w*.24,b.h+.62,b.z-b.d*.22);dummy.rotation.set(-.58,baseYaw,0);dummy.scale.setScalar(ds);dummy.updateMatrix();
+    dishPlacements.push({x:dummy.position.x,y:dummy.position.y,z:dummy.position.z,yaw:baseYaw,s:ds,phase:i*.8});
     dishMesh.setMatrixAt(dIdx++,dummy.matrix);
    }
    if(i%2===1&&sIdx<skyMesh.count&&b.w>=9&&b.d>=9){
@@ -93,10 +98,10 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
  root.userData={update(time,settings){environment?.userData.update(settings);remaster?.userData.update(time,settings);const low=settings.quality==='low';roofs.count=low?Math.min(n,16):n;
  if(tankMesh){tankMesh.visible=!low;}
  if(fanMesh){fanMesh.visible=!low;if(!low&&!settings.reduceMotion&&fanPlacements.length){for(let i=0;i<fanPlacements.length;i++){const fp=fanPlacements[i];dummy.position.set(fp.x,fp.y,fp.z);dummy.rotation.set(0,time*3.2+fp.phase,0);dummy.scale.setScalar(fp.s);dummy.updateMatrix();fanMesh.setMatrixAt(i,dummy.matrix);}fanMesh.instanceMatrix.needsUpdate=true;}}
- if(beaconMesh){beaconMesh.visible=!low;}
- if(pentMesh){pentMesh.visible=!low;}
- if(dishMesh){dishMesh.visible=!low;}
- if(skyMesh){skyMesh.visible=!low;}
+  if(beaconMesh){beaconMesh.visible=!low;if(!low&&!settings.reduceMotion&&beaconPlacements.length){for(let i=0;i<beaconPlacements.length;i++){const bp=beaconPlacements[i],flash=Math.pow(.5+.5*Math.sin(time*3.6+bp.phase),3);beaconColor.setRGB(.38+flash*.95,.12+flash*.36,.08+flash*.16);beaconMesh.setColorAt(i,beaconColor);dummy.position.set(bp.x,bp.y,bp.z);dummy.rotation.set(0,time*.9+bp.phase,0);dummy.scale.setScalar(.75+flash*.48);dummy.updateMatrix();beaconMesh.setMatrixAt(i,dummy.matrix);}beaconMesh.instanceMatrix.needsUpdate=true;if(beaconMesh.instanceColor)beaconMesh.instanceColor.needsUpdate=true;}}
+  if(pentMesh){pentMesh.visible=!low;}
+  if(dishMesh){dishMesh.visible=!low;if(!low&&!settings.reduceMotion&&dishPlacements.length){for(let i=0;i<dishPlacements.length;i++){const dp=dishPlacements[i];dummy.position.set(dp.x,dp.y,dp.z);dummy.rotation.set(-.58+.08*Math.sin(time*.55+dp.phase),dp.yaw+Math.sin(time*.42+dp.phase)*.45,0);dummy.scale.setScalar(dp.s);dummy.updateMatrix();dishMesh.setMatrixAt(i,dummy.matrix);}dishMesh.instanceMatrix.needsUpdate=true;}}
+  if(skyMesh){skyMesh.visible=!low;}
  if(contactMesh){contactMesh.visible=!low;}
  rings.visible=wet&&!settings.reduceMotion&&!low;rings.count=rings.visible?roads.length:0;
  if(rings.visible){for(let i=0;i<roads.length;i++){const r=roads[i],t=(time*.65+i*.618)%1;dummy.position.set((r.x1+r.x2)/2,1.13,(r.z1+r.z2)/2);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.setScalar(.25+t*1.8);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);}rings.instanceMatrix.needsUpdate=true;}},dispose(){if(disposed)return;disposed=true;remaster?.userData.dispose();environment?.userData.dispose();for(const m of [roofs,rings,tankMesh,fanMesh,beaconMesh,pentMesh,dishMesh,skyMesh,contactMesh])m?.dispose();for(const r of [geo,mat,rings.geometry,rings.material,tankGeo,tankMat,fanGeo,fanMat,beaconGeo,beaconMat,pentGeo,pentMat,dishGeo,dishMat,skyGeo,skyMat,contactGeo,contactMat])r?.dispose();root.removeFromParent();root.clear();}};

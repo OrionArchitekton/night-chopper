@@ -150,6 +150,15 @@ const radiance = `
     float horizonGlow = exp(-max(d.y, 0.0) * 4.4) * pow(towardLight, 3.0);
     col += glow * strength * (horizonGlow * .27 + aureole * .14);
 
+    // Secondary high-altitude cirrus streaks drift faster above the main cloud deck
+    if (skyDetail > .5) {
+      vec2 cp = d.xz / max(.14, d.y + .16) * 3.4 + vec2(uTime * .0028, -uTime * .0011);
+      float cWave = skyNoise(vec2(cp.x * 0.45 + skyNoise(cp * 0.6) * 0.8, cp.y * 1.9));
+      float cirrus = smoothstep(.62, .90, cWave) * horizonFade * (1.0 - night * .55);
+      vec3 cirrusCol = mix(cloudLight, sunColor, .22 + .35 * aureole);
+      col = mix(col, cirrusCol, cirrus * .26);
+    }
+
     // A horizontal cloud deck becomes smaller towards the horizon, giving the
     // sky a scale cue that does not rotate or slide when the aircraft moves.
     float horizonFade = smoothstep(.018, .10, d.y);
@@ -167,16 +176,16 @@ const radiance = `
     float relief = clamp((field - sunward) * 3.1 + .48, .08, .94);
     float edge = pow(1.0 - mass, 2.0) * mass * 4.0;
     vec3 cloud = mix(cloudShade * .74, cloudLight * .77, relief);
-    cloud += sunColor * edge * (.10 + .30 * aureole) * (1.0 - night * .72);
-    // At night the cloud undersides receive only weak light from the city.
-    cloud += glow * night * .055 * (1.0 - relief);
+    cloud += sunColor * edge * (.10 + .34 * aureole) * (1.0 - night * .72);
+    // Cloud undersides catch city glow at night plus volcanic/wildfire heat bounce
+    cloud += glow * (night * .065 + groundGlow * .42 + max(0.0, strength - .45) * .08) * (1.0 - relief);
     float opacity = mass * horizonFade * cloudOpacity;
     col = mix(col, cloud, opacity);
 
     // Approximate the real angular size of a sun/moon. The halo supplies a
     // soft highlight in rough reflections while the small disk stays HDR.
     float disk = smoothstep(cos(.0054), cos(.0045), dot(d, sunDirection));
-    float halo = pow(towardLight, 180.0) * .10;
+    float halo = pow(towardLight, 180.0) * .12;
     col += sunColor * (disk * sunRadiance + halo) * (1.0 - opacity * .97);
     #ifdef SKY_ENVIRONMENT
       // Broad specular reflection lobe in the environment map catches airframe curves & glazing.

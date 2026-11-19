@@ -6,7 +6,7 @@ import { getRenderQuality } from './render-quality.js';
 
 const POINTS=24,TAU=Math.PI*2;
 const Z_AXIS=new THREE.Vector3(0,0,1);
-const TRAIL_COLOR=new THREE.Color('#d6f1ee');
+const TRAIL_COLOR=new THREE.Color('#d6f1ee'),BOOST_TRAIL_COLOR=new THREE.Color('#ffe8a6');
 const SURFACE_COLORS={water:new THREE.Color('#b6e4ec'),snow:new THREE.Color('#b8d9e8'),dust:new THREE.Color('#c8b698'),canyon:new THREE.Color('#cf8e63'),ash:new THREE.Color('#c89c7c'),roof:new THREE.Color('#b8cccb')};
 const WATER_SPRAY_COLOR=new THREE.Color('#d2f3f8'),SNOW_COLOR=new THREE.Color('#e0f3f8'),ASH_COLOR=new THREE.Color('#d89c68'),CANYON_COLOR=new THREE.Color('#d29368'),DUST_COLOR=new THREE.Color('#cbbfa6');
 const contains=(r,x,z)=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2;
@@ -77,7 +77,9 @@ export function createFlightEffects(){
           const fraction=visibleLength/length,fade=Math.max(0,1-age/lifetime)*(1-(distance+visibleLength*.5)/maxLength);
           transform.position.set(ax+(bx-ax)*fraction*.5,ay+(by-ay)*fraction*.5,az+(bz-az)*fraction*.5);
           transform.quaternion.setFromUnitVectors(Z_AXIS,delta.multiplyScalar(1/length));transform.scale.set((plane?.18+strength*.14:.19)*fade,1,visibleLength+.035);transform.updateMatrix();
-          trails.setMatrixAt(rendered,transform.matrix);trails.setColorAt(rendered,tint.copy(TRAIL_COLOR).multiplyScalar(.6+.4*fade));rendered++;segments++;distance+=visibleLength;
+          tint.copy(TRAIL_COLOR);
+          if(p.boosting)tint.lerp(BOOST_TRAIL_COLOR,.55);
+          trails.setMatrixAt(rendered,transform.matrix);trails.setColorAt(rendered,tint.multiplyScalar(.6+.4*fade));rendered++;segments++;distance+=visibleLength;
           if(distance>=maxLength)break;
         }
         ax=bx;ay=by;az=bz;
@@ -123,7 +125,7 @@ export function createFlightEffects(){
     const water=surface.kind==='water',snow=surface.kind==='snow';
     const radius=Math.min(3.2+height*.12,surface.maxRadius-.2),arcCount=budget.washArcs;
     const phase=time*.68,spin=time*.22,baseColor=SURFACE_COLORS[surface.kind];
-    wash.material.opacity=(water?.31:snow?.16:.12)*strength;
+    wash.material.opacity=(water?.36:snow?.19:.15)*strength;
     let rendered=0;
     for(let i=0;i<arcCount;i++){
       const ring=i<6?0:1,age=(phase+ring*.5)%1,r=radius*(water?.58+age*.46:.6+age*.4),angle=(i%6)*TAU/6+spin+ring*.3;

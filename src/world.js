@@ -421,19 +421,20 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float w3=sin((p.x*.8-p.y*.6)*.41+t*1.35)*.4;
         float w4=sin((p.x*.52+p.y*.85)*.82-t*1.85)*.14;
         float w5=cos((p.x*.74-p.y*.67)*1.45+t*2.2)*.07;
-        float w6=sin((p.x*.91+p.y*.41)*2.35-t*2.7)*.032;
-        return w1*.46+w2*.34+w3*.24+w4+w5+w6;
+        float w6=sin((p.x*.91+p.y*.41)*2.35-t*2.7)*.036;
+        float w7=cos((p.x*.37-p.y*.93)*4.10+t*3.3)*.018;
+        return w1*.46+w2*.34+w3*.24+w4+w5+w6+w7;
       }
       void main(){
         vec2 p=vPos.xy;
         float t=uTime;
-        float e=.32;
+        float e=.28;
         float h0=waveH(p,t);
         float hx=waveH(p+vec2(e,0.),t)-h0;
         float hy=waveH(p+vec2(0.,e),t)-h0;
         // The plane's local Y becomes negative world Z after its rotation.
         // Keep the height gradient in the same coordinate frame as the light.
-        vec3 n=normalize(vec3(-hx*.72/e,1.,hy*.72/e));
+        vec3 n=normalize(vec3(-hx*.75/e,1.,hy*.75/e));
         vec2 suv=vec2((vWorldPos.x+140.)/280.,(vWorldPos.z+120.)/240.);
         float inMap=step(0.,suv.x)*step(suv.x,1.)*step(0.,suv.y)*step(suv.y,1.);
         float shore=mix(1.,texture2D(uShoreTex,clamp(suv,0.,1.)).r,inMap);
@@ -493,24 +494,28 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float wave=.5+.5*h0;
         float crest=smoothstep(.60,1.02,wave*0.75+vWaveCrest*0.35);
         float lane=sin(p.x*.019+p.y*.023)*.5+.5;
-        vec3 base=mix(uDeep,uLight,.26+wave*.09+lane*.04+shallow*.24);
+        vec3 shelfCol=mix(uLight,vec3(.16,.58,.64),.35);
+        vec3 base=mix(uDeep,shelfCol,.26+wave*.09+lane*.04+shallow*.34);
+        // Shallow-water sunlit caustic shimmer near quays & coastlines
+        float caustic=pow(max(0.,sin(p.x*.55+t*1.7+sin(p.y*.42-t*1.2))*cos(p.y*.48-t*1.4)),3.0);
+        base+=shelfCol*caustic*shallow*.16;
         // Subsurface turquoise/emerald glow through sun-backlit wave peaks
         vec3 L=normalize(uSunDir);
         float sss=pow(max(dot(V,-L+n*0.45),0.),3.0)*crest*(0.55+shallow*0.45);
-        base+=uLight*(crest*(.06+shallow*.09)+sss*.34);
+        base+=uLight*(crest*(.06+shallow*.09)+sss*.36);
         // Subtle drifting cloud shadow across open water
         vec2 wCloudUv=vWorldPos.xz*0.017+vec2(t*0.018,t*0.011);
         float wCloud=sin(wCloudUv.x*2.1+sin(wCloudUv.y*1.7))*cos(wCloudUv.y*2.4-wCloudUv.x*0.9);
         float cloudFactor=1.0-smoothstep(0.15,0.82,wCloud*0.5+0.5)*0.16;
         vec3 col=mix(base,skyRef,clamp(.12+fresnel*.85,0.,.94))*cloudFactor;
         vec3 H=normalize(L+V);
-        float spec=pow(max(dot(n,H),0.),420.)*1.05+pow(max(dot(n,H),0.),72.)*.16;
+        float spec=pow(max(dot(n,H),0.),520.)*1.25+pow(max(dot(n,H),0.),140.)*.32+pow(max(dot(n,H),0.),42.)*.09;
         col+=uSunColor*spec*cloudFactor;
         // Shoreline lap rings and surf edge
         float shoreRipple=(1.-smoothstep(.015,.26,shore))*max(0.,sin(shore*38.-t*2.9+sin(p.x*.14+p.y*.14)*.9));
         float shoreEdge=1.-smoothstep(.008,.085,shore);
-        col=mix(col,mix(uLight,vec3(.84,.96,.99),.56),clamp(shoreEdge*.32+shoreRipple*.14,0.,.44));
-        if(boatWake>.01)col=mix(col,vec3(.84,.96,1.),clamp(boatWake*.48,0.,.58));
+        col=mix(col,mix(uLight,vec3(.84,.96,.99),.56),clamp(shoreEdge*.34+shoreRipple*.15,0.,.46));
+        if(boatWake>.01)col=mix(col,vec3(.86,.97,1.),clamp(boatWake*.52,0.,.62));
         if(uWashPos.z>.01&&washD<18.){
           float foam=pow(max(0.,sin(washD*2.3-t*14.)),4.)*(1.-smoothstep(1.,18.,washD))*uWashPos.z*.34;
           col+=vec3(.78,.94,1.)*foam;

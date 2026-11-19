@@ -353,11 +353,16 @@ export class FlightGame {
       if(this.upgrades.guns){shot.x+=Math.cos(angle)*.65;shot.z+=Math.sin(angle)*.65;const other=this.shoot(p,angle,{pitch,damage:8*(overdrive?1.2:1),speed,overdrive,rail:isKyrie});other.x-=Math.cos(angle)*.65;other.z-=Math.sin(angle)*.65;}
       this.emit('fire',{x:p.x,y:p.y,z:p.z,overdrive,rail:isKyrie});
     }
-    if(input.rocket&&p.rocketCd<=0&&p.rockets>0){
-      p.rockets--;p.rocketCd=Math.max(.4,.8-this.upgrades.rockets*.14);
-      const rocketTarget=cursor||fallback?target:this.nearestEnemy(85,plane,angle,.62);
-      this.shoot(p,angle,{pitch:rocketTarget?elevationTo(p,rocketTarget):pitch,rocket:true,damage:95,speed:60,homing:rocketTarget?.id});
-      this.emit('rocket',{x:p.x,y:p.y,z:p.z});
+    if(input.rocket&&p.rocketCd<=0){
+      if(p.rockets>0){
+        p.rockets--;p.rocketCd=Math.max(.4,.8-this.upgrades.rockets*.14);
+        const rocketTarget=cursor||fallback?target:this.nearestEnemy(85,plane,angle,.62);
+        this.shoot(p,angle,{pitch:rocketTarget?elevationTo(p,rocketTarget):pitch,rocket:true,damage:95,speed:60,homing:rocketTarget?.id});
+        this.emit('rocket',{x:p.x,y:p.y,z:p.z});
+      }else if((p.dryFireCd??0)<=0){
+        p.dryFireCd=.45;
+        this.emit('dryFire',{x:p.x,y:p.y,z:p.z});
+      }
     }
     if(input.shield&&p.shieldCd<=0){p.shield=3.4;p.shieldCd=16;this.emit('shield');
       for(const s of this.shots)if(s.enemy&&airDistance(s,p)<32)s.dead=true;
@@ -408,11 +413,16 @@ export class FlightGame {
       p.wingmateCmdCd=14;
       const pose=this.relay.pose,callsign=PILOTS[this.relay.pilot]?.callsign||'Wingmate';
       let overwatchCleared=0;
-      if(this.hoverTarget){
-        for(const s of this.shots)if(s.enemy&&!s.dead&&airDistance(s,p)<34){s.dead=true;overwatchCleared++;}
+      if(this.hoverTarget||this.samLock>.2){
+        for(const s of this.shots){
+          if(!s.enemy||s.dead)continue;
+          if(s.sam&&overwatchCleared<2){s.dead=true;overwatchCleared++;continue;}
+          if(this.hoverTarget&&airDistance(s,p)<34){s.dead=true;overwatchCleared++;}
+        }
       }
+      const samFirst=(a,b)=>((b.type==='sam'&&(b.lockProgress??0)>.2)?1:0)-((a.type==='sam'&&(a.lockProgress??0)>.2)?1:0);
       const targets=this.enemies.filter(e=>!e.dead&&airDistance(pose,e)<92)
-        .sort((a,b)=>airDistance(pose,a)-airDistance(pose,b));
+        .sort((a,b)=>samFirst(a,b)||airDistance(pose,a)-airDistance(pose,b));
       let ordered='support';
       if(targets.length){
         const lead=targets[0];
@@ -425,7 +435,7 @@ export class FlightGame {
         this.pickups.push({id:this.nextId++,x:clamp(p.x+Math.cos(p.angle)*8,WORLD.minX+12,WORLD.maxX-12),z:clamp(p.z+Math.sin(p.angle)*8,WORLD.minZ+12,WORLD.maxZ-12),y:clamp(p.y,14,24),kind:dropKind,life:24});
         ordered='supply';
       }
-      const orderText=overwatchCleared?`${callsign}: HOVER OVERWATCH ACTIVE`:ordered==='strike'?`${callsign}: ENGAGING TARGET`:`${callsign}: TACTICAL DROP INBOUND`;
+      const orderText=overwatchCleared?`${callsign}: INTERCEPT + OVERWATCH`:ordered==='strike'?`${callsign}: ENGAGING TARGET`:`${callsign}: TACTICAL DROP INBOUND`;
       this.emit('wingmateOrder',{x:pose.x,y:pose.y,z:pose.z,mode:ordered,overwatch:overwatchCleared>0,text:orderText});
     }
   }
@@ -554,7 +564,7 @@ export class FlightGame {
             const spread=this.stage===0?[-.2,0,.2]:this.stage===1?[-.28,-.14,0,.14,.28]:e.phase?[-.46,-.3,-.15,0,.15,.3,.46]:[-.28,-.14,0,.14,.28];
             for(const v of spread)this.shoot(e,a+v,{pitch:shotPitch,enemy:true,speed:e.phase?37:31,damage:18});
             if(e.phase&&this.stage>=2){this.hazards.push({id:this.nextId++,kind:'boss',x:p.x+p.vx*.35,z:p.z+p.vz*.35,y:p.y,r:10,age:0,delay:1.7,life:2.2,hit:false,damage:28});}
-            e.cd=(e.phase?2.25:2.9)*this.rules.enemyFire*(1+brokenPods*.16);e.warning=0;this.emit('enemyFire');
+            e.cd=(e.phase?2.25:2.9)*this.rules.enemyFire*(1+brokenPods*.2);e.warning=0;this.emit('enemyFire');
           }
           const signatureInRange = e.phase && d < 78;
           if (this.stage === 2 && e.name === 'Blackout') {
@@ -720,17 +730,23 @@ export class FlightGame {
     const isEmp=canister.kind==='capacitor',isCryo=canister.kind==='cryo';
     const radius=isEmp||isCryo?22:16,blastDamage=isEmp?80:isCryo?70:95;
     for(const e of this.enemies){
-      if(e.dead||airDistance(e,canister)>=radius)continue;
+      if(e.dead)continue;
+      const d=airDistance(e,canister);
+      if(isEmp&&e.type==='sam'&&d<46){
+        e.lockProgress=0;e.lockAlerted=false;e.cd=Math.max(e.cd??0,4.5);
+      }
+      if(d>=radius)continue;
       if(isEmp&&e.shieldActive){
         e.shieldActive=false;e.shieldCharge=0;e.shieldCooldown=e.shieldRecharge;e.shieldFlash=.35;
         this.emit('shieldBlock',{x:e.x,z:e.z,y:e.y,shieldId:e.id,enemyId:e.id,blocked:0,broken:true});
       }
-      if(isCryo&&e.type!=='boss')e.cryoSlow=4.5;
+      if(isCryo&&e.type!=='boss')e.cryoSlow=5.5;
       this.hitEnemy(e,isEmp&&e.type==='shield'?105:blastDamage,{x:canister.x,y:canister.y,z:canister.z});
     }
     if(isCryo||canister.kind==='fuel'){
+      const suppressRadius=isCryo?34:28;
       for(const h of this.mapHazards??[]){
-        if(h.kind==='fire'&&dist(h,canister)<28)h._safeUntil=Math.max(h._safeUntil??0,this.time+(isCryo?4.0:2.2));
+        if(h.kind==='fire'&&dist(h,canister)<suppressRadius)h._safeUntil=Math.max(h._safeUntil??0,this.time+(isCryo?7.0:2.2));
       }
     }
     for(const other of this.destructibles??[]){
@@ -811,7 +827,8 @@ export class FlightGame {
       if(r.status!=='waiting')continue;
       // Recheck after each pickup so overlapping/swept targets cannot bypass the gate.
       if(this.isRescueLocked(r)){r.progress=0;r.attemptDamage=null;continue;}
-      const relativeSpeed=Math.hypot(p.vx-r.vx,p.vz-r.vz),slow=relativeSpeed<8&&Math.abs(p.vy-(r.vy??0))<3;
+      const speedCap=r.progress>.12?9.5:8;
+      const relativeSpeed=Math.hypot(p.vx-r.vx,p.vz-r.vz),slow=relativeSpeed<speedCap&&Math.abs(p.vy-(r.vy??0))<3.2;
       // A swept pass catches a fast aircraft without treating a respawn across
       // the map as a flight through every intervening rescue beacon.
       const inside=dist(p,r)<this.rescueRadius&&this.inRescueAltitudeRange(r);
@@ -821,6 +838,10 @@ export class FlightGame {
         if(r.progress<=0)r.attemptDamage=this.damageTaken;
         const boostBonus=(p.winchBoost??0)>0?1.45:1;
         r.progress=plane?1:Math.min(1,r.progress+(dt/1.8)*boostBonus);
+        if(!plane&&r.progress<1&&(this.time-(r._tickAt??-Infinity))>=.42){
+          r._tickAt=this.time;
+          this.emit('winchTick',{x:r.x,y:r.y,z:r.z,progress:r.progress});
+        }
         if(r.progress>=1){
           const rvx=p.vx-r.vx,rvz=p.vz-r.vz,relative2=rvx*rvx+rvz*rvz;
           const closestTime=relative2?clamp(-((p.x-r.x)*rvx+(p.z-r.z)*rvz)/relative2,0,.8):0;
@@ -837,7 +858,7 @@ export class FlightGame {
           if(this.rescuedCount===this.totalRescues){this.completeMission();return;}
           this.prepareBossEncounter();
         }
-      }else{r.progress=Math.max(0,r.progress-dt*.45);if(!r.progress)r.attemptDamage=null;}
+      }else{r.progress=Math.max(0,r.progress-dt*.28);if(!r.progress){r.attemptDamage=null;r._tickAt=-Infinity;}}
     }
     for(const r of this.rescues)if(this.isRescueLocked(r)){r.progress=0;r.attemptDamage=null;}
     const slow=Math.hypot(p.vx,p.vz)<8;
@@ -998,7 +1019,7 @@ export class FlightGame {
   }
   tick(dt,input={}){
     if(this.state!=='playing'||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(dt,.05);this.time+=dt;const p=this.player;
-    for(const key of ['fireCd','rocketCd','shieldCd','shield','flareCd','flareActive','suppressCd','winchBoost','wingmateCmdCd','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd'])p[key]=Math.max(0,(p[key]??0)-dt);
+    for(const key of ['fireCd','rocketCd','dryFireCd','shieldCd','shield','flareCd','flareActive','suppressCd','winchBoost','wingmateCmdCd','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd'])p[key]=Math.max(0,(p[key]??0)-dt);
     this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;
     const previousPosition={x:p.x,y:p.y,z:p.z};
     this.updateMovingRescues();this.updateWeatherFront();this.updateMapHazards();

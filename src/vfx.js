@@ -5,7 +5,7 @@ const MAX_SPRITES = 260;
 const MAX_SMOKE = 150;
 const MAX_RINGS = 32;
 const MAX_DEBRIS = 96;
-const LIGHT_POOL = 3;
+const LIGHT_POOL = 5;
 
 function radialTexture(stops, size = 64) {
   if (typeof document === 'undefined') return null;

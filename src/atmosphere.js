@@ -58,13 +58,16 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
             float instY = instanceMatrix[3][1];
             float dy = mod(instY - 2.0 - uSubTime * uSpeed, uHeight) + 2.0 - instY;
             float phase = instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.53;
-            float sway = (1.0 - uRain) * sin(uSubTime * 2.4 + phase) * 0.35;
-            vec3 gpuOffset = vec3(uSubTime * uDrift + sway, dy, uSubTime * 0.55);
+            float swayX = (1.0 - uRain) * sin(uSubTime * 2.4 + phase) * 0.45;
+            float swayZ = (1.0 - uRain) * cos(uSubTime * 1.9 + phase * 1.7) * 0.35;
+            float swayY = (1.0 - uRain) * sin(uSubTime * 1.4 + phase * 1.3) * 0.14;
+            vec3 gpuOffset = vec3(uSubTime * uDrift + swayX, dy + swayY, uSubTime * 0.55 + swayZ);
           #endif
         `).replace('#include <project_vertex>', `
           vec4 mvPosition = vec4( transformed, 1.0 );
           #ifdef USE_INSTANCING
             mvPosition = instanceMatrix * mvPosition;
+            mvPosition.x += uRain * (position.y * uDrift * 0.014);
             mvPosition.xyz += gpuOffset;
           #endif
           mvPosition = modelViewMatrix * mvPosition;

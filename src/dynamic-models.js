@@ -336,7 +336,8 @@ export function createRoleEnemy(type,compatibility=false){
      float lattice=smoothstep(0.41,0.49,hex);
      float scan=0.5+0.5*sin(vUv.y*12.566-uTime*4.2+vUv.x*6.283);
      float pulse=mix(0.45,1.0,scan)*clamp(uCharge,0.2,1.0);
-     vec3 col=mix(vec3(0.32,0.72,1.0),vec3(0.88,0.97,1.0),uFlash*0.75+lattice*0.45);
+     vec3 baseTint=mix(vec3(1.0,0.52,0.24),vec3(0.32,0.72,1.0),smoothstep(0.15,0.45,uCharge));
+     vec3 col=mix(baseTint,vec3(0.88,0.97,1.0),uFlash*0.75+lattice*0.45);
      float alpha=(0.06+fresnel*0.26+lattice*0.18*pulse+uFlash*0.22)*smoothstep(0.0,0.12,vUv.x)*(1.0-smoothstep(0.88,1.0,vUv.x));
      gl_FragColor=vec4(col,clamp(alpha,0.0,0.78));
     }`

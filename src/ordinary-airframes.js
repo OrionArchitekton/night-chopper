@@ -212,6 +212,18 @@ export function createOrdinaryAirframe(type, compatibility=false) {
     plume.position.set(0,.12,type==='bomber'?2.55:2.15);
     root.add(plume);
   }
+  const bayBeacon = type==='bomber'
+    ? new THREE.Mesh(
+        new THREE.SphereGeometry(.24,8,6),
+        new THREE.MeshBasicMaterial({color:'#ff6e40',transparent:true,opacity:.2,toneMapped:false})
+      )
+    : null;
+  if(bayBeacon){
+    bayBeacon.name='bomb-bay-beacon';
+    bayBeacon.position.set(0,-.48,-.4);
+    bayBeacon.visible=false;
+    root.add(bayBeacon);
+  }
   root.name=labels[type];
   root.userData.enemyType=type;
   root.userData.forward='-Z';
@@ -227,6 +239,14 @@ export function createOrdinaryAirframe(type, compatibility=false) {
     }else if(type==='interceptor'){
       bright=e.pass?.phase==='tell'||e.pass?.phase==='commit';
     }
+    if(bayBeacon){
+      bayBeacon.visible=bright;
+      if(bright){
+        const blink=reduced?1:.55+.45*Math.sin(time*14+e.id);
+        bayBeacon.scale.setScalar(.85+blink*.55);
+        bayBeacon.material.opacity=.45+blink*.5;
+      }
+    }
     if(plume){
       const pulse=reduced?1:.88+.22*Math.sin(time*26+e.id);
       const boostScale=bright?1.55:1.0;
@@ -239,6 +259,7 @@ export function createOrdinaryAirframe(type, compatibility=false) {
   root.userData.dispose=()=>{
     if(disposed)return;
     disposed=true;
+    if(bayBeacon){bayBeacon.geometry.dispose();bayBeacon.material.dispose();}
     if(plume){plume.geometry.dispose();plume.material.dispose();}
     for(const mesh of Object.values(parts)){mesh.geometry.dispose();mesh.material.dispose();}
     root.removeFromParent();

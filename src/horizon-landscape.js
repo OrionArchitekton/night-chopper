@@ -256,7 +256,10 @@ export function createHorizonLandscape(kind = 'harbor', seed = 47, layer = 0) {
   material.name = `Horizon ${profile.landform} / ${cfg.layer}`;
   const isCold = kind === 'snow' || kind === 'glacier';
   const isWarm = kind === 'canyon' || kind === 'volcano' || kind === 'wildfire';
-  material.customProgramCacheKey = () => `nc-horizon-strata-v1-${kind}-${cfg.layer}`;
+  const isVolcano = kind === 'volcano';
+  const isWildfire = kind === 'wildfire';
+  const isCanyon = kind === 'canyon';
+  material.customProgramCacheKey = () => `nc-horizon-strata-v2-${kind}-${cfg.layer}`;
   material.onBeforeCompile = shader => {
     const begin = '#include <begin_vertex>';
     const color = '#include <color_fragment>';
@@ -269,18 +272,34 @@ export function createHorizonLandscape(kind = 'harbor', seed = 47, layer = 0) {
     shader.fragmentShader = 'varying vec3 vHorWorld, vHorNormal;\n' + shader.fragmentShader
       .replace(color, color + `
         float hSteep = clamp(1.0 - max(0.0, vHorNormal.y), 0.0, 1.0);
-        float strataWave = sin(vHorWorld.y * 0.42 + sin(vHorWorld.x * 0.03 + vHorWorld.z * 0.025) * 1.9);
-        float strataBand = mix(0.91, 1.09, 0.5 + 0.5 * strataWave);
-        float ridgeDetail = 0.94 + 0.12 * sin(vHorWorld.x * 0.11 + vHorWorld.z * 0.09);
-        diffuseColor.rgb *= mix(1.0, strataBand, smoothstep(0.14, 0.52, hSteep)) * ridgeDetail;
+        float strataWarp = sin(vHorWorld.x * 0.03 + vHorWorld.z * 0.025) * 1.9 + cos(vHorWorld.x * 0.075 - vHorWorld.z * 0.06) * 0.65;
+        float strataWave = sin(vHorWorld.y * 0.42 + strataWarp);
+        float fineStrata = sin(vHorWorld.y * 1.25 + strataWarp * 0.8);
+        float strataBand = mix(0.89, 1.11, 0.5 + 0.5 * strataWave) * mix(0.95, 1.05, 0.5 + 0.5 * fineStrata);
+        float ridgeDetail = 0.92 + 0.12 * sin(vHorWorld.x * 0.11 + vHorWorld.z * 0.09) + 0.05 * cos(vHorWorld.x * 0.27 - vHorWorld.z * 0.23);
+        float creviceShadow = mix(1.0, 0.84, smoothstep(0.28, 0.72, hSteep) * (0.5 + 0.5 * sin(vHorWorld.x * 0.19 + vHorWorld.z * 0.21)));
+        diffuseColor.rgb *= mix(1.0, strataBand, smoothstep(0.12, 0.54, hSteep)) * ridgeDetail * creviceShadow;
+        ${isCanyon ? `
+          float ironBand = pow(0.5 + 0.5 * sin(vHorWorld.y * 0.72 + strataWarp * 0.4), 3.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.44, 0.28), ironBand * smoothstep(0.22, 0.65, hSteep) * 0.28);
+        ` : ''}
+        ${isVolcano ? `
+          float fissureNoise = sin(vHorWorld.x * 0.18 + vHorWorld.z * 0.21) * cos(vHorWorld.x * 0.11 - vHorWorld.z * 0.16);
+          float calderaZone = smoothstep(32.0, 2.0, abs(vHorWorld.y - 14.0)) * smoothstep(0.68, 0.94, fissureNoise);
+          diffuseColor.rgb += vec3(0.95, 0.28, 0.05) * calderaZone * 0.42;
+        ` : ''}
+        ${isWildfire ? `
+          float emberZone = smoothstep(22.0, -2.0, vHorWorld.y) * smoothstep(0.76, 0.96, sin(vHorWorld.x * 0.22) * cos(vHorWorld.z * 0.19));
+          diffuseColor.rgb += vec3(0.88, 0.34, 0.08) * emberZone * 0.28;
+        ` : ''}
         vec3 hView = normalize(cameraPosition - vHorWorld);
-        float hRim = pow(1.0 - abs(dot(normalize(vHorNormal), hView)), 2.6);
-        float valleyMist = exp(-max(0.0, vHorWorld.y + 2.0) * 0.048);
-        vec3 rimTint = ${isWarm ? 'vec3(0.76, 0.52, 0.42)' : isCold ? 'vec3(0.68, 0.84, 0.95)' : 'vec3(0.42, 0.56, 0.68)'};
-        diffuseColor.rgb = mix(diffuseColor.rgb, rimTint, clamp(hRim * 0.24 + valleyMist * 0.22, 0.0, 0.36));
+        float hRim = pow(1.0 - abs(dot(normalize(vHorNormal), hView)), 2.5);
+        float valleyMist = exp(-max(0.0, vHorWorld.y + 2.5) * 0.045);
+        vec3 rimTint = ${isWarm ? 'vec3(0.76, 0.52, 0.42)' : isCold ? 'vec3(0.70, 0.86, 0.97)' : 'vec3(0.42, 0.56, 0.68)'};
+        diffuseColor.rgb = mix(diffuseColor.rgb, rimTint, clamp(hRim * 0.26 + valleyMist * 0.25, 0.0, 0.42));
       `)
       .replace(roughness, roughness + `
-        ${isCold ? 'roughnessFactor = mix(roughnessFactor, 0.52, smoothstep(0.0, 0.25, 1.0 - hSteep) * 0.45);' : 'roughnessFactor = clamp(roughnessFactor + hSteep * 0.05, 0.4, 0.99);'}
+        ${isCold ? 'roughnessFactor = mix(roughnessFactor, 0.46, smoothstep(0.0, 0.28, 1.0 - hSteep) * 0.52);' : 'roughnessFactor = clamp(roughnessFactor + hSteep * 0.05, 0.4, 0.99);'}
       `);
   };
   const mesh = new THREE.Mesh(geometry, material);

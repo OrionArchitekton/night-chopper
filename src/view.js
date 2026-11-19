@@ -130,7 +130,9 @@ const FilmGradeShader = {
     uAoStrength: { value: 0.2 },
     uSunScreen: { value: new THREE.Vector3(0.5, 0.78, 0.0) },
     uSunTint: { value: new THREE.Color('#ffd3a8') },
-    uGodRay: { value: 0 }
+    uGodRay: { value: 0 },
+    uBiomeTint: { value: new THREE.Color('#ffffff') },
+    uBoostStreak: { value: 0 }
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
@@ -145,6 +147,8 @@ const FilmGradeShader = {
     uniform vec3 uSunScreen;
     uniform vec3 uSunTint;
     uniform float uGodRay;
+    uniform vec3 uBiomeTint;
+    uniform float uBoostStreak;
     varying vec2 vUv;
     float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
     void main(){
@@ -157,16 +161,17 @@ const FilmGradeShader = {
       }
       vec4 base = texture2D(tDiffuse, uv);
       vec3 col = base.rgb;
-      if (uPulse > 0.002) {
-        vec2 shift = centered * uPulse * 0.008;
+      float ca = max(uPulse * 0.008, uBoostStreak * 0.0038 * smoothstep(0.08, 0.45, r2));
+      if (ca > 0.0008) {
+        vec2 shift = centered * ca;
         col.r = texture2D(tDiffuse, clamp(uv + shift, 0.001, 0.999)).r;
         col.b = texture2D(tDiffuse, clamp(uv - shift, 0.001, 0.999)).b;
       }
-      // 8-tap screen-space local contact AO & crevice darkening (zero extra render targets)
+      // 8-tap screen-space local contact AO & cool-tinted crevice darkening
       if (uAoStrength > 0.005) {
         float centerL = luma(col);
         vec2 o1 = uTexel * 2.2;
-        vec2 o2 = uTexel * 5.0;
+        vec2 o2 = uTexel * 5.2;
         float avgL = (
           luma(texture2D(tDiffuse, clamp(uv + vec2( o1.x,  0.0), 0.001, 0.999)).rgb) +
           luma(texture2D(tDiffuse, clamp(uv + vec2(-o1.x,  0.0), 0.001, 0.999)).rgb) +
@@ -177,11 +182,10 @@ const FilmGradeShader = {
           luma(texture2D(tDiffuse, clamp(uv + vec2( o2.x, -o2.y), 0.001, 0.999)).rgb) +
           luma(texture2D(tDiffuse, clamp(uv + vec2(-o2.x, -o2.y), 0.001, 0.999)).rgb)
         ) * 0.125;
-        // Darken recessed pockets where local luminance dips below surroundings, protecting bright sky/emissives
-        float crevice = clamp((avgL - centerL) * 2.6, 0.0, 1.0) * smoothstep(0.95, 0.18, centerL);
-        col *= 1.0 - crevice * uAoStrength;
+        float crevice = clamp((avgL - centerL) * 2.75, 0.0, 1.0) * smoothstep(0.95, 0.16, centerL);
+        col *= mix(vec3(1.0), vec3(0.76, 0.85, 0.96), crevice * uAoStrength * 1.15);
       }
-      // 10-tap screen-projected crepuscular volumetric god-rays
+      // 10-tap screen-projected crepuscular volumetric god-rays + subtle anamorphic glint
       if (uGodRay > 0.005 && uSunScreen.z > 0.005) {
         vec2 rayDelta = (uSunScreen.xy - uv) * 0.068;
         vec2 sampleUv = uv;
@@ -197,15 +201,23 @@ const FilmGradeShader = {
         }
         float radialFade = exp(-length(uv - uSunScreen.xy) * 1.35);
         float shimmer = 0.94 + 0.06 * sin(uTime * 1.4 + uv.x * 9.0 - uv.y * 6.0);
-        col += uSunTint * (illum * 0.022) * radialFade * uGodRay * uSunScreen.z * shimmer;
+        float anamorphic = exp(-abs(uv.y - uSunScreen.y) * 44.0) * exp(-abs(uv.x - uSunScreen.x) * 3.8);
+        col += uSunTint * ((illum * 0.022) * radialFade + anamorphic * 0.055) * uGodRay * uSunScreen.z * shimmer;
       }
       if (uWet > 0.01) {
         float edgeMask = smoothstep(0.16, 0.56, r2);
         float drops = pow(max(0.0, sin(uv.x * 42.0 + sin(uv.y * 19.0 - uTime * 2.4)) * cos(uv.y * 36.0 - uTime * 3.1)), 6.0);
         col += vec3(0.45, 0.72, 0.88) * drops * edgeMask * uWet * 0.14;
       }
-      // Subtle atmospheric film S-curve contrast + edge vignette
-      col = mix(col, col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0)), 0.14);
+      if (uBoostStreak > 0.01) {
+        float ang = atan(centered.y, centered.x);
+        float radialLine = pow(max(0.0, sin(ang * 38.0 + uTime * 9.0) * cos(ang * 23.0 - uTime * 6.0)), 4.0);
+        float edgeZone = smoothstep(0.16, 0.48, r2);
+        col += vec3(0.55, 0.90, 1.0) * radialLine * edgeZone * uBoostStreak * 0.16;
+      }
+      // Subtle atmospheric film S-curve contrast + biome tone + edge vignette
+      col = mix(col, col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0)), 0.15);
+      col *= mix(vec3(1.0), uBiomeTint, 0.24);
       col *= 1.0 - r2 * uVignette;
       gl_FragColor = vec4(max(col, 0.0), base.a);
     }
@@ -276,6 +288,9 @@ function createDestructibleMesh(kind='fuel'){
   const footing=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.75,.38,8),capMat);footing.position.y=-16.65;
   group.add(body,topDome,botDome,band,ribA,ribB,beacon,cage,collar,pylon,footing);
   group.userData.beacon=beacon;
+  group.userData.band=band;
+  group.userData.glowMat=glowMat;
+  group.userData.baseGlow=glowMat.color.clone();
   return group;
 }
 const disposeModel = group => {
@@ -396,9 +411,14 @@ export class FlightView {
     basketRing.rotation.x=Math.PI/2;
     const basketBase=new THREE.Mesh(new THREE.CylinderGeometry(.82,.72,.28,12),new THREE.MeshStandardMaterial({color:'#263f4e',roughness:.6,metalness:.4}));
     basketBase.position.y=-.32;
-    const basketGlow=new THREE.Mesh(new THREE.TorusGeometry(.98,.04,4,16),new THREE.MeshBasicMaterial({color:'#9fffe0',toneMapped:false}));
+    const basketGlowMat=new THREE.MeshBasicMaterial({color:'#9fffe0',toneMapped:false});
+    const basketGlow=new THREE.Mesh(new THREE.TorusGeometry(.98,.04,4,16),basketGlowMat);
     basketGlow.rotation.x=Math.PI/2;basketGlow.position.y=.08;
-    this.winchBasket.add(basketRing,basketBase,basketGlow);
+    const basketLampMat=new THREE.MeshBasicMaterial({color:'#fff6c2',toneMapped:false});
+    const basketLamp=new THREE.Mesh(new THREE.OctahedronGeometry(.22,0),basketLampMat);
+    basketLamp.position.y=.42;
+    this.winchBasket.add(basketRing,basketBase,basketGlow,basketLamp);
+    this.winchBasket.userData={glowMat:basketGlowMat,lamp:basketLamp,lampMat:basketLampMat};
     this.winchBasket.visible=false;
     this.scene.add(this.winchBasket);
     this.samLaser=new THREE.Mesh(new THREE.CylinderGeometry(.075,.14,1,6),new THREE.MeshBasicMaterial({color:'#ff4d4d',transparent:true,opacity:.68,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
@@ -649,6 +669,7 @@ export class FlightView {
       const skyhook=new THREE.Group();
       const ring=new THREE.Mesh(new THREE.TorusGeometry(8.4,winter?.17:.12,5,36),new THREE.MeshBasicMaterial({color:winter?'#1d755f':'#aff8d2'}));skyhook.add(ring);
       // 3D approach funnel gates lead toward the capture ring along local +Z (facing the player).
+      const gates=[];
       for(let g=1;g<=3;g++){
         const gate=new THREE.Mesh(
           new THREE.TorusGeometry(8.4*(1-g*.14),winter?.09:.065,4,24),
@@ -656,7 +677,9 @@ export class FlightView {
         );
         gate.position.z=g*6.5;
         skyhook.add(gate);
+        gates.push(gate);
       }
+      skyhook.userData.gates=gates;
       const mark=new THREE.Mesh(new THREE.OctahedronGeometry(.75,0),new THREE.MeshBasicMaterial({color:winter?'#1e624c':'#e1ffed'}));mark.position.y=10.5;skyhook.add(mark);skyhook.userData.mark=mark;
       const tether=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1,4),new THREE.MeshBasicMaterial({color:winter?'#38967c':'#b7e5da',transparent:true,opacity:.6}));tether.position.y=-(18-site.y)/2;tether.scale.y=Math.max(1,18-site.y);skyhook.add(tether);skyhook.userData.tether=tether;
       skyhook.position.set(site.x,18,site.z);skyhook.visible=false;this.dynamic.add(skyhook);
@@ -829,8 +852,10 @@ export class FlightView {
       const portrait=this.width<this.height;
       const focusR=close?54:74;
       if(this._shadowRadius!==focusR){this._shadowRadius=focusR;const cam=this.sun.shadow.camera;cam.left=cam.bottom=-focusR;cam.right=cam.top=focusR;cam.updateProjectionMatrix();}
-      this.sun.target.position.set(p.x,0,p.z);
-      this.sun.position.set(p.x+this._sunOffset.x,this._sunOffset.y,p.z+this._sunOffset.z);
+      const texel=(focusR*2)/Math.max(512,this.sun.shadow.mapSize?.x||2048);
+      const snapX=Math.round(p.x/texel)*texel,snapZ=Math.round(p.z/texel)*texel;
+      this.sun.target.position.set(snapX,0,snapZ);
+      this.sun.position.set(snapX+this._sunOffset.x,this._sunOffset.y,snapZ+this._sunOffset.z);
       if(close){
         const fx=Math.sin(p.angle),fz=-Math.cos(p.angle);
         const chaseDist=portrait?26:21,chaseHeight=portrait?11.5:6.8;
@@ -924,6 +949,12 @@ export class FlightView {
         if(this.winchBasket){
           this.winchBasket.position.set(endX,endY,endZ);
           this.winchBasket.rotation.set(clamp(swayZ*.4,-.28,.28),time*1.2,clamp(-swayX*.4,-.28,.28));
+          if(this.winchBasket.userData.lamp){
+            const strobe=this.settings.reduceMotion?1:.45+.55*Math.pow(.5+.5*Math.sin(time*8),3);
+            this.winchBasket.userData.lamp.scale.setScalar(.8+strobe*.4);
+            this.winchBasket.userData.lampMat.color.set(rising?'#fff6c2':'#ffab66').multiplyScalar(.7+strobe*.6);
+            this.winchBasket.userData.glowMat.color.set(rising?'#9fffe0':'#ffb278');
+          }
         }
       }
       if(this.samLaser){
@@ -992,6 +1023,13 @@ export class FlightView {
         const rayMod=wf?.kind==='squall'||wf?.kind==='whiteout'?1-frontIntensity*.55:wf?.kind==='dust'?1+frontIntensity*.25:1;
         this.gradePass.uniforms.uGodRay.value=this.settings.reduceMotion?0:baseRay*rayMod;
         this.gradePass.uniforms.uSunTint.value.copy(this.sun.color);
+      }
+      if(this.gradePass.uniforms.uBiomeTint){
+        const biomeGrades={harbor:'#d8e8f8',canal:'#cfe0f6',islands:'#d2e2f6',canyon:'#ffe2c8',snow:'#e2f0fa',citadel:'#ffe8d4',rain:'#cde0e4',wildfire:'#ffd4be',glacier:'#dcf4ff',volcano:'#f6cfc4'};
+        this.gradePass.uniforms.uBiomeTint.value.set(biomeGrades[mapKind]||'#ffffff');
+      }
+      if(this.gradePass.uniforms.uBoostStreak){
+        this.gradePass.uniforms.uBoostStreak.value=!this.settings.reduceMotion&&p?.boosting?1:0;
       }
     }
     if(cameraDt>0){
@@ -1110,6 +1148,14 @@ export class FlightView {
       m.person.position.set(player?lerp(r.x,player.x,q):r.x,r.y+.3+q*(this.helicopter.position.y-r.y-2.5),player?lerp(r.z,player.z,q):r.z);m.person.visible=waiting;
       poseSurvivor(m.person,player,r,locked,reduced,time,i);
       m.skyhook.position.set(r.x,ringY,r.z);m.skyhook.visible=!this.menu&&plane&&waiting;
+      if(m.skyhook.visible&&m.skyhook.userData.gates){
+        const gates=m.skyhook.userData.gates;
+        for(let g=0;g<gates.length;g++){
+          const wave=reduced?.5:.5+.5*Math.sin(time*4.8-g*1.25);
+          gates[g].material.opacity=(.28-g*.05)+wave*.32;
+          gates[g].scale.setScalar(reduced?1:1+wave*.045);
+        }
+      }
       if(player&&m.skyhook.visible)m.skyhook.rotation.y=Math.atan2(player.x-r.x,player.z-r.z);
       const length=Math.max(.1,ringY-r.y);m.skyhook.userData.tether.scale.y=length;m.skyhook.userData.tether.position.y=-length/2;
     });
@@ -1192,7 +1238,15 @@ export class FlightView {
       let m=this.destructibleModels.get(d.id);
       if(!m){m=createDestructibleMesh(d.kind);this.destructibleModels.set(d.id,m);this.dynamic.add(m);}
       m.visible=true;m.position.set(d.x,d.y,d.z);
-      if(m.userData.beacon&&!this.settings.reduceMotion)m.userData.beacon.rotation.y=time*2.2;
+      if(!this.settings.reduceMotion){
+        const pulse=.5+.5*Math.sin(time*4.2+d.id*1.7);
+        if(m.userData.beacon){
+          m.userData.beacon.rotation.y=time*2.2;
+          m.userData.beacon.scale.setScalar(.92+pulse*.18);
+        }
+        if(m.userData.band)m.userData.band.scale.set(1+.03*pulse,1,1+.03*pulse);
+        if(m.userData.glowMat&&m.userData.baseGlow)m.userData.glowMat.color.copy(m.userData.baseGlow).multiplyScalar(.82+pulse*.36);
+      }
     }
     for(const [id,m]of this.destructibleModels)if(!destIds.has(id)){disposeModel(m);this.destructibleModels.delete(id);}
     const bombIds=new Set();for(const [i,h] of (g.hazards??[]).entries()){const id=h.id??i;bombIds.add(id);let m=this.bombModels.get(id);if(!m){m=createBombWarning();this.bombModels.set(id,m);this.dynamic.add(m);}m.visible=true;m.userData.update(h,time,this.settings.reduceMotion);}

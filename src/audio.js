@@ -29,6 +29,8 @@ export class AudioEngine {
     this._aircraftBlend = 0;
     this.intensity = 0;
     this._intensity = 0;
+    this._biome = 'harbor';
+    this._bossActive = false;
     this._disposed = false;
     this._hidden = typeof document !== 'undefined' && document.hidden;
     this._rotorState = { speed: 0, boost: false, active: false, altitude: 18, climb: 0, lowCover: false };
@@ -36,6 +38,7 @@ export class AudioEngine {
     this._weatherState = { kind: 'none', intensity: 0, active: false };
     this._frontIntensity = 0;
     this._weatherNodes = [];
+    this._fxNodes = [];
     this._weatherBuffer = null;
     this._voices = new Set();
     this._lastSound = new Map();
@@ -109,6 +112,24 @@ export class AudioEngine {
     this.musicBus.connect(this.master);
     this.rotorBus.connect(this.master);
     this.weatherBus.connect(this.effectsBus);
+    if (typeof ctx.createDelay === 'function') {
+      const delay = ctx.createDelay(0.5);
+      delay.delayTime.value = 0.17;
+      const toneFilter = ctx.createBiquadFilter();
+      toneFilter.type = 'lowpass';
+      toneFilter.frequency.value = 1450;
+      const fb = ctx.createGain();
+      fb.gain.value = 0.21;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.18;
+      this.effectsBus.connect(delay);
+      delay.connect(toneFilter);
+      toneFilter.connect(fb);
+      fb.connect(delay);
+      toneFilter.connect(wet);
+      wet.connect(this.master);
+      this._fxNodes.push(delay, toneFilter, fb, wet);
+    }
     this.master.connect(this.compressor);
     this.compressor.connect(ctx.destination);
 
@@ -169,12 +190,23 @@ export class AudioEngine {
     const airGain = ctx.createGain();
     airGain.gain.value = 0.035;
     air.connect(airFilter).connect(airGain).connect(this.rotorBus);
+    const turbine = ctx.createOscillator();
+    turbine.type = 'sawtooth';
+    turbine.frequency.value = 210;
+    const turbineFilter = ctx.createBiquadFilter();
+    turbineFilter.type = 'bandpass';
+    turbineFilter.frequency.value = 540;
+    turbineFilter.Q.value = 1.6;
+    const turbineGain = ctx.createGain();
+    turbineGain.gain.value = 0.012;
+    turbine.connect(turbineFilter).connect(turbineGain).connect(this.rotorBus);
     body.start();
     sub.start();
     blade.start();
     air.start();
-    this._rotor = { body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain };
-    this._rotorNodes = [body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain];
+    turbine.start();
+    this._rotor = { body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain, turbine, turbineFilter, turbineGain };
+    this._rotorNodes = [body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain, turbine, turbineFilter, turbineGain];
   }
 
   _createWeather() {
@@ -303,6 +335,14 @@ export class AudioEngine {
     this.intensity = clamp(value);
   }
 
+  setBiome(kind = 'harbor') {
+    this._biome = String(kind || 'harbor');
+  }
+
+  setBossActive(active = false) {
+    this._bossActive = Boolean(active);
+  }
+
   /** Select the engine voice without adding sources or changing the music mix. */
   setAircraft(mode = 'helicopter') {
     this.aircraft = mode === 'airplane' ? 'airplane' : 'helicopter';
@@ -391,6 +431,9 @@ export class AudioEngine {
     this._target(this._rotor.bladeDepth.gain, mix(0.065 + groundWarmth * 0.015, 0.024), 0.15);
     this._target(this._rotor.airFilter.frequency, mix(440 + speed * 330 + (boost ? 320 : 0) + altWind * 240, 900 + speed * 900 + (boost ? 440 : 0) + altWind * 350) * stealthDamp, 0.18);
     this._target(this._rotor.airGain.gain, mix(0.035 + speed * 0.035 + (boost ? 0.02 : 0) + altWind * 0.014, 0.05 + speed * 0.04 + (boost ? 0.012 : 0) + altWind * 0.018), 0.15);
+    this._target(this._rotor.turbine.frequency, mix(210 * rotorSpeed, 145 * propSpeed), 0.16);
+    this._target(this._rotor.turbineFilter.frequency, mix(520 + speed * 320 + (boost ? 280 : 0), 680 + speed * 480 + (boost ? 360 : 0)) * stealthDamp, 0.18);
+    this._target(this._rotor.turbineGain.gain, mix(0.01 + speed * 0.012 + (boost ? 0.01 : 0), 0.016 + speed * 0.016 + (boost ? 0.012 : 0)) * (lowCover ? 0.55 : 1), 0.15);
 
     if (!this.musicEnabled) return;
     const now = this.context.currentTime;
@@ -404,29 +447,37 @@ export class AudioEngine {
   }
 
   _scoreStep(step, time) {
-    // Original 94 BPM D minor / Bb / F / C motif, sixteen eighths per chord.
-    const progression = [[50, 57, 62, 65, 69], [46, 53, 58, 62, 65], [41, 48, 53, 57, 60], [48, 55, 60, 64, 67]];
+    const progressions = {
+      cold: [[52, 59, 64, 67, 71], [48, 55, 60, 64, 67], [45, 52, 57, 60, 64], [47, 54, 59, 62, 66]],
+      hot: [[45, 52, 57, 58, 64], [46, 53, 58, 61, 65], [43, 50, 55, 58, 62], [45, 52, 57, 60, 64]],
+      canyon: [[48, 55, 60, 62, 67], [46, 53, 58, 60, 65], [43, 50, 55, 58, 62], [41, 48, 53, 57, 60]],
+      base: [[50, 57, 62, 65, 69], [46, 53, 58, 62, 65], [41, 48, 53, 57, 60], [48, 55, 60, 64, 67]]
+    };
+    const family = ['snow', 'glacier'].includes(this._biome) ? 'cold'
+      : ['wildfire', 'volcano'].includes(this._biome) ? 'hot'
+      : ['canyon', 'citadel'].includes(this._biome) ? 'canyon' : 'base';
+    const progression = progressions[family];
     const chord = progression[Math.floor(step / 16) % progression.length];
     const beat = step % 16;
-    const intensity = this._intensity;
+    const intensity = clamp(this._intensity + (this._bossActive ? 0.22 : 0));
     if (beat === 0) {
       for (let i = 1; i < 5; i++) {
-        this._tone({ time, duration: NOTE_STEP * 15.7, frequency: midi(chord[i]), type: 'triangle', gain: 0.038, attack: 0.45, release: 0.75, cutoff: 780 + intensity * 650, pan: (i - 2.5) * 0.3, group: 'music', detune: i % 2 ? -4 : 4 });
+        this._tone({ time, duration: NOTE_STEP * 15.7, frequency: midi(chord[i]), type: family === 'cold' ? 'sine' : 'triangle', gain: 0.036, attack: 0.45, release: 0.75, cutoff: 780 + intensity * 650, pan: (i - 2.5) * 0.3, group: 'music', detune: i % 2 ? -4 : 4 });
       }
     }
-    if (beat % 4 === 0 || (intensity > 0.5 && beat % 4 === 2)) {
-      this._tone({ time, duration: 0.46, frequency: midi(chord[0] - 12), type: 'triangle', gain: 0.15, attack: 0.012, release: 0.25, cutoff: 340 + intensity * 260, group: 'music' });
+    if (beat % 4 === 0 || (intensity > 0.5 && beat % 4 === 2) || (this._bossActive && beat % 2 === 0)) {
+      this._tone({ time, duration: this._bossActive ? 0.28 : 0.46, frequency: midi(chord[0] - 12), type: this._bossActive ? 'sawtooth' : 'triangle', gain: this._bossActive ? 0.13 : 0.15, attack: 0.012, release: 0.22, cutoff: 340 + intensity * 320, group: 'music' });
     }
     if (beat % 2 === 0 || intensity > 0.6) {
       const pattern = [1, 3, 2, 4, 3, 2, 4, 2];
       const note = chord[pattern[Math.floor(beat / (intensity > 0.6 ? 1 : 2)) % pattern.length]] + 12;
       this._tone({ time, duration: 0.5, frequency: midi(note), type: 'sine', gain: 0.073 + intensity * 0.025, attack: 0.008, release: 0.38, pan: beat % 4 ? 0.36 : -0.36, group: 'music' });
     }
-    if (intensity > 0.23 && beat % 4 === 0) {
+    if (intensity > 0.23 && (beat % 4 === 0 || (this._bossActive && beat === 14))) {
       this._tone({ time, duration: 0.14, frequency: 94, endFrequency: 42, gain: 0.17 * intensity, attack: 0.002, release: 0.115, group: 'music' });
     }
-    if (intensity > 0.4 && beat % 2 === 1) {
-      this._noise({ time, duration: 0.055, gain: 0.026 * intensity, frequency: 6500, filterType: 'highpass', attack: 0.001, release: 0.04, pan: 0.2, group: 'music' });
+    if (intensity > 0.4 && (beat % 2 === 1 || this._bossActive)) {
+      this._noise({ time, duration: 0.055, gain: 0.026 * intensity, frequency: this._bossActive ? 5400 : 6500, filterType: 'highpass', attack: 0.001, release: 0.04, pan: beat % 2 ? 0.2 : -0.2, group: 'music' });
     }
   }
 
@@ -437,7 +488,7 @@ export class AudioEngine {
   play(name, opts = {}) {
     if (!this._canPlay()) return false;
     const time = this.context.currentTime;
-    const intervals = { fire: 0.055, rocket: 0.12, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.55, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45 };
+    const intervals = { fire: 0.055, rocket: 0.12, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.55, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45 };
     if (time - (this._lastSound.get(name) ?? -Infinity) < (intervals[name] || 0.025)) return false;
     this._lastSound.set(name, time);
     const volume = clamp(opts.volume ?? 1);
@@ -567,6 +618,17 @@ export class AudioEngine {
         noise({ frequency: 320, endFrequency: 980, duration: 0.85, gain: 0.12, filterType: 'bandpass', q: 1.1, attack: 0.18, release: 0.58 });
         tone({ frequency: 112, endFrequency: 78, duration: 0.65, gain: 0.06, type: 'triangle', attack: 0.09, release: 0.5 });
         break;
+      case 'winchTick': {
+        const pitch = 520 + clamp(opts.progress ?? 0) * 440;
+        tone({ frequency: pitch, endFrequency: pitch * 1.12, duration: 0.055, gain: 0.065, type: 'triangle', attack: 0.002, release: 0.042 });
+        break;
+      }
+      case 'dryFire':
+        tone({ frequency: 240, endFrequency: 140, duration: 0.05, gain: 0.08, type: 'square', cutoff: 900, attack: 0.001, release: 0.038 });
+        break;
+      case 'approachGate':
+        melody([74, 81], 0.05, 0.18, 0.09, 'triangle');
+        break;
       default:
         return false;
     }
@@ -674,12 +736,13 @@ export class AudioEngine {
     this._disposed = true;
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this._visibilityHandler);
     this._stopVoices();
-    for (const node of [...this._rotorNodes, ...this._weatherNodes]) {
+    for (const node of [...this._rotorNodes, ...this._weatherNodes, ...this._fxNodes]) {
       try { if (typeof node.stop === 'function') node.stop(); } catch { /* Already stopped. */ }
       try { node.disconnect(); } catch { /* Already disconnected. */ }
     }
     this._rotorNodes = [];
     this._weatherNodes = [];
+    this._fxNodes = [];
     this._weather = null;
     if (this.context) {
       this.context.onstatechange = null;

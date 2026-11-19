@@ -825,6 +825,19 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
       sx: 22 + random() * 16, sy: 1, sz: 14 + random() * 12
     });
   }
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * TAU + (random() - 0.5) * 0.2;
+    const rad = 134 + random() * 22;
+    mistItems.push({
+      x: Math.cos(ang) * rad,
+      y: mistY + 0.55 + (i % 3) * 0.45,
+      z: Math.sin(ang) * rad,
+      ry: ang + Math.PI * 0.5,
+      sx: 46 + random() * 18,
+      sy: 1,
+      sz: 24 + random() * 12
+    });
+  }
   if (mistItems.length) {
     const mistGeo = registerGeo(new THREE.PlaneGeometry(1, 1));
     mistGeo.rotateX(-Math.PI / 2);
@@ -995,7 +1008,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
       }
       turbine.add(base, mast, nacelle, beacon, hub);
       root.add(turbine);
-      animatedTurbines.push({ hub, speed: 0.95 + (i % 3) * 0.22, phase: i * 1.4 });
+      animatedTurbines.push({ hub, beacon, speed: 0.95 + (i % 3) * 0.22, phase: i * 1.4 });
     }
   }
 
@@ -1102,6 +1115,10 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
         if (plumeUniform) plumeUniform.uTime.value = time;
         for (const t of animatedTurbines) {
           t.hub.rotation.z = time * t.speed + t.phase;
+          if (t.beacon) {
+            const pulse = 0.5 + 0.5 * Math.sin(time * 3.8 + t.phase);
+            t.beacon.scale.setScalar(0.28 + pulse * 0.28);
+          }
         }
         for (const b of animatedBoats) {
           b.ship.position.y = b.baseY + Math.sin(time * 1.1 + b.phase) * 0.14;
