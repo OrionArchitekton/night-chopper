@@ -7,8 +7,8 @@ import { getRenderQuality } from './render-quality.js';
 const POINTS=24,TAU=Math.PI*2;
 const Z_AXIS=new THREE.Vector3(0,0,1);
 const TRAIL_COLOR=new THREE.Color('#d6f1ee');
-const SURFACE_COLORS={water:new THREE.Color('#9fcbd1'),snow:new THREE.Color('#a7c8d8'),dust:new THREE.Color('#c5b99f'),ash:new THREE.Color('#bcb7b1'),roof:new THREE.Color('#b8cccb')};
-const SNOW_COLOR=new THREE.Color('#d8edf1'),ASH_COLOR=new THREE.Color('#bfb6aa'),DUST_COLOR=new THREE.Color('#cbbfa6');
+const SURFACE_COLORS={water:new THREE.Color('#b6e4ec'),snow:new THREE.Color('#b8d9e8'),dust:new THREE.Color('#c8b698'),canyon:new THREE.Color('#cf8e63'),ash:new THREE.Color('#c89c7c'),roof:new THREE.Color('#b8cccb')};
+const WATER_SPRAY_COLOR=new THREE.Color('#d2f3f8'),SNOW_COLOR=new THREE.Color('#e0f3f8'),ASH_COLOR=new THREE.Color('#d89c68'),CANYON_COLOR=new THREE.Color('#d29368'),DUST_COLOR=new THREE.Color('#cbbfa6');
 const contains=(r,x,z)=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2;
 const clearance=(r,x,z)=>Math.min(r.w/2-Math.abs(x-r.x),r.d/2-Math.abs(z-r.z));
 
@@ -31,7 +31,7 @@ export function createFlightEffects(){
   function reset(){head=-1;count=0;lastSample=-Infinity;lastTime=NaN;lastX=NaN;lastZ=NaN;trails.count=wash.count=drift.count=0;}
   function setWorld(nextMission,nextWorld){mission=nextMission;world=nextWorld;layout=getMapLayout(mission.mapKind,mission.base);reset();}
   function sampleSurface(x,z,aircraftY){
-    surface.kind=mission.weather?.kind==='snow'?'snow':(mission.weather?.kind==='ash'||mission.weather?.kind==='embers')?'ash':'dust';surface.y=1.17;surface.maxRadius=0;
+    surface.kind=mission.weather?.kind==='snow'?'snow':(mission.weather?.kind==='ash'||mission.weather?.kind==='embers')?'ash':mission.mapKind==='canyon'?'canyon':'dust';surface.y=1.17;surface.maxRadius=0;
     let land=false;
     for(const r of layout.land)if(contains(r,x,z)){land=true;surface.maxRadius=Math.max(surface.maxRadius,clearance(r,x,z));if(r.style==='carrier')surface.y=mission.base.y+.08;}
     if(!land){
@@ -123,19 +123,21 @@ export function createFlightEffects(){
     const water=surface.kind==='water',snow=surface.kind==='snow';
     const radius=Math.min(3.2+height*.12,surface.maxRadius-.2),arcCount=budget.washArcs;
     const phase=time*.68,spin=time*.22,baseColor=SURFACE_COLORS[surface.kind];
-    wash.material.opacity=(water?.25:snow?.16:.12)*strength;
+    wash.material.opacity=(water?.31:snow?.16:.12)*strength;
     let rendered=0;
     for(let i=0;i<arcCount;i++){
-      const ring=i<6?0:1,age=(phase+ring*.5)%1,r=radius*(.6+age*.4),angle=(i%6)*TAU/6+spin+ring*.3;
+      const ring=i<6?0:1,age=(phase+ring*.5)%1,r=radius*(water?.58+age*.46:.6+age*.4),angle=(i%6)*TAU/6+spin+ring*.3;
       transform.position.set(p.x-p.vx*.018*age,surface.y,p.z-p.vz*.018*age);transform.rotation.set(0,angle,0);transform.scale.set(r,1,r);transform.updateMatrix();
-      wash.setMatrixAt(rendered,transform.matrix);wash.setColorAt(rendered,tint.copy(baseColor).multiplyScalar(.65+.35*(1-age)));rendered++;
+      wash.setMatrixAt(rendered,transform.matrix);wash.setColorAt(rendered,tint.copy(baseColor).multiplyScalar((water?.78:.65)+.35*(1-age)));rendered++;
     }
     wash.count=rendered;wash.instanceMatrix.needsUpdate=true;wash.instanceColor.needsUpdate=true;
-    const driftCount=water?0:budget.driftCount;drift.material.color.copy(snow?SNOW_COLOR:surface.kind==='ash'?ASH_COLOR:DUST_COLOR);drift.material.opacity=(snow?.5:.24)*strength;
+    const driftCount=water?0:budget.driftCount;
+    drift.material.color.copy(snow?SNOW_COLOR:surface.kind==='ash'?ASH_COLOR:surface.kind==='canyon'?CANYON_COLOR:DUST_COLOR);
+    drift.material.opacity=(snow?.52:surface.kind==='ash'?.34:.28)*strength;
     for(let i=0;i<driftCount;i++){
-      const age=(time*.8+i/driftCount)%1,angle=i*2.399+time*.16,r=radius*(.48+age*.48),lift=Math.sin(age*Math.PI)*(.4+height*.035),fade=Math.sin(age*Math.PI);
-      transform.position.set(p.x+Math.cos(angle)*r-p.vx*.025*age,surface.y+lift,p.z+Math.sin(angle)*r-p.vz*.025*age);transform.rotation.set(age*.2,angle,0);
-      const size=(snow?.13:.22)*fade;transform.scale.set(size*1.5,size*.45,size);transform.updateMatrix();drift.setMatrixAt(i,transform.matrix);
+      const age=(time*.8+i/driftCount)%1,angle=i*2.399+time*.16,r=radius*(.42+age*.56),lift=Math.sin(age*Math.PI)*(.45+height*.045),fade=Math.sin(age*Math.PI);
+      transform.position.set(p.x+Math.cos(angle)*r-p.vx*.025*age,surface.y+lift,p.z+Math.sin(angle)*r-p.vz*.025*age);transform.rotation.set(age*.25,angle,0);
+      const size=(snow?.16:.23)*fade;transform.scale.set(size*1.65,size*.48,size*1.2);transform.updateMatrix();drift.setMatrixAt(i,transform.matrix);
     }
     drift.count=driftCount;if(driftCount)drift.instanceMatrix.needsUpdate=true;
   }

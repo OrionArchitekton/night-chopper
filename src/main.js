@@ -41,7 +41,7 @@ const FIELD_GUIDE={
   glacier:{label:'SNOW + BLIZZARD GUSTS',hint:'Follow the research train and leave warning rings before each blizzard gust.'},
   volcano:{label:'ASH + HEAT + LIGHTNING',hint:'Clear heat rings and storm warnings as you cross the lava field.'}
 };
-const WARNING_LABELS={cargo:'CARGO SWING',traffic:'AIR TRAFFIC',storm:'STORM WARNING',fire:'HEAT WARNING',bomb:'BOMBER WARNING',bomber:'BOMBER WARNING'};
+const WARNING_LABELS={cargo:'CARGO SWING',traffic:'AIR TRAFFIC',storm:'STORM WARNING',fire:'HEAT WARNING',bomb:'BOMBER WARNING',bomber:'BOMBER WARNING',sam:'SAM RADAR LOCK'};
 const GUIDE_ICONS={
   repair:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>',
   boss:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 2 10 10-10 10L2 12Z M12 8v8M8 12h8"/></svg>',
@@ -484,6 +484,10 @@ function updateWarningHUD(){
   if(game?.state==='playing'){
     const bomb=game.hazards.filter(h=>h.kind==='bomb'&&!h.hit&&h.age<h.delay&&dist(game.player,h)<h.r+35).sort((a,b)=>(a.delay-a.age)-(b.delay-b.age))[0];
     if(bomb&&(!warning||(warning.phase!=='active'&&bomb.delay-bomb.age<warning.remaining)))warning={kind:'bomb',phase:'warning',remaining:bomb.delay-bomb.age,text:'BOMBER RUN · LEAVE THE ORANGE CIRCLE'};
+    if((game.samLock??0)>.25&&(!warning||warning.phase!=='active')){
+      const rem=Math.max(.2,(1-game.samLock)*2.2);
+      warning={kind:'sam',phase:game.samLock>.72?'active':'warning',remaining:rem,text:'SAM RADAR LOCK · POP FLARES [X] OR DROP LOW'};
+    }
   }
   const visible=!!warning?.text;
   $('flight-warning').hidden=!visible;$('hud').classList.toggle('has-flight-warning',visible);
@@ -593,6 +597,7 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   setText('bearing-value',locked&&!boss&&!returning?'LOCKED':range>0?`${bearing} · ${range} m`:'HERE');
   $('score').textContent=scoreText(game.score);$('crew-count').textContent=`${game.rescuedCount} / ${game.totalRescues}`;$('flight-timer').textContent=formatTime(game.time);$('aircraft-status').textContent=plane?`AIRPLANE · ${Math.round(Math.hypot(p.vx,p.vz)*3.6)} KM/H`:'HELICOPTER · HOVER RESCUE';$('health').textContent=String(Math.ceil(p.hp/p.maxHp*100));$('hull-fill').style.width=`${p.hp/p.maxHp*100}%`;$('hull-fill').style.background=p.hp<p.maxHp*.3?'#ff885f':'#aff0cc';$('boost-fill').style.width=`${p.energy}%`;$('lives').textContent='◆ '.repeat(game.lives).trim();$('rockets').textContent=String(p.rockets).padStart(2,'0');$('shield-status').textContent=p.shield>0?'ACTIVE':p.shieldCd>0?`${Math.ceil(p.shieldCd)}s`:'READY';$('shield-status').style.color=p.shieldCd>0&&p.shield<=0?'#88a5b8':'#aff0cc';
   $('flare-status').textContent=p.flareActive>0?'ACTIVE':p.flareCd>0?`${Math.ceil(p.flareCd)}s`:'READY';$('flare-status').style.color=p.flareCd>0&&p.flareActive<=0?'#88a5b8':'#ffd596';
+  if($('coolant-status')){$('coolant-status').textContent=p.winchBoost>0?'ACTIVE':p.suppressCd>0?`${Math.ceil(p.suppressCd)}s`:'READY';$('coolant-status').style.color=p.suppressCd>0&&p.winchBoost<=0?'#88a5b8':'#8ef5ff';}
   const relayReady=!!(game.relay?.pose&&game.relay.phase!=='complete');$('wingmate-readout').hidden=!relayReady;
   if(relayReady){$('wingmate-status').textContent=p.wingmateCmdCd>0?`${Math.ceil(p.wingmateCmdCd)}s`:'READY';$('wingmate-status').style.color=p.wingmateCmdCd>0?'#88a5b8':'#a6ebff';}
   $('stealth-status').hidden=!p.lowCover;
@@ -672,7 +677,7 @@ function handleEvents(){for(const e of game.drainEvents()){
   const pan=spatialPan(e);
   if(e.type==='rescue'){recentPickup=pickupNotice(game,e);audio.play(e.perfect?'perfectRescue':'rescue',{pan});}
   else if(e.type==='fire')audio.play('fire',{pan,overdrive:!!e.overdrive});
-  else if(['rocket','explosion','chainBlast','hit','scrape','evade','flare','wingmateOrder','crit','delivery','shield','pickup'].includes(e.type)){
+  else if(['rocket','explosion','chainBlast','hit','scrape','evade','flare','suppress','samLock','samLaunch','hardpointBreak','wingmateOrder','crit','delivery','shield','pickup'].includes(e.type)){
     audio.play(e.type,{pan,intensity:e.big?1:.8});
   }
   const hazardWarning=e.type==='mapWarning'||e.type==='bombWarning';
@@ -686,8 +691,10 @@ function handleEvents(){for(const e of game.drainEvents()){
     else $('toast').classList.remove('visible');
   }else if(e.type==='bossDown'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect');
-  }else if(e.type==='evade'||e.type==='chainBlast'||(e.type==='flare'&&e.text)){
-    toast(e.text,1800,'perfect');
+  }else if(e.type==='evade'||e.type==='chainBlast'||e.type==='hardpointBreak'||e.type==='suppress'||(e.type==='flare'&&e.text)){
+    toast(e.text,2000,'perfect');
+  }else if(e.type==='samLaunch'&&e.text){
+    toast(e.text,2200,'boss');
   }else if(e.type==='wingmateOrder'&&e.text){
     toast(e.text,2200,'neutral');
   }else if(e.type==='crit'&&e.text){

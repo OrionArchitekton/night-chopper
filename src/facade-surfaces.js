@@ -123,19 +123,26 @@ function finishFacade(material, kind) {
         float depth=max(0.,min(intersections.x,min(intersections.y,intersections.z)));
         vec3 roomHit=clamp(roomStart+roomRay*depth,-1.,1.);
         float roomHitHash=facadeHash(floor(vec2(vFacadeWorld.x+vFacadeWorld.z,vFacadeWorld.y)/3.2));
-        float occupied=step(.34,roomHitHash);
+        float occupied=step(.30,roomHitHash);
         float roomTone=facadeHash(floor(vec2(vFacadeWorld.x*1.3-vFacadeWorld.z,vFacadeWorld.y*.7)/2.8));
+        float roomFurniture=facadeHash(floor(vec2(vFacadeWorld.x*2.1+vFacadeWorld.z*1.7,vFacadeWorld.y*1.4)/2.4));
         float backWall=1.-smoothstep(.92,.995,max(abs(roomHit.x),abs(roomHit.y)));
         float ceiling=smoothstep(.90,.995,roomHit.y);
         float floorShade=smoothstep(.90,.995,-roomHit.y);
         float pillar=1.-smoothstep(.04,.16,abs(roomHit.x-(roomTone-.5)*1.1))*step(.2,backWall);
-        float fixture=ceiling*smoothstep(.45,.75,1.-abs(roomHit.x))*step(.15,1.-abs(roomHit.z))*(.45+.55*occupied);
+        // Subtle desk / bookshelf / cabinet silhouette near the lower back wall
+        float deskBand=smoothstep(-.92,-.32,roomHit.y)*(1.-smoothstep(-.26,-.12,roomHit.y))*step(.35,roomFurniture)*step(.2,backWall);
+        float curtain=step(.55,roomFurniture)*(1.-smoothstep(.12,.26,min(roomUv.x,1.-roomUv.x)))*.58;
+        float fixture=ceiling*smoothstep(.42,.74,1.-abs(roomHit.x))*step(.15,1.-abs(roomHit.z))*(.45+.55*occupied);
         float blinds=step(.48,roomTone)*smoothstep(.15,.85,roomUv.y)*pow(.5+.5*sin(roomUv.y*36.),3.)*.45;
-        vec3 warmWall=mix(vec3(.24,.19,.13),vec3(.13,.20,.23),step(.58,roomTone));
-        vec3 roomBase=mix(vec3(.04,.055,.065),warmWall,occupied*(.45+.55*backWall));
-        roomBase*=(1.-ceiling*.24+floorShade*.12)*(1.-.32*pillar)*(1.-blinds);
-        facadeRoomLight=clamp((.35+.65*backWall-.18*ceiling+.10*floorShade+fixture*.35)*(1.-blinds*.55)*mix(.45,1.08,occupied),.18,1.18);
-        facadeInterior=roomBase+vec3(.28,.24,.16)*fixture;
+        vec3 warmWall=mix(vec3(.28,.20,.12),mix(vec3(.13,.21,.24),vec3(.24,.23,.18),step(.78,roomTone)),step(.52,roomTone));
+        vec3 roomBase=mix(vec3(.038,.052,.064),warmWall,occupied*(.48+.52*backWall));
+        roomBase*=(1.-ceiling*.24+floorShade*.12)*(1.-.32*pillar)*(1.-deskBand*.38)*(1.-curtain*.42)*(1.-blinds);
+        // Subtle glass Fresnel exterior sky glaze on window panes
+        float glassFresnel=pow(1.-abs(dot(faceNormal,-ray)),3.2);
+        vec3 glassTint=${kind==='canyon'||kind==='citadel'?'vec3(.36,.32,.28)':kind==='wildfire'||kind==='volcano'?'vec3(.34,.22,.18)':'vec3(.18,.28,.36)'};
+        facadeRoomLight=clamp((.35+.65*backWall-.18*ceiling+.10*floorShade+fixture*.42)*(1.-blinds*.52)*(1.-curtain*.35)*mix(.42,1.14,occupied),.18,1.22);
+        facadeInterior=mix(roomBase+vec3(.32,.26,.17)*fixture,glassTint,glassFresnel*.38);
       }
       #ifdef USE_MAP
         vec4 facadeTexel=textureGrad(map,facadeAtlasUv,facadeDx,facadeDy);
@@ -172,8 +179,8 @@ function finishFacade(material, kind) {
           facadeId<2.5?.64:facadeId<3.5?.91:facadeId<4.5?.68:facadeId<5.5?.94:.56,facadeRough,facadeDetail);
         roughnessFactor*=facadeRough;
       #endif
-      roughnessFactor=mix(roughnessFactor,.17,facadePane);
-      roughnessFactor=clamp(roughnessFactor+facadeCavity*.08${kind==='rain'?'-facadeGrime*.16':''},.14,.98);
+      roughnessFactor=mix(roughnessFactor,.12,facadePane);
+      roughnessFactor=clamp(roughnessFactor+facadeCavity*.08${kind==='rain'?'-facadeGrime*.20-.08':kind==='harbor'||kind==='canal'?'-facadeContact*.08':''},.10,.98);
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', `
       float metalnessFactor=metalness;

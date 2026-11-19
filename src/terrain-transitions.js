@@ -67,13 +67,16 @@ export function attachTerrainTransitionFinish(material, { kind, layout, createIm
   const natural = !!PALETTES[kind];
   const water = !['dry', 'lava'].includes(layout.terrain);
   const waterY = layout.waterY ?? -.75;
+  const cloudUniform = { value: 0 };
   const state = { kind, mineralTileMetres: 3.6, broadTileMetres: 23, waterY: water ? waterY : null,
-    natural, sharedMineral: false, status: natural ? 'fallback' : 'concrete', shaderReady: false };
+    natural, sharedMineral: false, status: natural ? 'fallback' : 'concrete', shaderReady: false, cloudUniform };
   material.userData.terrainTransitions = state;
+  material.userData.uCloudTime = cloudUniform;
   material.userData.authoredPhysicalFinish = true;
   const previousHook = material.onBeforeCompile;
   const previousKey = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => previousKey + '/terrain-transitions-v1-' + kind;
+  const cloudStrength = kind === 'rain' ? 0.14 : kind === 'canyon' || kind === 'citadel' ? 0.22 : kind === 'snow' || kind === 'glacier' ? 0.18 : 0.16;
+  material.customProgramCacheKey = () => previousKey + '/terrain-transitions-v2-' + kind;
   material.onBeforeCompile = function(shader, renderer) {
     previousHook.call(this, shader, renderer);
     const begin = '#include <begin_vertex>', map = '#include <map_fragment>';
@@ -83,13 +86,15 @@ export function attachTerrainTransitionFinish(material, { kind, layout, createIm
       if (natural) shader.fragmentShader = shader.fragmentShader.replace(map, '');
       state.shaderReady = false; return;
     }
+    if (!shader.uniforms) shader.uniforms = {};
+    shader.uniforms.uCloudTime = cloudUniform;
     const varyings = 'varying vec3 vTerrainWorld, vTerrainNormal;\nvarying vec4 vTerrainTransition;\n';
     shader.vertexShader = 'attribute vec4 terrainTransition;\n' + varyings + shader.vertexShader.replace(begin, begin + `
       vTerrainWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
       vTerrainNormal = normalize(mat3(modelMatrix) * normal);
       vTerrainTransition = terrainTransition;
     `);
-    shader.fragmentShader = varyings + shader.fragmentShader;
+    shader.fragmentShader = 'uniform float uCloudTime;\n' + varyings + shader.fragmentShader;
     if (natural) shader.fragmentShader = shader.fragmentShader.replace(map, `
       float terrainMineral = .2603;
       float terrainRelief = 0.0;
@@ -116,13 +121,19 @@ export function attachTerrainTransitionFinish(material, { kind, layout, createIm
         float terrainWet = ${water ? `
           (1.0-smoothstep(${(waterY + .10).toFixed(3)}, ${(waterY + .82).toFixed(3)}, vTerrainWorld.y))
           * smoothstep(-2.1, -.15, vTerrainTransition.x)` : '0.0'};
+        // Subtle crevice/slope ambient depth and drifting cloud shadows ground the landscape.
+        float terrainSlopeAo = 1.0 - smoothstep(0.18, 0.72, 1.0 - clamp(vTerrainNormal.y, 0.0, 1.0)) * 0.14;
+        vec2 cloudUv = vTerrainWorld.xz * 0.017 + vec2(uCloudTime * 0.018, uCloudTime * 0.011);
+        float cloudWave = sin(cloudUv.x * 2.1 + sin(cloudUv.y * 1.7 + uCloudTime * 0.04)) * cos(cloudUv.y * 2.4 - cloudUv.x * 0.9);
+        float cloudShade = 1.0 - smoothstep(0.12, 0.78, cloudWave * 0.5 + 0.5) * ${cloudStrength.toFixed(3)};
+        diffuseColor.rgb *= terrainSlopeAo * cloudShade;
         // Dampness occupies the actual waterline. It cannot spread across an
         // entire inland slab or redefine the road/pickup geometry.
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(.57,.64,.66), terrainWet * .75);
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(.54,.62,.65), terrainWet * .78);
         ${natural ? '' : 'diffuseColor.rgb *= mix(vec3(1.0), vec3(.88,.85,.77), terrainSoil * .42);'}
       `)
       .replace(roughness, roughness + `
-        roughnessFactor = mix(clamp(roughnessFactor, .78, .98), .37, terrainWet);
+        roughnessFactor = mix(clamp(roughnessFactor, .76, .98), .22, terrainWet);
       `);
     if (natural) shader.fragmentShader = shader.fragmentShader.replace(normals, normals + `
       #ifdef USE_MAP

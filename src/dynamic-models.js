@@ -198,6 +198,53 @@ export function createRescuePlatform(type='boat',mapKind){
 }
 
 export function createRoleEnemy(type,compatibility=false){
+ if(type==='sam'){
+  const k=kit('AA SAM Battery'),root=k.root;
+  const armor=k.paint('#3d4e5c',0,finishes.enamel);
+  const dark=k.paint('#1d2a34',0,finishes.graphite);
+  const trim=k.paint('#c87642',0,finishes.enamel);
+  const metal=k.paint('#9ab0ba',0,finishes.alloy);
+  const lockMat=k.light('#ffaa55',.92);
+  const tubeTip=k.light('#ff5b4d',.95);
+  // Reinforced octagonal armored pedestal + stabilizer struts
+  k.cyl(dark,[0,-1.25,0],[2.35,.55,2.35]);
+  k.cyl(armor,[0,-.82,0],[1.85,.45,1.85]);
+  for(let i=0;i<4;i++){
+   const a=i*Math.PI/2+Math.PI/4;
+   k.box(trim,[Math.cos(a)*1.75,-1.18,Math.sin(a)*1.75],[.55,.42,.92],[0,-a,0]);
+  }
+  // Rotating twin-pod missile turret
+  const turret=new THREE.Group();turret.name='sam-turret';turret.position.set(0,-.25,0);root.add(turret);
+  k.cyl(armor,[0,0,0],[1.22,.56,1.22],[0,0,0],turret);
+  k.box(dark,[0,.42,.2],[1.45,.62,1.65],[0,0,0],turret);
+  for(const side of [-1,1]){
+   const pod=new THREE.Group();pod.position.set(side*1.28,.72,-.12);pod.rotation.x=.34;turret.add(pod);
+   k.box(armor,[0,0,0],[.78,.78,2.25],[0,0,0],pod);
+   k.box(trim,[0,.42,0],[.68,.08,1.85],[0,0,0],pod);
+   for(const ox of [-.18,.18])for(const oy of [-.18,.18]){
+    k.cyl(dark,[ox,oy,-1.12],[.14,.18,.14],[Math.PI/2,0,0],pod);
+    k.ball(tubeTip,[ox,oy,-1.18],[.09,.09,.09],[0,0,0],pod);
+   }
+  }
+  const lockCore=k.ball(lockMat,[0,.58,-.92],[.26,.26,.26],[0,0,0],turret);lockCore.userData.dynamic=true;
+  // Spinning fire-control radar dish
+  const radar=new THREE.Group();radar.name='sam-radar';radar.position.set(0,1.28,.32);turret.add(radar);
+  k.cyl(metal,[0,-.22,0],[.12,.45,.12],[0,0,0],radar);
+  k.box(metal,[0,.14,0],[1.65,.54,.14],[.18,0,0],radar);
+  k.box(trim,[0,.14,-.12],[1.2,.08,.08],[0,0,0],radar);
+  const beacon=k.ball(lockMat,[0,.52,0],[.15,.15,.15],[0,0,0],radar);beacon.userData.dynamic=true;
+  root.userData.enemyType='sam';
+  root.userData.turret=turret;
+  root.userData.radar=radar;
+  return k.finish((e,time,reduced)=>{
+   const lock=clamp(e?.lockProgress??0,0,1);
+   turret.rotation.y=0;
+   radar.rotation.y=reduced?.4:time*(2.8+lock*5.5);
+   const pulse=reduced?1:.75+.25*Math.sin(time*(5+lock*14));
+   lockMat.color.set(lock>.55?'#ff3b3b':lock>.15?'#ff9848':'#ffd17a');
+   lockCore.scale.setScalar((.85+lock*.75)*pulse);
+  });
+ }
  if (!['drone','chaser','shield','bomber'].includes(type)) {
   const model=createDrone(type);model.userData.enemyType=type;return model;
  }

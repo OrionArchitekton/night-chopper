@@ -13,6 +13,7 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
  const rings=new THREE.InstancedMesh(new THREE.RingGeometry(.8,1,20),new THREE.MeshBasicMaterial({color:'#a8d8df',transparent:true,opacity:.19,side:THREE.DoubleSide,depthWrite:false}),24);rings.frustumCulled=false;root.add(rings);
  // Compatibility keeps exact [roofs, rings] children layout.
  let tankMesh=null,tankGeo=null,tankMat=null,fanMesh=null,fanGeo=null,fanMat=null,beaconMesh=null,beaconGeo=null,beaconMat=null;
+ let pentMesh=null,pentGeo=null,pentMat=null,dishMesh=null,dishGeo=null,dishMat=null,skyMesh=null,skyGeo=null,skyMat=null;
  const fanPlacements=[];
  if(!compatibility&&roofBuildings.length){
   const tankCap=Math.min(18,roofBuildings.length);
@@ -25,7 +26,16 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
   beaconGeo=new THREE.OctahedronGeometry(.22,0);
   beaconMat=new THREE.MeshBasicMaterial({color:'#ff7652',toneMapped:false});
   beaconMesh=new THREE.InstancedMesh(beaconGeo,beaconMat,Math.min(16,roofBuildings.length));beaconMesh.name='rooftop-warning-spires';
-  let tIdx=0,fIdx=0,bIdx=0;
+  pentGeo=new THREE.BoxGeometry(1,1,1);
+  pentMat=new THREE.MeshStandardMaterial({color:snow?'#cadbe2':hot?'#544845':'#5d707b',roughness:snow?.8:.58,metalness:.22});
+  pentMesh=new THREE.InstancedMesh(pentGeo,pentMat,Math.min(24,roofBuildings.length));pentMesh.name='rooftop-penthouses';pentMesh.castShadow=true;pentMesh.receiveShadow=true;
+  dishGeo=new THREE.ConeGeometry(.55,.32,10,1,true);
+  dishMat=new THREE.MeshStandardMaterial({color:'#cfdbe2',roughness:.38,metalness:.48,side:THREE.DoubleSide});
+  dishMesh=new THREE.InstancedMesh(dishGeo,dishMat,Math.min(20,roofBuildings.length));dishMesh.name='rooftop-comms-dishes';
+  skyGeo=new THREE.BoxGeometry(1,.18,1);
+  skyMat=new THREE.MeshStandardMaterial({color:wet?'#1e4254':hot?'#3a3842':'#28556c',roughness:.14,metalness:.68,emissive:hot?'#2a1812':'#0e2836',emissiveIntensity:.35});
+  skyMesh=new THREE.InstancedMesh(skyGeo,skyMat,Math.min(24,roofBuildings.length));skyMesh.name='rooftop-skylights';skyMesh.receiveShadow=true;
+  let tIdx=0,fIdx=0,bIdx=0,pIdx=0,dIdx=0,sIdx=0;
   for(let i=0;i<roofBuildings.length;i++){
    const b=roofBuildings[i];
    dummy.position.set(b.x+b.w*.2,b.h+.52,b.z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(Math.min(1.1,Math.min(b.w,b.d)*.11));dummy.updateMatrix();
@@ -39,11 +49,27 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
     dummy.position.set(b.x-b.w*.26,b.h+.85,b.z-b.d*.22);dummy.rotation.set(0,0,0);dummy.scale.setScalar(1);dummy.updateMatrix();
     beaconMesh.setMatrixAt(bIdx++,dummy.matrix);
    }
+   if(i%2===0&&pIdx<pentMesh.count&&b.w>=8&&b.d>=8){
+    const pw=Math.min(3.2,b.w*.28),pd=Math.min(2.8,b.d*.26),ph=1.15+(i%3)*.32;
+    dummy.position.set(b.x-b.w*.16,b.h+ph*.5,b.z-b.d*.14);dummy.rotation.set(0,0,0);dummy.scale.set(pw,ph,pd);dummy.updateMatrix();
+    pentMesh.setMatrixAt(pIdx++,dummy.matrix);
+   }
+   if(i%2===1&&dIdx<dishMesh.count&&b.w>=7&&b.d>=7){
+    dummy.position.set(b.x+b.w*.24,b.h+.62,b.z-b.d*.22);dummy.rotation.set(-.58,(i*1.3)%6.28,0);dummy.scale.setScalar(.85+(i%3)*.18);dummy.updateMatrix();
+    dishMesh.setMatrixAt(dIdx++,dummy.matrix);
+   }
+   if(i%2===1&&sIdx<skyMesh.count&&b.w>=9&&b.d>=9){
+    dummy.position.set(b.x-b.w*.08,b.h+.14,b.z+b.d*.16);dummy.rotation.set(0,0,0);dummy.scale.set(Math.min(3.4,b.w*.3),1,Math.min(2.4,b.d*.24));dummy.updateMatrix();
+    skyMesh.setMatrixAt(sIdx++,dummy.matrix);
+   }
   }
   tankMesh.count=tIdx;tankMesh.instanceMatrix.needsUpdate=true;
   fanMesh.count=fIdx;fanMesh.instanceMatrix.needsUpdate=true;
   beaconMesh.count=bIdx;beaconMesh.instanceMatrix.needsUpdate=true;
-  root.add(tankMesh,fanMesh,beaconMesh);
+  pentMesh.count=pIdx;pentMesh.instanceMatrix.needsUpdate=true;
+  dishMesh.count=dIdx;dishMesh.instanceMatrix.needsUpdate=true;
+  skyMesh.count=sIdx;skyMesh.instanceMatrix.needsUpdate=true;
+  root.add(tankMesh,fanMesh,beaconMesh,pentMesh,dishMesh,skyMesh);
  }
  // Canvas2D lacks vertex-color shading. Keep its established GP01 scene intact.
  const environment=compatibility?null:createEnvironmentArt(world,mission);
@@ -59,7 +85,10 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
  if(tankMesh){tankMesh.visible=!low;}
  if(fanMesh){fanMesh.visible=!low;if(!low&&!settings.reduceMotion&&fanPlacements.length){for(let i=0;i<fanPlacements.length;i++){const fp=fanPlacements[i];dummy.position.set(fp.x,fp.y,fp.z);dummy.rotation.set(0,time*3.2+fp.phase,0);dummy.scale.setScalar(fp.s);dummy.updateMatrix();fanMesh.setMatrixAt(i,dummy.matrix);}fanMesh.instanceMatrix.needsUpdate=true;}}
  if(beaconMesh){beaconMesh.visible=!low;}
+ if(pentMesh){pentMesh.visible=!low;}
+ if(dishMesh){dishMesh.visible=!low;}
+ if(skyMesh){skyMesh.visible=!low;}
  rings.visible=wet&&!settings.reduceMotion&&!low;rings.count=rings.visible?roads.length:0;
- if(rings.visible){for(let i=0;i<roads.length;i++){const r=roads[i],t=(time*.65+i*.618)%1;dummy.position.set((r.x1+r.x2)/2,1.13,(r.z1+r.z2)/2);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.setScalar(.25+t*1.8);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);}rings.instanceMatrix.needsUpdate=true;}},dispose(){if(disposed)return;disposed=true;remaster?.userData.dispose();environment?.userData.dispose();for(const m of [roofs,rings,tankMesh,fanMesh,beaconMesh])m?.dispose();for(const r of [geo,mat,rings.geometry,rings.material,tankGeo,tankMat,fanGeo,fanMat,beaconGeo,beaconMat])r?.dispose();root.removeFromParent();root.clear();}};
+ if(rings.visible){for(let i=0;i<roads.length;i++){const r=roads[i],t=(time*.65+i*.618)%1;dummy.position.set((r.x1+r.x2)/2,1.13,(r.z1+r.z2)/2);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.setScalar(.25+t*1.8);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);}rings.instanceMatrix.needsUpdate=true;}},dispose(){if(disposed)return;disposed=true;remaster?.userData.dispose();environment?.userData.dispose();for(const m of [roofs,rings,tankMesh,fanMesh,beaconMesh,pentMesh,dishMesh,skyMesh])m?.dispose();for(const r of [geo,mat,rings.geometry,rings.material,tankGeo,tankMat,fanGeo,fanMat,beaconGeo,beaconMat,pentGeo,pentMat,dishGeo,dishMat,skyGeo,skyMat])r?.dispose();root.removeFromParent();root.clear();}};
  root.userData.update(0,{quality:'high'});return root;
 }

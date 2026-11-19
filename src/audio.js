@@ -370,13 +370,14 @@ export class AudioEngine {
     // The same fixed graph becomes a faster, smoother piston/propeller whirr.
     // Its tonal gains fall as wind brightens, keeping the louder midrange from
     // producing a level jump. AM depth always stays below the body gain.
-    this._target(this.rotorBus.gain, active ? mix(0.68 + speed * 0.18, 0.64 + speed * 0.14) * (lowCover ? 0.86 : 1) : 0, 0.15);
+    const groundWarmth = clamp((13 - altitude) / 7, 0, 1);
+    this._target(this.rotorBus.gain, active ? mix(0.68 + speed * 0.18 + groundWarmth * 0.08, 0.64 + speed * 0.14) * (lowCover ? 0.86 : 1) : 0, 0.15);
     this._target(this._rotor.body.frequency, mix(48 * rotorSpeed, 96 * propSpeed), 0.15);
     this._target(this._rotor.sub.frequency, mix(24 * rotorSpeed, 47 * propSpeed), 0.15);
     this._target(this._rotor.blade.frequency, mix(15.5 * rotorSpeed, 49 * propSpeed), 0.14);
-    this._target(this._rotor.bodyGain.gain, mix(0.13, 0.085), 0.15);
-    this._target(this._rotor.subGain.gain, mix(0.12, 0.07), 0.15);
-    this._target(this._rotor.bladeDepth.gain, mix(0.065, 0.024), 0.15);
+    this._target(this._rotor.bodyGain.gain, mix(0.13 + groundWarmth * 0.025, 0.085), 0.15);
+    this._target(this._rotor.subGain.gain, mix(0.12 + groundWarmth * 0.035, 0.07), 0.15);
+    this._target(this._rotor.bladeDepth.gain, mix(0.065 + groundWarmth * 0.015, 0.024), 0.15);
     this._target(this._rotor.airFilter.frequency, mix(440 + speed * 330 + (boost ? 320 : 0) + altWind * 240, 900 + speed * 900 + (boost ? 440 : 0) + altWind * 350) * stealthDamp, 0.18);
     this._target(this._rotor.airGain.gain, mix(0.035 + speed * 0.035 + (boost ? 0.02 : 0) + altWind * 0.014, 0.05 + speed * 0.04 + (boost ? 0.012 : 0) + altWind * 0.018), 0.15);
 
@@ -425,7 +426,7 @@ export class AudioEngine {
   play(name, opts = {}) {
     if (!this._canPlay()) return false;
     const time = this.context.currentTime;
-    const intervals = { fire: 0.055, rocket: 0.12, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, wingmateOrder: 0.35, crit: 0.12, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45 };
+    const intervals = { fire: 0.055, rocket: 0.12, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.55, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45 };
     if (time - (this._lastSound.get(name) ?? -Infinity) < (intervals[name] || 0.025)) return false;
     this._lastSound.set(name, time);
     const volume = clamp(opts.volume ?? 1);
@@ -470,6 +471,22 @@ export class AudioEngine {
       case 'flare':
         tone({ frequency: 340, endFrequency: 110, duration: 0.14, gain: 0.13, type: 'triangle', attack: 0.002, release: 0.1 });
         noise({ frequency: 3800, endFrequency: 1400, duration: 0.42, gain: 0.16, filterType: 'bandpass', q: 1.1, attack: 0.004, release: 0.32 });
+        break;
+      case 'suppress':
+        noise({ frequency: 3200, endFrequency: 650, duration: 0.58, gain: 0.21, filterType: 'bandpass', q: 0.7, attack: 0.012, release: 0.46 });
+        tone({ frequency: 520, endFrequency: 210, duration: 0.36, gain: 0.11, type: 'sine', attack: 0.015, release: 0.28 });
+        break;
+      case 'samLock':
+        [0, 0.11].forEach((delay) => tone({ time: time + delay, frequency: 1240, duration: 0.065, gain: 0.095, type: 'triangle', attack: 0.003, release: 0.045 }));
+        break;
+      case 'samLaunch':
+        noise({ frequency: 1100, endFrequency: 3400, duration: 0.44, gain: 0.18, filterType: 'bandpass', q: 0.8, attack: 0.01, release: 0.32 });
+        [0, 0.09, 0.18].forEach((delay) => tone({ time: time + delay, frequency: 1480, duration: 0.055, gain: 0.1, type: 'sawtooth', cutoff: 2600, attack: 0.002, release: 0.04 }));
+        break;
+      case 'hardpointBreak':
+        noise({ frequency: 2800, endFrequency: 120, duration: 0.62, gain: 0.26, filterType: 'lowpass', attack: 0.002, release: 0.52 });
+        tone({ frequency: 185, endFrequency: 42, duration: 0.48, gain: 0.26, type: 'sine', attack: 0.002, release: 0.4 });
+        melody([86, 91], 0.055, 0.22, 0.11, 'triangle');
         break;
       case 'wingmateOrder':
         melody([79, 86, 91], 0.045, 0.14, 0.09, 'triangle');

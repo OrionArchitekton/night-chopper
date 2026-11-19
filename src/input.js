@@ -1,6 +1,6 @@
 const JOYSTICK_DEAD_ZONE=.12;
-const actionNames=['fire','rocket','boost','shield','climb','descend','flare','wingmateCmd'];
-const emptyQueue=()=>({fire:false,rocket:false,shield:false,flare:false,wingmateCmd:false});
+const actionNames=['fire','rocket','boost','shield','climb','descend','flare','suppress','wingmateCmd'];
+const emptyQueue=()=>({fire:false,rocket:false,shield:false,flare:false,suppress:false,wingmateCmd:false});
 const releaseCapture=(element,id)=>{
   if(id==null)return;
   try{if(element?.hasPointerCapture?.(id))element.releasePointerCapture(id);}catch{/* A cancelled pointer may already have lost capture. */}
@@ -9,10 +9,10 @@ const releaseCapture=(element,id)=>{
 /** Pointer ownership prevents stuck or stolen controls across device changes. */
 export class FlightInput {
   constructor(canvas, {onPause,onSound,onCamera,onInteraction,onModeChange}={}){
-    this.canvas=canvas;this.keys=new Set();this.queued=emptyQueue();this.mouseQueued=emptyQueue();this.mouse={x:innerWidth*.65,y:innerHeight*.45,active:false,fire:false,rocket:false};this.touch={x:0,z:0,fire:false,rocket:false,shield:false,boost:false,climb:false,descend:false,flare:false,wingmateCmd:false};this.enabled=false;this.coarse=false;this.onInteraction=onInteraction;this.onModeChange=onModeChange;
+    this.canvas=canvas;this.keys=new Set();this.queued=emptyQueue();this.mouseQueued=emptyQueue();this.mouse={x:innerWidth*.65,y:innerHeight*.45,active:false,fire:false,rocket:false};this.touch={x:0,z:0,fire:false,rocket:false,shield:false,boost:false,climb:false,descend:false,flare:false,suppress:false,wingmateCmd:false};this.enabled=false;this.coarse=false;this.onInteraction=onInteraction;this.onModeChange=onModeChange;
     this.stickId=null;this.mousePointerId=null;this.actionPointers=new Map(actionNames.map(key=>[key,new Set()]));this.actionButtons=new Map();
-    this.touchQueued=new Map(['fire','rocket','shield','flare','wingmateCmd'].map(key=>[key,new Set()]));this.modeInitialized=false;this.modeNotificationPending=false;
-    const blocked=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyR','KeyF','KeyX','KeyG']);
+    this.touchQueued=new Map(['fire','rocket','shield','flare','suppress','wingmateCmd'].map(key=>[key,new Set()]));this.modeInitialized=false;this.modeNotificationPending=false;
+    const blocked=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyR','KeyF','KeyX','KeyV','KeyG']);
     window.addEventListener('keydown',e=>{
       if(['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
       this.setTouch(false);
@@ -20,7 +20,7 @@ export class FlightInput {
       if(e.code==='KeyM'&&!e.repeat)onSound?.();
       if(e.code==='KeyC'&&!e.repeat)onCamera?.();
       if(!this.enabled)return;
-      if(blocked.has(e.code))e.preventDefault();if(!e.repeat){if(e.code==='KeyE')this.queued.rocket=true;if(e.code==='KeyQ')this.queued.shield=true;if(e.code==='KeyX')this.queued.flare=true;if(e.code==='KeyG')this.queued.wingmateCmd=true;if(e.code==='Space')this.queued.fire=true;this.keys.add(e.code);}
+      if(blocked.has(e.code))e.preventDefault();if(!e.repeat){if(e.code==='KeyE')this.queued.rocket=true;if(e.code==='KeyQ')this.queued.shield=true;if(e.code==='KeyX')this.queued.flare=true;if(e.code==='KeyV')this.queued.suppress=true;if(e.code==='KeyG')this.queued.wingmateCmd=true;if(e.code==='Space')this.queued.fire=true;this.keys.add(e.code);}
     });
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
     window.addEventListener('blur',()=>this.reset());
@@ -89,7 +89,7 @@ export class FlightInput {
     for(const [key,pointers] of this.actionPointers){for(const id of pointers)captures.push([this.actionButtons.get(key),id]);pointers.clear();}
     this.queued=emptyQueue();this.mouseQueued=emptyQueue();for(const pointers of this.touchQueued.values())pointers.clear();
     this.stickId=this.mousePointerId=null;this.keys.clear();this.mouse.fire=this.mouse.rocket=false;
-    Object.assign(this.touch,{x:0,z:0,fire:false,rocket:false,shield:false,boost:false,climb:false,descend:false,flare:false,wingmateCmd:false});if(this.knob)this.knob.style.transform='';
+    Object.assign(this.touch,{x:0,z:0,fire:false,rocket:false,shield:false,boost:false,climb:false,descend:false,flare:false,suppress:false,wingmateCmd:false});if(this.knob)this.knob.style.transform='';
     // Invalidate owners before release: lostpointercapture may fire immediately.
     for(const [element,id] of captures)releaseCapture(element,id);
   }
@@ -106,6 +106,7 @@ export class FlightInput {
       rocket:q.rocket||this.mouse.rocket||k.has('KeyE')||this.touch.rocket,
       shield:q.shield||k.has('KeyQ')||this.touch.shield,
       flare:q.flare||k.has('KeyX')||this.touch.flare,
+      suppress:q.suppress||k.has('KeyV')||this.touch.suppress,
       wingmateCmd:q.wingmateCmd||k.has('KeyG')||this.touch.wingmateCmd,
       boost:k.has('ShiftLeft')||k.has('ShiftRight')||this.touch.boost,
       aimX:this.mouse.active&&!this.coarse?aim?.x:undefined,aimId:this.mouse.active&&!this.coarse?aim?.id:undefined,aimY:this.mouse.active&&!this.coarse?aim?.y:undefined,aimZ:this.mouse.active&&!this.coarse?aim?.z:undefined,

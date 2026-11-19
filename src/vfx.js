@@ -24,6 +24,35 @@ function radialTexture(stops, size = 64) {
   return tex;
 }
 
+function billowySmokeTexture(size = 96) {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const lobes = [
+    [0.50, 0.50, 0.44, 0.52],
+    [0.34, 0.42, 0.31, 0.40],
+    [0.65, 0.40, 0.30, 0.38],
+    [0.42, 0.64, 0.29, 0.36],
+    [0.62, 0.62, 0.28, 0.34],
+    [0.50, 0.32, 0.26, 0.32]
+  ];
+  for (const [lx, ly, lr, alpha] of lobes) {
+    const cx = lx * size, cy = ly * size, r = lr * size;
+    const g = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
+    g.addColorStop(0.0, `rgba(226,232,240,${alpha})`);
+    g.addColorStop(0.55, `rgba(148,158,172,${(alpha * 0.52).toFixed(3)})`);
+    g.addColorStop(1.0, 'rgba(42,50,62,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function createSearchlightCone() {
   const geo = new THREE.ConeGeometry(7.6, 23, 28, 1, true);
   geo.translate(0, -11.5, 0);
@@ -59,11 +88,12 @@ export function createSearchlightCone() {
       varying vec3 vNormalView;
       varying vec3 vViewPos;
       void main() {
-        float vertical = smoothstep(0.0, 0.72, vUv.y) * (1.0 - smoothstep(0.88, 1.0, vUv.y));
-        float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 1.45);
-        float dust = 0.78 + 0.22 * sin(vUv.y * 24.0 + uTime * 3.8 + sin(vUv.x * 18.0) * 1.4);
-        float shaft = 0.85 + 0.15 * sin(vUv.x * 37.699 + uTime * 0.9);
-        float alpha = vertical * edge * dust * shaft * uIntensity * (1.0 + 0.25 * uBoost);
+        float vertical = smoothstep(0.0, 0.68, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y));
+        float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 1.55);
+        float dust = 0.72 + 0.28 * sin(vUv.y * 26.0 + uTime * 3.4 + sin(vUv.x * 20.0) * 1.6);
+        float shaft = 0.80 + 0.20 * sin(vUv.x * 37.699 + uTime * 0.8) * cos(vUv.y * 8.0 - uTime * 1.2);
+        float haze = 0.7 + 0.3 * (1.0 - vUv.y);
+        float alpha = vertical * edge * dust * shaft * haze * uIntensity * (1.0 + 0.3 * uBoost);
         gl_FragColor = vec4(uColor, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -85,15 +115,12 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
 
   const glowTex = radialTexture([
     [0.0, 'rgba(255,255,255,1)'],
-    [0.24, 'rgba(255,236,184,0.92)'],
-    [0.56, 'rgba(255,134,62,0.40)'],
-    [1.0, 'rgba(255,80,20,0)']
-  ]);
-  const smokeTex = radialTexture([
-    [0.0, 'rgba(214,224,236,0.58)'],
-    [0.45, 'rgba(122,134,150,0.34)'],
-    [1.0, 'rgba(40,48,60,0)']
-  ]);
+    [0.18, 'rgba(255,244,206,0.96)'],
+    [0.48, 'rgba(255,152,74,0.46)'],
+    [0.78, 'rgba(255,94,32,0.14)'],
+    [1.0, 'rgba(255,70,20,0)']
+  ], 96);
+  const smokeTex = billowySmokeTexture(96);
 
   const quadGeo = new THREE.PlaneGeometry(1, 1);
   const spriteMat = new THREE.MeshBasicMaterial({
@@ -377,6 +404,116 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     flashLight(x, y + 1, z, '#80ffce', 34, 42, 0.25);
   }
 
+  function spawnDamageSmoke(x, y, z, intensity = 1) {
+    const s = Math.max(0.5, Math.min(1.8, intensity));
+    pushSmoke({
+      x: x + (Math.random() - 0.5) * 0.8,
+      y: y + (Math.random() - 0.5) * 0.4,
+      z: z + (Math.random() - 0.5) * 0.8,
+      vx: (Math.random() - 0.5) * 2.2,
+      vy: 1.8 + Math.random() * 2.4,
+      vz: (Math.random() - 0.5) * 2.2,
+      life: 0.65 + Math.random() * 0.45,
+      max: 1.1,
+      size0: 1.15 * s,
+      size1: 3.9 * s,
+      color: '#2b3038'
+    });
+    if (Math.random() < 0.38 * s) {
+      pushSprite({
+        x, y, z,
+        vx: (Math.random() - 0.5) * 4.2,
+        vy: 1.5 + Math.random() * 3.5,
+        vz: (Math.random() - 0.5) * 4.2,
+        life: 0.22 + Math.random() * 0.16,
+        max: 0.38,
+        size0: 0.9 * s,
+        size1: 0.16,
+        color: '#ff9447',
+        gravity: 9
+      });
+    }
+  }
+
+  function spawnRetardant(x, y, z, radius = 24) {
+    pushRing({ x, y: Math.max(1.5, y - 2.2), z, radius: 2.2, maxRadius: Math.min(28, radius), life: 0.62, max: 0.62, color: '#8ef5ff' });
+    pushRing({ x, y: Math.max(1.8, y - 1.2), z, radius: 1.4, maxRadius: Math.min(18, radius * 0.68), life: 0.46, max: 0.46, color: '#e6fcff' });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
+      const spd = 6 + Math.random() * 14;
+      pushSmoke({
+        x: x + Math.cos(a) * 1.4,
+        y: y - 0.5 + (Math.random() - 0.5) * 1.2,
+        z: z + Math.sin(a) * 1.4,
+        vx: Math.cos(a) * spd,
+        vy: -3.2 + Math.random() * 2.2,
+        vz: Math.sin(a) * spd,
+        life: 0.85 + Math.random() * 0.45,
+        max: 1.3,
+        size0: 2.2,
+        size1: 7.4,
+        color: i % 2 ? '#c4f7ff' : '#8ee2f5'
+      });
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 5 + Math.random() * 11;
+      pushSprite({
+        x, y, z,
+        vx: Math.cos(a) * spd,
+        vy: -2 + Math.random() * 4,
+        vz: Math.sin(a) * spd,
+        life: 0.34 + Math.random() * 0.2,
+        max: 0.54,
+        size0: 1.9,
+        size1: 0.35,
+        color: '#b8fbff',
+        gravity: 5
+      });
+    }
+    flashLight(x, y, z, '#7eefff', 44, 52, 0.36);
+  }
+
+  function spawnHardpointBreak(x, y, z) {
+    pushRing({ x, y, z, radius: 1.5, maxRadius: 15, life: 0.45, max: 0.45, color: '#ffe08a' });
+    pushSprite({
+      x, y, z, vx: 0, vy: 1, vz: 0, life: 0.32, max: 0.32,
+      size0: 3.6, size1: 9.2, color: '#fff4cf', gravity: 0
+    });
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 10 + Math.random() * 14;
+      pushSprite({
+        x, y, z,
+        vx: Math.cos(a) * spd,
+        vy: 2 + Math.random() * 10,
+        vz: Math.sin(a) * spd,
+        life: 0.3 + Math.random() * 0.25,
+        max: 0.55,
+        size0: 1.5,
+        size1: 0.2,
+        color: i % 2 ? '#ffd27a' : '#7ef4ff',
+        gravity: 12
+      });
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 9 + Math.random() * 12;
+      pushDebris({
+        x, y, z,
+        vx: Math.cos(a) * spd,
+        vy: 5 + Math.random() * 11,
+        vz: Math.sin(a) * spd,
+        rx: i, ry: i * 0.8, spin: (Math.random() - 0.5) * 16,
+        life: 0.6 + Math.random() * 0.45, max: 1.05,
+        size: 0.72 + Math.random() * 0.5,
+        color: i % 2 ? '#ffaa58' : '#586474',
+        gravity: 22
+      });
+    }
+    flashLight(x, y, z, '#ffd178', 58, 60, 0.38);
+  }
+
   function update(dt, camera) {
     for (const slot of lights) {
       if (slot.life <= 0) continue;
@@ -519,6 +656,9 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     spawnEvade,
     spawnFlare,
     spawnWingmateOrder,
+    spawnDamageSmoke,
+    spawnRetardant,
+    spawnHardpointBreak,
     flashLight,
     update,
     clear,

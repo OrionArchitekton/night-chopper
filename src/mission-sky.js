@@ -117,7 +117,12 @@ const radiance = `
     #ifdef SKY_ENVIRONMENT
       if (d.y < 0.0) {
         float below = smoothstep(0.0, .7, -d.y);
-        return mix(horizon, ground * groundRadiance + glow * groundGlow, below);
+        float horizonBand = exp(-max(-d.y, 0.0) * 5.2);
+        float sunReflect = pow(max(dot(vec3(d.x, -d.y, d.z), sunDirection), 0.0), 16.0);
+        vec3 bounceCol = mix(horizon * 0.92, ground * (groundRadiance * 1.35) + glow * (groundGlow * 1.45), below);
+        bounceCol += glow * strength * horizonBand * (0.16 + night * 0.14);
+        bounceCol += sunColor * sunReflect * (0.18 + 0.12 * (1.0 - night)) * horizonBand;
+        return bounceCol;
       }
     #endif
     if (skyPhotoMix > .5) {
@@ -173,6 +178,10 @@ const radiance = `
     float disk = smoothstep(cos(.0054), cos(.0045), dot(d, sunDirection));
     float halo = pow(towardLight, 180.0) * .10;
     col += sunColor * (disk * sunRadiance + halo) * (1.0 - opacity * .97);
+    #ifdef SKY_ENVIRONMENT
+      // Broad specular reflection lobe in the environment map catches airframe curves & glazing.
+      col += sunColor * pow(towardLight, 42.0) * clamp(sunRadiance * 0.08, 0.14, 1.4) * (1.0 - opacity * .65);
+    #endif
     return col;
   }
 `;

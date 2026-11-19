@@ -202,10 +202,15 @@ export function createSurvivor(workingDeck=false, options={}){
 
 export function createBeacon(color='#7de9e9',radius=4){
   const group=new THREE.Group();group.name='Rescue locator';
-  const ring=addMesh(group,new THREE.RingGeometry(radius*.88,radius,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}),[0,.09,0],[1,1,1],[-Math.PI/2,0,0]);
-  const column=addMesh(group,new THREE.CylinderGeometry(radius*.42,radius*.75,5.5,24,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.045,side:THREE.DoubleSide,depthWrite:false}),[0,2.8,0]);
-  const diamond=addMesh(group,new THREE.OctahedronGeometry(.5),new THREE.MeshBasicMaterial({color}),[0,6.3,0]);
-  group.traverse(o=>{o.castShadow=false;o.receiveShadow=false;});group.userData={ring,column,diamond,dispose:()=>disposeGroup(group)};return group;
+  const ring=addMesh(group,new THREE.RingGeometry(radius*.88,radius,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.82,side:THREE.DoubleSide,depthWrite:false}),[0,.09,0],[1,1,1],[-Math.PI/2,0,0]);
+  // Grounded flare canister + glowing tactical smoke column
+  const potMat=new THREE.MeshStandardMaterial({color:'#233340',roughness:.55,metalness:.55});
+  const pot=addMesh(group,new THREE.CylinderGeometry(.32,.44,.42,10),potMat,[0,.21,0]);
+  const flareCore=addMesh(group,new THREE.SphereGeometry(.26,10,8),new THREE.MeshBasicMaterial({color,toneMapped:false}),[0,.48,0]);
+  const column=addMesh(group,new THREE.CylinderGeometry(radius*.52,radius*.22,6.4,20,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.095,side:THREE.DoubleSide,depthWrite:false}),[0,3.4,0]);
+  const innerPlume=addMesh(group,new THREE.CylinderGeometry(radius*.26,radius*.10,5.2,16,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.14,side:THREE.DoubleSide,depthWrite:false}),[0,2.75,0]);
+  const diamond=addMesh(group,new THREE.OctahedronGeometry(.5),new THREE.MeshBasicMaterial({color}),[0,6.8,0]);
+  group.traverse(o=>{o.castShadow=false;o.receiveShadow=false;});group.userData={ring,column,innerPlume,pot,flareCore,diamond,dispose:()=>disposeGroup(group)};return group;
 }
 
 export function createWorld(scene,mission,{texturedFacades=true}={}){
@@ -260,6 +265,55 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   mat.edge.normalMap=edgePbr.normalMap;mat.edge.normalScale=new THREE.Vector2(.7,.7);mat.edge.roughnessMap=edgePbr.roughnessMap;
   const roadPbr=createSurfacePbrMaps('asphalt',128,14);
   mat.road.normalMap=roadPbr.normalMap;mat.road.normalScale=new THREE.Vector2(.55,.55);mat.road.roughnessMap=roadPbr.roughnessMap;
+  const roadTimeUniform={value:0};
+  if(texturedFacades){
+    const wetRoad=kind==='rain'||kind==='harbor'||kind==='canal';
+    mat.road.customProgramCacheKey=()=>`afterlight-road-puddle-v1-${kind}`;
+    mat.road.onBeforeCompile=shader=>{
+      shader.uniforms.uRoadTime=roadTimeUniform;
+      shader.vertexShader='varying vec3 vRoadWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        vec4 rwp=vec4(transformed,1.0);
+        #ifdef USE_INSTANCING
+          rwp=instanceMatrix*rwp;
+        #endif
+        vRoadWorld=(modelMatrix*rwp).xyz;`);
+      shader.fragmentShader='uniform float uRoadTime;\nvarying vec3 vRoadWorld;\n'+shader.fragmentShader
+        .replace('#include <color_fragment>',`#include <color_fragment>
+          vec2 rp=vRoadWorld.xz*0.095;
+          float puddleMask=smoothstep(0.18,0.68,sin(rp.x*1.7+sin(rp.y*1.4))*cos(rp.y*1.9-rp.x*0.7)*0.5+0.5);
+          ${wetRoad?`float rWet=puddleMask*${kind==='rain'?'0.88':'0.48'};
+          diffuseColor.rgb*=mix(1.0,0.68,rWet);`:'float rWet=0.0;'}
+          vec2 rCloudUv=vRoadWorld.xz*0.017+vec2(uRoadTime*0.018,uRoadTime*0.011);
+          float rCloud=sin(rCloudUv.x*2.1+sin(rCloudUv.y*1.7))*cos(rCloudUv.y*2.4-rCloudUv.x*0.9);
+          diffuseColor.rgb*=1.0-smoothstep(0.15,0.8,rCloud*0.5+0.5)*0.14;`)
+        .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+          ${wetRoad?`roughnessFactor=mix(roughnessFactor,${kind==='rain'?'0.07':'0.14'},rWet);`:''}`);
+    };
+  }
+  if(texturedFacades&&kind==='volcano'&&mat.lava){
+    const lavaTime={value:0};
+    mat.lava.userData.uTime=lavaTime;
+    mat.lava.customProgramCacheKey=()=>'afterlight-convective-lava-v1';
+    mat.lava.onBeforeCompile=shader=>{
+      shader.uniforms.uTime=lavaTime;
+      shader.vertexShader='varying vec3 vLavaWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        vec4 lwp=vec4(transformed,1.0);
+        #ifdef USE_INSTANCING
+          lwp=instanceMatrix*lwp;
+        #endif
+        vLavaWorld=(modelMatrix*lwp).xyz;`);
+      shader.fragmentShader='uniform float uTime;\nvarying vec3 vLavaWorld;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        vec2 lp=vLavaWorld.xz*0.075;
+        float flow1=sin(lp.x*2.3+uTime*0.35+sin(lp.y*1.9-uTime*0.24)*1.4);
+        float flow2=cos(lp.y*2.7-uTime*0.28+cos(lp.x*2.1+uTime*0.19)*1.3);
+        float cell=abs(flow1+flow2)*0.5;
+        float fissure=1.0-smoothstep(0.08,0.44,cell);
+        float pulse=0.88+0.12*sin(uTime*1.9+lp.x*1.5+lp.y*1.2);
+        vec3 crust=vec3(0.11,0.09,0.10);
+        vec3 magma=mix(vec3(0.95,0.26,0.05),vec3(1.0,0.82,0.34),pow(fissure,1.8));
+        diffuseColor.rgb=mix(crust,magma*pulse,smoothstep(0.05,0.75,fissure));`);
+    };
+  }
   const walkPbr=createSurfacePbrMaps('stone',128,10);
   mat.sidewalk.normalMap=walkPbr.normalMap;mat.sidewalk.normalScale=new THREE.Vector2(.5,.5);mat.sidewalk.roughnessMap=walkPbr.roughnessMap;
   const platePbr=createSurfacePbrMaps('plate',128,6);
@@ -322,12 +376,24 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
     vertexShader:`
       varying vec3 vPos;
       varying vec3 vWorldPos;
+      varying float vWaveCrest;
+      uniform float uTime;
       uniform mat4 uReflectionMatrix;
       varying vec4 vReflectionCoord;
       void main(){
-        vPos=position;
-        vReflectionCoord=uReflectionMatrix*vec4(position,1.);
-        vec4 worldPos=modelMatrix*vec4(position,1.);
+        vec3 pos=position;
+        // Real Gerstner-inspired swell displacement in open water, damped smoothly
+        // far away to prevent horizon clipping while giving living 3D crests.
+        float distFade=1.0-smoothstep(140.0,360.0,length(pos.xy));
+        float g1=sin(pos.x*0.095+pos.y*0.045+uTime*0.92);
+        float g2=cos(pos.y*0.13-pos.x*0.065-uTime*0.78);
+        float g3=sin((pos.x*0.72-pos.y*0.69)*0.22+uTime*1.38);
+        float swell=(g1*0.20+g2*0.15+g3*0.09)*distFade;
+        pos.z+=swell;
+        vWaveCrest=clamp(swell*2.2+0.5,0.0,1.0);
+        vPos=pos;
+        vReflectionCoord=uReflectionMatrix*vec4(pos,1.);
+        vec4 worldPos=modelMatrix*vec4(pos,1.);
         vWorldPos=worldPos.xyz;
         gl_Position=projectionMatrix*viewMatrix*worldPos;
       }`,
@@ -347,6 +413,7 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       uniform vec4 uBoatPos;
       varying vec3 vPos;
       varying vec3 vWorldPos;
+      varying float vWaveCrest;
       varying vec4 vReflectionCoord;
       float waveH(vec2 p,float t){
         float w1=sin(p.x*.15+p.y*.06+t*.82+sin(p.y*.13-p.x*.05+t*.42)*1.3);
@@ -424,22 +491,28 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
           skyRef=mix(skyRef,reflected,valid);
         }
         float wave=.5+.5*h0;
-        float crest=smoothstep(.62,1.02,wave);
+        float crest=smoothstep(.60,1.02,wave*0.75+vWaveCrest*0.35);
         float lane=sin(p.x*.019+p.y*.023)*.5+.5;
-        vec3 base=mix(uDeep,uLight,.26+wave*.09+lane*.04+shallow*.22);
-        base+=uLight*crest*(.055+shallow*.08);
-        vec3 col=mix(base,skyRef,clamp(.12+fresnel*.85,0.,.94));
+        vec3 base=mix(uDeep,uLight,.26+wave*.09+lane*.04+shallow*.24);
+        // Subsurface turquoise/emerald glow through sun-backlit wave peaks
         vec3 L=normalize(uSunDir);
+        float sss=pow(max(dot(V,-L+n*0.45),0.),3.0)*crest*(0.55+shallow*0.45);
+        base+=uLight*(crest*(.06+shallow*.09)+sss*.34);
+        // Subtle drifting cloud shadow across open water
+        vec2 wCloudUv=vWorldPos.xz*0.017+vec2(t*0.018,t*0.011);
+        float wCloud=sin(wCloudUv.x*2.1+sin(wCloudUv.y*1.7))*cos(wCloudUv.y*2.4-wCloudUv.x*0.9);
+        float cloudFactor=1.0-smoothstep(0.15,0.82,wCloud*0.5+0.5)*0.16;
+        vec3 col=mix(base,skyRef,clamp(.12+fresnel*.85,0.,.94))*cloudFactor;
         vec3 H=normalize(L+V);
-        float spec=pow(max(dot(n,H),0.),360.)*.95+pow(max(dot(n,H),0.),72.)*.15;
-        col+=uSunColor*spec;
+        float spec=pow(max(dot(n,H),0.),420.)*1.05+pow(max(dot(n,H),0.),72.)*.16;
+        col+=uSunColor*spec*cloudFactor;
         // Shoreline lap rings and surf edge
         float shoreRipple=(1.-smoothstep(.015,.26,shore))*max(0.,sin(shore*38.-t*2.9+sin(p.x*.14+p.y*.14)*.9));
         float shoreEdge=1.-smoothstep(.008,.085,shore);
-        col=mix(col,mix(uLight,vec3(.84,.96,.99),.56),clamp(shoreEdge*.30+shoreRipple*.13,0.,.42));
-        if(boatWake>.01)col=mix(col,vec3(.82,.94,.98),clamp(boatWake*.45,0.,.55));
+        col=mix(col,mix(uLight,vec3(.84,.96,.99),.56),clamp(shoreEdge*.32+shoreRipple*.14,0.,.44));
+        if(boatWake>.01)col=mix(col,vec3(.84,.96,1.),clamp(boatWake*.48,0.,.58));
         if(uWashPos.z>.01&&washD<18.){
-          float foam=pow(max(0.,sin(washD*2.3-t*14.)),4.)*(1.-smoothstep(1.,18.,washD))*uWashPos.z*.32;
+          float foam=pow(max(0.,sin(washD*2.3-t*14.)),4.)*(1.-smoothstep(1.,18.,washD))*uWashPos.z*.34;
           col+=vec3(.78,.94,1.)*foam;
         }
         float farMist=smoothstep(105.,265.,length(cameraPosition.xz-vWorldPos.xz));
@@ -450,7 +523,8 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       }`,
     side:THREE.DoubleSide
   });
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),waterMaterial);water.rotation.x=-Math.PI/2;water.position.y=layout.waterY??-.75;water.name=['dry','lava'].includes(layout.terrain)?'Hidden water beneath terrain':'Animated open water';water.visible=!['dry','lava'].includes(layout.terrain);group.add(water);
+  const waterSegs=texturedFacades?96:1;
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000,waterSegs,waterSegs),waterMaterial);water.rotation.x=-Math.PI/2;water.position.y=layout.waterY??-.75;water.name=['dry','lava'].includes(layout.terrain)?'Hidden water beneath terrain':'Animated open water';water.visible=!['dry','lava'].includes(layout.terrain);group.add(water);
   if(kind==='snow'){waterMaterial.uniforms.uDeep.value.set('#244859');waterMaterial.uniforms.uLight.value.set('#709caa');}else if(kind==='citadel'){waterMaterial.uniforms.uDeep.value.set('#253f4b');waterMaterial.uniforms.uLight.value.set('#61938c');}
   if(kind==='rain'){waterMaterial.uniforms.uDeep.value.set('#243e4c');waterMaterial.uniforms.uLight.value.set('#527d80');}else if(kind==='glacier'){waterMaterial.uniforms.uDeep.value.set('#23465e');waterMaterial.uniforms.uLight.value.set('#76becf');}
   const roadXs=[...new Set(layout.roads.filter(r=>r.axis==='z').map(r=>r.x))],roadZs=[...new Set(layout.roads.filter(r=>r.axis==='x').map(r=>r.z))];
@@ -656,7 +730,7 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   group.userData={roads,radarLand,mapKind:kind,base,rescueSites,landBounds:{minX:-100,maxX:100,minZ:-85,maxZ:78},seed:mission.seed};
   let disposed=false;
   return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time){
-    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);treeUniforms.uTreeTime.value=time;
+    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;
     if(strobeMesh&&towerStrobes.length){for(const s of towerStrobes){const pulse=Math.pow(.5+.5*Math.sin(time*4.2+s.phase),5);strobeColor.setRGB(.25+pulse*2.2,.08+pulse*.35,.1+pulse*.35);strobeMesh.setColorAt(s.id,strobeColor);}if(strobeMesh.instanceColor)strobeMesh.instanceColor.needsUpdate=true;}
     for(const boat of boats){boat.rotation.z=Math.sin(time*.6)*.018;boat.position.y=-.05+Math.sin(time*.85)*.08;}if(railTrain)railTrain.position.x=-68+(time*5%138);
     for(const c of carEntries){c.x+=c.direction*c.speed*dt;if(c.x>c.max)c.x=c.min;if(c.x<c.min)c.x=c.max;updateCar(carMeshes.body,c.bodyIndex,c.x,1.76,c.z,2.7,.66,1.3);updateCar(carMeshes.cabin,c.cabinIndex,c.x-.18*c.direction,2.18,c.z,1.32,.42,1.12);updateCar(carMeshes.lamp,c.lampIndex,c.x+c.direction*1.38,1.72,c.z,.07,.14,1.04);if(carMeshes.tail)updateCar(carMeshes.tail,c.tailIndex,c.x-c.direction*1.38,1.74,c.z,.07,.13,.98);}if(carEntries.length)Object.values(carMeshes).filter(Boolean).forEach(m=>m.instanceMatrix.needsUpdate=true);

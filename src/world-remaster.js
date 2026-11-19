@@ -169,9 +169,11 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
   const ownedTextures = [];
   const ownedInstanced = [];
   const animatedBoats = [];
+  const animatedTurbines = [];
   const foamStrips = [];
   const windUniforms = [];
   let mistUniform = null;
+  let plumeUniform = null;
 
   const registerGeo = g => { ownedGeometries.push(g); return g; };
   const registerMat = m => { ownedMaterials.push(m); return m; };
@@ -860,16 +862,43 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     addInstanced('remaster-valley-mist', mistGeo, mistMat, mistItems, 'high', false);
   }
 
-  let zCarBodyMesh = null, zCarCabinMesh = null, zCarHeadMesh = null, zCarTailMesh = null;
+  let zCarBodyMesh = null, zCarCabinMesh = null, zCarHeadMesh = null, zCarTailMesh = null, zCarBeamMesh = null;
   if (zCars.length) {
     const zBodies = zCars.map(c => ({ x: c.x, y: 1.76, z: c.z, sx: 1.3, sy: 0.66, sz: 2.7, color: c.color }));
     const zCabins = zCars.map(c => ({ x: c.x, y: 2.18, z: c.z - 0.18 * c.dir, sx: 1.12, sy: 0.42, sz: 1.32 }));
     const zHeads = zCars.map(c => ({ x: c.x, y: 1.72, z: c.z + c.dir * 1.38, sx: 1.04, sy: 0.14, sz: 0.07 }));
     const zTails = zCars.map(c => ({ x: c.x, y: 1.74, z: c.z - c.dir * 1.38, sx: 0.98, sy: 0.13, sz: 0.07 }));
+    const beamGeo = registerGeo(new THREE.PlaneGeometry(2.2, 5.2));
+    beamGeo.rotateX(-Math.PI / 2);
+    const beamMat = registerMat(new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uColor: { value: new THREE.Color('#ffe4a6') } },
+      vertexShader: `varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec4 p = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+            p = instanceMatrix * p;
+          #endif
+          gl_Position = projectionMatrix * modelViewMatrix * p;
+        }`,
+      fragmentShader: `uniform vec3 uColor; varying vec2 vUv;
+        void main() {
+          float fwd = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.32, 1.0, vUv.y));
+          float width = mix(0.28, 0.5, vUv.y);
+          float side = 1.0 - smoothstep(width * 0.25, width, abs(vUv.x - 0.5));
+          float alpha = fwd * side * 0.26;
+          gl_FragColor = vec4(uColor, alpha);
+        }`
+    }));
+    const zBeams = zCars.map(c => ({ x: c.x, y: 1.29, z: c.z + c.dir * 3.85, ry: c.dir > 0 ? Math.PI : 0, sx: 1, sy: 1, sz: 1 }));
     zCarBodyMesh = addInstanced('remaster-z-traffic-body', boxGeo, propStdMat, zBodies, 'all', true, true);
     zCarCabinMesh = addInstanced('remaster-z-traffic-cabin', boxGeo, propGlassMat, zCabins, 'all', false, true);
     zCarHeadMesh = addInstanced('remaster-z-traffic-head', boxGeo, headlightMat, zHeads, 'all', false, true);
     zCarTailMesh = addInstanced('remaster-z-traffic-tail', boxGeo, taillightMat, zTails, 'all', false, true);
+    zCarBeamMesh = addInstanced('remaster-z-traffic-beams', beamGeo, beamMat, zBeams, 'high', false, true);
   }
 
   // 7. Sculpted scenic ocean/harbor/fjord ships anchored safely clear of land & rescue lanes
@@ -929,6 +958,122 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     }
   }
 
+  // 8. Horizon Storytelling Landmarks: Offshore Wind Turbines, Distant Plumes & Far Skylines
+  if (kind === 'islands' || kind === 'harbor') {
+    const turbineCoords = kind === 'islands'
+      ? [[-146, -124, 0.35], [-128, -138, 0.4], [134, -126, -0.3], [154, -140, -0.25], [146, -92, -0.45]]
+      : [[-150, -132, 0.25], [-132, -144, 0.25], [148, -128, -0.35]];
+    const towerMat = registerMat(new THREE.MeshStandardMaterial({ color: '#dbe7ec', roughness: 0.42, metalness: 0.28 }));
+    const redBeaconMat = registerMat(new THREE.MeshBasicMaterial({ color: '#ff5c5c', toneMapped: false }));
+    const bladeGeo = registerGeo(new THREE.BoxGeometry(0.45, 7.6, 0.14));
+    bladeGeo.translate(0, 3.8, 0);
+    for (let i = 0; i < turbineCoords.length; i++) {
+      const [tx, tz, ry] = turbineCoords[i];
+      const turbine = new THREE.Group();
+      turbine.name = `remaster-offshore-turbine-${i}`;
+      turbine.userData.tier = 'high';
+      turbine.position.set(tx, waterLevel, tz);
+      turbine.rotation.y = ry;
+      const base = new THREE.Mesh(cylGeo, curbMat);
+      base.scale.set(1.3, 3.2, 1.3);
+      base.position.y = 1.6;
+      const mast = new THREE.Mesh(cylGeo, towerMat);
+      mast.scale.set(0.55, 22, 0.55);
+      mast.position.y = 13.2;
+      const nacelle = new THREE.Mesh(boxGeo, towerMat);
+      nacelle.scale.set(1.5, 1.35, 3.2);
+      nacelle.position.set(0, 24.4, -0.3);
+      const beacon = new THREE.Mesh(boxGeo, redBeaconMat);
+      beacon.scale.set(0.38, 0.38, 0.38);
+      beacon.position.set(0, 25.35, -0.9);
+      const hub = new THREE.Group();
+      hub.position.set(0, 24.4, 1.45);
+      for (let b = 0; b < 3; b++) {
+        const blade = new THREE.Mesh(bladeGeo, towerMat);
+        blade.rotation.z = (b * TAU) / 3;
+        hub.add(blade);
+      }
+      turbine.add(base, mast, nacelle, beacon, hub);
+      root.add(turbine);
+      animatedTurbines.push({ hub, speed: 0.95 + (i % 3) * 0.22, phase: i * 1.4 });
+    }
+  }
+
+  if (kind === 'wildfire' || kind === 'volcano') {
+    const plumeGeo = registerGeo(new THREE.PlaneGeometry(1, 1));
+    plumeUniform = {
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(kind === 'volcano' ? '#4a3d42' : '#584a42') },
+      uGlow: { value: new THREE.Color(kind === 'volcano' ? '#ff6a2b' : '#ff8c3a') }
+    };
+    const plumeMat = registerMat(new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: plumeUniform,
+      vertexShader: `varying vec2 vUv; varying float vSeed;
+        void main() {
+          vUv = uv;
+          vSeed = 0.0;
+          vec4 p = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+            vSeed = instanceMatrix[3][0] * 0.09 + instanceMatrix[3][2] * 0.05;
+            p = instanceMatrix * p;
+          #endif
+          gl_Position = projectionMatrix * modelViewMatrix * p;
+        }`,
+      fragmentShader: `uniform float uTime; uniform vec3 uColor; uniform vec3 uGlow;
+        varying vec2 vUv; varying float vSeed;
+        void main() {
+          float cx = (vUv.x - 0.5) / mix(0.24, 0.52, vUv.y);
+          float body = smoothstep(1.0, 0.15, abs(cx)) * smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.65, 1.0, vUv.y));
+          float billow = 0.55 + 0.45 * sin(vUv.y * 9.0 - uTime * 0.65 + vSeed + sin(vUv.x * 8.0) * 1.1);
+          float emberGlow = (1.0 - smoothstep(0.0, 0.46, vUv.y)) * (0.55 + 0.45 * sin(uTime * 1.6 + vSeed));
+          vec3 col = mix(uColor, uGlow, emberGlow * 0.65);
+          gl_FragColor = vec4(col, clamp(body * billow * 0.44, 0.0, 0.52));
+        }`
+    }));
+    const plumeItems = kind === 'volcano'
+      ? [
+        { x: -124, y: 36, z: -154, sx: 38, sy: 76, sz: 1 },
+        { x: 18, y: 42, z: -168, sx: 48, sy: 88, sz: 1 },
+        { x: 132, y: 34, z: -148, sx: 34, sy: 70, sz: 1 }
+      ]
+      : [
+        { x: -116, y: 28, z: -152, sx: 34, sy: 58, sz: 1 },
+        { x: 42, y: 31, z: -162, sx: 42, sy: 64, sz: 1 },
+        { x: 126, y: 26, z: -144, sx: 32, sy: 54, sz: 1 }
+      ];
+    addInstanced('remaster-horizon-plumes', plumeGeo, plumeMat, plumeItems, 'high', false);
+  }
+
+  if (kind === 'harbor' || kind === 'canal' || kind === 'rain') {
+    const skylineMat = registerMat(new THREE.MeshStandardMaterial({
+      color: kind === 'canal' ? '#1c3342' : '#233544',
+      roughness: 0.78,
+      metalness: 0.15
+    }));
+    const skyLightMat = registerMat(new THREE.MeshBasicMaterial({
+      color: kind === 'canal' ? '#7cf2ec' : '#ffd596',
+      transparent: true,
+      opacity: 0.72
+    }));
+    const skylineBlocks = [];
+    const skylineLights = [];
+    for (let i = 0; i < 22; i++) {
+      const sx = -168 + i * 16 + (random() - 0.5) * 6;
+      const sz = -166 - random() * 24;
+      const h = 14 + random() * 26;
+      const w = 6 + random() * 7;
+      skylineBlocks.push({ x: sx, y: h * 0.5 - 2, z: sz, sx: w, sy: h, sz: 6 + random() * 5 });
+      if (i % 2 === 0) {
+        skylineLights.push({ x: sx, y: h - 3.5, z: sz + 3.4, sx: w * 0.62, sy: 0.55, sz: 0.4 });
+      }
+    }
+    addInstanced('remaster-horizon-skyline', boxGeo, skylineMat, skylineBlocks, 'high', false);
+    addInstanced('remaster-horizon-skyline-lights', boxGeo, skyLightMat, skylineLights, 'high', false);
+  }
+
   const carDummy = new THREE.Object3D();
   const lavaMats = ['box:lava', 'cylinder:lava', 'box:lavaCore', 'cylinder:lavaCore']
     .map(name => world?.group?.getObjectByName(name)?.material)
@@ -945,12 +1090,19 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
         if (child.userData.tier === 'high') child.visible = !low;
       }
       for (const lm of lavaMats) lm.userData.uTime.value = reduced ? 0 : time;
+      if (sculptedTerrain.mesh.material?.userData?.uCloudTime) {
+        sculptedTerrain.mesh.material.userData.uCloudTime.value = reduced ? 0 : time;
+      }
 
       if (!reduced) {
         surfUniforms.uTime.value = time;
         surfUniforms.uOpacity.value = (kind === 'volcano' ? 0.50 : 0.30) + 0.07 * Math.sin(time * 2.0);
         for (let i = 0; i < windUniforms.length; i++) windUniforms[i].value = time;
         if (mistUniform) mistUniform.uTime.value = time;
+        if (plumeUniform) plumeUniform.uTime.value = time;
+        for (const t of animatedTurbines) {
+          t.hub.rotation.z = time * t.speed + t.phase;
+        }
         for (const b of animatedBoats) {
           b.ship.position.y = b.baseY + Math.sin(time * 1.1 + b.phase) * 0.14;
           b.ship.rotation.z = Math.sin(time * 0.8 + b.phase) * 0.025;
@@ -979,11 +1131,19 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
             carDummy.scale.set(0.98, 0.13, 0.07);
             carDummy.updateMatrix();
             zCarTailMesh?.setMatrixAt(i, carDummy.matrix);
+            if (zCarBeamMesh) {
+              carDummy.rotation.set(0, c.dir > 0 ? Math.PI : 0, 0);
+              carDummy.position.set(c.x, 1.29, c.z + c.dir * 3.85);
+              carDummy.scale.set(1, 1, 1);
+              carDummy.updateMatrix();
+              zCarBeamMesh.setMatrixAt(i, carDummy.matrix);
+            }
           }
           if (zCarBodyMesh) zCarBodyMesh.instanceMatrix.needsUpdate = true;
           if (zCarCabinMesh) zCarCabinMesh.instanceMatrix.needsUpdate = true;
           if (zCarHeadMesh) zCarHeadMesh.instanceMatrix.needsUpdate = true;
           if (zCarTailMesh) zCarTailMesh.instanceMatrix.needsUpdate = true;
+          if (zCarBeamMesh) zCarBeamMesh.instanceMatrix.needsUpdate = true;
         }
       }
       lastTrafficTime = time;

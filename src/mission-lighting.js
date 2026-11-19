@@ -107,7 +107,7 @@ export function buildBiomeEnvironment(pmremGenerator, mapKind = 'harbor', photoT
   // The cube-UV target owns the result; the temporary source has no lifetime
   // past this call, including a failed allocation during graphics recovery.
   try {
-    return pmremGenerator.fromScene(envScene, .025);
+    return pmremGenerator.fromScene(envScene, .022);
   } finally {
     geometry.dispose();
     material.dispose();
