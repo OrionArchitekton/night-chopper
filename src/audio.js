@@ -34,6 +34,7 @@ export class AudioEngine {
     this._rotorState = { speed: 0, boost: false, active: false, altitude: 18, climb: 0, lowCover: false };
     this._rotorNodes = [];
     this._weatherState = { kind: 'none', intensity: 0, active: false };
+    this._frontIntensity = 0;
     this._weatherNodes = [];
     this._weatherBuffer = null;
     this._voices = new Set();
@@ -243,20 +244,30 @@ export class AudioEngine {
     this._syncWeather();
   }
 
+  setWeatherFront(intensity = 0) {
+    const next = clamp(intensity, 0, 1);
+    if (Math.abs(next - this._frontIntensity) < 0.015) return;
+    this._frontIntensity = next;
+    this._syncWeather();
+  }
+
   _syncWeather() {
     if (!this._weather || this._disposed || this.context.state === 'closed') return;
     const state = this._weatherState, profile = WEATHER_PROFILES[state.kind] || WEATHER_PROFILES.snow;
-    const audible = this._canPlay() && state.active;
+    const front = this._frontIntensity || 0;
+    const audible = this._canPlay() && (state.active || front > 0.02);
+    const baseGain = state.active ? state.intensity * 0.65 : 0;
+    const frontGain = front * (state.active ? 0.28 : 0.36);
     // This bus sits below the effects/master/compressor chain. Slow arrivals
     // and quick exits keep a mission change or pause from producing a surge.
-    this._target(this.weatherBus.gain, audible ? state.intensity * 0.65 : 0, audible ? 0.7 : 0.035);
-    this._target(this._weather.wind.filter.frequency, profile.cutoff, 0.55);
-    this._target(this._weather.wind.gain.gain, profile.wind, 0.55);
+    this._target(this.weatherBus.gain, audible ? clamp(baseGain + frontGain, 0, 0.95) : 0, audible ? 0.7 : 0.035);
+    this._target(this._weather.wind.filter.frequency, profile.cutoff * (1 + front * 0.35), 0.55);
+    this._target(this._weather.wind.gain.gain, profile.wind * (1 + front * 0.45), 0.55);
     this._target(this._weather.detail.filter.frequency, profile.detailHz, 0.55);
-    this._target(this._weather.detail.gain.gain, profile.detail, 0.55);
-    this._target(this._weather.crackle.gain.gain, profile.crackle, 0.55);
-    this._target(this._weather.gust.frequency, profile.rate, 0.6);
-    this._target(this._weather.gustDepth.gain, profile.gust, 0.55);
+    this._target(this._weather.detail.gain.gain, profile.detail * (1 + front * 0.35), 0.55);
+    this._target(this._weather.crackle.gain.gain, profile.crackle * (1 + front * 0.3), 0.55);
+    this._target(this._weather.gust.frequency, profile.rate * (1 + front * 0.5), 0.6);
+    this._target(this._weather.gustDepth.gain, profile.gust * (1 + front * 0.85), 0.55);
   }
 
   setMuted(value) {
@@ -551,6 +562,10 @@ export class AudioEngine {
         // Low, rolling weather texture, without a sharp full-volume crack.
         noise({ frequency: 850, endFrequency: 130, duration: 1.15, gain: 0.18, filterType: 'lowpass', attack: 0.065, release: 0.95 });
         tone({ frequency: 58, endFrequency: 30, duration: 0.95, gain: 0.13, type: 'sine', attack: 0.04, release: 0.82 });
+        break;
+      case 'weatherFront':
+        noise({ frequency: 320, endFrequency: 980, duration: 0.85, gain: 0.12, filterType: 'bandpass', q: 1.1, attack: 0.18, release: 0.58 });
+        tone({ frequency: 112, endFrequency: 78, duration: 0.65, gain: 0.06, type: 'triangle', attack: 0.09, release: 0.5 });
         break;
       default:
         return false;

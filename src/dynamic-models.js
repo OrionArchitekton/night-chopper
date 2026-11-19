@@ -71,7 +71,7 @@ export function createRescuePlatform(type='boat',mapKind){
  const metal=k.paint('#abc2c0',0,finishes.alloy), orange=k.paint('#de8750',0,finishes.enamel);
  const glow=k.light('#a5f7cf'), amber=k.light('#ffd07a');
  navy.flatShading=false; cream.flatShading=false;
- let wake=null,reverseMaterial=null;
+  let wake=null,reverseMaterial=null,strobeA=null,strobeB=null;
   // Duplicate outer hull surfaces get smooth shading; trims remain crisp.
   orange.flatShading=false; green.flatShading=false; hullDark.flatShading=false;
   const radarSpinner=new THREE.Group();radarSpinner.position.set(0,3.98,-3.2);
@@ -97,9 +97,24 @@ export function createRescuePlatform(type='boat',mapKind){
    k.box(orange,[0,2.24,-3.6],[3.6,.07,2.4]);
    k.box(glass,[0,1.62,-4.94],[3.15,.52,.08],[-.18,0,0]);
    k.box(glass,[0,.82,-5.17],[3.65,.48,.07],[-.08,0,0]);
-   // Twin funnel stacks & radar mast
+   // Bridge window mullions & forward capstan winch
+   for(const mx of [-1.05,0,1.05])k.box(hullDark,[mx,1.62,-4.97],[.08,.54,.08],[-.18,0,0]);
+   k.cyl(metal,[0,.24,-5.95],[.38,.36,.38]);
+   k.cyl(hullDark,[0,.46,-5.95],[.22,.14,.22]);
+   // Aft hydraulic deck davit crane (starboard) + rescue RIB tender (port), strictly inside deck bounds
+   k.cyl(orange,[2.15,.55,4.25],[.26,1.05,.26]);
+   k.beam(orange,[2.15,1.02,4.25],[1.65,2.15,5.15],.13);
+   k.beam(metal,[1.65,2.15,5.15],[1.22,1.98,5.42],.09);
+   k.cyl(hullDark,[1.22,1.52,5.42],[.035,.88,.035]);
+   k.box(amber,[1.22,1.05,5.42],[.18,.22,.18]);
+   k.box(orange,[-2.1,.28,4.05],[.98,.38,2.28]);
+   k.box(hullDark,[-2.1,.46,4.05],[.58,.14,1.65]);
+   // Twin funnel stacks, liferaft canisters, bridge searchlights & radar mast
    for(const side of [-1,1]){
     k.cyl(hullDark,[side*1.35,1.25,-1.9],[.22,1.65,.28],[.08,0,0]);
+    k.cyl(cream,[side*2.18,.42,-2.95],[.26,.78,.26],[Math.PI/2,0,0]);
+    k.cyl(metal,[side*1.72,2.42,-4.55],[.14,.24,.14],[Math.PI/2,0,0]);
+    k.ball(amber,[side*1.72,2.42,-4.72],[.11,.11,.08]);
     k.box(glass,[side*2.1,.95,-3.65],[.07,.62,2.4]);
     k.box(orange,[side*3.14,-.25,1.1],[.11,.3,9.2]);
     k.beam(metal,[side*2.92,.62,-1.6],[side*2.92,.62,5.65],.065);
@@ -118,9 +133,9 @@ export function createRescuePlatform(type='boat',mapKind){
    if(mapKind==='rain')fitFloodBoat(k,{orange,cream,metal,black});
    rescueMark(k,green,glow,3.7,1.9);
    wake=new THREE.Group();root.add(wake);
-   const foam=k.light('#b7e6ee',.38),crest=k.light('#e3faff',.26);
+   const foam=k.light('#b7e6ee',.42),crest=k.light('#e6fcff',.32),propWash=k.light('#ffffff',.28);
    for(const side of [-1,1]){
-    for(const [z0,z1,w0,w1,w2,matRef,h] of [[5.6,18.2,2.1,6.2,3.9,foam,0],[6.0,14.8,1.0,3.5,1.9,crest,.02],[6.4,11.6,.4,1.8,.9,crest,.03]]){
+    for(const [z0,z1,w0,w1,w2,matRef,h] of [[5.6,19.4,2.1,6.6,4.1,foam,0],[6.0,15.8,1.0,3.8,2.1,crest,.02],[6.4,12.2,.4,1.9,.95,crest,.03],[5.9,9.6,.12,.85,.35,propWash,.04]]){
      const g=new THREE.BufferGeometry();
      g.setAttribute('position',new THREE.Float32BufferAttribute([side*w0,h,z0,side*w1,h,z1,side*w2,h,z1-1.6],3));
      g.computeVertexNormals();k.mesh(g,matRef,[0,0,0],[1,1,1],[0,0,0],wake);
@@ -134,13 +149,23 @@ export function createRescuePlatform(type='boat',mapKind){
    k.box(hullDark,[0,-1.84,z],[3.56,.34,5.44]);
    k.box(green,[0,-.02,z],[3.58,.18,5.48]);
    k.box(orange,[0,-1.62,z],[3.54,.14,5.46]);
-   // Rooftop HVAC & pantograph ribs (strictly under max height)
+   // Rooftop HVAC, diesel exhaust manifolds & compact folded pantograph (strictly under max height)
    k.box(metal,[0,.14,z-.9],[1.7,.16,1.6]);
    k.box(metal,[0,.14,z+1.2],[1.4,.14,1.2]);
    if(carriage===0){
     k.mesh(prism([[-1.62,-2.71],[1.62,-2.71],[1.2,-3.48],[-1.2,-3.48]],-1.92,-.04),navy);
+    // Aerodynamic lower cowcatcher snowplow + recessed LED headlamp cluster
+    k.mesh(prism([[-1.58,-2.74],[1.58,-2.74],[1.02,-3.46],[-1.02,-3.46]],-2.06,-1.62),orange);
     k.box(glass,[0,-.65,-3.12],[2.15,.68,.12],[-.28,0,0]);
+    k.box(amber,[0,-.22,-2.95],[.82,.14,.12]);
+    k.cyl(hullDark,[-.45,.18,z+.2],[.18,.24,.18]);
+    k.cyl(hullDark,[.45,.18,z+.2],[.18,.24,.18]);
     for(const side of [-1,1])k.ball(amber,[side*1.05,-1.38,-3.45],[.18,.18,.12]);
+   }else if(carriage===1){
+    // Articulated pantograph frame sitting cleanly over the middle coach
+    k.beam(metal,[-.55,.12,z-1.6],[0,.48,z-1.95],.045);
+    k.beam(metal,[.55,.12,z-1.6],[0,.48,z-1.95],.045);
+    k.box(hullDark,[0,.50,z-1.95],[1.35,.06,.16]);
    }
    for(const side of [-1,1]){
     k.box(glow,[side*1.76,-1.50,z],[.045,.11,4.95]);
@@ -149,35 +174,56 @@ export function createRescuePlatform(type='boat',mapKind){
      k.box(glass,[side*1.77,-.75,z+o],[.05,.72,.60]);
     }
     k.box(navy,[side*1.78,-1.02,z+2.18],[.06,1.78,.52]);
-    // Bogie frames + steel wheels touching exact rail datum (min.y = -2.26)
+    // Bogie frames, underframe air brake cylinders + steel wheels touching exact rail datum (min.y = -2.26)
     k.box(hullDark,[side*1.58,-1.84,z],[.26,.22,4.15]);
+    k.cyl(metal,[side*1.42,-1.92,z],[.16,.72,.16],[Math.PI/2,0,0]);
     for(const o of [-1.68,-1.12,1.12,1.68]){
      k.cyl(black,[side*1.75,-1.84,z+o],[.42,.24,.42],[0,0,Math.PI/2]);
      k.cyl(metal,[side*1.89,-1.84,z+o],[.16,.04,.16],[0,0,Math.PI/2]);
     }
    }
-   if(carriage<2)k.box(hullDark,[0,-1.44,z+3.05],[1.18,.52,.88]);
+   if(carriage<2){
+    // Corrugated rubber bellows gangway + coupler between coaches
+    k.box(hullDark,[0,-1.44,z+3.05],[1.18,.52,.88]);
+    k.box(black,[0,-.96,z+3.05],[2.15,1.52,.64]);
+   }
   }
   k.box(glass,[0,-.7,14.95],[2.6,.75,.06]);
   for(const side of [-1,1])k.box(k.light('#ff645b'),[side*1.12,-1.38,14.96],[.32,.18,.08]);
   rescueMark(k,green,glow,2.7,6.1);
  }else{
   reverseMaterial=k.light('#e67d65');
+  strobeA=k.light('#ff5f4c');
+  strobeB=k.light('#76e8ff');
   for(let truck=0;truck<2;truck++){
    const z=truck*6.4;
-   // Heavy rescue truck chassis, wheel fenders, sloped cab + emergency bar
+   // Heavy rescue truck chassis, wheel fenders, sloped cab + dual-tone emergency bar
    k.box(hullDark,[0,-1.28,z],[2.48,.32,4.95]);
    k.box(cream,[0,-.46,z+.62],[2.92,1.12,3.62]);
    k.box(green,[0,.14,z+.62],[2.96,.10,3.68]);
    k.box(orange,[0,-.88,z+.62],[2.95,.14,3.65]);
    k.box(cream,[0,-.26,z-1.76],[2.88,1.76,1.65]);
+   // Heavy brush-guard bumper + recessed front grille
    k.box(hullDark,[0,-.94,z-2.55],[2.72,.38,.36]);
+   k.box(metal,[0,-.76,z-2.62],[1.85,.28,.12]);
    k.box(green,[0,.68,z-1.76],[2.98,.16,1.75]);
-   k.box(amber,[0,.84,z-1.65],[1.75,.14,.28]);
+   // Dual-tone alternating emergency strobe lightbar on cab roof
+   const barL=k.box(strobeA,[-.52,.84,z-1.65],[.78,.15,.28]);barL.userData.dynamic=true;
+   const barR=k.box(strobeB,[.52,.84,z-1.65],[.78,.15,.28]);barR.userData.dynamic=true;
+   k.box(metal,[0,.84,z-1.65],[.24,.16,.30]);
+   // Roof rescue ladder & equipment rack on rear utility box (truck 1 keeps roof clear for rescue mark)
+   if(truck===1){
+    k.box(metal,[-.82,.26,z+.62],[.14,.14,3.25]);
+    k.box(metal,[.82,.26,z+.62],[.14,.14,3.25]);
+    for(const rz of [-.65,0,.65,1.3,1.95])k.box(metal,[0,.28,z+rz],[1.68,.07,.10]);
+   }
    k.box(glass,[0,.16,z-2.58],[2.42,.62,.08],[-.12,0,0]);
    for(const side of [-1,1]){
     k.box(glass,[side*1.46,.14,z-1.76],[.05,.62,1.12]);
     k.box(amber,[side*1.12,-.52,z-2.66],[.38,.22,.08]);
+    // Twin vertical chrome exhaust stacks behind cab + side compartment roll-up seams
+    k.cyl(metal,[side*1.36,.22,z-.84],[.08,1.38,.08]);
+    k.box(hullDark,[side*1.47,-.46,z+.62],[.04,.82,2.85]);
     k.box(glow,[side*1.48,-.24,z+.62],[.05,.12,3.25]);
     k.box(hullDark,[side*1.48,-.98,z+1.55],[.14,.42,1.5]);
     for(const o of [-1.72,1.15,1.88]){
@@ -192,7 +238,12 @@ export function createRescuePlatform(type='boat',mapKind){
  Object.assign(root.userData,{platformType:type,wake,deckY:0});
  return k.finish((state,time,reducedMotion=false)=>{
   if(spinRadar)radarSpinner.rotation.y=reducedMotion?.35:time*2.6;
-  if(wake){wake.position.y=-.69-(state.y??2.3);wake.visible=Math.hypot(state.vx??0,state.vz??0)>.1;const pulse=reducedMotion?1:1+Math.sin(time*2.6)*.045;wake.scale.set(pulse,1,reducedMotion?1:1+Math.cos(time*2.1)*.035);}
+  if(wake){wake.position.y=-.69-(state.y??2.3);wake.visible=Math.hypot(state.vx??0,state.vz??0)>.1;const pulse=reducedMotion?1:1+Math.sin(time*2.6)*.05;wake.scale.set(pulse,1,reducedMotion?1:1+Math.cos(time*2.1)*.045);}
+  if(strobeA&&strobeB){
+   const flip=reducedMotion?true:Math.sin(time*9.5)>=0;
+   strobeA.color.set(flip?'#ff5f4c':'#5e2b27');
+   strobeB.color.set(flip?'#285566':'#7ef0ff');
+  }
   if(reverseMaterial){const a=root.userData.trackAngle??state.angle??0,reversing=(state.vx??0)*Math.sin(a)-(state.vz??0)*Math.cos(a)<-.1;if(root.userData.reversing!==reversing){reverseMaterial.color.set(reversing?'#fff0c9':'#e67d65');root.userData.reversing=reversing;}}
  });
 }

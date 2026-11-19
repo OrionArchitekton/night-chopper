@@ -95,33 +95,36 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
   group.userData.update = (time, center = ORIGIN, settings = {}) => {
     if (disposed) return;
     const reduced = !!settings.reduceMotion;
+    const front = reduced ? 0 : clamp(Number.isFinite(settings.frontIntensity) ? settings.frontIntensity : 0, 0, 1);
     const quality=settings.quality==='low'?'low':'high',budget=getRenderQuality(quality);
     const rawTime=Number.isFinite(time)?time:0,tick=Math.floor(rawTime*budget.weatherHz);
     const x0=Number.isFinite(center?.x)?center.x:0,z0=Number.isFinite(center?.z)?center.z:0;
     const tickTime=tick/budget.weatherHz*(reduced?.18:1);
     if (!compatibility) {
       weatherUniforms.uSubTime.value = (rawTime * (reduced ? .18 : 1)) - lastTickTime;
+      weatherUniforms.uSpeed.value = preset.speed * (1 + front * .48);
+      weatherUniforms.uDrift.value = preset.drift * (1 + front * 1.15);
     }
     if(tick===lastTick&&Math.abs(x0-lastX)<8&&Math.abs(z0-lastZ)<8&&lastReduced===reduced&&lastQuality===quality)return;
     lastTick=tick;lastTickTime=tickTime;lastX=x0;lastZ=z0;lastReduced=reduced;lastQuality=quality;
     if (!compatibility) weatherUniforms.uSubTime.value = 0;
     const t=tickTime;
     localWeather?.update(t,quality,reduced);
-    const count = Math.round(limit * budget.weatherScale * (reduced ? .22 : 1));
+    const count = Math.min(limit, Math.round(limit * budget.weatherScale * (reduced ? .22 : 1 + front * .25)));
     particles.count = count;
-    material.opacity = preset.opacity * (reduced ? .68 : 1);
+    material.opacity = clamp(preset.opacity * (reduced ? .68 : 1 + front * .28), 0, .95);
     for (let i = 0; i < count; i++) {
       const seed = seeds[i], wave = Math.sin(t * .6 + seed.phase);
-      const x = wrap(seed.x + t * preset.drift - x0, preset.width) + x0 - preset.width / 2;
+      const x = wrap(seed.x + t * preset.drift * (1 + front * .9) - x0, preset.width) + x0 - preset.width / 2;
       const z = wrap(seed.z + t * .55 - z0, preset.depth) + z0 - preset.depth / 2;
-      const y = 2 + wrap(seed.y - t * preset.speed, preset.height);
-      transform.position.set(x + (kind === 'rain' ? 0 : wave * 1.2), y, z);
+      const y = 2 + wrap(seed.y - t * preset.speed * (1 + front * .35), preset.height);
+      transform.position.set(x + (kind === 'rain' ? 0 : wave * (1.2 + front * .8)), y, z);
       if (kind === 'rain') {
-        transform.rotation.set(.03, 0, .18);
-        transform.scale.set(.048, 1.7 + seed.size * 6, .048);
+        transform.rotation.set(.03, 0, .18 + front * .16);
+        transform.scale.set(.048, (1.7 + seed.size * 6) * (1 + front * .22), .048);
       } else {
         transform.rotation.set(seed.phase + t * .25, seed.phase, t * .17);
-        transform.scale.setScalar(seed.size * (kind === 'snow' ? 1.2 : 1));
+        transform.scale.setScalar(seed.size * (kind === 'snow' ? 1.2 : 1) * (1 + front * .15));
       }
       transform.updateMatrix();
       particles.setMatrixAt(i, transform.matrix);

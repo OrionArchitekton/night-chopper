@@ -41,7 +41,7 @@ const FIELD_GUIDE={
   glacier:{label:'SNOW + BLIZZARD GUSTS',hint:'Follow the research train and leave warning rings before each blizzard gust.'},
   volcano:{label:'ASH + HEAT + LIGHTNING',hint:'Clear heat rings and storm warnings as you cross the lava field.'}
 };
-const WARNING_LABELS={cargo:'CARGO SWING',traffic:'AIR TRAFFIC',storm:'STORM WARNING',fire:'HEAT WARNING',bomb:'BOMBER WARNING',bomber:'BOMBER WARNING',sam:'SAM RADAR LOCK'};
+const WARNING_LABELS={cargo:'CARGO SWING',traffic:'AIR TRAFFIC',storm:'STORM WARNING',fire:'HEAT WARNING',bomb:'BOMBER WARNING',bomber:'BOMBER WARNING',sam:'SAM RADAR LOCK',weather:'WEATHER FRONT'};
 const GUIDE_ICONS={
   repair:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>',
   boss:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 2 10 10-10 10L2 12Z M12 8v8M8 12h8"/></svg>',
@@ -488,6 +488,18 @@ function updateWarningHUD(){
       const rem=Math.max(.2,(1-game.samLock)*2.2);
       warning={kind:'sam',phase:game.samLock>.72?'active':'warning',remaining:rem,text:'SAM RADAR LOCK · POP FLARES [X] OR DROP LOW'};
     }
+    if(!warning&&game.weatherFront&&game.weatherFront.phase!=='calm'){
+      const wf=game.weatherFront;
+      warning={
+        kind:'weather',
+        effect:wf.kind,
+        phase:wf.phase,
+        remaining:wf.remaining,
+        text:wf.phase==='active'
+          ? `${wf.label} · ${wf.kind==='ember'?'HOT UPDRAFTS + CROSSWIND':'BRACE FOR CROSSWINDS'}`
+          : `${wf.label} · INBOUND CROSSWINDS`
+      };
+    }
   }
   const visible=!!warning?.text;
   $('flight-warning').hidden=!visible;$('hud').classList.toggle('has-flight-warning',visible);
@@ -684,6 +696,7 @@ function handleEvents(){for(const e of game.drainEvents()){
   if(hazardWarning)audio.play('hazardWarning',{pan});
   if(e.type==='shieldBlock')audio.play('shieldBlock',{pan});
   if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow')audio.play('thunder',{pan});
+  if(e.type==='weatherFront')audio.play(e.phase==='active'&&e.lightning?'thunder':'weatherFront');
   if(e.type==='bossIncoming'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} INBOUND · DEFEAT TO UNLOCK THE FINAL RESCUE`,5000,'boss');
   }else if(e.type==='bossSpawn'){
@@ -697,6 +710,8 @@ function handleEvents(){for(const e of game.drainEvents()){
     toast(e.text,2200,'boss');
   }else if(e.type==='wingmateOrder'&&e.text){
     toast(e.text,2200,'neutral');
+  }else if(e.type==='weatherFront'&&e.text){
+    toast(e.text,2600,'neutral');
   }else if(e.type==='crit'&&e.text){
     toast(e.text,1400,'perfect');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
@@ -728,7 +743,8 @@ function frame(now){
     while(accumulator>=1/60&&game.state==='playing'){game.tick(1/60,controls);accumulator-=1/60;}handleEvents();
     const threat=game.boss?1:game.enemies.filter(e=>dist(e,game.player)<48).length*.14;
     audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing',altitude:game.player.y,climb:game.player.vy,lowCover:game.player.lowCover});
-  }else{accumulator=0;if(screen==='menu')audio.setRotor({active:false,speed:0,boost:false});}
+    audio.setWeatherFront?.(game.weatherFront?.intensity??0);
+  }else{accumulator=0;audio.setWeatherFront?.(0);if(screen==='menu')audio.setRotor({active:false,speed:0,boost:false});}
   // Terminal screens follow simulation state as well as events: a drained event can never hide the result.
   if(game&&['complete','victory'].includes(game.state)&&!handledResults.has(game))missionComplete();
   if(game?.state==='defeat'&&screen!=='defeat')showDefeat();

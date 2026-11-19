@@ -182,6 +182,8 @@ export function applyMissionLighting(view, mapKind) {
     view.baseLighting.sunIntensity = sun.intensity;
     view.baseLighting.sunColor.copy(sun.color);
     view.baseLighting.glowStrength = u.strength.value;
+    view.baseLighting.fogDensity = scene.fog.density;
+    view.baseLighting.cloudCover = u.cloudCover.value;
     view.lightningFlash = 0;
   }
 }

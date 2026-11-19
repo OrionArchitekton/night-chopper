@@ -78,7 +78,7 @@ ${HEIGHT_FOG_FACTOR_GLSL}
 `;
 }
 
-const up=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),dummy=new THREE.Object3D(),color=new THREE.Color();
+const up=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),sunProj=new THREE.Vector3(),camFwd=new THREE.Vector3(),dummy=new THREE.Object3D(),color=new THREE.Color();
 function createAircraftContactShadow() {
   // A soft local contact cue also works on Performance, where the sun's
   // depth-map pass is disabled. The old opaque-edged disk read as a decal.
@@ -125,7 +125,12 @@ const FilmGradeShader = {
     uPulse: { value: 0 },
     uTime: { value: 0 },
     uWet: { value: 0 },
-    uHeat: { value: 0 }
+    uHeat: { value: 0 },
+    uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
+    uAoStrength: { value: 0.2 },
+    uSunScreen: { value: new THREE.Vector3(0.5, 0.78, 0.0) },
+    uSunTint: { value: new THREE.Color('#ffd3a8') },
+    uGodRay: { value: 0 }
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
@@ -135,7 +140,13 @@ const FilmGradeShader = {
     uniform float uTime;
     uniform float uWet;
     uniform float uHeat;
+    uniform vec2 uTexel;
+    uniform float uAoStrength;
+    uniform vec3 uSunScreen;
+    uniform vec3 uSunTint;
+    uniform float uGodRay;
     varying vec2 vUv;
+    float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
     void main(){
       vec2 uv = vUv;
       vec2 centered = uv - 0.5;
@@ -150,6 +161,43 @@ const FilmGradeShader = {
         vec2 shift = centered * uPulse * 0.008;
         col.r = texture2D(tDiffuse, clamp(uv + shift, 0.001, 0.999)).r;
         col.b = texture2D(tDiffuse, clamp(uv - shift, 0.001, 0.999)).b;
+      }
+      // 8-tap screen-space local contact AO & crevice darkening (zero extra render targets)
+      if (uAoStrength > 0.005) {
+        float centerL = luma(col);
+        vec2 o1 = uTexel * 2.2;
+        vec2 o2 = uTexel * 5.0;
+        float avgL = (
+          luma(texture2D(tDiffuse, clamp(uv + vec2( o1.x,  0.0), 0.001, 0.999)).rgb) +
+          luma(texture2D(tDiffuse, clamp(uv + vec2(-o1.x,  0.0), 0.001, 0.999)).rgb) +
+          luma(texture2D(tDiffuse, clamp(uv + vec2( 0.0,  o1.y), 0.001, 0.999)).rgb) +
+          luma(texture2D(tDiffuse, clamp(uv + vec2( 0.0, -o1.y), 0.001, 0.999)).rgb) +
+          luma(texture2D(tDiffuse, clamp(uv + vec2( o2.x,  o2.y), 0.001, 0.999)).rgb) +
+          luma(texture2D(tDiffuse, clamp(uv + vec2(-o2.x,  o2.y), 0.001, 0.999)).rgb) +
+          luma(texture2D(tDiffuse, clamp(uv + vec2( o2.x, -o2.y), 0.001, 0.999)).rgb) +
+          luma(texture2D(tDiffuse, clamp(uv + vec2(-o2.x, -o2.y), 0.001, 0.999)).rgb)
+        ) * 0.125;
+        // Darken recessed pockets where local luminance dips below surroundings, protecting bright sky/emissives
+        float crevice = clamp((avgL - centerL) * 2.6, 0.0, 1.0) * smoothstep(0.95, 0.18, centerL);
+        col *= 1.0 - crevice * uAoStrength;
+      }
+      // 10-tap screen-projected crepuscular volumetric god-rays
+      if (uGodRay > 0.005 && uSunScreen.z > 0.005) {
+        vec2 rayDelta = (uSunScreen.xy - uv) * 0.068;
+        vec2 sampleUv = uv;
+        float illum = 0.0;
+        float decay = 1.0;
+        for (int i = 0; i < 10; i++) {
+          sampleUv += rayDelta;
+          vec2 clampedUv = clamp(sampleUv, 0.002, 0.998);
+          float sampleL = luma(texture2D(tDiffuse, clampedUv).rgb);
+          float shaft = smoothstep(0.62, 1.38, sampleL);
+          illum += shaft * decay;
+          decay *= 0.87;
+        }
+        float radialFade = exp(-length(uv - uSunScreen.xy) * 1.35);
+        float shimmer = 0.94 + 0.06 * sin(uTime * 1.4 + uv.x * 9.0 - uv.y * 6.0);
+        col += uSunTint * (illum * 0.022) * radialFade * uGodRay * uSunScreen.z * shimmer;
       }
       if (uWet > 0.01) {
         float edgeMask = smoothstep(0.16, 0.56, r2);
@@ -277,7 +325,7 @@ export class FlightView {
     }
     this.isSoftwareGl=!this.compatibility&&detectSoftwareRenderer(this.renderer);
     if(!this.compatibility)installHeightFog();
-    this.baseLighting={sunIntensity:3.5,sunColor:new THREE.Color('#ffbe91'),glowStrength:0};this.lightningFlash=0;
+    this.baseLighting={sunIntensity:3.5,sunColor:new THREE.Color('#ffbe91'),glowStrength:0,fogDensity:.0038,cloudCover:.45};this.lightningFlash=0;this._frontLightningCd=0;
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.24;
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#132438');this.scene.fog=new THREE.FogExp2('#152d45',.0038);
@@ -717,7 +765,7 @@ export class FlightView {
     }else if(e.type==='shieldBlock'){
       this.vfx?.spawnScrape(e.x,e.y??18,e.z,'#8bc8ff');
     }
-    if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow'&&!reduce){
+    if((e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow'||(e.type==='weatherFront'&&e.phase==='active'&&e.lightning))&&!reduce){
       this.lightningFlash=1;
     }
     if(['shieldHit','rescue','pickup','delivery'].includes(e.type)){
@@ -729,6 +777,24 @@ export class FlightView {
   update(dt,time){
     if(this.disposed)return;
     time=this.menu?time:(this.game?.time??0);const simDt=this.menu||this.game?.state==='playing'?dt:0;const cameraDt=this.menu||this.game?.state==='briefing'?dt:simDt;this.time=time;this.world.update(simDt,time);this.surfacePolish?.userData.update(time,this.renderSettings);if(this.skyMaterial?.uniforms?.uTime)this.skyMaterial.uniforms.uTime.value=this.settings.reduceMotion?0:time;
+    const wf=!this.menu?this.game?.weatherFront:null;
+    const frontIntensity=wf?.intensity??0;
+    if(this.baseLighting&&this.scene?.fog){
+      const fogBoost=wf?.kind==='whiteout'?.55:wf?.kind==='dust'?.42:.32;
+      this.scene.fog.density=this.baseLighting.fogDensity*(1+frontIntensity*fogBoost);
+      if(this.skyMaterial?.uniforms?.cloudCover){
+        this.skyMaterial.uniforms.cloudCover.value=clamp((this.baseLighting.cloudCover??.45)+frontIntensity*.24,0,.96);
+      }
+    }
+    if(wf?.phase==='active'&&wf.lightning&&!this.settings.reduceMotion&&simDt>0){
+      this._frontLightningCd=(this._frontLightningCd??0)-simDt;
+      if(this._frontLightningCd<=0){
+        this._frontLightningCd=4.2+((Math.sin(time*17.3)*.5+.5)*3.6);
+        this.lightningFlash=Math.max(this.lightningFlash,.82);
+      }
+    }else if(frontIntensity<=0.01){
+      this._frontLightningCd=1.8;
+    }
     if(this.lightningFlash>0&&this.baseLighting){
       this.lightningFlash=Math.max(0,this.lightningFlash-simDt*4.2);
       const pulse=this.lightningFlash*(0.65+0.35*Math.sin(time*48));
@@ -915,8 +981,18 @@ export class FlightView {
       if(this.gradePass.uniforms.uTime)this.gradePass.uniforms.uTime.value=this.settings.reduceMotion?0:time;
       const mapKind=this.mission?.mapKind;
       const lowWaterSpray=p&&this.game&&this.game.altitudeLimits(p.x,p.z,p.y,0).surface<1.05&&p.y<13?clamp((13-p.y)/8,0,1):0;
-      if(this.gradePass.uniforms.uWet)this.gradePass.uniforms.uWet.value=this.settings.reduceMotion?0:Math.max(mapKind==='rain'?.85:mapKind==='harbor'?.25:0,lowWaterSpray*.75);
-      if(this.gradePass.uniforms.uHeat)this.gradePass.uniforms.uHeat.value=this.settings.reduceMotion?0:mapKind==='volcano'?.85:mapKind==='wildfire'?.65:0;
+      const frontWet=wf?.kind==='squall'?frontIntensity*.68:0;
+      const frontHeat=wf?.kind==='ember'?frontIntensity*.45:0;
+      if(this.gradePass.uniforms.uWet)this.gradePass.uniforms.uWet.value=this.settings.reduceMotion?0:clamp(Math.max(mapKind==='rain'?.85:mapKind==='harbor'?.25:0,lowWaterSpray*.75)+frontWet,0,1.2);
+      if(this.gradePass.uniforms.uHeat)this.gradePass.uniforms.uHeat.value=this.settings.reduceMotion?0:clamp((mapKind==='volcano'?.85:mapKind==='wildfire'?.65:0)+frontHeat,0,1.2);
+      if(this.gradePass.uniforms.uTexel)this.gradePass.uniforms.uTexel.value.set(1/Math.max(1,this.width),1/Math.max(1,this.height));
+      if(this.gradePass.uniforms.uAoStrength)this.gradePass.uniforms.uAoStrength.value=this.qualityLevel==='high'?.24:.12;
+      if(this.gradePass.uniforms.uGodRay&&this.gradePass.uniforms.uSunScreen&&this.gradePass.uniforms.uSunTint){
+        const baseRay=mapKind==='canyon'||mapKind==='citadel'?.72:mapKind==='harbor'||mapKind==='wildfire'||mapKind==='glacier'?.56:mapKind==='islands'||mapKind==='snow'?.42:.28;
+        const rayMod=wf?.kind==='squall'||wf?.kind==='whiteout'?1-frontIntensity*.55:wf?.kind==='dust'?1+frontIntensity*.25:1;
+        this.gradePass.uniforms.uGodRay.value=this.settings.reduceMotion?0:baseRay*rayMod;
+        this.gradePass.uniforms.uSunTint.value.copy(this.sun.color);
+      }
     }
     if(cameraDt>0){
       this.camera.lookAt(this.look);
@@ -924,9 +1000,23 @@ export class FlightView {
     }
     const windBuffet=(!this.menu&&p&&!this.settings.reduceMotion)?clamp(Math.hypot(p.windX||0,p.windZ||0)/14,0,.45)*.18:0;
     if((this.shake||this.camRecoil||windBuffet)&&cameraDt>0){const amp=this.shake+this.camRecoil*.45+windBuffet;this.camera.position.x+=(Math.random()-.5)*amp;this.camera.position.y+=(Math.random()-.5)*amp;}
-    this.camera.updateMatrixWorld();if(!this.menu&&p){this.sizeDeckCrew();this.projectiles.update(this.game.shots, this.camera, this.height);this.updateLabels();this.drawRadar();}
+    this.camera.updateMatrixWorld();
+    if(this.gradePass?.uniforms?.uSunScreen){
+      sunProj.copy(this._sunOffset).normalize();
+      this.camera.getWorldDirection(camFwd);
+      const facing=sunProj.dot(camFwd);
+      if(facing>0.02){
+        sunProj.multiplyScalar(360).add(this.camera.position).project(this.camera);
+        const sx=sunProj.x*.5+.5,sy=sunProj.y*.5+.5;
+        const edgeFade=clamp(1-Math.max(Math.abs(sx-.5)-.55,Math.abs(sy-.5)-.55)*1.8,0,1);
+        this.gradePass.uniforms.uSunScreen.value.set(sx,sy,clamp((facing-.02)*2.6,0,1)*edgeFade);
+      }else{
+        this.gradePass.uniforms.uSunScreen.value.set(.5,.78,0);
+      }
+    }
+    if(!this.menu&&p){this.sizeDeckCrew();this.projectiles.update(this.game.shots, this.camera, this.height);this.updateLabels();this.drawRadar();}
     this.updateParticles(simDt);this.vfx?.update(simDt,this.camera);
-    this.renderSettings.reduceMotion=!!this.settings.reduceMotion;this.flightEffects.userData.update(this.game,this.helicopter,time,simDt,this.renderSettings);this.atmosphere?.userData.update(time,this.menu?this.weatherCenter:p,this.renderSettings);
+    this.renderSettings.reduceMotion=!!this.settings.reduceMotion;this.renderSettings.frontIntensity=frontIntensity;this.flightEffects.userData.update(this.game,this.helicopter,time,simDt,this.renderSettings);this.atmosphere?.userData.update(time,this.menu?this.weatherCenter:p,this.renderSettings);
     drawFlightFrame(this);
   }
   updateWingmate(time) {

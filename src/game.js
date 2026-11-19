@@ -57,6 +57,7 @@ export class FlightGame {
       evadeTimer:0,evadeCd:0,wasBoosting:false,scrapeCd:0,shotSeq:0,lowCover:false,groundEffect:false};
     this.deployEnemies();
     this.destructibles=this.spawnDestructibles();
+    this.updateWeatherFront();
   }
   get maxRockets(){return 6+this.upgrades.rockets*4;}
   get speed(){return (this.aircraft==='airplane'?31:26)*(1+this.upgrades.rotor*.2);}
@@ -157,6 +158,53 @@ export class FlightGame {
     }
     this.wind=this.windAt(this.player);
   }
+  updateWeatherFront(){
+    const kind=this.mission.mapKind;
+    const profiles={
+      harbor:{label:'COASTAL SQUALL',kind:'squall',wind:5.2,angle:.65,lightning:true,text:'COASTAL SQUALL · CROSSWIND RISING'},
+      canal:{label:'STORM FRONT',kind:'squall',wind:5.6,angle:-.8,lightning:true,text:'STORM FRONT · HEAVY RAIN & GUSTS'},
+      islands:{label:'SEA SQUALL',kind:'squall',wind:6.2,angle:.95,lightning:true,text:'SEA SQUALL · STEER INTO THE CROSSWIND'},
+      canyon:{label:'CANYON GUST',kind:'dust',wind:5.4,angle:1.25,lightning:false,text:'CANYON GUST · DUST FRONT SWEEPING THROUGH'},
+      snow:{label:'WHITEOUT SQUALL',kind:'whiteout',wind:6.0,angle:-.7,lightning:false,text:'WHITEOUT SQUALL · REDUCED VISIBILITY'},
+      citadel:{label:'DESERT GALE',kind:'dust',wind:5.8,angle:1.1,lightning:false,text:'DESERT GALE · HIGH CROSSWIND'},
+      rain:{label:'MONSOON SURGE',kind:'squall',wind:6.4,angle:-.9,lightning:true,text:'MONSOON SURGE · LIGHTNING & HEAVY RAIN'},
+      wildfire:{label:'EMBER FRONT',kind:'ember',wind:5.5,angle:.85,lightning:false,text:'EMBER FRONT · THERMAL UPDRAFTS BOOST ENERGY'},
+      glacier:{label:'ARCTIC SQUALL',kind:'whiteout',wind:6.5,angle:-1.1,lightning:false,text:'ARCTIC SQUALL · BLIZZARD GUSTS'},
+      volcano:{label:'PYROCLASTIC SURGE',kind:'ember',wind:6.0,angle:.75,lightning:true,text:'PYROCLASTIC SURGE · ASH CLOUD & LIGHTNING'}
+    };
+    const cfg=profiles[kind]||profiles.harbor;
+    const startDelay=26,warnDur=4.5,activeDur=14,restDur=24,period=warnDur+activeDur+restDur;
+    if(!this.weatherFront)this.weatherFront={phase:'calm',intensity:0,cycle:-1,remaining:0,kind:cfg.kind,label:cfg.label,lightning:cfg.lightning,windX:0,windZ:0};
+    const wf=this.weatherFront;
+    if(this.time<startDelay){
+      wf.phase='calm';wf.intensity=0;wf.remaining=0;wf.windX=0;wf.windZ=0;return;
+    }
+    const elapsed=this.time-startDelay,cycle=Math.floor(elapsed/period),inCycle=elapsed%period;
+    const scale=this.difficulty==='rookie'?.65:this.difficulty==='ace'?1.15:1;
+    if(inCycle<warnDur){
+      wf.phase='warning';wf.remaining=warnDur-inCycle;wf.intensity=(inCycle/warnDur)*.32;wf.windX=0;wf.windZ=0;
+      if(wf.cycle!==cycle){
+        wf.cycle=cycle;
+        this.emit('weatherFront',{phase:'warning',kind:cfg.kind,label:cfg.label,lightning:cfg.lightning,text:`${cfg.label} INBOUND · ${Math.ceil(wf.remaining)}s`});
+      }
+    }else if(inCycle<warnDur+activeDur){
+      const tActive=(inCycle-warnDur)/activeDur;
+      const envelope=Math.sin(clamp(tActive,0,1)*Math.PI);
+      const wave=.55+.45*envelope;
+      wf.phase='active';wf.remaining=warnDur+activeDur-inCycle;wf.intensity=wave;
+      const gustAngle=cfg.angle+Math.sin(this.time*.35)*.22;
+      const spd=cfg.wind*scale*wave;
+      wf.windX=Math.sin(gustAngle)*spd;wf.windZ=-Math.cos(gustAngle)*spd;
+      if(wf._activeCycle!==cycle){
+        wf._activeCycle=cycle;
+        this.emit('weatherFront',{phase:'active',kind:cfg.kind,label:cfg.label,lightning:cfg.lightning,text:cfg.text});
+      }
+      if(cfg.kind==='ember')this.player.energy=Math.min(100,this.player.energy+.08);
+    }else{
+      const cool=Math.max(0,1-(inCycle-warnDur-activeDur)/3.5);
+      wf.phase='calm';wf.remaining=0;wf.intensity=cool*.25;wf.windX=0;wf.windZ=0;
+    }
+  }
   windAt(point){
     const wind={x:0,z:0};if(this.sheltered(point))return wind;
     const scale=this.difficulty==='rookie'?.6:this.difficulty==='ace'?1.15:1;
@@ -170,6 +218,10 @@ export class FlightGame {
         const outward=distance>1e-6?strength/distance:0;
         wind.x+=(point.x-h.x)*outward;wind.z+=(point.z-h.z)*outward;
       }else{wind.x+=Math.sin(h.angle)*strength;wind.z-=Math.cos(h.angle)*strength;}
+    }
+    if(this.weatherFront?.phase==='active'){
+      wind.x+=this.weatherFront.windX||0;
+      wind.z+=this.weatherFront.windZ||0;
     }
     return wind;
   }
@@ -949,7 +1001,7 @@ export class FlightGame {
     for(const key of ['fireCd','rocketCd','shieldCd','shield','flareCd','flareActive','suppressCd','winchBoost','wingmateCmdCd','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd'])p[key]=Math.max(0,(p[key]??0)-dt);
     this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;
     const previousPosition={x:p.x,y:p.y,z:p.z};
-    this.updateMovingRescues();this.updateMapHazards();
+    this.updateMovingRescues();this.updateWeatherFront();this.updateMapHazards();
     const flightLives=this.lives;
     this.updateFlight(dt,input);if(this.state!=='playing')return;
     this.weapons(dt,input);this.updateEnemies(dt,this.lives===flightLives?previousPosition:p);if(this.state!=='playing')return;
