@@ -59,6 +59,13 @@
 }
 #hud #visor-toggle[aria-pressed="true"] { border-color: #6ff5b0; background: #123626; color: #9effcc; }
 #hud #perks-strip { color: #9ff0ff; font: 9px/1.2 var(--mono); border: 1px solid #4c8ca0; border-radius: 3px; padding: 2px 6px; background: #0e2432; }
+#hud #aero-status, #hud #subsystem-status {
+  font: 9px/1.2 var(--mono); border: 1px solid #4a7d72; border-radius: 3px;
+  padding: 2px 6px; background: #0f2629; color: #a7f6dc; white-space: nowrap;
+}
+#hud #aero-status[data-regime="vrs"] { border-color: #ff7e66; background: #361718; color: #ffd4cb; }
+#hud #aero-status[data-regime="shear"], #hud #aero-status[data-regime="sway"] { border-color: #f3b562; background: #302214; color: #ffe3ba; }
+#hud #subsystem-status { border-color: #f28a5c; background: #331a16; color: #ffd6c4; }
 #hud #aircraft-status { font-size: 8px; }
 #hud .flight-alerts {
   position: absolute; z-index: 3;

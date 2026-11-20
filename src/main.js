@@ -789,6 +789,26 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
     }
   }
   $('stealth-status').hidden=!p.lowCover;
+  const aeroEl=$('aero-status');
+  if(aeroEl){
+    let aeroLabel='',regime='normal';
+    if((p.vrs??0)>0.28){aeroLabel='VRS SINK · MOVE CYCLIC';regime='vrs';}
+    else if(p.venturiShear){aeroLabel='CANYON VENTURI SHEAR';regime='shear';}
+    else if(game.hoverTarget&&(p.cableSway??0)>0.18){aeroLabel=`CABLE SWAY ${Math.round((p.cableSway||0)*57.3)}°`;regime='sway';}
+    else if(p.groundEffect){aeroLabel='GROUND CUSHION';regime='ge';}
+    else if((p.etl??0)>0.42){aeroLabel=`TRANSLATIONAL LIFT +${Math.round((p.etl||0)*14)}%`;regime='etl';}
+    aeroEl.hidden=!aeroLabel;
+    if(aeroLabel){aeroEl.textContent=aeroLabel;aeroEl.dataset.regime=regime;}
+  }
+  const subEl=$('subsystem-status');
+  if(subEl){
+    let subLabel='';
+    if((p.winchStrain??0)>0)subLabel=`WINCH STRAIN ${Math.ceil(p.winchStrain)}s`;
+    else if((p.rotorStress??0)>0)subLabel=`ROTOR TRIM ${Math.ceil(p.rotorStress)}s`;
+    else if((p.avionicsGlitch??0)>0)subLabel=`HUD GLITCH ${Math.ceil(p.avionicsGlitch)}s`;
+    subEl.hidden=!subLabel;
+    if(subLabel)subEl.textContent=subLabel;
+  }
   if($('spotted-status'))$('spotted-status').hidden=!((p.spotted??0)>0);
   if($('jammed-status'))$('jammed-status').hidden=!((game.radarJammed??0)>0);
   const perfect=Number.isFinite(game.perfectRescues)?game.perfectRescues:0;$('perfect-count').hidden=perfect<=0;setText('perfect-value',String(perfect));
@@ -1012,6 +1032,7 @@ function handleEvents(){for(const e of game.drainEvents()){
     input?.rumble?.(0.2,0.35,90);
     if(e.hotZone){audio.play('hotZone',cue);if(!e.perfect)toast('HOT-ZONE MEDEVAC · +150',2000,'perfect');}
     else if(e.urgent&&!e.perfect){toast('PRIORITY RESCUE · +300',2000,'perfect');}
+    else if(e.steadyHoist&&!e.perfect){toast('STEADY HOIST · +100',2000,'perfect');}
   }
   else if(e.type==='radarDestroyed'){
     audio.play('radarDestroyed',{...cue,volume:vol});
@@ -1113,7 +1134,7 @@ function frame(now){
     audio.setBossActive?.(!!game.boss);
     audio.setHotExfil?.(!!game.hotExtractionActive);
     audio.setThreat?.({boss:!!game.boss,samLock:game.samLock??0,criticalHull:game.player.hp<game.player.maxHp*.3,spotted:(game.player.spotted??0)>0,missileDist});
-    audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing',altitude:game.player.y,climb:game.player.vy,bankRate,lowCover:game.player.lowCover,surface:surfaceKind,winching:Boolean(game.hoverTarget),winchLoad:clamp(game.hoverTarget?.progress??0,0,1)});
+    audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing',altitude:game.player.y,climb:game.player.vy,bankRate,lowCover:game.player.lowCover,surface:surfaceKind,winching:Boolean(game.hoverTarget),winchLoad:clamp(Math.max(game.hoverTarget?.progress??0,game.player.cableTension??0),0,1)});
     audio.setWeatherFront?.(game.weatherFront?.intensity??0);
     beaconSonarTimer-=dt;
     if(beaconSonarTimer<=0&&game.target){

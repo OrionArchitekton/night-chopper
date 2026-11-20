@@ -645,6 +645,12 @@ export class FlightView {
     this.winchArc.visible = false;
     this.scene.add(this.winchArc);
     this.winch=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,1,5),new THREE.MeshBasicMaterial({color:'#dae9cf'}));this.scene.add(this.winch);this.winch.visible=false;
+    this.winchSegments=Array.from({length:4},()=>{
+      const seg=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,1,6),this.winch.material);
+      seg.visible=false;
+      this.scene.add(seg);
+      return seg;
+    });
     this.winchBasket=new THREE.Group();
     const basketRing=new THREE.Mesh(new THREE.TorusGeometry(.92,.09,6,16),new THREE.MeshStandardMaterial({color:'#f29c4b',roughness:.45,metalness:.3}));
     basketRing.rotation.x=Math.PI/2;
@@ -1299,21 +1305,49 @@ export class FlightView {
       }
       this.winch.visible=!!winchTarget&&winchTarget.progress>0;
       if(this.winchBasket)this.winchBasket.visible=this.winch.visible;
+      if(this.winchSegments)for(const seg of this.winchSegments)seg.visible=this.winch.visible&&!this.compatibility;
       if(this.winch.visible){
         const q=winchTarget.progress,startY=this.helicopter.position.y-.7;
-        const sway=this.settings.reduceMotion?0:(1-q);
-        const swayX=clamp(-p.vx*.045+Math.sin(time*2.6)*.22,-.85,.85)*sway;
-        const swayZ=clamp(-p.vz*.045+Math.cos(time*2.2)*.22,-.85,.85)*sway;
+        const sway=this.settings.reduceMotion?0:(1-q*0.82);
+        const pendX=(p.cableAngleX??0)*3.8,pendZ=(p.cableAngleZ??0)*3.8;
+        const swayX=clamp(pendX-p.vx*.025+Math.sin(time*2.6)*.14,-1.25,1.25)*sway;
+        const swayZ=clamp(pendZ-p.vz*.025+Math.cos(time*2.2)*.14,-1.25,1.25)*sway;
         const endX=lerp(winchTarget.x,p.x,q)+swayX,endZ=lerp(winchTarget.z,p.z,q)+swayZ;
         const endY=Math.min(startY-.1,winchTarget.y+1.7+q*(this.helicopter.position.y-winchTarget.y-2.5));
         v.set(endX-p.x,endY-startY,endZ-p.z);
         this.winch.position.set((p.x+endX)/2,(startY+endY)/2,(p.z+endZ)/2);
         this.winch.scale.y=v.length();
         this.winch.quaternion.setFromUnitVectors(up,v.normalize());
+        if(this.winchSegments?.length&&!this.compatibility){
+          const tension=clamp(p.cableTension??0.5,0.2,1);
+          const sagScale=(1-tension*0.55)*(1-q*0.75);
+          const bowX=swayX*0.55-(p.windX||0)*0.08*sagScale;
+          const bowZ=swayZ*0.55-(p.windZ||0)*0.08*sagScale;
+          const sagY=Math.max(0.12,(startY-endY)*0.08*sagScale);
+          const nSeg=this.winchSegments.length;
+          let prevX=p.x,prevY=startY,prevZ=p.z;
+          for(let i=0;i<nSeg;i++){
+            const t=(i+1)/nSeg;
+            const parabola=4*t*(1-t);
+            const curX=lerp(p.x,endX,t)+bowX*parabola;
+            const curY=lerp(startY,endY,t)-sagY*parabola;
+            const curZ=lerp(p.z,endZ,t)+bowZ*parabola;
+            const seg=this.winchSegments[i];
+            v.set(curX-prevX,curY-prevY,curZ-prevZ);
+            const segLen=Math.max(0.05,v.length());
+            seg.position.set((prevX+curX)*0.5,(prevY+curY)*0.5,(prevZ+curZ)*0.5);
+            seg.scale.y=segLen;
+            seg.quaternion.setFromUnitVectors(up,v.normalize());
+            prevX=curX;prevY=curY;prevZ=curZ;
+          }
+        }
         if(this.winchBasket){
           this.winchBasket.position.set(endX,endY,endZ);
-          this.winchBasket.rotation.set(clamp(swayZ*.4,-.28,.28),time*1.2,clamp(-swayX*.4,-.28,.28));
+          const velTiltX=clamp((p.cableVelZ??0)*0.18+swayZ*0.42,-.38,.38);
+          const velTiltZ=clamp(-(p.cableVelX??0)*0.18-swayX*0.42,-.38,.38);
+          this.winchBasket.rotation.set(velTiltX,time*1.2,velTiltZ);
           if(this.winchBasket.userData.lamp){
+            const rising=Math.hypot(p.vx-winchTarget.vx,p.vz-winchTarget.vz)<8;
             const strobe=this.settings.reduceMotion?1:.45+.55*Math.pow(.5+.5*Math.sin(time*8),3);
             this.winchBasket.userData.lamp.scale.setScalar(.8+strobe*.4);
             this.winchBasket.userData.lampMat.color.set(rising?'#fff6c2':'#ffab66').multiplyScalar(.7+strobe*.6);

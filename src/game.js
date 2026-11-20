@@ -82,7 +82,9 @@ export class FlightGame {
     const baseMaxHp=100+this.upgrades.armor*40+capHullBonus;
     this.player={...this.mission.base,y:CRUISE_ALTITUDE,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:baseMaxHp,maxHp:baseMaxHp,
       energy:100,rockets:6+this.upgrades.rockets*4,fireCd:0,rocketCd:0,shieldCd:0,shield:0,flareCd:0,flareActive:0,suppressCd:0,winchBoost:0,wingmateCmdCd:0,invulnerable:3,hitFlash:0,
-      evadeTimer:0,evadeCd:0,wasBoosting:false,scrapeCd:0,shotSeq:0,lowCover:false,groundEffect:false,spotted:0};
+      evadeTimer:0,evadeCd:0,wasBoosting:false,scrapeCd:0,shotSeq:0,lowCover:false,groundEffect:false,groundEffectFactor:0,etl:0,vrs:0,venturiShear:false,
+      cableAngleX:0,cableAngleZ:0,cableVelX:0,cableVelZ:0,cableSway:0,cableTension:0,
+      rotorStress:0,avionicsGlitch:0,winchStrain:0,spotted:0};
     this.deployEnemies();
     this.destructibles=this.spawnDestructibles();
     this.searchlights=this.spawnSearchlights();
@@ -277,7 +279,9 @@ export class FlightGame {
     }
   }
   windAt(point){
-    const wind={x:0,z:0};if(this.sheltered(point))return wind;
+    const wind={x:0,z:0};
+    if(point===this.player)this.player.venturiShear=false;
+    if(this.sheltered(point))return wind;
     const scale=this.difficulty==='rookie'?.6:this.difficulty==='ace'?1.15:1;
     for(const h of this.mapHazards){
       if((h.kind!=='storm'&&h.kind!=='fire')||!hazardAtAltitude(h,point.y??this.player.y)||h.phase!=='active'||h._noticeCycle!==h.cycle||this.time<h._safeUntil)continue;
@@ -293,6 +297,24 @@ export class FlightGame {
     if(this.weatherFront?.phase==='active'){
       wind.x+=this.weatherFront.windX||0;
       wind.z+=this.weatherFront.windZ||0;
+    }
+    // Urban canyon Venturi wind-shear acceleration when flying low between flanking tall structures during active gusts
+    const py=point.y??this.player.y;
+    if((wind.x!==0||wind.z!==0)&&py<19&&this.obstacles?.length>=2){
+      let flankWalls=0;
+      for(const o of this.obstacles){
+        if(o.h<py+2.5)continue;
+        const reach=Math.max(o.w||12,o.d||12)*0.5+16;
+        if(Math.hypot(o.x-point.x,o.z-point.z)<reach){
+          flankWalls++;
+          if(flankWalls>=2)break;
+        }
+      }
+      if(flankWalls>=2){
+        wind.x*=1.28;
+        wind.z*=1.28;
+        if(point===this.player)this.player.venturiShear=true;
+      }
     }
     return wind;
   }
@@ -541,9 +563,11 @@ export class FlightGame {
       }
       for(const s of this.shots)if(s.enemy&&!s.dead&&airDistance(s,p)<16)s.dead=true;
       p.winchBoost=4.5;
+      const hadStress=(p.rotorStress??0)>0||(p.avionicsGlitch??0)>0||(p.winchStrain??0)>0;
+      p.rotorStress=0;p.avionicsGlitch=0;p.winchStrain=0;p.vrs=0;
       if(cooled>0)this._addScore(cooled*150);
-      const suppressText=dousedBoss?`${this.bossName.toUpperCase()} STAGGERED · CORE EXPOSED!`:cooled?`FIRE SUPPRESSED · +${cooled*150}`:chilled?'COOLANT POD · ENEMIES CHILLED':'COOLANT POD · WINCH BOOSTED';
-      this.emit('suppress',{x:p.x,y:p.y,z:p.z,radius,cooled,chilled,dousedBoss,text:suppressText});
+      const suppressText=dousedBoss?`${this.bossName.toUpperCase()} STAGGERED · CORE EXPOSED!`:cooled?`FIRE SUPPRESSED · +${cooled*150}`:chilled?'COOLANT POD · ENEMIES CHILLED':hadStress?'COOLANT POD · SUBSYSTEMS PURGED':'COOLANT POD · WINCH BOOSTED';
+      this.emit('suppress',{x:p.x,y:p.y,z:p.z,radius,cooled,chilled,dousedBoss,purged:hadStress,text:suppressText});
     }
     if(input.wingmateCmd&&p.wingmateCmdCd<=0&&this.relay?.pose&&this.relay.phase!=='complete'){
       p.wingmateCmdCd=14;
@@ -667,13 +691,24 @@ export class FlightGame {
       for(const s of this.shots)if(s.enemy&&airDistance(s,p)<28)s.dead=true;
       this.emit('flare',{x:p.x,y:p.y,z:p.z,angle:p.angle,cleared:1,text:'EMERGENCY AUTO-GUARD ENGAGED'});
     }
+    if(p.hp>0&&value>=12){
+      if(this.hoverTarget){
+        p.winchStrain=Math.max(p.winchStrain??0,3.2);
+      }else if(source&&Number.isFinite(source.x)&&Number.isFinite(source.z)){
+        const rel=Math.abs(angleDelta(p.angle||0,angleTo(p,source)));
+        if(rel<1.05)p.avionicsGlitch=Math.max(p.avionicsGlitch??0,2.8);
+        else p.rotorStress=Math.max(p.rotorStress??0,3.0);
+      }else{
+        p.rotorStress=Math.max(p.rotorStress??0,2.6);
+      }
+    }
     if(value>0&&breakRescueStreak(this.contract))this.emit('contractReset',{text:'Clean pair reset. Start again at the next pickup.'});
     this.emit('hit',{x:p.x,z:p.z,y:p.y,sourceX:source?.x,sourceZ:source?.z});
     if(p.hp>0)return;
     this.lives--;this.emit('explosion',{x:p.x,z:p.z,y:p.y,big:true});
     if(this.lives<=0){finishContract(this.contract);this.state='defeat';this.emit('lose');return;}
     this.rookieGraceReady=this.difficulty==='rookie';
-    Object.assign(p,{...this.mission.base,y:18,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,flareCd:0,flareActive:0,suppressCd:0,winchBoost:0,wingmateCmdCd:0,invulnerable:5,shield:0,lowCover:false,groundEffect:false});
+    Object.assign(p,{...this.mission.base,y:18,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,flareCd:0,flareActive:0,suppressCd:0,winchBoost:0,wingmateCmdCd:0,invulnerable:5,shield:0,lowCover:false,groundEffect:false,groundEffectFactor:0,etl:0,vrs:0,venturiShear:false,cableAngleX:0,cableAngleZ:0,cableVelX:0,cableVelZ:0,cableSway:0,cableTension:0,rotorStress:0,avionicsGlitch:0,winchStrain:0});
     // Replacement aircraft appear on the pad with the stock cargo intact.
     // An automatic handoff there is not a flown return.
     if(this.contract.type==='critical-evacuation'&&this.contract.status==='active'&&this.contract.progress===1){
@@ -1152,9 +1187,12 @@ export class FlightGame {
       const crossed=plane&&!inside&&previousPosition&&dist(previousPosition,p)<12&&
         crossesRescueWindow(previousPosition,p,r,this.rescueAltitudeRange(r),this.rescueRadius);
       if((inside||crossed)&&(plane||slow)){
-        if(r.progress<=0)r.attemptDamage=this.damageTaken;
+        if(r.progress<=0){r.attemptDamage=this.damageTaken;r._peakSway=p.cableSway||0;}
+        else r._peakSway=Math.max(r._peakSway||0,p.cableSway||0);
         const pathfinderBoost=this.wingmateDoctrine==='pathfinder'&&this.relay?.pose&&['guide','mark'].includes(this.relay.phase)&&dist(this.relay.pose,r)<36?1.15:1;
-        const boostBonus=((p.winchBoost??0)>0?1.45:1)*(this.tacticalMod==='heavy_winch'?1.35:1)*(this.perks?.has('overclock_winch')?1.45:1)*pathfinderBoost;
+        const strainPenalty=(p.winchStrain??0)>0?.78:1;
+        const swayFactor=!plane&&(p.cableSway??0)>0.38?0.88:1;
+        const boostBonus=((p.winchBoost??0)>0?1.45:1)*(this.tacticalMod==='heavy_winch'?1.35:1)*(this.perks?.has('overclock_winch')?1.45:1)*pathfinderBoost*strainPenalty*swayFactor;
         r.progress=plane?1:Math.min(1,r.progress+(dt/1.8)*boostBonus);
         if(!plane&&r.progress<1&&(this.time-(r._tickAt??-Infinity))>=.42){
           r._tickAt=this.time;
@@ -1167,25 +1205,27 @@ export class FlightGame {
           if(previousPosition&&dist(previousPosition,p)<12)passDistance=Math.min(passDistance,segmentDistance(0,0,previousPosition.x-(r.previousX??r.x),previousPosition.z-(r.previousZ??r.z),p.x-r.x,p.z-r.z));
           const perfect=!!r.platform&&(plane?passDistance<=3.2&&this.time-this.lastDamageTime>=1.5:
             dist(p,r)<=2.8&&relativeSpeed<2.2&&this.damageTaken===r.attemptDamage);
+          const steadyHoist=!plane&&(r._peakSway||0)>=0.06&&(p.cableSway||0)<=0.16&&this.damageTaken===r.attemptDamage;
           const hotZone=!!(this.boss||(this.samLock??0)>.25||(p.spotted??0)>0||this.activeWarning?.phase==='active'||(this.time>0&&this.enemies.some(e=>!e.dead&&airDistance(e,p)<28)));
           const urgent=r.urgentUntil>0&&this.time<=r.urgentUntil;
           r.status='aboard';this.cargo++;
           this._addScore(700);this.totalRescued++;
           if(perfect){this._addScore(250);this.perfectRescues++;this.missionPerfectRescues++;}
+          if(steadyHoist){this._addScore(100);}
           if(hotZone){this._addScore(150);this.hotZoneRescues++;}
           if(urgent){this._addScore(300);p.energy=100;}
           if(this.perks?.has('overclock_winch'))this._addScore(250);
           if(plane)p.energy=Math.min(100,p.energy+18);
           p.hp=Math.min(p.maxHp,p.hp+15);p.invulnerable=Math.max(p.invulnerable,1.2);
           const willHotExfil=this.rescuedCount===this.totalRescues&&!this.endless&&this.hotExtractionEnabled&&dist(p,this.mission.base)>=this.baseRadius;
-          const tags=`${urgent?'URGENT +300 · ':''}${perfect?'PERFECT +250 · ':''}${hotZone?'HOT-ZONE +150 · ':''}`;
-          this.emit('rescue',{x:r.x,z:r.z,y:r.y,siteIndex:r.index,perfect,hotZone,urgent,platform:r.platform?.type,text:this.rescuedCount===this.totalRescues&&!this.endless?
+          const tags=`${urgent?'URGENT +300 · ':''}${perfect?'PERFECT +250 · ':''}${steadyHoist?'STEADY HOIST +100 · ':''}${hotZone?'HOT-ZONE +150 · ':''}`;
+          this.emit('rescue',{x:r.x,z:r.z,y:r.y,siteIndex:r.index,perfect,steadyHoist,hotZone,urgent,platform:r.platform?.type,text:this.rescuedCount===this.totalRescues&&!this.endless?
             (willHotExfil?`ALL ${this.totalRescues} ABOARD! DASH TO HOME BASE!`:`ALL ${this.totalRescues} RESCUED. Mission complete.`):`${tags}${this.rescuedCount} OF ${this.totalRescues} RESCUED. Next beacon marked.`});
           this.awardContract(scoreContractPickup(this.contract,perfect&&(r.vx!==0||r.vz!==0),r.index));
           if(this.rescuedCount===this.totalRescues){this.completeMission();return;}
           this.prepareBossEncounter();
         }
-      }else{r.progress=Math.max(0,r.progress-dt*.28);if(!r.progress){r.attemptDamage=null;r._tickAt=-Infinity;}}
+      }else{r.progress=Math.max(0,r.progress-dt*.28);if(!r.progress){r.attemptDamage=null;r._tickAt=-Infinity;r._peakSway=0;}}
     }
     for(const r of this.rescues)if(this.isRescueLocked(r)){r.progress=0;r.attemptDamage=null;}
     const slow=Math.hypot(p.vx,p.vz)<8;
@@ -1194,11 +1234,13 @@ export class FlightGame {
     if(plane){
       if(nearBase&&!this.baseVisit){
         p.hp=Math.min(p.maxHp,p.hp+30);p.energy=Math.min(100,p.energy+25);p.rockets=Math.min(this.maxRockets,p.rockets+2);
+        p.rotorStress=0;p.avionicsGlitch=0;p.winchStrain=0;
         this.deliverCargo();
       }
       this.baseVisit=nearBase;
     }else if(nearBase&&slow){
       this.refillClock+=dt;p.hp=Math.min(p.maxHp,p.hp+dt*12);p.energy=Math.min(100,p.energy+dt*18);
+      p.rotorStress=0;p.avionicsGlitch=0;p.winchStrain=0;
       if(this.refillClock>=2){this.refillClock=0;p.rockets=Math.min(this.maxRockets,p.rockets+1);}
       if(this.cargo>0){this.baseProgress+=dt/(this.hotExtractionActive?.75:1.25);if(this.baseProgress>=1)this.deliverCargo();}
     }else{this.baseProgress=0;this.refillClock=0;}
@@ -1235,12 +1277,13 @@ export class FlightGame {
     return null;
   }
   updatePickups(dt){
-    for(const item of this.pickups){item.life-=dt;if(airDistance(item,this.player)<7){if(item.kind==='repair')this.player.hp=Math.min(this.player.maxHp,this.player.hp+30);else this.player.rockets=Math.min(this.maxRockets,this.player.rockets+2);item.life=0;this._addScore(50);this.emit('pickup',{x:item.x,z:item.z,kind:item.kind});}}
+    for(const item of this.pickups){item.life-=dt;if(airDistance(item,this.player)<7){if(item.kind==='repair'){this.player.hp=Math.min(this.player.maxHp,this.player.hp+30);this.player.rotorStress=0;this.player.avionicsGlitch=0;this.player.winchStrain=0;}else this.player.rockets=Math.min(this.maxRockets,this.player.rockets+2);item.life=0;this._addScore(50);this.emit('pickup',{x:item.x,z:item.z,kind:item.kind});}}
     this.pickups=this.pickups.filter(p=>p.life>0);
   }
   updateFlight(dt,input){
     const p=this.player,plane=this.aircraft==='airplane',kind=this.mission.mapKind;
     p.vx-=p.windX||0;p.vz-=p.windZ||0;
+    const prevAirVx=p.vx,prevAirVz=p.vz;
     updateAltitude(this,input.vertical,dt);
     // Biome flight dynamics: thermal updrafts on volcanic/fire rims, low-altitude stealth in canal/rain
     if(kind==='volcano'||kind==='wildfire'){
@@ -1260,7 +1303,7 @@ export class FlightGame {
     let mx=Number.isFinite(input.moveX)?clamp(input.moveX,-1,1):0,mz=Number.isFinite(input.moveZ)?clamp(input.moveZ,-1,1):0;
     const n=Math.hypot(mx,mz);if(!plane&&n>1){mx/=n;mz/=n;}
     const moving=plane||n>.1,boost=!!input.boost&&p.energy>2&&moving;
-    const rechargeRate=(18+this.upgrades.rotor*6+(p.groundEffect?6:0)+(p.lowCover?6:0))*(this.tacticalMod==='stealth_rotor'?1.25:this.tacticalMod==='standard'?1.1:1)*(this.perks?.has('afterburn_core')?1.35:1);
+    const rechargeRate=(18+this.upgrades.rotor*6+(p.groundEffect?6:0)+(p.lowCover?6:0)+(p.etl>0.4?2.5:0))*(this.tacticalMod==='stealth_rotor'?1.25:this.tacticalMod==='standard'?1.1:1)*(this.perks?.has('afterburn_core')?1.35:1);
     if(boost)p.energy=Math.max(0,p.energy-dt*32);else p.energy=Math.min(100,p.energy+dt*rechargeRate);
     p.boosting=boost;
     if(boost&&!p.wasBoosting&&(p.evadeCd??0)<=0){
@@ -1312,6 +1355,26 @@ export class FlightGame {
       p.bank+=(mx*.18-p.bank)*smoothing;p.throttle=1;
     }
     const wind=this.windAt(p);p.windX=wind.x;p.windZ=wind.z;p.vx+=wind.x;p.vz+=wind.z;
+    // 2D Spring-Damper Pendulum Winch Cable Physics
+    if(!plane){
+      const ax=(p.vx-wind.x-prevAirVx)/Math.max(dt,1e-4);
+      const az=(p.vz-wind.z-prevAirVz)/Math.max(dt,1e-4);
+      const activeWinch=this.hoverTarget;
+      const lineLength=activeWinch?clamp((p.y-activeWinch.y)*(1-activeWinch.progress*0.72),3.2,15):8.5;
+      const omega2=15.5/lineLength;
+      const damping=(this.tacticalMod==='heavy_winch'?3.6:2.45)+((p.winchBoost??0)>0?1.35:0)+(activeWinch?0.65:0);
+      const dampFactor=Math.exp(-damping*dt);
+      p.cableVelX=((p.cableVelX||0)+(-omega2*(p.cableAngleX||0)-ax*0.026+wind.x*0.09)*dt)*dampFactor;
+      p.cableVelZ=((p.cableVelZ||0)+(-omega2*(p.cableAngleZ||0)-az*0.026+wind.z*0.09)*dt)*dampFactor;
+      p.cableAngleX=clamp((p.cableAngleX||0)+p.cableVelX*dt,-0.62,0.62);
+      p.cableAngleZ=clamp((p.cableAngleZ||0)+p.cableVelZ*dt,-0.62,0.62);
+      if(Math.abs(p.cableAngleX)<1e-4&&Math.abs(p.cableVelX)<1e-4){p.cableAngleX=0;p.cableVelX=0;}
+      if(Math.abs(p.cableAngleZ)<1e-4&&Math.abs(p.cableVelZ)<1e-4){p.cableAngleZ=0;p.cableVelZ=0;}
+      p.cableSway=Math.hypot(p.cableAngleX,p.cableAngleZ);
+      p.cableTension=activeWinch?clamp(0.42+activeWinch.progress*0.42+p.cableSway*0.36,0,1):clamp(p.cableSway*0.45,0,0.45);
+    }else{
+      p.cableAngleX=0;p.cableAngleZ=0;p.cableVelX=0;p.cableVelZ=0;p.cableSway=0;p.cableTension=0;
+    }
     const nx=clamp(p.x+p.vx*dt,WORLD.minX,WORLD.maxX),nz=clamp(p.z+p.vz*dt,WORLD.minZ,WORLD.maxZ);
     if(!this.isBlocked(nx,p.z))p.x=nx;
     else{
@@ -1379,7 +1442,7 @@ export class FlightGame {
   }
   tick(dt,input={}){
     if(this.state!=='playing'||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(dt,.05);this.time+=dt;const p=this.player;
-    for(const key of ['fireCd','rocketCd','dryFireCd','shieldCd','shield','flareCd','flareActive','suppressCd','winchBoost','wingmateCmdCd','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd','spotted'])p[key]=Math.max(0,(p[key]??0)-dt);
+    for(const key of ['fireCd','rocketCd','dryFireCd','shieldCd','shield','flareCd','flareActive','suppressCd','winchBoost','wingmateCmdCd','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd','spotted','rotorStress','avionicsGlitch','winchStrain'])p[key]=Math.max(0,(p[key]??0)-dt);
     this.radarJammed=Math.max(0,(this.radarJammed??0)-dt);
     this.radarSuppressedTimer=Math.max(0,(this.radarSuppressedTimer??0)-dt);
     if(this.perks?.has('wingman_escort')){
