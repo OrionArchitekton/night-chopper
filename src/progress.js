@@ -1,4 +1,4 @@
-import { AIRCRAFT, DIFFICULTIES, MISSIONS, clamp } from './config.js';
+import { AIRCRAFT, DIFFICULTIES, MISSIONS, PILOTS, TACTICAL_MODS, CHALLENGE_RIBBONS, clamp } from './config.js';
 
 const integer = (value, min, max) => {
   const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
@@ -7,10 +7,48 @@ const integer = (value, min, max) => {
 const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 const validTime = value => Number.isFinite(value) && value > 0;
 const validPerfect = value => Number.isInteger(value) && value >= 0;
+const VALID_RIBBONS = new Set(CHALLENGE_RIBBONS.map(r => r.id));
+
+function cleanRibbons(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const id of value) {
+    if (typeof id === 'string' && VALID_RIBBONS.has(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
 
 export function cleanLoadout(value) {
   const source = object(value);
   return Object.fromEntries(['armor', 'guns', 'rotor', 'rockets'].map(key => [key, integer(source[key], 0, 2)]));
+}
+
+function cleanPresets(value) {
+  const list = Array.isArray(value) ? value : [];
+  return [0, 1, 2].map(i => {
+    const p = list[i];
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    const pilot = typeof p.pilot === 'string' && Object.hasOwn(PILOTS, p.pilot) ? p.pilot : null;
+    const aircraft = typeof p.aircraft === 'string' && Object.hasOwn(AIRCRAFT, p.aircraft) ? p.aircraft : null;
+    const tacticalMod = typeof p.tacticalMod === 'string' && Object.hasOwn(TACTICAL_MODS, p.tacticalMod) ? p.tacticalMod : 'standard';
+    if (!pilot || !aircraft) return null;
+    return {
+      name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 20) : `Slot ${i + 1}`,
+      pilot,
+      aircraft,
+      tacticalMod,
+      livery: p.livery === 'ace' ? 'ace' : 'stock'
+    };
+  });
+}
+
+function cleanDaily(value) {
+  const source = object(value);
+  return {
+    lastDate: typeof source.lastDate === 'string' ? source.lastDate.slice(0, 10) : '',
+    bestScore: integer(source.bestScore, 0, 1e9),
+    clears: integer(source.clears, 0, 9999)
+  };
 }
 
 function cleanCampaign(value) {
@@ -64,6 +102,20 @@ function cleanEndless(value) {
   };
 }
 
+function cleanStageRibbons(source) {
+  const map = {};
+  const raw = object(source.ribbons);
+  for (const [key, list] of Object.entries(raw)) {
+    const cleaned = cleanRibbons(list);
+    if (cleaned.length) map[key] = cleaned;
+  }
+  return map;
+}
+
+export function ribbonsForStage(progress, aircraft, difficulty, stage) {
+  return cleanRibbons(progress?.ribbons?.[`${aircraft}:${difficulty}:${stage}`]);
+}
+
 /** Each aircraft and difficulty has its own campaign. Keep existing helicopter progress. */
 export function readProgress(saved = {}) {
   const source = object(saved), campaigns = {};
@@ -78,7 +130,16 @@ export function readProgress(saved = {}) {
   const anyVictory = Object.values(campaigns).some(c => MISSIONS.every((_, stage) => c.records[stage]));
   const aceUnlocked = source.aceUnlocked === true || anyVictory;
   const livery = aceUnlocked && source.livery === 'ace' ? 'ace' : 'stock';
-  return { best: integer(source.best, 0, 1e9), aceUnlocked, livery, endless: cleanEndless(source.endless), campaigns };
+  return {
+    best: integer(source.best, 0, 1e9),
+    aceUnlocked,
+    livery,
+    endless: cleanEndless(source.endless),
+    presets: cleanPresets(source.presets),
+    daily: cleanDaily(source.daily),
+    ribbons: cleanStageRibbons(source),
+    campaigns
+  };
 }
 
 export function campaignFor(progress, aircraft, difficulty) {
@@ -94,6 +155,15 @@ export function loadoutForStage(campaign, stage) {
   return cleanLoadout();
 }
 
+export function savePreset(progress, slotIndex, preset) {
+  if (!progress || !Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 2) return false;
+  progress.presets = cleanPresets(progress.presets);
+  const next = cleanPresets([slotIndex === 0 ? preset : progress.presets[0], slotIndex === 1 ? preset : progress.presets[1], slotIndex === 2 ? preset : progress.presets[2]]);
+  if (!next[slotIndex]) return false;
+  progress.presets = next;
+  return true;
+}
+
 export function recordMission(progress, game) {
   if (!['complete', 'victory'].includes(game?.state) || !Number.isInteger(game.stage) || game.stage < 0 || game.stage >= MISSIONS.length) return;
   const campaign = campaignFor(progress, game.aircraft, game.difficulty), stats = game.stats, old = campaign.records[game.stage];
@@ -102,12 +172,26 @@ export function recordMission(progress, game) {
   if (validTime(stats.time)) record.bestTime = Math.min(stats.time,record.bestTime??Infinity);
   if (validPerfect(old?.bestPerfect)) record.bestPerfect = old.bestPerfect;
   if (validPerfect(stats.perfectRescues)) record.bestPerfect = Math.max(stats.perfectRescues,record.bestPerfect??0);
+  const ribbonKey = `${game.aircraft}:${game.difficulty}:${game.stage}`;
+  progress.ribbons = object(progress.ribbons);
+  const ribbons = new Set(cleanRibbons(progress.ribbons[ribbonKey]));
+  if ((stats.damage ?? Infinity) <= 0.5) ribbons.add('no_damage');
+  if (validTime(stats.time) && stats.time < 135) ribbons.add('speed_run');
+  if (stats.rank === 'S' || (stats.perfectRescues ?? 0) > 0) ribbons.add('perfect_winches');
+  if (ribbons.size) progress.ribbons[ribbonKey] = [...ribbons];
   campaign.records[game.stage] = record;
   campaign.unlocked = Math.max(campaign.unlocked, Math.min(MISSIONS.length - 1, game.stage + 1));
   campaign.started = true; campaign.resumeStage = Math.min(game.stage + 1,MISSIONS.length - 1);
   campaign.inProgress = !(game.state === 'victory' && game.stage === MISSIONS.length - 1);
   campaign.loadouts[game.stage] = cleanLoadout(game.upgrades);
   if (game.state === 'victory' || stats.rank === 'S') progress.aceUnlocked = true;
+  if (game.dailyChallenge && game.dailyDateKey) {
+    const daily = cleanDaily(progress.daily);
+    if (daily.lastDate !== game.dailyDateKey) daily.clears++;
+    daily.lastDate = game.dailyDateKey;
+    daily.bestScore = Math.max(daily.bestScore, integer(game.score, 0, 1e9));
+    progress.daily = daily;
+  }
   progress.best = Math.max(progress.best, game.score);
 }
 

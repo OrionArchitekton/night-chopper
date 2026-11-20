@@ -35,8 +35,9 @@ export class AudioEngine {
     this._threat = { boss: false, samLock: 0, criticalHull: false, spotted: false, missileDist: Infinity };
     this._disposed = false;
     this._hidden = typeof document !== 'undefined' && document.hidden;
-    this._rotorState = { speed: 0, boost: false, active: false, altitude: 18, climb: 0, lowCover: false, surface: 'dust', winching: false };
+    this._rotorState = { speed: 0, boost: false, active: true, altitude: 18, climb: 0, bankRate: 0, lowCover: false, surface: 'dust', winching: false };
     this._rotorNodes = [];
+    this._bladeSlapTimer = 0;
     this._weatherState = { kind: 'none', intensity: 0, active: false };
     this._frontIntensity = 0;
     this._weatherNodes = [];
@@ -477,13 +478,14 @@ export class AudioEngine {
   }
 
   // Kept for both aircraft so existing callers retain the same speed/boost API.
-  setRotor({ speed = 0, boost = false, active = true, altitude = 18, climb = 0, lowCover = false, surface = 'dust', winching = false } = {}) {
+  setRotor({ speed = 0, boost = false, active = true, altitude = 18, climb = 0, bankRate = 0, lowCover = false, surface = 'dust', winching = false } = {}) {
     this._rotorState = {
       speed: clamp(speed),
       boost: Boolean(boost),
       active: Boolean(active),
       altitude: Number.isFinite(altitude) ? altitude : 18,
       climb: Number.isFinite(climb) ? climb : 0,
+      bankRate: Number.isFinite(bankRate) ? clamp(bankRate, -10, 10) : 0,
       lowCover: Boolean(lowCover),
       surface: String(surface || 'dust'),
       winching: Boolean(winching)
@@ -539,13 +541,15 @@ export class AudioEngine {
     this._aircraftBlend += ((this.aircraft === 'airplane' ? 1 : 0) - this._aircraftBlend) * (1 - Math.exp(-delta * 6));
     const blend = this._aircraftBlend;
     const mix = (helicopter, airplane) => helicopter + (airplane - helicopter) * blend;
-    const { speed, boost, active, altitude = 18, climb = 0, lowCover = false, surface = 'dust' } = this._rotorState;
+    const { speed, boost, active, altitude = 18, climb = 0, bankRate = 0, lowCover = false, surface = 'dust' } = this._rotorState;
+    const absBankRate = Math.abs(bankRate);
+    const bankLoad = clamp(absBankRate / 6, 0, 1);
     const climbFactor = clamp(climb / 18, -0.35, 0.45) * 0.14;
     const altWind = clamp((altitude - 14) / 28, 0, 1);
     const highAltBuffet = clamp((altitude - 38) / 14, 0, 1);
     const stealthDamp = lowCover ? 0.72 : 1;
-    const rotorSpeed = 0.8 + speed * 0.3 + (boost ? 0.12 : 0) + climbFactor;
-    const propSpeed = 0.82 + speed * 0.34 + (boost ? 0.14 : 0) + climbFactor * 1.15;
+    const rotorSpeed = 0.8 + speed * 0.3 + (boost ? 0.12 : 0) + climbFactor + bankLoad * 0.08;
+    const propSpeed = 0.82 + speed * 0.34 + (boost ? 0.14 : 0) + climbFactor * 1.15 + bankLoad * 0.08;
     // The same fixed graph becomes a faster, smoother piston/propeller whirr.
     // Its tonal gains fall as wind brightens, keeping the louder midrange from
     // producing a level jump. AM depth always stays below the body gain.
@@ -558,12 +562,30 @@ export class AudioEngine {
     this._target(this._rotor.blade.frequency, mix(15.5 * rotorSpeed, 49 * propSpeed), 0.14);
     this._target(this._rotor.bodyGain.gain, mix(0.13 + groundWarmth * 0.025 + solidSlap * 0.015, 0.085), 0.15);
     this._target(this._rotor.subGain.gain, mix(0.12 + groundWarmth * 0.035 + solidSlap * 0.02, 0.07), 0.15);
-    this._target(this._rotor.bladeDepth.gain, mix(0.065 + groundWarmth * 0.015, 0.024), 0.15);
-    this._target(this._rotor.airFilter.frequency, mix(440 + speed * 330 + (boost ? 320 : 0) + altWind * 240 + highAltBuffet * 220 + waterSpray * 240, 900 + speed * 900 + (boost ? 440 : 0) + altWind * 350 + highAltBuffet * 220 + waterSpray * 220) * stealthDamp, 0.18);
-    this._target(this._rotor.airGain.gain, mix(0.035 + speed * 0.035 + (boost ? 0.02 : 0) + altWind * 0.014 + highAltBuffet * 0.015 + waterSpray * 0.018, 0.05 + speed * 0.04 + (boost ? 0.012 : 0) + altWind * 0.018 + highAltBuffet * 0.015 + waterSpray * 0.014), 0.15);
+    this._target(this._rotor.bladeDepth.gain, mix(0.065 + groundWarmth * 0.015 + bankLoad * 0.018, 0.024), 0.15);
+    this._target(this._rotor.airFilter.frequency, mix(440 + speed * 330 + (boost ? 320 : 0) + altWind * 240 + highAltBuffet * 220 + waterSpray * 240 + bankLoad * 280, 900 + speed * 900 + (boost ? 440 : 0) + altWind * 350 + highAltBuffet * 220 + waterSpray * 220 + bankLoad * 240) * stealthDamp, 0.18);
+    this._target(this._rotor.airGain.gain, mix(0.035 + speed * 0.035 + (boost ? 0.02 : 0) + altWind * 0.014 + highAltBuffet * 0.015 + waterSpray * 0.018 + bankLoad * 0.016, 0.05 + speed * 0.04 + (boost ? 0.012 : 0) + altWind * 0.018 + highAltBuffet * 0.015 + waterSpray * 0.014 + bankLoad * 0.012), 0.15);
     this._target(this._rotor.turbine.frequency, mix(210 * rotorSpeed, 145 * propSpeed), 0.16);
     this._target(this._rotor.turbineFilter.frequency, mix(520 + speed * 320 + (boost ? 280 : 0), 680 + speed * 480 + (boost ? 360 : 0)) * stealthDamp, 0.18);
     this._target(this._rotor.turbineGain.gain, mix(0.01 + speed * 0.012 + (boost ? 0.01 : 0), 0.016 + speed * 0.016 + (boost ? 0.012 : 0)) * (lowCover ? 0.55 : 1), 0.15);
+    if (active && this.aircraft === 'helicopter' && (absBankRate > 1.8 || Math.abs(climb) > 7)) {
+      this._bladeSlapTimer = (this._bladeSlapTimer || 0) - delta;
+      if (this._bladeSlapTimer <= 0) {
+        this._bladeSlapTimer = clamp(0.19 - bankLoad * 0.07, 0.09, 0.22);
+        this._noise({
+          time: this.context.currentTime,
+          duration: 0.055,
+          gain: 0.032 + bankLoad * 0.028,
+          frequency: 360 + bankLoad * 280,
+          filterType: 'bandpass',
+          q: 1.6,
+          attack: 0.002,
+          release: 0.04
+        });
+      }
+    } else {
+      this._bladeSlapTimer = 0;
+    }
 
     const { winching = false } = this._rotorState;
     if (this._rotor.boostGain) {
@@ -616,14 +638,17 @@ export class AudioEngine {
     const exfilBoost = this._hotExfil ? 0.28 : 0;
     const bossOrThreat = this._bossActive || threat.boss || this._hotExfil;
     const intensity = clamp(this._intensity + (bossOrThreat ? 0.22 : 0) + tension * 0.2 + exfilBoost);
+    // Stem 1: Pad
     if (beat === 0) {
       for (let i = 1; i < 5; i++) {
         this._tone({ time, duration: NOTE_STEP * 15.7, frequency: midi(chord[i]), type: family === 'cold' ? 'sine' : 'triangle', gain: 0.036, attack: 0.45, release: 0.75, cutoff: 780 + intensity * 650 + tension * 260, pan: (i - 2.5) * 0.3, group: 'music', detune: i % 2 ? -4 : 4 });
       }
     }
+    // Stem 2: Bass
     if (beat % 4 === 0 || (intensity > 0.5 && beat % 4 === 2) || ((bossOrThreat || tension > 0.45) && beat % 2 === 0)) {
       this._tone({ time, duration: bossOrThreat || tension > 0.45 ? 0.26 : 0.46, frequency: midi(chord[0] - 12), type: bossOrThreat || tension > 0.55 ? 'sawtooth' : 'triangle', gain: bossOrThreat ? 0.13 : 0.15, attack: 0.012, release: 0.22, cutoff: 340 + intensity * 320 + tension * 220, group: 'music' });
     }
+    // Stem 3: Arp/Lead
     if (beat % 2 === 0 || intensity > 0.6 || this._hotExfil) {
       const pattern = [1, 3, 2, 4, 3, 2, 4, 2];
       const note = chord[pattern[Math.floor(beat / (intensity > 0.6 || this._hotExfil ? 1 : 2)) % pattern.length]] + 12;
@@ -635,6 +660,7 @@ export class AudioEngine {
     if ((tension > 0.25 || bossOrThreat) && beat % 4 === 2) {
       this._tone({ time, duration: 0.16, frequency: midi(chord[2] + 12), type: 'triangle', gain: 0.032 + tension * 0.036, attack: 0.004, release: 0.12, cutoff: 1450 + tension * 900, pan: beat % 8 === 2 ? -0.45 : 0.45, group: 'music' });
     }
+    // Stem 4: Percussion
     if (threat.criticalHull && step % 8 === 0) {
       this._tone({ time, duration: 0.11, frequency: 66, endFrequency: 38, gain: 0.11, attack: 0.004, release: 0.09, group: 'music' });
       this._tone({ time: time + 0.13, duration: 0.1, frequency: 60, endFrequency: 34, gain: 0.085, attack: 0.004, release: 0.08, group: 'music' });
@@ -654,7 +680,7 @@ export class AudioEngine {
   play(name, opts = {}) {
     if (!this._canPlay()) return false;
     const time = this.context.currentTime;
-    const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.12, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, missileIntercept: 0.08, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, bossIncoming: 0.8, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6 };
+    const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.12, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, missileIntercept: 0.08, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, bossIncoming: 0.8, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6, radioComms: 0.5, wingmateDoctrine: 0.25, endlessDraft: 0.6, perkPicked: 0.35, visorToggle: 0.18, radarDestroyed: 0.4 };
     if (time - (this._lastSound.get(name) ?? -Infinity) < (intervals[name] || 0.025)) return false;
     this._lastSound.set(name, time);
     const volume = clamp(opts.volume ?? 1);
@@ -742,8 +768,8 @@ export class AudioEngine {
         melody([78, 85], 0.045, 0.15, 0.075, 'sine');
         break;
       case 'flyby':
-        noise({ frequency: 1400, endFrequency: 360, duration: 0.28, gain: 0.12, filterType: 'bandpass', q: 1.2, attack: 0.04, release: 0.2 });
-        tone({ frequency: 420, endFrequency: 185, duration: 0.24, gain: 0.08, type: 'sawtooth', cutoff: 1350, attack: 0.03, release: 0.18 });
+        noise({ frequency: 2100, endFrequency: 310, duration: 0.3, gain: 0.13, filterType: 'bandpass', q: 1.3, attack: 0.03, release: 0.22 });
+        tone({ frequency: 580, endFrequency: 145, duration: 0.28, gain: 0.09, type: 'sawtooth', cutoff: 1650, attack: 0.025, release: 0.2 });
         break;
       case 'winchLatch':
         tone({ frequency: 640, endFrequency: 920, duration: 0.09, gain: 0.085, type: 'triangle', attack: 0.002, release: 0.07 });
@@ -856,6 +882,28 @@ export class AudioEngine {
         break;
       case 'approachGate':
         melody([74, 81], 0.05, 0.18, 0.09, 'triangle');
+        break;
+      case 'radioComms':
+        this._squelch(time, pan, volume);
+        melody([76, 83], 0.04, 0.12, 0.075, 'triangle');
+        break;
+      case 'wingmateDoctrine':
+        this._squelch(time, pan, volume);
+        melody([74, 81, 86], 0.04, 0.14, 0.085, 'triangle');
+        break;
+      case 'endlessDraft':
+        melody([69, 76, 81, 88], 0.06, 0.28, 0.1, 'triangle');
+        break;
+      case 'perkPicked':
+        melody([74, 81, 86, 93], 0.05, 0.26, 0.11, 'sine');
+        break;
+      case 'visorToggle':
+        tone({ frequency: opts.active ? 540 : 1240, endFrequency: opts.active ? 1480 : 480, duration: 0.14, gain: 0.09, type: 'sine', attack: 0.005, release: 0.1 });
+        break;
+      case 'radarDestroyed':
+        this._squelch(time, pan, volume);
+        noise({ frequency: 2400, endFrequency: 140, duration: 0.5, gain: 0.22, filterType: 'lowpass', attack: 0.003, release: 0.42, group: 'punch' });
+        melody([86, 81, 74], 0.055, 0.18, 0.09, 'triangle');
         break;
       default:
         return false;

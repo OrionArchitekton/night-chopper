@@ -223,6 +223,6 @@ export function createFlightEffects(){
     mistTex?.dispose();
     group.removeFromParent();world=mission=layout=null;mistAnchors=[];
   }
-  group.userData={setWorld,reset,update,dispose,trails,wash,drift,mist,getSurfaceKind:()=>surface.kind};
+  group.userData={setWorld,reset,update,dispose,trails,wash,drift,mist,getSurfaceKind:()=>surface.kind,getSurfaceState:()=>({kind:surface.kind,y:surface.y,maxRadius:surface.maxRadius})};
   return group;
 }

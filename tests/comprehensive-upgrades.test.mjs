@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { MISSIONS, DIFFICULTIES, DIFFICULTY_PROFILES, TACTICAL_MODS, WORLD } from '../src/config.js';
+import {
+  MISSIONS,
+  DIFFICULTIES,
+  DIFFICULTY_PROFILES,
+  TACTICAL_MODS,
+  WINGMATE_DOCTRINES,
+  ENDLESS_PERKS,
+  DAILY_MUTATORS,
+  dailyMutatorForDate,
+  CHALLENGE_RIBBONS,
+  WORLD
+} from '../src/config.js';
 import { FlightGame } from '../src/game.js';
 import {
   hasBiomeBossSignature,
@@ -10,11 +21,13 @@ import {
   clearBossTelegraph,
   updateBiomeBossTelegraph
 } from '../src/boss-signatures.js';
-import { createVfxManager } from '../src/vfx.js';
+import { createVfxManager, createVfx } from '../src/vfx.js';
 import { createFlightEffects } from '../src/flight-effects.js';
 import { createAtmosphere } from '../src/atmosphere.js';
 import { createMissionSkyMaterial } from '../src/mission-sky.js';
 import { AudioEngine } from '../src/audio.js';
+import { FlightInput } from '../src/input.js';
+import { readProgress, savePreset, recordMission, recordEndless, ribbonsForStage } from '../src/progress.js';
 import { rescueCue, pickupNotice } from '../src/rescue-feedback.js';
 import { flightGuide } from '../src/flight-guide.js';
 
@@ -364,3 +377,298 @@ test('3D VFX decals, water spray, flight-effects mist/wind, atmosphere wind slan
     mat.dispose();
   }
 });
+
+test('Wave 2: Radar Jammer Tower destruction suppresses SAM locks and awards +250 score', () => {
+  const g = quietGame({ stage: 1, difficulty: 'pilot' });
+  const radar = g.destructibles.find(d => d.kind === 'radar');
+  assert.ok(radar, 'Stage >= 1 spawns a destructible radar jammer tower');
+
+  const sam = g.spawnEnemy(0, -30, 'sam');
+  sam.lockProgress = 0.85;
+  sam.lockAlerted = true;
+  g.samLock = 0.85;
+
+  const scoreBefore = g.score;
+  g.detonateDestructible(radar);
+  const events = g.drainEvents();
+
+  assert.equal(radar.dead, true);
+  assert.equal(g.radarSuppressedTimer, 28);
+  assert.equal(g.samLock, 0);
+  assert.equal(sam.lockProgress, 0);
+  assert.ok(g.score >= scoreBefore + 250, 'Radar destruction awards +250 points');
+  assert.ok(events.some(e => e.type === 'radarDestroyed' && e.duration === 28));
+  assert.ok(events.some(e => e.type === 'chainBlast' && /RADAR TOWER DESTROYED/.test(e.text)));
+
+  // Verify radar suppression decays on tick and slows SAM lock rate
+  g.tick(1 / 60, {});
+  assert.ok(g.radarSuppressedTimer < 28 && g.radarSuppressedTimer > 27.9);
+});
+
+test('Wave 2: Wingmate Doctrines cycle and provide Escort, Breaker, and Pathfinder combat/utility behaviors', () => {
+  const g = quietGame({ stage: 1, difficulty: 'pilot' });
+  assert.equal(g.wingmateDoctrine, 'escort');
+  assert.deepEqual(Object.keys(WINGMATE_DOCTRINES), ['escort', 'breaker', 'pathfinder']);
+
+  // Cycle Escort -> Breaker -> Pathfinder -> Escort
+  assert.equal(g.cycleWingmateDoctrine().doctrine, 'breaker');
+  assert.equal(g.cycleWingmateDoctrine().doctrine, 'pathfinder');
+  assert.equal(g.cycleWingmateDoctrine().doctrine, 'escort');
+
+  // Escort doctrine intercepts incoming SAMs near relay
+  g.relay.phase = 'mark';
+  g.relay.pose = { x: 0, y: 20, z: 0, angle: 0, bank: 0 };
+  g.relay.interceptCd = 0;
+  const incomingSam = g.shoot({ x: 0, y: 20, z: -12, angle: 0 }, Math.PI, { enemy: true, speed: 30, damage: 15, homing: 'player' });
+  incomingSam.sam = true;
+  g.updateWingmateSupport(0.05);
+  assert.equal(g.samIntercepts, 1, 'Escort wingmate intercepts SAM missile');
+  assert.ok(g.drainEvents().some(e => e.type === 'missileIntercept' && /ESCORT INTERCEPT/.test(e.text)));
+
+  // Breaker doctrine prioritizes shield enemies and drains shieldCharge
+  g.setWingmateDoctrine('breaker');
+  g.relay.fireCd = 0;
+  const drone = g.spawnEnemy(10, 0, 'drone');
+  const shield = g.spawnEnemy(20, 0, 'shield');
+  drone.y = 20;
+  shield.y = 20;
+  shield.shieldActive = true;
+  shield.shieldCharge = 0.8;
+  g.updateWingmateSupport(0.05);
+  assert.ok(shield.shieldCharge < 0.8, 'Breaker doctrine drains shield enemy charge first');
+
+  // Pathfinder doctrine marks relay illuminating and silences alerted searchlights
+  g.setWingmateDoctrine('pathfinder');
+  g.searchlights = [{ x: 10, z: 10, radius: 16, alert: true }];
+  g.relay.phase = 'guide';
+  g.updateWingmateSupport(0.05);
+  assert.equal(g.searchlights[0].alert, false, 'Pathfinder clears nearby searchlight alert');
+});
+
+test('Wave 2: Endless Mode Wave 3 draft generates 3 unique perks and all 6 Endless Perks have active mechanics', () => {
+  const g = quietGame({ stage: 0, endless: true, wave: 2, difficulty: 'pilot' });
+  for (const r of g.rescues) r.status = 'safe';
+  g.bossDefeated = true;
+  g.advanceEndlessWave();
+  assert.equal(g.wave, 3);
+  assert.equal(g.pendingDraft?.wave, 3);
+  assert.equal(g.pendingDraft?.options?.length, 3);
+  assert.equal(new Set(g.pendingDraft.options.map(o => o.id)).size, 3);
+
+  const chosen = g.pendingDraft.options[0].id;
+  assert.equal(g.applyEndlessPerk(chosen), true);
+  assert.equal(g.pendingDraft, null);
+  assert.equal(g.perks.has(chosen), true);
+
+  // Chain-Arc Cannons
+  const chainGame = quietGame({ stage: 0, endless: true, endlessPerks: ['chain_cannons'] });
+  const e1 = chainGame.spawnEnemy(0, 0, 'drone');
+  const e2 = chainGame.spawnEnemy(12, 0, 'drone');
+  const e2Hp = e2.hp;
+  chainGame.hitEnemy(e1, 20, { enemy: false });
+  assert.ok(e2.hp < e2Hp, 'Chain-Arc Cannons arcs damage to neighboring enemy');
+  assert.ok(chainGame.drainEvents().some(e => e.type === 'chainArc'));
+
+  // Cryo Warheads
+  const cryoGame = quietGame({ stage: 0, endless: true, endlessPerks: ['cryo_rockets'] });
+  Object.assign(cryoGame.player, { x: 0, z: 0, y: 18, rockets: 4 });
+  const cryoTarget = cryoGame.spawnEnemy(0, -20, 'drone');
+  cryoTarget.y = 18;
+  cryoGame.weapons(DT, { rocket: true, aimX: 0, aimY: 18, aimZ: -20, aimId: cryoTarget.id });
+  assert.ok(cryoGame.player.rocketCd < 0.8, 'Cryo Warheads tightens rocket reload');
+  for (let i = 0; i < 60 && cryoGame.shots.length; i++) cryoGame.updateShots(DT);
+  assert.ok((cryoTarget.cryoSlow ?? 0) > 0 || cryoTarget.dead, 'Cryo Warheads chills hit target');
+
+  // Overclocked Winch
+  const baseGame = quietGame({ stage: 0, endless: true });
+  const winchGame = quietGame({ stage: 0, endless: true, endlessPerks: ['overclock_winch'] });
+  assert.equal(winchGame.rescueRadius, baseGame.rescueRadius + 2);
+  const site = winchGame.rescues[0];
+  Object.assign(winchGame.player, { x: site.x, z: site.z, y: winchGame.pickupAltitude(site), vx: 0, vz: 0 });
+  const scoreBefore = winchGame.score;
+  advance(winchGame, 1.4);
+  assert.equal(site.status, 'aboard');
+  assert.ok(winchGame.score >= scoreBefore + 950, 'Overclocked Winch grants +250 pickup bonus');
+
+  // Capacitor Plating
+  const capGame = quietGame({ stage: 0, endless: true });
+  const maxBefore = capGame.player.maxHp;
+  capGame.player.hp = 40;
+  capGame.applyEndlessPerk('capacitor_hull');
+  assert.equal(capGame.player.maxHp, maxBefore + 30);
+  assert.equal(capGame.player.hp, 80);
+
+  // Orbital Wing Drone
+  const wingGame = quietGame({ stage: 0, endless: true, endlessPerks: ['wingman_escort'] });
+  wingGame.orbitalDroneCd = 0;
+  const foe = wingGame.spawnEnemy(wingGame.player.x + 15, wingGame.player.z, 'drone');
+  foe.y = wingGame.player.y;
+  wingGame.tick(DT, {});
+  assert.ok(wingGame.shots.some(s => s.wingmate), 'Orbital Wing Drone fires autonomous burst');
+
+  // Afterburn Core
+  const afterGame = quietGame({ stage: 0, endless: true, endlessPerks: ['afterburn_core'] });
+  assert.ok(afterGame.speed > baseGame.speed * 1.15);
+});
+
+test('Wave 2: Daily mutators, challenge ribbons, and 3-slot presets behave deterministically', () => {
+  const d1 = dailyMutatorForDate(new Date('2026-11-07T12:00:00Z'));
+  const d2 = dailyMutatorForDate(new Date('2026-11-07T23:59:59Z'));
+  assert.deepEqual(d1, d2, 'dailyMutatorForDate is deterministic per calendar day');
+  assert.ok(Object.hasOwn(DAILY_MUTATORS, d1.mutatorId));
+
+  // Glass Cannon mutator scales enemy armor to 0.65x, score multiplier 1.25x, firepower 1.65x
+  const std = quietGame({ stage: 0, mutator: 'none' });
+  const glass = quietGame({ stage: 0, mutator: 'glass_cannon' });
+  assert.equal(glass.scoreMult, 1.25);
+  assert.ok(Math.abs(glass.rules.enemyHealth - std.rules.enemyHealth * 0.65) < 1e-6);
+
+  // Twin Boss mutator spawns boss with 2 shielded interceptor escorts
+  const twin = quietGame({ stage: 0, mutator: 'twin_boss' });
+  const initialCount = twin.enemies.length;
+  twin.spawnEnemy(0, -40, 'boss');
+  assert.equal(twin.enemies.length, initialCount + 3, 'twin_boss spawns boss + 2 escorts');
+
+  // Blackout Grid ensures radar + >= 4 searchlights even on Stage 0
+  const blackout = quietGame({ stage: 0, mutator: 'blackout_grid' });
+  assert.ok(blackout.destructibles.some(d => d.kind === 'radar'));
+  assert.ok(blackout.searchlights.length >= 4);
+
+  // Progress Challenge Ribbons, Daily record, and 3-slot Presets
+  assert.equal(CHALLENGE_RIBBONS.length, 3);
+  const progress = readProgress({});
+  assert.equal(savePreset(progress, 0, { name: 'Alpha', pilot: 'kyrie', aircraft: 'airplane', tacticalMod: 'cluster', livery: 'stock' }), true);
+  assert.equal(progress.presets[0].pilot, 'kyrie');
+  assert.equal(progress.presets[0].tacticalMod, 'cluster');
+
+  recordMission(progress, {
+    state: 'complete',
+    stage: 0,
+    aircraft: 'helicopter',
+    difficulty: 'pilot',
+    score: 4200,
+    dailyChallenge: true,
+    dailyDateKey: d1.dateKey,
+    upgrades: { armor: 1, guns: 1, rotor: 0, rockets: 0 },
+    stats: { medal: 3, score: 4200, time: 95, perfectRescues: 2, damage: 0, rank: 'S' }
+  });
+  const ribbons = ribbonsForStage(progress, 'helicopter', 'pilot', 0);
+  assert.deepEqual(new Set(ribbons), new Set(['no_damage', 'speed_run', 'perfect_winches']));
+  assert.equal(progress.daily.clears, 1);
+  assert.equal(progress.daily.bestScore, 4200);
+
+  recordEndless(progress, { endless: true, wave: 4, score: 8800 });
+  assert.equal(progress.endless.bestWave, 4);
+  assert.equal(progress.aceUnlocked, true);
+});
+
+test('Wave 2: VFX wreckage, chainArc, downwash puffs, getSurfaceState, AudioEngine Wave 2 cues, and Input bindings', () => {
+  // VFX exports and wreckGroup isolation
+  assert.equal(createVfx, createVfxManager);
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+  const vfx = createVfx(scene, { compatibility: false });
+  assert.equal(vfx.group.children.length, 4, 'vfx.group preserves exact 4 children contract');
+  assert.ok(vfx.wreckGroup.isGroup);
+  vfx.spawnWreckage(8, 1.5, -12, 1.2, 'radar');
+  vfx.spawnDownwashPuff(0, 1.5, 0, 'water');
+  vfx.spawnChainArc(0, 18, 0, 10, 18, -8);
+  vfx.update(0.05, cam);
+  assert.equal(vfx.wreckGroup.children[0].count, 1);
+  vfx.clear();
+  assert.equal(vfx.wreckGroup.children[0].count, 0);
+  vfx.dispose();
+
+  // FlightEffects getSurfaceState
+  const fx = createFlightEffects();
+  fx.userData.setWorld(MISSIONS[0], { obstacles: [] });
+  assert.equal(typeof fx.userData.getSurfaceState, 'function');
+  const st = fx.userData.getSurfaceState();
+  assert.ok('kind' in st && 'y' in st && 'maxRadius' in st);
+  fx.userData.dispose();
+
+  // AudioEngine Wave 2 cues & bankRate
+  const audio = new AudioEngine();
+  audio.setRotor({ active: true, speed: 0.8, bankRate: 4.5, altitude: 16 });
+  for (const ev of ['radioComms', 'wingmateDoctrine', 'endlessDraft', 'perkPicked', 'visorToggle', 'radarDestroyed', 'flyby']) {
+    assert.equal(audio.play(ev), false, `${ev} handled cleanly without AudioContext`);
+  }
+  audio.dispose();
+
+  // Input KeyN, KeyB, Gamepad dual-stick & rumble
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const prevMatch = globalThis.matchMedia;
+  const prevW = globalThis.innerWidth;
+  const prevH = globalThis.innerHeight;
+  try {
+    const win = new EventTarget();
+    const makeEl = () => Object.assign(new EventTarget(), {
+      style: {},
+      firstElementChild: { style: {} },
+      setPointerCapture() {},
+      hasPointerCapture() { return false; },
+      releasePointerCapture() {},
+      getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 100 }; }
+    });
+    const canvas = makeEl();
+    const stick = makeEl();
+    globalThis.window = win;
+    globalThis.innerWidth = 1280;
+    globalThis.innerHeight = 720;
+    globalThis.matchMedia = () => ({ matches: false });
+    globalThis.document = {
+      body: { classList: { toggle() {} } },
+      querySelector: sel => (sel === '#touch-stick' ? stick : null)
+    };
+    let rumbleArgs = null;
+    const mockPad = {
+      connected: true,
+      axes: [0.6, -0.4, 0.8, -0.5],
+      buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 7 || i === 14, value: i === 7 || i === 14 ? 1 : 0 })),
+      vibrationActuator: { playEffect: async (type, opts) => { rumbleArgs = { type, opts }; } }
+    };
+    Object.defineProperty(globalThis, 'navigator', {
+      value: { getGamepads: () => [mockPad] },
+      configurable: true
+    });
+
+    let visorCalls = 0;
+    let doctrineCalls = 0;
+    const input = new FlightInput(canvas, {
+      onVisor: () => { visorCalls++; },
+      onDoctrine: () => { doctrineCalls++; }
+    });
+
+    // Disabled input suppresses KeyN / KeyB
+    const evNDisabled = new Event('keydown', { cancelable: true });
+    evNDisabled.code = 'KeyN';
+    win.dispatchEvent(evNDisabled);
+    assert.equal(visorCalls, 0);
+
+    input.setEnabled(true);
+    const evN = new Event('keydown', { cancelable: true });
+    evN.code = 'KeyN';
+    win.dispatchEvent(evN);
+    assert.equal(visorCalls, 1);
+
+    const sampled = input.sample();
+    assert.ok(sampled.moveX > 0.4, 'Gamepad left stick moveX sampled');
+    assert.ok(sampled.gpAimActive && sampled.gpAimX > 0.6, 'Gamepad right stick aim sampled');
+    assert.equal(sampled.firing, true, 'Gamepad trigger fires');
+    assert.equal(sampled.wingmateDoctrine, true, 'Gamepad D-pad Left triggers wingmateDoctrine edge');
+    assert.equal(doctrineCalls, 1);
+    assert.equal(input.rumble(0.5, 0.3, 120), true);
+    assert.equal(rumbleArgs?.type, 'dual-rumble');
+  } finally {
+    globalThis.window = prevWin;
+    globalThis.document = prevDoc;
+    if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc);
+    else delete globalThis.navigator;
+    globalThis.matchMedia = prevMatch;
+    globalThis.innerWidth = prevW;
+    globalThis.innerHeight = prevH;
+  }
+});
+

@@ -6,6 +6,7 @@ const MAX_SMOKE = 150;
 const MAX_RINGS = 32;
 const MAX_DEBRIS = 96;
 const MAX_DECALS = 48;
+const MAX_WRECKS = 24;
 const LIGHT_POOL = 5;
 
 function radialTexture(stops, size = 64) {
@@ -211,6 +212,21 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   decalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   decalMesh.count = 0;
   decalGroup.add(decalMesh);
+  const wrecks = [];
+  const wreckGroup = new THREE.Group();
+  wreckGroup.name = 'VFX wreckage';
+  scene.add(wreckGroup);
+  const wreckGeo = new THREE.DodecahedronGeometry(0.95, 0);
+  const wreckMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    roughness: 0.92,
+    metalness: 0.25
+  });
+  const wreckMesh = new THREE.InstancedMesh(wreckGeo, wreckMat, MAX_WRECKS);
+  wreckMesh.frustumCulled = false;
+  wreckMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  wreckMesh.count = 0;
+  wreckGroup.add(wreckMesh);
 
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
@@ -251,6 +267,83 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       color: colorHex, life: duration, max: Math.max(0.5, duration),
       yaw: Math.random() * Math.PI * 2
     });
+  }
+  function spawnWreckage(x, y, z, scale = 1, kind = 'wreck') {
+    const s = Math.max(0.5, Math.min(2.5, Number(scale) || 1));
+    if (wrecks.length >= MAX_WRECKS) wrecks.shift();
+    wrecks.push({
+      x, y: y + 0.35 * s, z, scale: s, kind,
+      life: 55, max: 55,
+      yaw: Math.random() * Math.PI * 2,
+      pitch: (Math.random() - 0.5) * 0.45,
+      roll: (Math.random() - 0.5) * 0.45,
+      smokeTimer: Math.random() * 0.25
+    });
+    spawnDecal(x, y, z, s * 3.8, kind === 'radar' ? '#241a2e' : '#161312', 45);
+  }
+  function spawnDownwashPuff(x, y, z, surfaceKind = 'dust') {
+    const colors = {
+      water: '#c8f4ff',
+      snow: '#e6f7ff',
+      canyon: '#d89b6e',
+      ash: '#b88464',
+      roof: '#b8b0a0',
+      dust: '#c2b498'
+    };
+    const hex = colors[surfaceKind] || colors.dust;
+    for (let i = 0; i < 2; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 4.5 + Math.random() * 5.5;
+      const life = 0.42 + Math.random() * 0.24;
+      pushSmoke({
+        x: x + Math.cos(a) * 1.4,
+        y: y + 0.25,
+        z: z + Math.sin(a) * 1.4,
+        vx: Math.cos(a) * spd,
+        vy: 0.9 + Math.random() * 1.1,
+        vz: Math.sin(a) * spd,
+        life, max: life,
+        size0: 0.85,
+        size1: 3.1,
+        color: hex
+      });
+    }
+    if (surfaceKind === 'water' || surfaceKind === 'snow') {
+      const a = Math.random() * Math.PI * 2;
+      pushSprite({
+        x: x + Math.cos(a) * 1.2,
+        y: y + 0.3,
+        z: z + Math.sin(a) * 1.2,
+        vx: Math.cos(a) * 7,
+        vy: 2.2 + Math.random() * 2,
+        vz: Math.sin(a) * 7,
+        life: 0.26, max: 0.26,
+        size0: 0.9, size1: 0.2,
+        color: hex,
+        gravity: 10
+      });
+    }
+  }
+  function spawnChainArc(x1, y1, z1, x2, y2, z2) {
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const jitter = i === 0 || i === steps ? 0 : 1.1;
+      pushSprite({
+        x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * jitter,
+        y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * jitter * 0.6,
+        z: z1 + (z2 - z1) * t + (Math.random() - 0.5) * jitter,
+        vx: (Math.random() - 0.5) * 3,
+        vy: (Math.random() - 0.5) * 3,
+        vz: (Math.random() - 0.5) * 3,
+        life: 0.18, max: 0.18,
+        size0: i === 0 || i === steps ? 2.4 : 1.35,
+        size1: 0.25,
+        color: i % 2 ? '#aef8ff' : '#78f4ff',
+        gravity: 0
+      });
+    }
+    flashLight((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5, '#78f4ff', 32, 36, 0.18);
   }
   function spawnWaterSpray(x, y, z, big = false) {
     pushRing({
@@ -773,11 +866,49 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       decalMesh.instanceMatrix.needsUpdate = true;
       if (decalMesh.instanceColor) decalMesh.instanceColor.needsUpdate = true;
     }
+
+    let wCount = 0;
+    for (let i = 0; i < wrecks.length; i++) {
+      const w = wrecks[i];
+      w.life -= dt;
+      if (w.life <= 0) continue;
+      wrecks[wCount] = w;
+      w.smokeTimer -= dt;
+      if (w.smokeTimer <= 0 && smokes.length < MAX_SMOKE - 8) {
+        w.smokeTimer = 0.35 + Math.random() * 0.25;
+        pushSmoke({
+          x: w.x + (Math.random() - 0.5) * 0.8 * w.scale,
+          y: w.y + 0.3 * w.scale,
+          z: w.z + (Math.random() - 0.5) * 0.8 * w.scale,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: 1.8 + Math.random() * 1.8,
+          vz: (Math.random() - 0.5) * 1.4,
+          life: 0.75 + Math.random() * 0.4, max: 1.15,
+          size0: 0.85 * w.scale,
+          size1: 2.9 * w.scale,
+          color: w.kind === 'radar' ? '#362d42' : '#2c2f36'
+        });
+      }
+      const fade = Math.min(1, w.life / 4);
+      dummy.position.set(w.x, w.y - (1 - fade) * 0.5, w.z);
+      dummy.rotation.set(w.pitch, w.yaw, w.roll);
+      dummy.scale.set(w.scale * 1.4, Math.max(0.05, w.scale * 0.55 * fade), w.scale * 1.1);
+      dummy.updateMatrix();
+      wreckMesh.setMatrixAt(wCount, dummy.matrix);
+      wreckMesh.setColorAt(wCount, color.set(w.kind === 'boss' ? '#2a2224' : w.kind === 'radar' ? '#2d2838' : '#262428'));
+      wCount++;
+    }
+    wrecks.length = wCount;
+    wreckMesh.count = wCount;
+    if (wCount) {
+      wreckMesh.instanceMatrix.needsUpdate = true;
+      if (wreckMesh.instanceColor) wreckMesh.instanceColor.needsUpdate = true;
+    }
   }
 
   function clear() {
-    sprites.length = smokes.length = rings.length = debris.length = decals.length = 0;
-    spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = 0;
+    sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = 0;
+    spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = wreckMesh.count = 0;
     for (const slot of lights) { slot.life = 0; slot.light.intensity = 0; }
   }
 
@@ -785,26 +916,30 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     clear();
     for (const slot of lights) slot.light.removeFromParent();
     lights.length = 0;
-    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh, decalMesh]) m.dispose();
+    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh, decalMesh, wreckMesh]) m.dispose();
     quadGeo.dispose();
     ringGeo.dispose();
     debrisGeo.dispose();
     decalGeo.dispose();
+    wreckGeo.dispose();
     spriteMat.dispose();
     smokeMat.dispose();
     ringMat.dispose();
     debrisMat.dispose();
     decalMat.dispose();
+    wreckMat.dispose();
     glowTex?.dispose();
     smokeTex?.dispose();
     decalTex?.dispose();
     group.removeFromParent();
     decalGroup.removeFromParent();
+    wreckGroup.removeFromParent();
   }
 
   return {
     group,
     decalGroup,
+    wreckGroup,
     spawnExplosion,
     spawnMuzzle,
     spawnRocketTrail,
@@ -821,9 +956,14 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     spawnHardpointDamage,
     spawnDecal,
     spawnWaterSpray,
+    spawnWreckage,
+    spawnDownwashPuff,
+    spawnChainArc,
     flashLight,
     update,
     clear,
     dispose
   };
 }
+
+export const createVfx = createVfxManager;

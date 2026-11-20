@@ -49,6 +49,16 @@
 #hud #bearing-value { color: var(--signal); font-weight: 600; font-variant-numeric: tabular-nums; }
 #hud:has(#objective.rescue-locked) #bearing-value { color: #ffd19d; }
 #hud #flight-timer { font-variant-numeric: tabular-nums; }
+#hud #split-delta { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .3px; }
+#hud #split-delta[data-ahead="true"] { color: #8effc8; }
+#hud #split-delta[data-ahead="false"] { color: #ffb37c; }
+#hud #visor-toggle, #hud #doctrine-status {
+  border: 1px solid var(--seam); border-radius: 3px;
+  background: #13283a; color: #cce6f0; padding: 2px 6px;
+  font: 9px/1.2 var(--mono); letter-spacing: .4px; cursor: pointer;
+}
+#hud #visor-toggle[aria-pressed="true"] { border-color: #6ff5b0; background: #123626; color: #9effcc; }
+#hud #perks-strip { color: #9ff0ff; font: 9px/1.2 var(--mono); border: 1px solid #4c8ca0; border-radius: 3px; padding: 2px 6px; background: #0e2432; }
 #hud #aircraft-status { font-size: 8px; }
 #hud .flight-alerts {
   position: absolute; z-index: 3;

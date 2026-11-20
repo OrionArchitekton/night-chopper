@@ -61,6 +61,12 @@
 #menu .level-options { display: flex; gap: 2px; }
 #menu .level-options button { min-height: 30px; min-width: 43px; padding: 4px 7px; color: #b7cad6; font: 12px var(--ui); }
 #menu .level-options [aria-pressed=true] { background: #d3e1df; color: #112434; font-weight: bold; }
+#menu .preset-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#menu .preset-bar .level-options { flex: 1 1 auto; }
+#menu #preset-save { min-height: 30px; padding: 4px 8px; border: 1px solid var(--deck-line); border-radius: 2px; background: #13283a; color: var(--deck-amber); font: 10px var(--mono); letter-spacing: .04em; }
+#menu #preset-save:hover { background: #1c3952; }
+#menu .ribbon-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+#menu .ribbon-tag { padding: 2px 5px; border: 1px solid #ffd39b5c; border-radius: 2px; background: #262219; color: #ffe3ad; font: 9px/1.2 var(--mono); letter-spacing: .05em; }
 #menu .deck-livery [data-livery="ace"][aria-pressed=true] { background: #ffd480; color: #1a1912; }
 #menu #endless-best { color: #9edeea; }
 #menu .dispatch-area { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; align-items: end; gap: 12px; }

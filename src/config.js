@@ -160,6 +160,43 @@ export const UPGRADES = [
   { id: 'rotor', name: 'Afterburn engine', icon: 'bolt', tag: 'OWN THE SKY', description: '+20% flight speed. Faster boost recharge.', max: 2 },
   { id: 'rockets', name: 'Rocket rack', icon: 'rocket', tag: 'A LITTLE EXTRA FIREPOWER', description: 'Carry 4 more guided rockets. Faster reloads.', max: 2 }
 ];
+export const WINGMATE_DOCTRINES = {
+  escort: { id: 'escort', name: 'Escort', short: 'ESCORT', description: 'Tight wing cover. Intercepts incoming SAMs and flanking chasers.' },
+  breaker: { id: 'breaker', name: 'Breaker', short: 'BREAKER', description: 'Prioritizes shield drones, bombers, and boss emitters.' },
+  pathfinder: { id: 'pathfinder', name: 'Pathfinder', short: 'PATHFIND', description: 'Disrupts searchlights, flares threats, and boosts extraction pace.' }
+};
+export const ENDLESS_PERKS = [
+  { id: 'chain_cannons', name: 'Chain-Arc Cannons', tag: 'OFFENSE', description: 'Cannon rounds arc lightning to 1 enemy within 22 m for 55% damage.' },
+  { id: 'cryo_rockets', name: 'Cryo Warheads', tag: 'ORDNANCE', description: 'Rockets chill foes (-50% speed for 5s) and tighten reload cycle.' },
+  { id: 'overclock_winch', name: 'Overclocked Winch', tag: 'RESCUE', description: '+45% winch speed, +2 m pickup ring, +250 score per pickup.' },
+  { id: 'capacitor_hull', name: 'Capacitor Plating', tag: 'DEFENSE', description: '+30 max hull, instant +40 repair, and -25% shield/flare cooldowns.' },
+  { id: 'wingman_escort', name: 'Orbital Wing Drone', tag: 'SUPPORT', description: 'Autonomous escort drone fires pulsed bursts at nearby enemies.' },
+  { id: 'afterburn_core', name: 'Afterburn Core', tag: 'MOBILITY', description: '+16% top speed, +35% energy recharge, and faster Evade recovery.' }
+];
+export const DAILY_MUTATORS = {
+  none: { id: 'none', name: 'Standard Patrol', tag: 'STANDARD', scoreMult: 1, description: 'Classic district rules and balanced patrol pressure.' },
+  blackout_grid: { id: 'blackout_grid', name: 'Blackout Grid', tag: 'STEALTH · +20%', scoreMult: 1.2, description: 'Extra sweep searchlights and dense radar sites across the map.' },
+  dense_blizzard: { id: 'dense_blizzard', name: 'Squall Surge', tag: 'STORM · +20%', scoreMult: 1.2, description: 'Stronger crosswinds and rapid weather fronts test every approach.' },
+  glass_cannon: { id: 'glass_cannon', name: 'Glass Cannon', tag: 'LETHAL · +25%', scoreMult: 1.25, description: '0.65× enemy armor and 1.65× firepower on all airframes.' },
+  twin_boss: { id: 'twin_boss', name: 'Winged Escort', tag: 'BOSS · +30%', scoreMult: 1.3, description: 'Boss arrives with two shielded interceptor escorts.' }
+};
+export function dailyMutatorForDate(date = new Date()) {
+  const iso = date.toISOString().slice(0, 10);
+  let hash = 2166136261;
+  for (let i = 0; i < iso.length; i++) {
+    hash ^= iso.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const activeIds = ['blackout_grid', 'dense_blizzard', 'glass_cannon', 'twin_boss'];
+  const mutatorId = activeIds[(hash >>> 0) % activeIds.length];
+  const stage = ((hash >>> 8) % MISSIONS.length + MISSIONS.length) % MISSIONS.length;
+  return { dateKey: iso, stage, mutatorId, mutator: DAILY_MUTATORS[mutatorId] };
+}
+export const CHALLENGE_RIBBONS = [
+  { id: 'no_damage', label: 'UNTOUCHED', title: 'No-Damage Clear', description: 'Zero hull damage taken.' },
+  { id: 'speed_run', label: 'LIGHTNING', title: 'Speed Clear', description: 'Cleared in under 2:15.' },
+  { id: 'perfect_winches', label: 'SURGICAL', title: 'Ace Precision', description: 'Rank S or Perfect Winch.' }
+];
 export const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
 export const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 export const lerp = (a,b,t) => a+(b-a)*t;

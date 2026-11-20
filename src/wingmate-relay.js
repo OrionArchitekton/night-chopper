@@ -108,11 +108,18 @@ export function updateWingmateRelay(relay, game, dt) {
   relay.marker.x = site.x;
   relay.marker.y = site.y;
   relay.marker.z = site.z;
+  const doctrine = game.wingmateDoctrine || 'escort';
+  relay.illuminating = doctrine === 'pathfinder' && (relay.phase === 'guide' || relay.phase === 'mark');
   // Join an orbit beside the moving deck, leaving the pickup corridor clear.
   if (relay.phase === 'guide') {
-    flyTo(pose, site.x + 10, Math.max(21, site.y + 12), site.z, 43, dt);
-    if (Math.hypot(pose.x - site.x - 10, pose.z - site.z) < 2) enter(relay, 'mark');
+    const offset = doctrine === 'escort' ? 8 : 10;
+    flyTo(pose, site.x + offset, Math.max(21, site.y + 12), site.z, 43, dt);
+    if (Math.hypot(pose.x - site.x - offset, pose.z - site.z) < 2) enter(relay, 'mark');
   } else {
-    holdPattern(relay, site, 10, Math.max(21, site.y + 12), 14, dt);
+    const guardPlayer = doctrine === 'escort' && (game.hoverTarget || (game.samLock ?? 0) > 0.25);
+    const center = guardPlayer ? game.player : site;
+    const radius = doctrine === 'escort' ? 8 : 10;
+    const alt = guardPlayer ? Math.max(19, game.player.y + 3) : Math.max(21, site.y + 12);
+    holdPattern(relay, center, radius, alt, 14, dt);
   }
 }
