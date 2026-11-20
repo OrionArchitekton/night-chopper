@@ -650,7 +650,7 @@ export class FlightView {
     this.smokeTimer=0;this.flareSpawnTimer=0;this.hitStopTimer=0;
     this.activeUpgrades={armor:0,guns:0,rotor:0,rockets:0};this.activeLivery='stock';
     this.upgradeRig=createUpgradeRig();(this.helicopter.userData.visual||this.helicopter).add(this.upgradeRig);
-    this.enemySearchlights=this.compatibility?[]:Array.from({length:3},()=>{const sl=createPatrolSearchlight();this.scene.add(sl);return sl;});
+    this.enemySearchlights=this.compatibility?[]:Array.from({length:4},()=>{const sl=createPatrolSearchlight();this.scene.add(sl);return sl;});
     this.projectiles = createProjectileMeshes(this.compatibility);
     this.scene.add(this.projectiles.group);
     this.particles=[];this.particleMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:'#ffffff'}),360);this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.particleMesh.frustumCulled=false;this.particleMesh.count=0;this.scene.add(this.particleMesh);

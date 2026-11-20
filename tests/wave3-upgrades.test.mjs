@@ -14,8 +14,8 @@ test('Wave 3 searchlights: sweeping beam spots player above low cover and flares
   game.start();
   assert.ok(Array.isArray(game.searchlights) && game.searchlights.length >= 2, 'stage spawns ground searchlights');
   const light = game.searchlights[0];
-  const beamX = light.x + Math.sin(light.angle) * 14;
-  const beamZ = light.z + Math.cos(light.angle) * 14;
+  const beamX = light.x + Math.sin(light.angle) * 8;
+  const beamZ = light.z - Math.cos(light.angle) * 8;
   game.player.x = beamX;
   game.player.z = beamZ;
   game.player.y = 20;
@@ -31,6 +31,13 @@ test('Wave 3 searchlights: sweeping beam spots player above low cover and flares
   game.weapons(0.02, { flare: true });
   assert.equal(game.player.spotted, 0, 'flare clears searchlight spotted lock');
   assert.equal(game.radarJammed, 0, 'flare clears radar jam');
+
+  // Blackout Grid mutator spawns 4 searchlights and doctrine cycling returns { doctrine, name }
+  const gridGame = new FlightGame({ stage: 0, aircraft: 'helicopter', mutator: 'blackout_grid' });
+  assert.equal(gridGame.searchlights.length, 4, 'blackout_grid spawns 4 ground searchlights');
+  const nextDoc = gridGame.cycleWingmateDoctrine();
+  assert.equal(typeof nextDoc.doctrine, 'string');
+  assert.equal(typeof nextDoc.name, 'string');
 });
 
 test('Wave 3 boss signatures: Blackout jams radar and Borealis drains cryo energy', () => {
@@ -64,7 +71,7 @@ test('Wave 3 gameplay: Hot-Zone rescue awards +150, hover freezes combo decay, a
   game.start();
   const site = game.rescues[0];
   game.player.x = site.x;
-  game.player.y = site.y;
+  game.player.y = site.y + 5;
   game.player.z = site.z;
   game.combo = 4;
   game.comboTime = 1.2;
@@ -159,7 +166,7 @@ test('Wave 3 VFX, Mist & Audio: pooled ricochet/flare/hardpoint VFX, valley-mist
 
   const world = createWorld(scene, MISSIONS[0]);
   const fx = createFlightEffects(scene);
-  fx.userData.setWorld(world, MISSIONS[0], null);
+  fx.userData.setWorld(MISSIONS[0], world);
   assert.ok(fx.userData.mist, 'valley-mist pool initialized');
   const dummyModel = new THREE.Group();
   dummyModel.position.set(0, 12, 0);

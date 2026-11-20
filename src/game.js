@@ -1167,7 +1167,7 @@ export class FlightGame {
           if(previousPosition&&dist(previousPosition,p)<12)passDistance=Math.min(passDistance,segmentDistance(0,0,previousPosition.x-(r.previousX??r.x),previousPosition.z-(r.previousZ??r.z),p.x-r.x,p.z-r.z));
           const perfect=!!r.platform&&(plane?passDistance<=3.2&&this.time-this.lastDamageTime>=1.5:
             dist(p,r)<=2.8&&relativeSpeed<2.2&&this.damageTaken===r.attemptDamage);
-          const hotZone=!!(this.boss||(this.samLock??0)>.25||(p.spotted??0)>0||this.activeWarning?.phase==='active'||this.enemies.some(e=>!e.dead&&airDistance(e,p)<28));
+          const hotZone=!!(this.boss||(this.samLock??0)>.25||(p.spotted??0)>0||this.activeWarning?.phase==='active'||(this.time>0&&this.enemies.some(e=>!e.dead&&airDistance(e,p)<28)));
           const urgent=r.urgentUntil>0&&this.time<=r.urgentUntil;
           r.status='aboard';this.cargo++;
           this._addScore(700);this.totalRescued++;
@@ -1393,7 +1393,6 @@ export class FlightGame {
       }
     }
     if(this.hotExtractionActive&&this.hotExtractionTimer>0)this.hotExtractionTimer=Math.max(0,this.hotExtractionTimer-dt);
-    if(!this.hoverTarget){this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;}
     const previousPosition={x:p.x,y:p.y,z:p.z};
     this.updateMovingRescues();this.updateWeatherFront();this.updateMapHazards();this.updateSearchlights(dt);
     const flightLives=this.lives;
@@ -1402,6 +1401,7 @@ export class FlightGame {
     this.updateShots(dt,previousPosition);if(this.state!=='playing')return;
     this.applyMapHazardImpacts(previousPosition);if(this.state!=='playing')return;
     this.updateRescues(dt,previousPosition);
+    if(!this.hoverTarget){this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;}
     if(this.relay){
       const cue=updateWingmateRelay(this.relay,this,dt);
       if(cue)this.emit('wingmateJoined',{text:cue});

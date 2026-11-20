@@ -31,7 +31,7 @@ test('wingtip ribbons follow banked flight, strengthen with boost, and use a fix
   for(let i=190;i<390;i++)advance(f,i/60,'low');
   assert.ok(trails.count<=20,'Performance lowers the ribbon segment budget');
   assert.equal(trails.instanceMatrix.array,array,'quality changes reuse the original GPU buffer');
-  assert.equal(f.group.children.length,3);finite(f.group);f.group.userData.dispose();
+  assert.equal(f.group.children.length,4);finite(f.group);f.group.userData.dispose();
 });
 
 test('airflow freezes when paused, resets across teleports, and switches off for Reduce motion',()=>{

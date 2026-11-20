@@ -147,10 +147,10 @@ function toggleVisor(){
 }
 function cycleDoctrine(){
   if(graphicsRecovery!=='ready'||!game||game.state!=='playing'||!game.relay)return;
-  const id=game.cycleWingmateDoctrine();
-  const doc=WINGMATE_DOCTRINES[id];
+  const {doctrine,name}=game.cycleWingmateDoctrine();
+  const doc=WINGMATE_DOCTRINES[doctrine];
   if(audioStarted)audio.play('wingmateDoctrine');
-  toast(`WINGMATE DOCTRINE · ${(doc?.name||id).toUpperCase()}`,2000,'neutral');
+  toast(`WINGMATE DOCTRINE · ${(name||doc?.name||doctrine).toUpperCase()}`,2000,'neutral');
   updateHUD();
 }
 function renderRibbonList(ribbonIds=[]){
@@ -781,9 +781,12 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   }
   const perksEl=$('perks-strip');
   if(perksEl){
-    const count=game.endless?game.endlessPerks?.length||0:0;
+    const count=game.endless?(game.perks?.size||0):0;
     perksEl.hidden=!count;
-    if(count)perksEl.textContent=`PERKS ×${count}`;
+    if(count){
+      perksEl.textContent=`PERKS ×${count}`;
+      perksEl.title=[...game.perks].map(id=>ENDLESS_PERKS.find(pk=>pk.id===id)?.name||id).join(' · ');
+    }
   }
   $('stealth-status').hidden=!p.lowCover;
   if($('spotted-status'))$('spotted-status').hidden=!((p.spotted??0)>0);
