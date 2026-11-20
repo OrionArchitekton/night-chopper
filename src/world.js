@@ -695,7 +695,6 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
     // Offshore research islands use low outposts, a lighthouse and rough open water.
     cylinder('white',29,6.3,56,1.65,10.5);cylinder('orange',29,8.8,56,1.69,1.5);cylinder('navy',29,11.7,56,2.25,.5);cylinder('window',29,12.45,56,1.5,1.1);cylinder('roof',29,13.08,56,2,.2);obstacles.push({x:29,z:56,w:4.5,d:4.5,h:13.2});
     for(const [x,z] of [[-80,-28],[64,-39],[-24,-65],[-7,54]])for(let j=0;j<3;j++){box('metal',x+j*2.4,1.7,z,.16,1.3,.16);box('glass',x+j*2.4,2.35,z,1.9,.12,3.3);box('neon',x+j*2.4,2.43,z,.03,.025,3.2);}
-    for(let i=0;i<16;i++)part('sphere','navy',-180+i*24,40+rand()*13,-125-rand()*35,15+rand()*12,3.4+rand()*3,10+rand()*10);
     for(const [x,z] of layout.buoys){cylinder('orange',x,.05,z,.65,1.5);cylinder('metal',x,1.25,z,.1,1.3);part('sphere','red',x,2,z,.17,.17,.17);}
   }
   // Ordinary geometry gives every renderer a readable water surface. These
@@ -714,8 +713,6 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   // Trees are compact instanced canopies; palms frame the base approach.
   if(['harbor','canal','islands'].includes(kind))for(let i=0;i<62;i++){const x=-95+rand()*188,z=-79+rand()*150;if(!inLand(x,z,4,4,true)||reserved.some(r=>rectOverlap(x,z,3,3,r,0))||roadXs.some(v=>Math.abs(v-x)<5)||roadZs.some(v=>Math.abs(v-z)<5)||obstacles.some(o=>rectOverlap(x,z,3,3,o,1)))continue;cylinder('trunk',x,2.3,z,.22,2.5);part('sphere','tree',x,4.3,z,1.65,2.25,1.65,rand()*TAU,'#'+new THREE.Color().setHSL(.45,.29,.19+rand()*.09).getHexString());}
   if(kind==='harbor')for(let z=-79;z<73;z+=14){box('black',-97,1.6,z,.4,1,.4);box('neon',-97,2.16,z,.25,.14,.25);}
-  // Distant silhouettes remain scenery and never enter collision checks.
-  if(kind==='harbor'||kind==='canal')for(let i=0;i<36;i++){const x=-230+i*11+rand()*4,z=-150-rand()*38,h=10+rand()*36;box('navy',x,h/2-1,z,6+rand()*8,h,6+rand()*9);if(i%3===0)box('red',x,h-.9,z,.22,.18,.22);}
   const carEntries=[],trafficRoads=layout.roads.filter(r=>r.axis==='x'&&!r.bridge&&r.length>40);
   for(let i=0;i<(layout.trafficCount??(kind==='islands'?0:14));i++){const r=trafficRoads[i%trafficRoads.length],x=r.x+(rand()-.5)*(r.length-5),z=r.z+(i%2?1.5:-1.5),direction=i%2?1:-1;const bodyIndex=box('white',x,1.76,z,2.7,.66,1.3,0,['#db926a','#78a6ac','#9ab7bb','#526e80'][i%4]);const cabinIndex=box('glass',x-.18*direction,2.18,z,1.32,.42,1.12);const lampIndex=box('warm',x+direction*1.38,1.72,z,.07,.14,1.04);const tailIndex=box('red',x-direction*1.38,1.74,z,.07,.13,.98);carEntries.push({x,z,direction,speed:3+rand()*3,bodyIndex,cabinIndex,lampIndex,tailIndex,min:r.x-r.length/2+2,max:r.x+r.length/2-2});}
   if(kind==='canyon')addEmberShoulder(group,obstacles);

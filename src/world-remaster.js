@@ -4,6 +4,7 @@ import { createSurfacePbrMaps } from './procedural-textures.js';
 import { createSculptedTerrain } from './terrain-mesh.js';
 import { createHorizonLandscape } from './horizon-landscape.js';
 import { createConiferCrownGeometry } from './vegetation-geometry.js';
+import { buildHorizonPerimeter } from './horizon-perimeter.js';
 
 const TAU = Math.PI * 2;
 
@@ -1063,32 +1064,12 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     addInstanced('remaster-horizon-plumes', plumeGeo, plumeMat, plumeItems, 'high', false);
   }
 
-  if (kind === 'harbor' || kind === 'canal' || kind === 'rain') {
-    const skylineMat = registerMat(new THREE.MeshStandardMaterial({
-      color: kind === 'canal' ? '#1c3342' : '#233544',
-      roughness: 0.78,
-      metalness: 0.15
-    }));
-    const skyLightMat = registerMat(new THREE.MeshBasicMaterial({
-      color: kind === 'canal' ? '#7cf2ec' : '#ffd596',
-      transparent: true,
-      opacity: 0.72
-    }));
-    const skylineBlocks = [];
-    const skylineLights = [];
-    for (let i = 0; i < 22; i++) {
-      const sx = -168 + i * 16 + (random() - 0.5) * 6;
-      const sz = -166 - random() * 24;
-      const h = 14 + random() * 26;
-      const w = 6 + random() * 7;
-      skylineBlocks.push({ x: sx, y: h * 0.5 - 2, z: sz, sx: w, sy: h, sz: 6 + random() * 5 });
-      if (i % 2 === 0) {
-        skylineLights.push({ x: sx, y: h - 3.5, z: sz + 3.4, sx: w * 0.62, sy: 0.55, sz: 0.4 });
-      }
-    }
-    addInstanced('remaster-horizon-skyline', boxGeo, skylineMat, skylineBlocks, 'high', false);
-    addInstanced('remaster-horizon-skyline-lights', boxGeo, skyLightMat, skylineLights, 'high', false);
-  }
+  const horizonPerimeter = buildHorizonPerimeter({
+    kind, layout, waterLevel, root,
+    registerGeo, registerMat, addInstanced, animatedBoats,
+    boxGeo, cylGeo, rockGeo0, rockGeo1, rockGeo2, surfGeo,
+    shoreRockMat, snowMat, foamMat, trussMat, curbMat
+  }, world, mission);
 
   // 9. Living Biome Hero Details: Rotating Lighthouse Beam, Glacier Crevasse Glow, Magma/Wildfire Ember Vents
   if (kind === 'harbor' || kind === 'islands') {
@@ -1251,6 +1232,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
         if (lighthousePivot) lighthousePivot.rotation.y = time * 0.72;
         if (glacierFissureMat) glacierFissureMat.uniforms.uTime.value = time;
         if (thermalVentMat) thermalVentMat.uniforms.uTime.value = time;
+        horizonPerimeter.update(time, settings);
         for (const t of animatedTurbines) {
           t.hub.rotation.z = time * t.speed + t.phase;
           if (t.beacon) {

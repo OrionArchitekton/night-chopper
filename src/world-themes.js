@@ -98,11 +98,6 @@ export function buildThemeScenery(kind,api){
   }
   if(kind==='canyon'){
     box('valley',0,-15,-5,800,.2,800);
-    for(let i=0;i<11;i++){
-      const x=-235+i*46,z=-142-rand()*30,h=20+rand()*20,w=20+rand()*12,d=24+rand()*15;
-      // These distant spurs sit behind the eroded face of the northern range.
-      box('navy',x,h/2-6,z-135,w,h,d);box('edge',x,h-7,z-135,w*.72,3,d*.78);box('strata',x,h*.45,z-135,w+.1,.8,d+.1);
-    }
     for(const [x,z] of [[-65,-8],[60,-76],[57,46]]){
       if(!available(x,z,16,12,1))continue;
       box('sidewalk',x,1.22,z,16,.32,12);
@@ -153,10 +148,6 @@ export function buildThemeScenery(kind,api){
       const x=-103+rand()*206,z=-85+rand()*166;if(layout.land.some(r=>Math.abs(x-r.x)<r.w/2+7&&Math.abs(z-r.z)<r.d/2+5)||Math.abs(x-rail.x)<7)continue;
       part('cylinder','ice',x,-.53,z,3+rand()*4,.28,2+rand()*3,rand()*Math.PI);part('cylinder','white',x,-.37,z,2+rand()*3,.08,1.5+rand()*2);
     }
-    for(let i=0;i<12;i++){
-      const x=-235+i*43,z=-145-rand()*25,h=29+rand()*25,w=16+rand()*12;
-      part('cone','navy',x,h/2-3,z,w,h,w,.2);part('cone','white',x,h*.74-3,z,w*.52,h*.52,w*.52,.2);
-    }
     for(const [x,z] of layout.buoys){cylinder('orange',x,.05,z,.6,1.5);cylinder('metal',x,1.25,z,.1,1.3);box('neon',x,1.95,z,.2,.2,.2);}
   }else if(kind==='citadel'){
     for(const p of layout.paths){
@@ -193,10 +184,6 @@ export function buildThemeScenery(kind,api){
       const x=-85+rand()*170,z=-72+rand()*141;if(!available(x,z,4,4,0))continue;
       cylinder('trunk',x,2.4,z,.24,2.6);part('sphere','tree',x,4.4,z,1.6,2.5,1.6);box('sidewalk',x,1.18,z,3.6,.25,3.6);
     }
-    for(let i=0;i<16;i++){
-      const x=-205+i*27,z=-145-rand()*25,h=10+rand()*20;
-      box('navy',x,h/2-1,z,8+rand()*7,h,8+rand()*8);box('roof',x,h-.4,z,7,.9,7);if(i%3===0)part('cone','teal',x,h+3,z,3,6,3);
-    }
     for(const [x,z] of layout.buoys){cylinder('stone',x,.15,z,.65,1.7);box('warm',x,1.1,z,.2,.2,.2);}
   }
 }
@@ -228,10 +215,6 @@ function buildRainScenery(api){
     const x=-96+rand()*191,z=-79+rand()*151;if(!available(x,z,3,3,0))continue;
     cylinder('trunk',x,2.4,z,.2,2.7);part('sphere','tree',x,4.1,z,1.5,1.7,1.5);
   }
-  for(let i=0;i<13;i++){
-    const x=-200+i*34,z=-143-rand()*20,h=10+rand()*19;
-    box('navy',x,h/2-1,z,13,h,11);if(i%2===0){cylinder('metal',x+4,h+4,z,1,10);box('warm',x+4,h+9,z,.3,.3,.3);}
-  }
   for(const [x,z] of layout.buoys){cylinder('orange',x,.12,z,.55,1.7);cylinder('metal',x,1.4,z,.09,1.2);box('neon',x,2.05,z,.18,.17,.18);}
 }
 
@@ -253,11 +236,6 @@ function buildWildfireScenery(api){
     box('metal',x,10.4,z,6.4,.55,6.4);box('teal',x,11.4,z,5.5,1.5,5.5);box('glass',x,11.6,z,5.6,.7,5.6);box('roof',x,12.25,z,6.3,.25,6.3);
     for(const a of [-1,1])line([x+a*2.6,1.1,z-2.6],[x-a*2.6,10,z-2.6],.13,'metal');
     obstacles.push({x,z,w:8,d:8,h:12.4});
-  }
-  for(let i=0;i<11;i++){
-    const x=-218+i*43,z=-144-rand()*25,h=18+rand()*18;
-    part('cone','navy',x,h/2-4,z,24+rand()*10,h,22+rand()*9,.2);
-    for(let j=0;j<3;j++){const tx=x+(j-1)*6;cylinder('trunk',tx,h*.35,z-2,.5,7+rand()*3);}
   }
 }
 
@@ -293,11 +271,6 @@ function buildGlacierScenery(api){
     box('navy',x,2.3,z,10,2.5,9);part('sphere','white',x,4.8,z,4.4,3.2,4.4);box('glass',x,3.6,z-4.55,7.5,.85,.15);box('orange',x+4.4,2.5,z+2.2,1.2,2.3,3);
     cylinder('metal',x-4,5.8,z+3,.12,9.4);box('neon',x-4,10.6,z+3,1.7,.18,.18);obstacles.push({x,z,w:10,d:10,h:10.8});
   }
-  for(let i=0;i<13;i++){
-    const x=-225+i*39,z=-145-rand()*25,h=34+rand()*24,w=18+rand()*12;
-    part('cone','navy',x,h/2-5,z,w,h,w,.2);part('cone','ice',x,h*.72-5,z,w*.56,h*.56,w*.56,.2);part('cone','white',x,h*.88-5,z,w*.25,h*.25,w*.25,.2);
-  }
-  for(const [x,z] of [[-116,-35],[115,-7],[6,90]]){part('cone','ice',x,.8,z,7,10,6,.4);part('cone','white',x,3.4,z,3.7,4.8,3.2,.4);}
 }
 
 function buildVolcanoScenery(api){
@@ -305,10 +278,6 @@ function buildVolcanoScenery(api){
   // Lava uses ordinary, unlit mesh materials so its warm surface is identical
   // in WebGL and the compatibility renderer. Ground slabs occlude it naturally.
   box('lava',0,-3.3,-5,800,.15,800);
-  for(let i=0;i<26;i++){
-    const x=-110+rand()*220,z=-93+rand()*184,len=7+rand()*14;
-    box('lavaCore',x,-3.21,z,.25+rand()*.55,.025,len,rand()*Math.PI);
-  }
   part('crater','basalt',0,5.2,-8,30,8.3,30);
   cylinder('lava',0,1.18,-8,21.3,.14);cylinder('lavaCore',0,1.265,-8,14,.025);
   for(let i=0;i<18;i++){
@@ -327,9 +296,5 @@ function buildVolcanoScenery(api){
   for(let i=0;i<48;i++){
     const x=-96+rand()*191,z=-79+rand()*151;if(!available(x,z,4,4,0))continue;
     const h=2.1+rand()*3.4;part('cylinder','edge',x,1.05+h/2,z,1.6,h,1.7,rand()*Math.PI);part('cylinder','strata',x,1.05+h,z,1.55,.16,1.65);
-  }
-  for(let i=0;i<10;i++){
-    const x=-220+i*49,z=-150-rand()*24,h=24+rand()*24,w=21+rand()*11;
-    part('crater','navy',x,h/2-4,z,w,h,w);cylinder('lava',x,h-4,z,w*.68,.18);cylinder('lavaCore',x,h-3.9,z,w*.44,.06);
   }
 }
