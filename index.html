@@ -121,6 +121,7 @@
       <span id="stealth-status" hidden title="Terrain-hugging low cover reduces enemy detection range">LOW COVER</span>
       <span id="spotted-status" hidden title="Spotted by ground searchlight · flares clear lock">SPOTTED</span>
       <span id="jammed-status" hidden title="Radar jammed by EMP · fire flares or break boss hardpoint">RADAR JAMMED</span>
+      <div id="acoustic-eq" class="acoustic-eq" aria-label="Aero-acoustic spectrum analyzer" title="Live rotor BVI &amp; acoustic spectrum"><span>BVI</span><canvas id="acoustic-eq-canvas" width="60" height="16" aria-hidden="true"></canvas></div>
     </div>
     <aside id="flight-objective" hidden aria-label="Flight guidance"><span id="guide-icon" aria-hidden="true">◇</span><div><small id="guide-title"></small><strong id="guide-text"></strong></div></aside>
     <div class="flight-alerts">
@@ -135,6 +136,7 @@
       <div id="toast" role="status" aria-live="polite"></div>
     </div>
     <div id="damage-arcs" aria-hidden="true"><i data-arc="top"></i><i data-arc="right"></i><i data-arc="bottom"></i><i data-arc="left"></i></div>
+    <canvas id="acoustic-ring" width="320" height="320" aria-hidden="true"></canvas>
     <div id="world-labels" aria-hidden="true"></div>
     <div id="target-pointer" aria-hidden="true"><span>↑</span><small>RESCUE · 90 M</small></div>
     <div id="threat-pointer" aria-hidden="true" hidden><span>▲</span><small>SAM INBOUND</small></div>

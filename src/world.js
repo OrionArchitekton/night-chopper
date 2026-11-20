@@ -270,9 +270,11 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const roadTimeUniform={value:0};
   const baseRoadWet=kind==='rain'?.88:(kind==='harbor'||kind==='canal')?.48:0;
   const roadWetUniform={value:baseRoadWet};
-  if(texturedFacades){
-    mat.road.customProgramCacheKey=()=>`afterlight-road-puddle-v2-${kind}`;
-    mat.road.onBeforeCompile=shader=>{
+  function attachWetSurfaceShader(material,cacheTag,puddleScale=0.095,minRough=0.05,darken=0.64){
+    material.userData.uRoadTime=roadTimeUniform;
+    material.userData.uRoadWet=roadWetUniform;
+    material.customProgramCacheKey=()=>`afterlight-${cacheTag}-wet-v3-${kind}`;
+    material.onBeforeCompile=shader=>{
       shader.uniforms.uRoadTime=roadTimeUniform;
       shader.uniforms.uRoadWet=roadWetUniform;
       shader.vertexShader='varying vec3 vRoadWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -283,16 +285,31 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         vRoadWorld=(modelMatrix*rwp).xyz;`);
       shader.fragmentShader='uniform float uRoadTime,uRoadWet;\nvarying vec3 vRoadWorld;\n'+shader.fragmentShader
         .replace('#include <color_fragment>',`#include <color_fragment>
-          vec2 rp=vRoadWorld.xz*0.095;
+          vec2 rp=vRoadWorld.xz*${puddleScale.toFixed(4)};
           float puddleMask=smoothstep(0.16,0.66,sin(rp.x*1.7+sin(rp.y*1.4))*cos(rp.y*1.9-rp.x*0.7)*0.5+0.5);
           float rWet=puddleMask*uRoadWet;
-          diffuseColor.rgb*=mix(1.0,0.64,rWet);
+          // Procedural dual-cell raindrop concentric rings inside wet puddles
+          vec2 dropCellA=fract(vRoadWorld.xz*0.85)-0.5;
+          vec2 dropIdA=floor(vRoadWorld.xz*0.85);
+          float dropPhaseA=fract(uRoadTime*1.65+fract(sin(dot(dropIdA,vec2(12.9898,78.233)))*43758.5453));
+          float dropRingA=exp(-pow((length(dropCellA)-dropPhaseA*0.46)*18.0,2.0))*(1.0-dropPhaseA);
+          vec2 dropCellB=fract(vRoadWorld.xz*1.15+vec2(0.37,0.61))-0.5;
+          vec2 dropIdB=floor(vRoadWorld.xz*1.15+vec2(0.37,0.61));
+          float dropPhaseB=fract(uRoadTime*1.95+fract(sin(dot(dropIdB,vec2(39.346,11.135)))*28461.713));
+          float dropRingB=exp(-pow((length(dropCellB)-dropPhaseB*0.44)*18.0,2.0))*(1.0-dropPhaseB);
+          float rainRipple=(dropRingA+dropRingB)*smoothstep(0.22,0.75,uRoadWet)*puddleMask;
+          diffuseColor.rgb*=mix(1.0,${darken.toFixed(2)},rWet);
+          diffuseColor.rgb+=vec3(0.08,0.11,0.14)*rainRipple*0.45;
           vec2 rCloudUv=vRoadWorld.xz*0.017+vec2(uRoadTime*0.018,uRoadTime*0.011);
           float rCloud=sin(rCloudUv.x*2.1+sin(rCloudUv.y*1.7))*cos(rCloudUv.y*2.4-rCloudUv.x*0.9);
           diffuseColor.rgb*=1.0-smoothstep(0.15,0.8,rCloud*0.5+0.5)*0.15;`)
         .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-          roughnessFactor=mix(roughnessFactor,0.06,clamp(rWet*1.15,0.0,1.0));`);
+          roughnessFactor=mix(roughnessFactor,${minRough.toFixed(3)},clamp(rWet*1.15,0.0,1.0));
+          roughnessFactor=clamp(roughnessFactor+rainRipple*0.18,0.03,1.0);`);
     };
+  }
+  if(texturedFacades){
+    attachWetSurfaceShader(mat.road,'road-puddle',0.095,0.05,0.62);
   }
   if(texturedFacades&&kind==='volcano'&&mat.lava){
     const lavaTime={value:0};
@@ -323,6 +340,10 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const platePbr=createSurfacePbrMaps('plate',128,6);
   mat.building.normalMap=platePbr.normalMap;mat.building.normalScale=new THREE.Vector2(.45,.45);
   mat.roof.normalMap=platePbr.normalMap;mat.roof.normalScale=new THREE.Vector2(.5,.5);mat.roof.roughnessMap=platePbr.roughnessMap;
+  if(texturedFacades){
+    attachWetSurfaceShader(mat.roof,'roof-puddle',0.125,0.08,0.68);
+    attachWetSurfaceShader(mat.sidewalk,'sidewalk-puddle',0.11,0.09,0.66);
+  }
   const batches=new Map(),dummy=new THREE.Object3D();
   function part(type,material,x,y,z,w=1,h=1,d=1,ry=0,color=null){
     const key=type+':'+material;let batch=batches.get(key);if(!batch){
@@ -363,6 +384,7 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const waterMaterial=new THREE.ShaderMaterial({
     uniforms:{
       uTime:{value:0},
+      uWet:roadWetUniform,
       uDeep:{value:new THREE.Color('#071c36')},
       uLight:{value:new THREE.Color('#124d65')},
       uSunDir:{value:new THREE.Vector3(-.65,.55,.35).normalize()},
@@ -386,15 +408,15 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       varying vec4 vReflectionCoord;
       void main(){
         vec3 pos=position;
-        // Real Gerstner-inspired swell displacement in open water, damped smoothly
-        // far away to prevent horizon clipping while giving living 3D crests.
+        // Real Gerstner-inspired multi-directional swell + steepened chop
         float distFade=1.0-smoothstep(140.0,360.0,length(pos.xy));
         float g1=sin(pos.x*0.095+pos.y*0.045+uTime*0.92);
         float g2=cos(pos.y*0.13-pos.x*0.065-uTime*0.78);
         float g3=sin((pos.x*0.72-pos.y*0.69)*0.22+uTime*1.38);
-        float swell=(g1*0.20+g2*0.15+g3*0.09)*distFade;
+        float g4=cos((pos.x*0.41+pos.y*0.88)*0.34-uTime*1.74);
+        float swell=(g1*0.20+g2*0.15+g3*0.09+g4*0.05)*distFade;
         pos.z+=swell;
-        vWaveCrest=clamp(swell*2.2+0.5,0.0,1.0);
+        vWaveCrest=clamp(swell*2.35+0.5,0.0,1.0);
         vPos=pos;
         vReflectionCoord=uReflectionMatrix*vec4(pos,1.);
         vec4 worldPos=modelMatrix*vec4(pos,1.);
@@ -403,6 +425,7 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       }`,
     fragmentShader:`
       uniform float uTime;
+      uniform float uWet;
       uniform vec3 uDeep;
       uniform vec3 uLight;
       uniform vec3 uSunDir;
@@ -443,6 +466,21 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float inMap=step(0.,suv.x)*step(suv.x,1.)*step(0.,suv.y)*step(suv.y,1.);
         float shore=mix(1.,texture2D(uShoreTex,clamp(suv,0.,1.)).r,inMap);
         float shallow=1.-smoothstep(0.,.45,shore);
+        // Raindrop impact rings on water surface during wet/storm weather
+        float rainSplash=0.;
+        if(uWet>0.15){
+          float camDist=length(cameraPosition.xz-vWorldPos.xz);
+          float nearFade=1.0-smoothstep(35.0,115.0,camDist);
+          if(nearFade>0.01){
+            vec2 rCell=fract(vWorldPos.xz*0.72)-0.5;
+            vec2 rId=floor(vWorldPos.xz*0.72);
+            float rPhase=fract(t*1.85+fract(sin(dot(rId,vec2(12.9898,78.233)))*43758.5453));
+            float rRing=sin((length(rCell)-rPhase*0.45)*28.0)*exp(-pow((length(rCell)-rPhase*0.45)*14.0,2.0))*(1.0-rPhase);
+            rainSplash=rRing*nearFade*smoothstep(0.15,0.85,uWet);
+            vec2 rDir=normalize(rCell+vec2(1e-4));
+            n=normalize(n+vec3(rDir.x*rainSplash*0.22,0.,rDir.y*rainSplash*0.22));
+          }
+        }
         // Moving rescue boat Kelvin V-wake + turbulent stern wash
         float boatWake=0.;
         if(uBoatPos.w>.5){
@@ -515,6 +553,11 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         vec3 H=normalize(L+V);
         float spec=pow(max(dot(n,H),0.),520.)*1.25+pow(max(dot(n,H),0.),140.)*.32+pow(max(dot(n,H),0.),42.)*.09;
         col+=uSunColor*spec*cloudFactor;
+        // Wind-driven whitecap foam streaks on high wave crests
+        float foamNoise=sin(p.x*1.35+t*1.2)*cos(p.y*1.45-t*1.1)*0.5+0.5;
+        float whitecap=smoothstep(0.72,0.98,crest)*smoothstep(0.38,0.82,foamNoise);
+        col=mix(col,mix(uLight,vec3(0.88,0.96,1.0),0.68),whitecap*0.26);
+        if(abs(rainSplash)>0.01)col+=vec3(0.75,0.88,0.98)*max(0.0,rainSplash)*0.22;
         // Shoreline lap rings and surf edge
         float shoreRipple=(1.-smoothstep(.015,.26,shore))*max(0.,sin(shore*38.-t*2.9+sin(p.x*.14+p.y*.14)*.9));
         float shoreEdge=1.-smoothstep(.008,.085,shore);

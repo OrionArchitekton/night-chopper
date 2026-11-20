@@ -40,10 +40,47 @@ export function createFlightEffects(){
   const arcGeometry=new THREE.RingGeometry(.94,1,5,1,0,Math.PI*.26);arcGeometry.rotateX(-Math.PI/2);
   const mistGeometry=new THREE.PlaneGeometry(2.2,2.2);mistGeometry.rotateX(-Math.PI/2);
   const mistTex=softMistTexture(96);
+  const washUniforms={uTime:{value:0},uStrength:{value:0},uIsWater:{value:0}};
   const makeMaterial=(opacity,map=null)=>new THREE.MeshBasicMaterial({color:'#ffffff',map,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide});
-  const trails=new THREE.InstancedMesh(ribbonGeometry,makeMaterial(.24),2*(POINTS-1));
-  const wash=new THREE.InstancedMesh(arcGeometry,makeMaterial(.17),12);
-  const drift=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),makeMaterial(.3),20);
+  const trailsMat=makeMaterial(.24);
+  trailsMat.customProgramCacheKey=()=>'afterlight-wingtip-vortex-v2';
+  trailsMat.onBeforeCompile=shader=>{
+    shader.uniforms.uTime=washUniforms.uTime;
+    shader.vertexShader='varying vec2 vTrailUv;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvTrailUv=uv;');
+    shader.fragmentShader='uniform float uTime;\nvarying vec2 vTrailUv;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float core=1.0-abs(vTrailUv.x*2.0-1.0);
+      float helical=0.82+0.18*sin(vTrailUv.y*24.0-uTime*16.0+vTrailUv.x*6.2831);
+      float tipFade=smoothstep(0.0,0.14,vTrailUv.y)*smoothstep(1.0,0.78,vTrailUv.y);
+      diffuseColor.rgb*=0.92+0.28*pow(core,2.2);
+      diffuseColor.a*=pow(max(0.0,core),1.45)*helical*tipFade;`);
+  };
+  const washMat=makeMaterial(.17);
+  washMat.customProgramCacheKey=()=>'afterlight-kelvin-helmholtz-wash-v2';
+  washMat.onBeforeCompile=shader=>{
+    shader.uniforms.uTime=washUniforms.uTime;
+    shader.uniforms.uIsWater=washUniforms.uIsWater;
+    shader.vertexShader='varying vec2 vWashUv;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvWashUv=uv;');
+    shader.fragmentShader='uniform float uTime;\nuniform float uIsWater;\nvarying vec2 vWashUv;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float radial=clamp(vWashUv.y,0.0,1.0);
+      float theta=vWashUv.x*6.2831853;
+      float khWave=0.72+0.28*sin(theta*5.0-uTime*11.0+sin(radial*9.4-uTime*7.5)*1.4);
+      float doubleBand=smoothstep(0.0,0.28,radial)*(1.0-smoothstep(0.68,1.0,radial));
+      float foamCrest=uIsWater*pow(max(0.0,sin(theta*7.0+uTime*9.0)),3.0)*0.32;
+      diffuseColor.rgb+=vec3(0.22,0.30,0.34)*foamCrest;
+      diffuseColor.a*=doubleBand*khWave;`);
+  };
+  const driftMat=makeMaterial(.3);
+  driftMat.customProgramCacheKey=()=>'afterlight-downwash-drift-v2';
+  driftMat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 vDriftNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvDriftNormal=normalMatrix*normal;');
+    shader.fragmentShader='varying vec3 vDriftNormal;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec3 dn=normalize(vDriftNormal);
+      float rim=0.68+0.32*clamp(dn.y*0.6+abs(dn.z)*0.4,0.0,1.0);
+      diffuseColor.rgb*=rim;`);
+  };
+  const trails=new THREE.InstancedMesh(ribbonGeometry,trailsMat,2*(POINTS-1));
+  const wash=new THREE.InstancedMesh(arcGeometry,washMat,12);
+  const drift=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),driftMat,20);
   const mist=new THREE.InstancedMesh(mistGeometry,makeMaterial(.14,mistTex),18);
   trails.name='wingtip-ribbons';wash.name='rotor-surface-arcs';drift.name='rotor-surface-drift';mist.name='valley-mist';
   for(const mesh of [trails,wash,drift,mist]){mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);}
@@ -210,6 +247,8 @@ export function createFlightEffects(){
     if(!p||!model||!world||options.reduceMotion){group.visible=false;reset();return;}
     group.visible=true;
     time=Number.isFinite(time)?time:0;dt=Number.isFinite(dt)?Math.max(0,dt):0;
+    washUniforms.uTime.value=time;
+    washUniforms.uIsWater.value=surface.kind==='water'?1:0;
     const quality=options.quality==='low'?'low':'high';
     if(time===lastTime&&dt===0&&quality===lastQuality&&p.x===lastX&&p.z===lastZ)return;
     if(time<lastTime||Math.hypot(p.x-lastX,p.z-lastZ)>24)reset();
@@ -223,6 +262,6 @@ export function createFlightEffects(){
     mistTex?.dispose();
     group.removeFromParent();world=mission=layout=null;mistAnchors=[];
   }
-  group.userData={setWorld,reset,update,dispose,trails,wash,drift,mist,getSurfaceKind:()=>surface.kind,getSurfaceState:()=>({kind:surface.kind,y:surface.y,maxRadius:surface.maxRadius})};
+  group.userData={setWorld,reset,update,dispose,trails,wash,drift,mist,washUniforms,getSurfaceKind:()=>surface.kind,getSurfaceState:()=>({kind:surface.kind,y:surface.y,maxRadius:surface.maxRadius})};
   return group;
 }

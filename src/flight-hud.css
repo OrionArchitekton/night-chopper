@@ -124,6 +124,21 @@
 #hud #stealth-status { color: #9bf5d0; font-size: 8px; letter-spacing: .6px; border: 1px solid #65bfa055; padding: 1px 5px; border-radius: 3px; background: #0f2c26cc; }
 #hud #spotted-status { color: #ffb488; font-size: 8px; letter-spacing: .6px; border: 1px solid #ff7a6680; padding: 1px 5px; border-radius: 3px; background: #3b1718e0; }
 #hud #jammed-status { color: #d5b4ff; font-size: 8px; letter-spacing: .6px; border: 1px solid #9f75ff80; padding: 1px 5px; border-radius: 3px; background: #26183de0; }
+#hud .acoustic-eq {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding-left: 10px; border-left: 1px solid var(--seam);
+  color: #9be8d8; font: 8px/1 var(--mono); letter-spacing: .6px;
+}
+#hud .acoustic-eq[data-bvi="high"] { color: #ffc584; }
+#hud .acoustic-eq[data-threat="high"] { color: #ff7e82; }
+#hud #acoustic-eq-canvas { width: 60px; height: 16px; display: block; }
+#hud #acoustic-ring {
+  position: absolute; top: 50%; left: 50%;
+  width: min(320px, 54vmin); height: min(320px, 54vmin);
+  transform: translate(-50%, -50%);
+  pointer-events: none; z-index: 2; opacity: 0.92;
+}
+.reduced-motion #hud #acoustic-ring { opacity: 0.55; }
 #hud #flight-warning[data-kind="sam"] { border-color: #d9534f; border-left: 3px solid #ff5a5f; background: #2c1419f4; color: #ffd4d4; }
 #hud #flight-warning[data-kind="sam"][data-phase="active"] { border-color: #ff6a6a; background: #3b151cf6; }
 #hud #flight-warning[data-kind="weather"] { border-color: #5b8fa8; border-left: 3px solid #7ed8f5; background: #0e2433f4; color: #d5f0fa; }

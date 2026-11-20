@@ -177,23 +177,26 @@ const FilmGradeShader = {
         col.r = texture2D(tDiffuse, clamp(uv + shift, 0.001, 0.999)).r;
         col.b = texture2D(tDiffuse, clamp(uv - shift, 0.001, 0.999)).b;
       }
-      // 8-tap screen-space local contact AO & cool-tinted crevice darkening
+      // 8-tap gradient-aware screen-space contact AO & cool-tinted crevice darkening
       if (uAoStrength > 0.005) {
         float centerL = luma(col);
         vec2 o1 = uTexel * 2.2;
         vec2 o2 = uTexel * 5.2;
-        float avgL = (
-          luma(texture2D(tDiffuse, clamp(uv + vec2( o1.x,  0.0), 0.001, 0.999)).rgb) +
-          luma(texture2D(tDiffuse, clamp(uv + vec2(-o1.x,  0.0), 0.001, 0.999)).rgb) +
-          luma(texture2D(tDiffuse, clamp(uv + vec2( 0.0,  o1.y), 0.001, 0.999)).rgb) +
-          luma(texture2D(tDiffuse, clamp(uv + vec2( 0.0, -o1.y), 0.001, 0.999)).rgb) +
-          luma(texture2D(tDiffuse, clamp(uv + vec2( o2.x,  o2.y), 0.001, 0.999)).rgb) +
-          luma(texture2D(tDiffuse, clamp(uv + vec2(-o2.x,  o2.y), 0.001, 0.999)).rgb) +
-          luma(texture2D(tDiffuse, clamp(uv + vec2( o2.x, -o2.y), 0.001, 0.999)).rgb) +
-          luma(texture2D(tDiffuse, clamp(uv + vec2(-o2.x, -o2.y), 0.001, 0.999)).rgb)
-        ) * 0.125;
-        float crevice = clamp((avgL - centerL) * 2.75, 0.0, 1.0) * smoothstep(0.95, 0.16, centerL);
-        col *= mix(vec3(1.0), vec3(0.76, 0.85, 0.96), crevice * uAoStrength * 1.15);
+        float lR = luma(texture2D(tDiffuse, clamp(uv + vec2( o1.x,  0.0), 0.001, 0.999)).rgb);
+        float lL = luma(texture2D(tDiffuse, clamp(uv + vec2(-o1.x,  0.0), 0.001, 0.999)).rgb);
+        float lU = luma(texture2D(tDiffuse, clamp(uv + vec2( 0.0,  o1.y), 0.001, 0.999)).rgb);
+        float lD = luma(texture2D(tDiffuse, clamp(uv + vec2( 0.0, -o1.y), 0.001, 0.999)).rgb);
+        float lUR = luma(texture2D(tDiffuse, clamp(uv + vec2( o2.x,  o2.y), 0.001, 0.999)).rgb);
+        float lUL = luma(texture2D(tDiffuse, clamp(uv + vec2(-o2.x,  o2.y), 0.001, 0.999)).rgb);
+        float lDR = luma(texture2D(tDiffuse, clamp(uv + vec2( o2.x, -o2.y), 0.001, 0.999)).rgb);
+        float lDL = luma(texture2D(tDiffuse, clamp(uv + vec2(-o2.x, -o2.y), 0.001, 0.999)).rgb);
+        float avgL = (lR + lL + lU + lD + lUR + lUL + lDR + lDL) * 0.125;
+        float gradEdge = clamp(length(vec2(lR - lL, lU - lD)) * 2.4 + 0.35, 0.35, 1.25);
+        float crevice = clamp((avgL - centerL) * 2.85, 0.0, 1.0) * gradEdge * smoothstep(0.95, 0.16, centerL);
+        col *= mix(vec3(1.0), vec3(0.75, 0.84, 0.96), crevice * uAoStrength * 1.15);
+        // Subtle horizontal anamorphic lens streak across intense specular/beacon highlights
+        float anamorphicPeak = smoothstep(0.88, 1.35, max(lR, lL) * 0.5 + max(lUR, lUL) * 0.35);
+        col += uSunTint * anamorphicPeak * 0.032 * uAoStrength;
       }
       // 10-tap screen-projected crepuscular volumetric god-rays + subtle anamorphic glint
       if (uGodRay > 0.005 && uSunScreen.z > 0.005) {
@@ -557,9 +560,26 @@ export class FlightView {
       new THREE.CircleGeometry(6.2,32),
       new THREE.ShaderMaterial({
         transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-        uniforms:{uColor:{value:new THREE.Color('#c7f5ff')},uIntensity:{value:.42},uTime:{value:0}},
+        uniforms:{uColor:{value:new THREE.Color('#c7f5ff')},uIntensity:{value:.42},uTime:{value:0},uWet:{value:0},uLocked:{value:0}},
         vertexShader:`varying vec2 vUv;void main(){vUv=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-        fragmentShader:`uniform vec3 uColor;uniform float uIntensity,uTime;varying vec2 vUv;void main(){float r=length(vUv);if(r>1.0)discard;float core=pow(1.0-r,1.85);float rim=exp(-pow((r-0.84)*10.0,2.0))*0.28;float shimmer=0.92+0.08*sin(uTime*5.0+r*8.0);gl_FragColor=vec4(uColor,(core+rim)*uIntensity*shimmer);}`
+        fragmentShader:`
+          uniform vec3 uColor;
+          uniform float uIntensity,uTime,uWet,uLocked;
+          varying vec2 vUv;
+          void main(){
+            float r=length(vUv);
+            if(r>1.0)discard;
+            float theta=atan(vUv.y,vUv.x);
+            float core=pow(1.0-r,1.85);
+            // Fresnel lens gobo concentric rings + subtle optical crosshair baffles
+            float goboRing1=exp(-pow((r-0.84)*11.0,2.0))*0.32;
+            float goboRing2=exp(-pow((r-0.52)*15.0,2.0))*0.18*(0.65+0.35*cos(theta*4.0+uTime*1.8));
+            float baffle=1.0-0.14*exp(-pow(min(abs(vUv.x),abs(vUv.y))*26.0,2.0))*smoothstep(0.22,0.85,r);
+            float caustic=uWet*(0.14*sin(vUv.x*14.0+uTime*4.8)*cos(vUv.y*14.0-uTime*4.2));
+            float shimmer=0.92+0.08*sin(uTime*5.0+r*8.0)+caustic;
+            vec3 spotCol=mix(uColor,vec3(0.72,1.0,0.88),uLocked*0.35);
+            gl_FragColor=vec4(spotCol,(core+goboRing1+goboRing2)*baffle*uIntensity*shimmer);
+          }`
       })
     );
     if(this.searchlightSpot){this.searchlightSpot.rotation.x=-Math.PI/2;this.searchlightSpot.visible=false;this.scene.add(this.searchlightSpot);}
@@ -923,6 +943,13 @@ export class FlightView {
     applyMissionLighting(this, mission.mapKind);
     this.configureBiomeLights?.(mission);
     this._sunOffset?.copy(this.sun.position);
+    this.vfx?.setLighting?.({
+      sunDir: this._sunOffset,
+      sunColor: this.sun.color,
+      skyColor: this.hemisphere?.color,
+      groundColor: this.hemisphere?.groundColor,
+      groundY: mission.base?.y ?? 1.2
+    });
     if(this.qualityTier)this.initBackdropAsset(mission.mapKind);
     this.updateWaterReflection();
   }
@@ -985,6 +1012,7 @@ export class FlightView {
   setPilot(pilot){this.setAircraft(this.selectedAircraft,pilot);}
   setVisor(enabled){this.visor=Boolean(enabled);return this.visor;}
   toggleVisor(){return this.setVisor(!this.visor);}
+  setAcousticTelemetry(telemetry){this.acousticTelemetry=telemetry||null;}
   setGame(game){const fromMenu=this.menu;disposeModel(this.wingmate);this.wingmate=null;this.flightEffects?.userData.reset();this.vfx?.clear();this.game=game;this.menu=false;if(this.currentMission!==game.stage)this.loadWorld(game.mission);this.setAircraft(game.aircraft,game.pilot);this.setUpgrades?.(game.upgrades,this.activeLivery);game.setObstacles(this.world.obstacles);this.helicopter.position.set(game.player.x,game.player.y,game.player.z);if(!fromMenu||this.settings?.reduceMotion){this.camera.position.set(game.player.x,game.player.y+66,game.player.z+59);this.look.set(game.player.x,6,game.player.z-10);}this.helicopter.scale.setScalar(1);this.helicopter.visible=true;this.shake=0;this.camRecoil=0;this.hitStopTimer=0;this._empPulseTimer=0;this.frozenTime=null;}
   setMenu(pilot,stage=0,aircraft=this.selectedAircraft){
     if (this.interceptorLabels) {
@@ -1208,7 +1236,8 @@ export class FlightView {
       const washPower=separation<22?clamp(1-separation/22,0,1)*(p.boosting?1.35:1):0;
       this.world?.setTreeWash?.(p.x,p.y,p.z,washPower);
       const waterU=this.world?.group?.getObjectByName('Animated open water')?.material?.uniforms?.uWashPos;
-      if(waterU){const overWater=surface<1.05&&separation<26;waterU.value.set(p.x,p.z,overWater?clamp(1-separation/26,0,1)*(p.boosting?1.3:1):0);}
+      const acousticPulse=1+(this.acousticTelemetry?.bladeSlapPulse??0)*.28+(this.acousticTelemetry?.subBass??0)*.16;
+      if(waterU){const overWater=surface<1.05&&separation<26;waterU.value.set(p.x,p.z,overWater?clamp(1-separation/26,0,1)*(p.boosting?1.3:1)*acousticPulse:0);}
       if(!plane&&separation<14&&!this.settings.reduceMotion&&simDt>0){
         this._downwashVfxTimer=(this._downwashVfxTimer||0)-simDt;
         if(this._downwashVfxTimer<=0){
@@ -1227,10 +1256,16 @@ export class FlightView {
         this.shield.material.opacity=p.shield>0?.14:(p.evadeTimer??0)>0?.18:.075;this.shield.material.color.set((p.evadeTimer??0)>0?'#7eefff':'#88e9ff');
       }
       const showLight=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&!plane;
+      const wetLevel=clamp((this.mission?.mapKind==='rain'?.88:(this.mission?.mapKind==='harbor'||this.mission?.mapKind==='canal')?.48:0)+(wf?.kind==='squall'?frontIntensity*.65:0),0,1);
       if(this.searchlightCone){
         this.searchlightCone.visible=showLight;
         const coneU=this.searchlightCone.material?.uniforms;
-        if(coneU){coneU.uTime.value=this.settings.reduceMotion?0:time;coneU.uBoost.value=p.boosting?1:0;}
+        if(coneU){
+          coneU.uTime.value=this.settings.reduceMotion?0:time;
+          coneU.uBoost.value=p.boosting?1:0;
+          if(coneU.uClearance)coneU.uClearance.value=clamp(separation,1.8,45);
+          if(coneU.uWet)coneU.uWet.value=wetLevel;
+        }
       }
       if(this.searchlightSpot){
         this.searchlightSpot.visible=showLight;
@@ -1241,9 +1276,14 @@ export class FlightView {
           const spotSurface=this.game.altitudeLimits(tx,tz,p.y,0).surface;
           this.searchlightSpot.position.set(tx,spotSurface+.18,tz);
           const spread=clamp(.85+separation*.04,.75,2.1);
-          this.searchlightSpot.scale.setScalar(spread);
-          this.searchlightSpot.material.uniforms.uIntensity.value=trackSite?.status==='waiting'?.52:.36;
-          if(this.searchlightSpot.material.uniforms.uTime)this.searchlightSpot.material.uniforms.uTime.value=this.settings.reduceMotion?0:time;
+          const tiltStretch=1+clamp(Math.hypot(tx-p.x,tz-p.z)/Math.max(4,separation)*.22,0,.48);
+          this.searchlightSpot.rotation.set(-Math.PI/2,0,-p.angle);
+          this.searchlightSpot.scale.set(spread,spread*tiltStretch,1);
+          const spotU=this.searchlightSpot.material.uniforms;
+          spotU.uIntensity.value=trackSite?.status==='waiting'?.54:.38;
+          if(spotU.uTime)spotU.uTime.value=this.settings.reduceMotion?0:time;
+          if(spotU.uWet)spotU.uWet.value=spotSurface<1.05?Math.max(.65,wetLevel):wetLevel;
+          if(spotU.uLocked)spotU.uLocked.value=trackSite?.status==='waiting'?1:0;
           if(this.helicopter.userData.light){
             this.helicopter.userData.light.target.position.set(tx-p.x,-separation,tz-p.z);
           }
@@ -1412,7 +1452,8 @@ export class FlightView {
     if(this.gradePass?.uniforms?.uPulse){
       const hitPulse=p?.hitFlash>0?p.hitFlash*.7:0;
       const evadePulse=(p?.evadeTimer??0)>0?p.evadeTimer*.6:0;
-      this.gradePass.uniforms.uPulse.value=this.settings.reduceMotion?0:Math.max(hitPulse,evadePulse,this.camRecoil*.28);
+      const bviOptical=(this.acousticTelemetry?.bladeSlapPulse??0)*(this.acousticTelemetry?.bviIntensity??0)*.14;
+      this.gradePass.uniforms.uPulse.value=this.settings.reduceMotion?0:Math.max(hitPulse,evadePulse,this.camRecoil*.28,bviOptical);
       if(this.gradePass.uniforms.uTime)this.gradePass.uniforms.uTime.value=this.settings.reduceMotion?0:time;
       const mapKind=this.mission?.mapKind;
       const lowWaterSpray=p&&this.game&&this.game.altitudeLimits(p.x,p.z,p.y,0).surface<1.05&&p.y<13?clamp((13-p.y)/8,0,1):0;
@@ -1450,6 +1491,15 @@ export class FlightView {
       if(close&&p&&!this.settings.reduceMotion)this.camera.rotateZ(-clamp((p.bank||0)*.14,-.09,.09));
     }
     const windBuffet=(!this.menu&&p&&!this.settings.reduceMotion)?clamp(Math.hypot(p.windX||0,p.windZ||0)/14,0,.45)*.18:0;
+    if(!this.menu&&p&&!this.settings.reduceMotion&&cameraDt>0){
+      // Continuous 4-per-rev rotor harmonic micro-vibration + high-G bank/boost aerodynamic buffet + BVI acoustic coupling
+      const rotorFreq=this.game?.aircraft==='airplane'?38:26;
+      const gLoad=clamp(Math.abs(p.bank||0)*1.4+(p.boosting?.45:0),0,1.2);
+      const bviBoost=1+(this.acousticTelemetry?.bviIntensity??0)*.75+(this.acousticTelemetry?.subBass??0)*.35;
+      const harmonicAmp=(close?.018:.009)*(1+gLoad*.85)*bviBoost;
+      this.camera.position.y+=Math.sin(time*rotorFreq)*harmonicAmp;
+      this.camera.position.x+=Math.cos(time*rotorFreq*.5)*harmonicAmp*.65;
+    }
     if((this.shake||this.camRecoil||windBuffet)&&cameraDt>0){const amp=this.shake+this.camRecoil*.45+windBuffet;this.camera.position.x+=(Math.random()-.5)*amp;this.camera.position.y+=(Math.random()-.5)*amp;}
     this.camera.updateMatrixWorld();
     if(this.gradePass?.uniforms?.uSunScreen){
@@ -1466,6 +1516,10 @@ export class FlightView {
       }
     }
     if(!this.menu&&p){this.sizeDeckCrew();this.projectiles.update(this.game.shots, this.camera, this.height);this.updateLabels();this.drawRadar();}
+    if(this.vfx?.setLighting){
+      const surfY=(!this.menu&&p&&this.game)?this.game.altitudeLimits(p.x,p.z,p.y,0).surface:1.0;
+      this.vfx.setLighting({sunDir:this._sunOffset,sunColor:this.sun.color,skyColor:this.hemisphere?.color,groundColor:this.hemisphere?.groundColor,groundY:surfY});
+    }
     this.updateParticles(simDt);this.vfx?.update(simDt,this.camera);
     for(const slot of this.biomeLights??[]){
       if(!this.compatibility&&this.qualityLevel==='high'){

@@ -55,6 +55,59 @@ function billowySmokeTexture(size = 96) {
   return tex;
 }
 
+function billowySmokeNormalTexture(size = 96) {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+  const lobes = [
+    [0.50, 0.50, 0.44, 0.62],
+    [0.35, 0.41, 0.31, 0.48],
+    [0.65, 0.40, 0.30, 0.46],
+    [0.41, 0.64, 0.29, 0.44],
+    [0.62, 0.61, 0.28, 0.42],
+    [0.50, 0.31, 0.25, 0.38]
+  ];
+  for (let py = 0; py < size; py++) {
+    const v = (py + 0.5) / size;
+    for (let px = 0; px < size; px++) {
+      const u = (px + 0.5) / size;
+      let nx = 0, ny = 0, weight = 0;
+      for (let i = 0; i < lobes.length; i++) {
+        const [lx, ly, lr, str] = lobes[i];
+        const dx = (u - lx) / lr;
+        const dy = (v - ly) / lr;
+        const r2 = dx * dx + dy * dy;
+        if (r2 < 1.0) {
+          const w = (1.0 - r2) * (1.0 - r2) * str;
+          nx += dx * w;
+          ny -= dy * w; // flip Y for OpenGL normal convention
+          weight += w;
+        }
+      }
+      const gx = (u - 0.5) * 1.35;
+      const gy = (0.5 - v) * 1.35;
+      nx = nx * 0.72 + gx * 0.48;
+      ny = ny * 0.72 + gy * 0.48;
+      const nz = Math.sqrt(Math.max(0.08, 1.0 - Math.min(0.92, nx * nx + ny * ny)));
+      const inv = 1.0 / Math.hypot(nx, ny, nz);
+      const idx = (py * size + px) * 4;
+      d[idx] = Math.round(((nx * inv) * 0.5 + 0.5) * 255);
+      d[idx + 1] = Math.round(((ny * inv) * 0.5 + 0.5) * 255);
+      d[idx + 2] = Math.round(((nz * inv) * 0.5 + 0.5) * 255);
+      d[idx + 3] = Math.round(Math.min(1, weight * 1.15) * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function createSearchlightCone() {
   const geo = new THREE.ConeGeometry(7.6, 23, 28, 1, true);
   geo.translate(0, -11.5, 0);
@@ -65,16 +118,20 @@ export function createSearchlightCone() {
     blending: THREE.AdditiveBlending,
     uniforms: {
       uColor: { value: new THREE.Color('#d8f2f8') },
-      uIntensity: { value: 0.088 },
+      uIntensity: { value: 0.095 },
       uTime: { value: 0 },
-      uBoost: { value: 0 }
+      uBoost: { value: 0 },
+      uClearance: { value: 18.0 },
+      uWet: { value: 0.0 }
     },
     vertexShader: `
       varying vec2 vUv;
       varying vec3 vNormalView;
       varying vec3 vViewPos;
+      varying vec3 vLocalPos;
       void main() {
         vUv = uv;
+        vLocalPos = position;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vViewPos = -mv.xyz;
         vNormalView = normalize(normalMatrix * normal);
@@ -86,17 +143,28 @@ export function createSearchlightCone() {
       uniform float uIntensity;
       uniform float uTime;
       uniform float uBoost;
+      uniform float uClearance;
+      uniform float uWet;
       varying vec2 vUv;
       varying vec3 vNormalView;
       varying vec3 vViewPos;
+      varying vec3 vLocalPos;
       void main() {
-        float vertical = smoothstep(0.0, 0.68, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y));
-        float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 1.55);
-        float dust = 0.72 + 0.28 * sin(vUv.y * 26.0 + uTime * 3.4 + sin(vUv.x * 20.0) * 1.6);
-        float shaft = 0.80 + 0.20 * sin(vUv.x * 37.699 + uTime * 0.8) * cos(vUv.y * 8.0 - uTime * 1.2);
-        float haze = 0.7 + 0.3 * (1.0 - vUv.y);
-        float alpha = vertical * edge * dust * shaft * haze * uIntensity * (1.0 + 0.3 * uBoost);
-        gl_FragColor = vec4(uColor, alpha);
+        float beamDist = (1.0 - vUv.y) * 23.0;
+        // Depth-aware ground termination so the volumetric shaft fades cleanly at surface contact
+        float groundClip = 1.0 - smoothstep(max(2.5, uClearance - 2.4), max(4.0, uClearance + 1.2), beamDist);
+        float vertical = smoothstep(0.0, 0.68, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y)) * groundClip;
+        float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 1.48);
+        // Volumetric Tyndall dust motes & rain streaks drifting inside the frustum
+        float dust = 0.70 + 0.30 * sin(vUv.y * 28.0 + uTime * 3.4 + sin(vUv.x * 22.0) * 1.6);
+        float motes = pow(max(0.0, sin(vLocalPos.x * 3.8 + uTime * 1.7) * cos(vLocalPos.y * 2.9 + uTime * 2.3) * sin(vLocalPos.z * 3.5 - uTime * 1.5)), 5.0);
+        float rainStreaks = uWet * 0.42 * pow(max(0.0, sin(vUv.x * 84.0 + sin(vUv.y * 12.0)) * cos(vUv.y * 22.0 + uTime * 18.0)), 4.0);
+        float shaft = 0.78 + 0.22 * sin(vUv.x * 37.699 + uTime * 0.8) * cos(vUv.y * 8.0 - uTime * 1.2);
+        float haze = 0.68 + 0.32 * (1.0 - vUv.y);
+        float scatter = (dust * shaft * haze + motes * 0.55 + rainStreaks);
+        float alpha = vertical * edge * scatter * uIntensity * (1.0 + 0.34 * uBoost);
+        vec3 col = mix(uColor, vec3(1.0, 0.98, 0.92), motes * 0.45 + (1.0 - vUv.y) * 0.15);
+        gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -123,35 +191,225 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     [1.0, 'rgba(255,70,20,0)']
   ], 96);
   const smokeTex = billowySmokeTexture(96);
+  const smokeNormTex = compatibility ? null : billowySmokeNormalTexture(96);
+
+  const lightingUniforms = {
+    uSunDir: { value: new THREE.Vector3(-0.6, 0.7, -0.35).normalize() },
+    uSunColor: { value: new THREE.Color('#ffe6c8') },
+    uSkyColor: { value: new THREE.Color('#9ab4cc') },
+    uGroundColor: { value: new THREE.Color('#32404f') },
+    uTime: { value: 0 },
+    uGroundY: { value: 0.4 }
+  };
 
   const quadGeo = new THREE.PlaneGeometry(1, 1);
-  const spriteMat = new THREE.MeshBasicMaterial({
-    map: glowTex,
-    color: '#ffffff',
-    transparent: true,
-    opacity: 0.95,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    toneMapped: false
-  });
-  const smokeMat = new THREE.MeshBasicMaterial({
-    map: smokeTex,
-    color: '#ffffff',
-    transparent: true,
-    opacity: 0.5,
-    depthWrite: false
-  });
-  const ringGeo = new THREE.RingGeometry(0.72, 1.0, 32);
+  const spriteMat = compatibility
+    ? new THREE.MeshBasicMaterial({
+        map: glowTex,
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+      })
+    : new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        uniforms: {
+          uMap: { value: glowTex },
+          uTime: lightingUniforms.uTime,
+          uGroundY: lightingUniforms.uGroundY
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vColor;
+          varying float vWorldY;
+          void main() {
+            vUv = uv;
+            #ifdef USE_INSTANCING_COLOR
+              vColor = instanceColor;
+            #else
+              vColor = vec3(1.0);
+            #endif
+            vec4 localPos = vec4(position, 1.0);
+            #ifdef USE_INSTANCING
+              localPos = instanceMatrix * localPos;
+            #endif
+            vec4 worldPos = modelMatrix * localPos;
+            vWorldY = worldPos.y;
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uMap;
+          uniform float uTime;
+          uniform float uGroundY;
+          varying vec2 vUv;
+          varying vec3 vColor;
+          varying float vWorldY;
+          void main() {
+            vec2 centered = vUv * 2.0 - 1.0;
+            float r = length(centered);
+            if (r > 1.0) discard;
+            vec4 tex = texture2D(uMap, vUv);
+            // Blackbody core incandescence: hot white-yellow core shifting to rich ember rim
+            float core = exp(-r * r * 5.2);
+            float corona = pow(max(0.0, 1.0 - r), 1.65);
+            float flicker = 0.92 + 0.08 * sin(uTime * 19.0 + vWorldY * 3.1);
+            vec3 hotCore = mix(vColor, vec3(1.0, 0.98, 0.88), core * 0.68);
+            vec3 emberRim = vColor * (0.85 + 0.35 * corona);
+            vec3 col = mix(emberRim, hotCore, core) * flicker;
+            float softGround = smoothstep(uGroundY - 0.35, uGroundY + 0.85, vWorldY);
+            float alpha = tex.a * corona * 0.96 * softGround;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+
+  const smokeMat = compatibility
+    ? new THREE.MeshBasicMaterial({
+        map: smokeTex,
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false
+      })
+    : new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uMap: { value: smokeTex },
+          uNormalMap: { value: smokeNormTex },
+          uSunDir: lightingUniforms.uSunDir,
+          uSunColor: lightingUniforms.uSunColor,
+          uSkyColor: lightingUniforms.uSkyColor,
+          uGroundColor: lightingUniforms.uGroundColor,
+          uTime: lightingUniforms.uTime,
+          uGroundY: lightingUniforms.uGroundY
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vColor;
+          varying vec3 vWorldPos;
+          varying vec3 vRight;
+          varying vec3 vUp;
+          varying vec3 vFwd;
+          void main() {
+            vUv = uv;
+            #ifdef USE_INSTANCING_COLOR
+              vColor = instanceColor;
+            #else
+              vColor = vec3(1.0);
+            #endif
+            mat4 inst = mat4(1.0);
+            #ifdef USE_INSTANCING
+              inst = instanceMatrix;
+            #endif
+            vec4 worldPos = modelMatrix * inst * vec4(position, 1.0);
+            vWorldPos = worldPos.xyz;
+            vRight = normalize((modelMatrix * inst * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+            vUp = normalize((modelMatrix * inst * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+            vFwd = normalize(cameraPosition - worldPos.xyz);
+            gl_Position = projectionMatrix * viewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uMap;
+          uniform sampler2D uNormalMap;
+          uniform vec3 uSunDir;
+          uniform vec3 uSunColor;
+          uniform vec3 uSkyColor;
+          uniform vec3 uGroundColor;
+          uniform float uTime;
+          uniform float uGroundY;
+          varying vec2 vUv;
+          varying vec3 vColor;
+          varying vec3 vWorldPos;
+          varying vec3 vRight;
+          varying vec3 vUp;
+          varying vec3 vFwd;
+          void main() {
+            vec4 mask = texture2D(uMap, vUv);
+            if (mask.a < 0.015) discard;
+            vec4 nSample = texture2D(uNormalMap, vUv);
+            vec3 localN = normalize(nSample.xyz * 2.0 - 1.0);
+            vec3 worldN = normalize(vRight * localN.x + vUp * localN.y + vFwd * localN.z);
+            vec3 L = normalize(uSunDir);
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            // Half-Lambert directional key wrap + hemisphere ambient + forward scattering silver lining
+            float halfLambert = dot(worldN, L) * 0.5 + 0.5;
+            float keyTerm = pow(halfLambert, 1.45);
+            float hemi = worldN.y * 0.5 + 0.5;
+            vec3 ambient = mix(uGroundColor, uSkyColor, hemi) * 0.68;
+            float phase = pow(clamp(dot(-V, L), 0.0, 1.0), 3.0) * (1.0 - mask.a * 0.55);
+            float rim = pow(1.0 - clamp(localN.z, 0.0, 1.0), 2.0);
+            // Internal residual heat glow at base of dense dark smoke plumes
+            float heat = smoothstep(0.45, 0.92, 1.0 - vUv.y) * smoothstep(0.12, 0.45, length(vColor));
+            vec3 lit = vColor * (ambient + uSunColor * (keyTerm * 0.78 + (phase + rim * 0.32) * 0.45));
+            lit += vec3(1.0, 0.46, 0.14) * heat * (1.0 - localN.z) * 0.14;
+            // Soft depth/height contact fade near rooftops and water surfaces
+            float softGround = smoothstep(uGroundY - 0.55, uGroundY + 1.35, vWorldPos.y);
+            float lifeFade = clamp(length(vColor) * 1.45, 0.0, 1.0);
+            float alpha = mask.a * 0.58 * softGround * lifeFade;
+            gl_FragColor = vec4(lit, alpha);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `
+      });
+
+  const ringGeo = new THREE.RingGeometry(0.68, 1.0, 36);
   ringGeo.rotateX(-Math.PI / 2);
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: '#ffffff',
-    transparent: true,
-    opacity: 0.74,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    toneMapped: false
-  });
+  const ringMat = compatibility
+    ? new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.74,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false
+      })
+    : new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        vertexShader: `
+          varying vec2 vLocalXZ;
+          varying vec3 vColor;
+          void main() {
+            vLocalXZ = position.xz;
+            #ifdef USE_INSTANCING_COLOR
+              vColor = instanceColor;
+            #else
+              vColor = vec3(1.0);
+            #endif
+            vec4 localPos = vec4(position, 1.0);
+            #ifdef USE_INSTANCING
+              localPos = instanceMatrix * localPos;
+            #endif
+            gl_Position = projectionMatrix * modelViewMatrix * localPos;
+          }
+        `,
+        fragmentShader: `
+          varying vec2 vLocalXZ;
+          varying vec3 vColor;
+          void main() {
+            float r = length(vLocalXZ);
+            // Sharp refractive shock-front leading edge with trailing Mach wake
+            float leading = exp(-pow((r - 0.93) * 18.0, 2.0));
+            float wake = smoothstep(0.68, 0.90, r) * (1.0 - smoothstep(0.90, 1.0, r)) * 0.45;
+            vec3 col = mix(vColor, vec3(1.0, 0.98, 0.95), leading * 0.65);
+            float alpha = (leading * 0.95 + wake) * 0.84;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
   const debrisGeo = new THREE.OctahedronGeometry(0.42, 0);
   const debrisMat = new THREE.MeshBasicMaterial({
     color: '#ffffff',
@@ -737,7 +995,19 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     }
   }
 
+  function setLighting({ sunDir, sunColor, skyColor, groundColor, groundY } = {}) {
+    if (sunDir) {
+      if (sunDir.isVector3) lightingUniforms.uSunDir.value.copy(sunDir).normalize();
+      else if (Array.isArray(sunDir)) lightingUniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
+    }
+    if (sunColor) lightingUniforms.uSunColor.value.set(sunColor);
+    if (skyColor) lightingUniforms.uSkyColor.value.set(skyColor);
+    if (groundColor) lightingUniforms.uGroundColor.value.set(groundColor);
+    if (Number.isFinite(groundY)) lightingUniforms.uGroundY.value = groundY;
+  }
+
   function update(dt, camera) {
+    lightingUniforms.uTime.value += dt;
     for (const slot of lights) {
       if (slot.life <= 0) continue;
       slot.life = Math.max(0, slot.life - dt);
@@ -930,6 +1200,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     wreckMat.dispose();
     glowTex?.dispose();
     smokeTex?.dispose();
+    smokeNormTex?.dispose();
     decalTex?.dispose();
     group.removeFromParent();
     decalGroup.removeFromParent();
@@ -940,6 +1211,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     group,
     decalGroup,
     wreckGroup,
+    lightingUniforms,
+    setLighting,
     spawnExplosion,
     spawnMuzzle,
     spawnRocketTrail,

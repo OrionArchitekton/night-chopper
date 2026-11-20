@@ -35,9 +35,27 @@ export class AudioEngine {
     this._threat = { boss: false, samLock: 0, criticalHull: false, spotted: false, missileDist: Infinity };
     this._disposed = false;
     this._hidden = typeof document !== 'undefined' && document.hidden;
-    this._rotorState = { speed: 0, boost: false, active: true, altitude: 18, climb: 0, bankRate: 0, lowCover: false, surface: 'dust', winching: false };
+    this._rotorState = { speed: 0, boost: false, active: true, altitude: 18, climb: 0, bankRate: 0, lowCover: false, surface: 'dust', winching: false, winchLoad: 0 };
     this._rotorNodes = [];
     this._bladeSlapTimer = 0;
+    this._bviPhase = 0;
+    this.analyser = null;
+    this._fftBytes = new Uint8Array(32);
+    this._spectrum = new Float32Array(16);
+    this._transientEnergy = { subBass: 0, midAlert: 0, highTransient: 0, sonarPing: 0 };
+    this._telemetry = {
+      subBass: 0,
+      rotorBand: 0,
+      midAlert: 0,
+      highTransient: 0,
+      bladeSlapPulse: 0,
+      bviIntensity: 0,
+      samDoppler: 0,
+      winchHum: 0
+    };
+    this._impulses = [];
+    this._lastImpulseTime = new Map();
+    this._clock = 0;
     this._weatherState = { kind: 'none', intensity: 0, active: false };
     this._frontIntensity = 0;
     this._weatherNodes = [];
@@ -177,7 +195,21 @@ export class AudioEngine {
       wet.connect(this.master);
       this._fxNodes.push(delay, toneFilter, fb, wet);
     }
-    this.master.connect(this.compressor);
+    if (typeof ctx.createAnalyser === 'function') {
+      try {
+        this.analyser = ctx.createAnalyser();
+        this.analyser.fftSize = 64;
+        this.analyser.smoothingTimeConstant = 0.72;
+        this.master.connect(this.analyser);
+        this.analyser.connect(this.compressor);
+        this._fxNodes.push(this.analyser);
+      } catch {
+        this.analyser = null;
+        this.master.connect(this.compressor);
+      }
+    } else {
+      this.master.connect(this.compressor);
+    }
     this.compressor.connect(ctx.destination);
 
     // One reusable, filtered noise source buffer. No allocations per frame.
@@ -248,6 +280,33 @@ export class AudioEngine {
     turbineGain.gain.value = 0.012;
     turbine.connect(turbineFilter).connect(turbineGain).connect(this.rotorBus);
 
+    // Continuous BVI (Blade-Vortex Interaction) slap modulator + tail-rotor overtone
+    const bviOsc = ctx.createOscillator();
+    bviOsc.type = 'sawtooth';
+    bviOsc.frequency.value = 116;
+    const bviFilter = ctx.createBiquadFilter();
+    bviFilter.type = 'bandpass';
+    bviFilter.frequency.value = 380;
+    bviFilter.Q.value = 1.85;
+    const bviGain = ctx.createGain();
+    bviGain.gain.value = 0;
+    const bviPulseDepth = ctx.createGain();
+    bviPulseDepth.gain.value = 0;
+    blade.connect(bviPulseDepth);
+    bviPulseDepth.connect(bviGain.gain);
+    bviOsc.connect(bviFilter).connect(bviGain).connect(this.rotorBus);
+
+    const tailOsc = ctx.createOscillator();
+    tailOsc.type = 'triangle';
+    tailOsc.frequency.value = 192;
+    const tailFilter = ctx.createBiquadFilter();
+    tailFilter.type = 'bandpass';
+    tailFilter.frequency.value = 620;
+    tailFilter.Q.value = 1.4;
+    const tailGain = ctx.createGain();
+    tailGain.gain.value = 0.014;
+    tailOsc.connect(tailFilter).connect(tailGain).connect(this.rotorBus);
+
     // Afterburner boost noise swell + mechanical hoist hum + incoming SAM Doppler tone
     const boostNoise = ctx.createBufferSource();
     boostNoise.buffer = this._noiseBuffer;
@@ -283,11 +342,21 @@ export class AudioEngine {
     blade.start();
     air.start();
     turbine.start();
+    bviOsc.start();
+    tailOsc.start();
     boostNoise.start(0, 0.4);
     winchOsc.start();
     samOsc.start();
-    this._rotor = { body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain, turbine, turbineFilter, turbineGain, boostFilter, boostGain, winchOsc, winchGain, samOsc, samGain };
-    this._rotorNodes = [body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain, turbine, turbineFilter, turbineGain, boostNoise, boostFilter, boostGain, winchOsc, winchFilter, winchGain, samOsc, samGain];
+    this._rotor = {
+      body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain,
+      turbine, turbineFilter, turbineGain, bviOsc, bviFilter, bviGain, bviPulseDepth,
+      tailOsc, tailFilter, tailGain, boostFilter, boostGain, winchOsc, winchFilter, winchGain, samOsc, samGain
+    };
+    this._rotorNodes = [
+      body, sub, bodyGain, subGain, blade, bladeDepth, air, airFilter, airGain,
+      turbine, turbineFilter, turbineGain, bviOsc, bviFilter, bviGain, bviPulseDepth,
+      tailOsc, tailFilter, tailGain, boostNoise, boostFilter, boostGain, winchOsc, winchFilter, winchGain, samOsc, samGain
+    ];
   }
 
   _createReverbIR(seconds = 1.2, decay = 2.8) {
@@ -478,7 +547,7 @@ export class AudioEngine {
   }
 
   // Kept for both aircraft so existing callers retain the same speed/boost API.
-  setRotor({ speed = 0, boost = false, active = true, altitude = 18, climb = 0, bankRate = 0, lowCover = false, surface = 'dust', winching = false } = {}) {
+  setRotor({ speed = 0, boost = false, active = true, altitude = 18, climb = 0, bankRate = 0, lowCover = false, surface = 'dust', winching = false, winchLoad = 0 } = {}) {
     this._rotorState = {
       speed: clamp(speed),
       boost: Boolean(boost),
@@ -488,8 +557,181 @@ export class AudioEngine {
       bankRate: Number.isFinite(bankRate) ? clamp(bankRate, -10, 10) : 0,
       lowCover: Boolean(lowCover),
       surface: String(surface || 'dust'),
-      winching: Boolean(winching)
+      winching: Boolean(winching),
+      winchLoad: clamp(winchLoad, 0, 1)
     };
+  }
+
+  recordImpulse(name, opts = {}) {
+    if (this._disposed) return false;
+    const KIND_MAP = {
+      enemyFire: 'threat', samLock: 'threat', samLaunch: 'threat', bossIncoming: 'threat',
+      spotted: 'threat', hit: 'threat', warning: 'threat', hazardWarning: 'threat',
+      radarJam: 'threat', scrape: 'threat',
+      explosion: 'blast', chainBlast: 'blast', hardpointBreak: 'blast', radarDestroyed: 'blast',
+      rocket: 'blast', fire: 'blast', missileIntercept: 'blast', thunder: 'blast',
+      rescue: 'sonar', perfectRescue: 'sonar', delivery: 'sonar', winchLatch: 'sonar',
+      winchTick: 'sonar', approachGate: 'sonar', pickup: 'sonar', beaconPing: 'sonar',
+      shield: 'sonar', shieldBlock: 'sonar', evade: 'sonar', wingmateOrder: 'sonar'
+    };
+    const kind = opts.kind || KIND_MAP[name];
+    if (!kind) return false;
+    const minGap = name === 'fire' || name === 'enemyFire' ? 0.05 : 0.04;
+    const last = this._lastImpulseTime.get(name) ?? -Infinity;
+    if (this._clock - last < minGap && !opts.force) return false;
+    this._lastImpulseTime.set(name, this._clock);
+
+    const volume = clamp(opts.volume ?? 1, 0.05, 1.25);
+    const power = clamp(opts.intensity ?? opts.urgency ?? 1, 0.1, 1.4);
+    const pan = clamp(opts.pan ?? 0, -1, 1);
+    const angle = Number.isFinite(opts.angle) ? opts.angle : pan * (Math.PI * 0.48);
+    const distance = Number.isFinite(opts.distance) ? Math.max(0, opts.distance) : 24;
+    const doppler = clamp(opts.doppler ?? 1, 0.65, 1.45);
+    const energy = clamp(volume * (0.52 + 0.48 * power), 0.14, 1.25);
+
+    if (kind === 'blast') {
+      this._transientEnergy.subBass = clamp(this._transientEnergy.subBass + 0.55 * energy, 0, 1);
+      this._transientEnergy.highTransient = clamp(this._transientEnergy.highTransient + 0.35 * energy, 0, 1);
+    } else if (kind === 'threat') {
+      this._transientEnergy.midAlert = clamp(this._transientEnergy.midAlert + 0.52 * energy, 0, 1);
+      this._transientEnergy.highTransient = clamp(this._transientEnergy.highTransient + 0.42 * energy, 0, 1);
+    } else {
+      this._transientEnergy.sonarPing = clamp(this._transientEnergy.sonarPing + 0.48 * energy, 0, 1);
+    }
+
+    const ttl = kind === 'blast' ? 0.68 : (kind === 'threat' ? 0.56 : 0.74);
+    this._impulses.push({
+      name,
+      kind,
+      angle,
+      pan: clamp(Number.isFinite(opts.pan) ? opts.pan : Math.sin(angle), -1, 1),
+      energy,
+      distance,
+      doppler,
+      age: 0,
+      ttl
+    });
+    if (this._impulses.length > 16) {
+      this._impulses.splice(0, this._impulses.length - 16);
+    }
+    return true;
+  }
+
+  _updateAcousticTelemetry(delta) {
+    this._clock += delta;
+    const decayFast = Math.exp(-delta * 6.5);
+    const decayMed = Math.exp(-delta * 4.4);
+    this._transientEnergy.subBass *= decayMed;
+    this._transientEnergy.midAlert *= decayMed;
+    this._transientEnergy.highTransient *= decayFast;
+    this._transientEnergy.sonarPing *= decayMed;
+
+    for (let i = this._impulses.length - 1; i >= 0; i--) {
+      const imp = this._impulses[i];
+      imp.age += delta;
+      if (imp.age >= imp.ttl) {
+        this._impulses.splice(i, 1);
+      }
+    }
+
+    const { speed, boost, active, altitude = 18, climb = 0, bankRate = 0, surface = 'dust', winching = false, winchLoad = 0 } = this._rotorState;
+    const absBank = Math.abs(bankRate);
+    const bankLoad = clamp(absBank / 5.5, 0, 1);
+    const wakeDescent = climb < -0.8 ? clamp((-climb - 0.8) / 8.5, 0, 1) : 0;
+    const groundWarmth = clamp((13 - altitude) / 7, 0, 1);
+    const solidSurface = (surface === 'roof' || surface === 'canyon' || surface === 'dust') ? 1 : 0.45;
+    const isHeli = this.aircraft !== 'airplane';
+    const bviIntensity = active && isHeli
+      ? clamp(bankLoad * 0.58 + wakeDescent * 0.66 + groundWarmth * solidSurface * 0.28, 0, 1)
+      : (active ? clamp(bankLoad * 0.28, 0, 0.5) : 0);
+
+    const bladeHz = isHeli ? (14.5 + speed * 5.8 + (boost ? 2.4 : 0)) : (26 + speed * 11);
+    this._bviPhase = (this._bviPhase + delta * bladeHz * Math.PI * 2) % (Math.PI * 2);
+    const rawWave = 0.5 + 0.5 * Math.sin(this._bviPhase);
+    const sharpenedWave = Math.pow(rawWave, 2.2);
+    const bladeSlapPulse = active ? clamp(sharpenedWave * (0.26 + 0.74 * bviIntensity), 0, 1) : 0;
+
+    const mDist = this._threat?.missileDist ?? Infinity;
+    const prox = mDist < 65 ? clamp(1 - mDist / 65, 0, 1) : 0;
+    const samLock = clamp(this._threat?.samLock ?? 0, 0, 1);
+    const samDoppler = active ? clamp(Math.max(prox, samLock * 0.78), 0, 1) : 0;
+    const winchHum = active && winching ? clamp(0.45 + winchLoad * 0.55, 0, 1) : 0;
+
+    const subBass = clamp(
+      (active ? 0.28 + speed * 0.24 + groundWarmth * 0.18 + bviIntensity * 0.26 : 0.04) + this._transientEnergy.subBass * 0.65,
+      0,
+      1
+    );
+    const rotorBand = clamp(
+      (active ? 0.32 + speed * 0.28 + bviIntensity * 0.38 + (boost ? 0.16 : 0) : 0.03) + bladeSlapPulse * 0.22,
+      0,
+      1
+    );
+    const midAlert = clamp(
+      (active ? 0.16 + speed * 0.2 + winchHum * 0.28 : 0.02) + this._transientEnergy.midAlert * 0.68 + this._transientEnergy.sonarPing * 0.45 + samDoppler * 0.42,
+      0,
+      1
+    );
+    const highTransient = clamp(
+      (active ? 0.12 + speed * 0.22 + (boost ? 0.25 : 0) : 0.01) + this._transientEnergy.highTransient * 0.75 + samDoppler * 0.55,
+      0,
+      1
+    );
+
+    this._telemetry.subBass = subBass;
+    this._telemetry.rotorBand = rotorBand;
+    this._telemetry.midAlert = midAlert;
+    this._telemetry.highTransient = highTransient;
+    this._telemetry.bladeSlapPulse = bladeSlapPulse;
+    this._telemetry.bviIntensity = bviIntensity;
+    this._telemetry.samDoppler = samDoppler;
+    this._telemetry.winchHum = winchHum;
+
+    let hasLiveFft = false;
+    if (this.analyser && this._canPlay()) {
+      try {
+        this.analyser.getByteFrequencyData(this._fftBytes);
+        let sum = 0;
+        for (let i = 0; i < 16; i++) sum += this._fftBytes[i];
+        hasLiveFft = sum > 0;
+      } catch {
+        hasLiveFft = false;
+      }
+    }
+
+    for (let i = 0; i < 16; i++) {
+      const norm = i / 15;
+      let synth = 0;
+      if (i < 4) {
+        synth = subBass * (0.82 + 0.18 * Math.sin(this._bviPhase + i * 0.7));
+      } else if (i < 8) {
+        synth = rotorBand * (0.76 + 0.24 * Math.cos(this._bviPhase * 2 + i));
+      } else if (i < 12) {
+        synth = midAlert * (0.78 + 0.22 * Math.sin(this._clock * 9 + i * 1.1));
+      } else {
+        synth = highTransient * (0.74 + 0.26 * Math.cos(this._clock * 13 + i * 1.4));
+      }
+      const fftVal = hasLiveFft ? (this._fftBytes[i] / 255) : 0;
+      const targetVal = clamp(hasLiveFft ? Math.max(fftVal, synth * 0.72) : synth, 0, 1);
+      this._spectrum[i] += (targetVal - this._spectrum[i]) * clamp(delta * 18, 0.15, 1);
+    }
+  }
+
+  getSpectrum(target = this._spectrum) {
+    if (target && target !== this._spectrum && typeof target.length === 'number') {
+      const len = Math.min(target.length, this._spectrum.length);
+      for (let i = 0; i < len; i++) target[i] = this._spectrum[i];
+      return target;
+    }
+    return this._spectrum;
+  }
+
+  getTelemetry() {
+    return this._telemetry;
+  }
+
+  getDirectionalImpulses() {
+    return this._impulses;
   }
 
   _target(param, value, time = 0.06) {
@@ -530,25 +772,28 @@ export class AudioEngine {
 
   /** Advance from the render loop. Audio never accumulates an offscreen backlog. */
   update(dt = 0.016) {
-    if (!this.context || this._disposed) return;
+    if (this._disposed) return;
+    const delta = clamp(dt, 0, 0.25);
+    this._updateAcousticTelemetry(delta);
+    if (!this.context) return;
     if (this.context.state !== 'running') {
       this._resumeIfAllowed();
       return;
     }
     if (!this._canPlay()) return;
-    const delta = clamp(dt, 0, 0.25);
     this._intensity += (this.intensity - this._intensity) * (1 - Math.exp(-delta * 2.5));
     this._aircraftBlend += ((this.aircraft === 'airplane' ? 1 : 0) - this._aircraftBlend) * (1 - Math.exp(-delta * 6));
     const blend = this._aircraftBlend;
     const mix = (helicopter, airplane) => helicopter + (airplane - helicopter) * blend;
-    const { speed, boost, active, altitude = 18, climb = 0, bankRate = 0, lowCover = false, surface = 'dust' } = this._rotorState;
+    const { speed, boost, active, altitude = 18, climb = 0, bankRate = 0, lowCover = false, surface = 'dust', winching = false, winchLoad = 0 } = this._rotorState;
     const absBankRate = Math.abs(bankRate);
     const bankLoad = clamp(absBankRate / 6, 0, 1);
+    const wakeDescent = climb < -0.8 ? clamp((-climb - 0.8) / 8.5, 0, 1) : 0;
     const climbFactor = clamp(climb / 18, -0.35, 0.45) * 0.14;
     const altWind = clamp((altitude - 14) / 28, 0, 1);
     const highAltBuffet = clamp((altitude - 38) / 14, 0, 1);
     const stealthDamp = lowCover ? 0.72 : 1;
-    const rotorSpeed = 0.8 + speed * 0.3 + (boost ? 0.12 : 0) + climbFactor + bankLoad * 0.08;
+    const rotorSpeed = 0.8 + speed * 0.3 + (boost ? 0.12 : 0) + climbFactor + bankLoad * 0.08 + winchLoad * 0.04;
     const propSpeed = 0.82 + speed * 0.34 + (boost ? 0.14 : 0) + climbFactor * 1.15 + bankLoad * 0.08;
     // The same fixed graph becomes a faster, smoother piston/propeller whirr.
     // Its tonal gains fall as wind brightens, keeping the louder midrange from
@@ -562,39 +807,54 @@ export class AudioEngine {
     this._target(this._rotor.blade.frequency, mix(15.5 * rotorSpeed, 49 * propSpeed), 0.14);
     this._target(this._rotor.bodyGain.gain, mix(0.13 + groundWarmth * 0.025 + solidSlap * 0.015, 0.085), 0.15);
     this._target(this._rotor.subGain.gain, mix(0.12 + groundWarmth * 0.035 + solidSlap * 0.02, 0.07), 0.15);
-    this._target(this._rotor.bladeDepth.gain, mix(0.065 + groundWarmth * 0.015 + bankLoad * 0.018, 0.024), 0.15);
+    this._target(this._rotor.bladeDepth.gain, mix(0.065 + groundWarmth * 0.015 + bankLoad * 0.018 + wakeDescent * 0.022, 0.024), 0.15);
     this._target(this._rotor.airFilter.frequency, mix(440 + speed * 330 + (boost ? 320 : 0) + altWind * 240 + highAltBuffet * 220 + waterSpray * 240 + bankLoad * 280, 900 + speed * 900 + (boost ? 440 : 0) + altWind * 350 + highAltBuffet * 220 + waterSpray * 220 + bankLoad * 240) * stealthDamp, 0.18);
     this._target(this._rotor.airGain.gain, mix(0.035 + speed * 0.035 + (boost ? 0.02 : 0) + altWind * 0.014 + highAltBuffet * 0.015 + waterSpray * 0.018 + bankLoad * 0.016, 0.05 + speed * 0.04 + (boost ? 0.012 : 0) + altWind * 0.018 + highAltBuffet * 0.015 + waterSpray * 0.014 + bankLoad * 0.012), 0.15);
     this._target(this._rotor.turbine.frequency, mix(210 * rotorSpeed, 145 * propSpeed), 0.16);
-    this._target(this._rotor.turbineFilter.frequency, mix(520 + speed * 320 + (boost ? 280 : 0), 680 + speed * 480 + (boost ? 360 : 0)) * stealthDamp, 0.18);
-    this._target(this._rotor.turbineGain.gain, mix(0.01 + speed * 0.012 + (boost ? 0.01 : 0), 0.016 + speed * 0.016 + (boost ? 0.012 : 0)) * (lowCover ? 0.55 : 1), 0.15);
-    if (active && this.aircraft === 'helicopter' && (absBankRate > 1.8 || Math.abs(climb) > 7)) {
+    this._target(this._rotor.turbineFilter.frequency, mix(520 + speed * 320 + (boost ? 280 : 0) + winchLoad * 120, 680 + speed * 480 + (boost ? 360 : 0)) * stealthDamp, 0.18);
+    this._target(this._rotor.turbineGain.gain, mix(0.01 + speed * 0.012 + (boost ? 0.01 : 0) + winchLoad * 0.006, 0.016 + speed * 0.016 + (boost ? 0.012 : 0)) * (lowCover ? 0.55 : 1), 0.15);
+
+    // Continuous Blade-Vortex Interaction (BVI) slap & tail-rotor yaw harmonic
+    if (this._rotor.bviGain) {
+      const bviLevel = this._telemetry.bviIntensity;
+      this._target(this._rotor.bviOsc.frequency, mix(112 * rotorSpeed + bankLoad * 28, 165 * propSpeed), 0.12);
+      this._target(this._rotor.bviFilter.frequency, (340 + bviLevel * 360 + solidSlap * 110) * stealthDamp, 0.12);
+      this._target(this._rotor.bviGain.gain, active ? mix(0.008 + bviLevel * 0.052, 0.004 + bankLoad * 0.012) : 0, 0.1);
+      this._target(this._rotor.bviPulseDepth.gain, active ? mix(0.006 + bviLevel * 0.044, 0.002) : 0, 0.1);
+    }
+    if (this._rotor.tailGain) {
+      this._target(this._rotor.tailOsc.frequency, mix(188 * rotorSpeed + absBankRate * 8.5, 240 * propSpeed), 0.12);
+      this._target(this._rotor.tailFilter.frequency, (580 + bankLoad * 290 + speed * 160) * stealthDamp, 0.14);
+      this._target(this._rotor.tailGain.gain, active ? mix(0.012 + bankLoad * 0.022, 0.008) * (lowCover ? 0.65 : 1) : 0, 0.12);
+    }
+
+    if (active && this.aircraft === 'helicopter' && (absBankRate > 1.6 || climb < -3.2 || Math.abs(climb) > 7)) {
       this._bladeSlapTimer = (this._bladeSlapTimer || 0) - delta;
       if (this._bladeSlapTimer <= 0) {
-        this._bladeSlapTimer = clamp(0.19 - bankLoad * 0.07, 0.09, 0.22);
+        const slapUrgency = Math.max(bankLoad, wakeDescent);
+        this._bladeSlapTimer = clamp(0.18 - slapUrgency * 0.075, 0.085, 0.22);
         this._noise({
           time: this.context.currentTime,
           duration: 0.055,
-          gain: 0.032 + bankLoad * 0.028,
-          frequency: 360 + bankLoad * 280,
+          gain: 0.03 + slapUrgency * 0.032,
+          frequency: 340 + slapUrgency * 310,
           filterType: 'bandpass',
-          q: 1.6,
+          q: 1.65,
           attack: 0.002,
-          release: 0.04
+          release: 0.042
         });
       }
     } else {
       this._bladeSlapTimer = 0;
     }
 
-    const { winching = false } = this._rotorState;
     if (this._rotor.boostGain) {
       this._target(this._rotor.boostGain.gain, active && boost ? 0.075 : 0, 0.12);
       this._target(this._rotor.boostFilter.frequency, boost ? 1150 + speed * 450 : 720, 0.14);
     }
     if (this._rotor.winchGain) {
-      this._target(this._rotor.winchGain.gain, active && winching ? 0.036 : 0, 0.1);
-      this._target(this._rotor.winchOsc.frequency, winching ? 175 + speed * 25 : 155, 0.12);
+      this._target(this._rotor.winchGain.gain, active && winching ? 0.034 + winchLoad * 0.018 : 0, 0.1);
+      this._target(this._rotor.winchOsc.frequency, winching ? 172 + speed * 22 + winchLoad * 38 : 155, 0.12);
     }
     if (this._rotor.samGain) {
       const mDist = this._threat?.missileDist ?? Infinity;
@@ -674,10 +934,12 @@ export class AudioEngine {
   }
 
   /**
-   * opts: volume (0..1, default 1), pan (-1..1), intensity (0..1, default 1).
+   * opts: volume (0..1, default 1), pan (-1..1), intensity (0..1, default 1),
+   * distance (world meters, optional), doppler (0.65..1.45, optional), angle (radians, optional).
    * Unknown effect names are deliberately ignored.
    */
   play(name, opts = {}) {
+    this.recordImpulse(name, opts);
     if (!this._canPlay()) return false;
     const time = this.context.currentTime;
     const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.12, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, missileIntercept: 0.08, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, bossIncoming: 0.8, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6, radioComms: 0.5, wingmateDoctrine: 0.25, endlessDraft: 0.6, perkPicked: 0.35, visorToggle: 0.18, radarDestroyed: 0.4 };
@@ -686,9 +948,38 @@ export class AudioEngine {
     const volume = clamp(opts.volume ?? 1);
     const power = clamp(opts.intensity ?? 1);
     const pan = clamp(opts.pan ?? 0, -1, 1);
+    const doppler = clamp(opts.doppler ?? 1, 0.65, 1.45);
+    const airCutoff = Number.isFinite(opts.distance) && opts.distance > 10
+      ? clamp(15000 * Math.exp(-opts.distance / 82), 520, 16000)
+      : null;
     const jitter = 0.94 + Math.random() * 0.12;
-    const tone = (settings) => this._tone({ time, pan, ...settings, gain: (settings.gain ?? 0.15) * volume });
-    const noise = (settings) => this._noise({ time, pan, ...settings, gain: (settings.gain ?? 0.15) * volume });
+    const tone = (settings) => {
+      const baseCutoff = settings.cutoff;
+      const mergedCutoff = airCutoff != null
+        ? (baseCutoff != null ? Math.min(baseCutoff, airCutoff) : airCutoff)
+        : baseCutoff;
+      this._tone({
+        time,
+        pan,
+        ...settings,
+        frequency: (settings.frequency ?? 440) * doppler,
+        endFrequency: settings.endFrequency != null ? settings.endFrequency * doppler : undefined,
+        cutoff: mergedCutoff,
+        gain: (settings.gain ?? 0.15) * volume
+      });
+    };
+    const noise = (settings) => {
+      const rawFreq = (settings.frequency ?? 1000) * (0.35 + 0.65 * doppler);
+      const rawEnd = settings.endFrequency != null ? settings.endFrequency * (0.35 + 0.65 * doppler) : undefined;
+      this._noise({
+        time,
+        pan,
+        ...settings,
+        frequency: airCutoff != null ? Math.min(rawFreq, airCutoff) : rawFreq,
+        endFrequency: rawEnd != null ? (airCutoff != null ? Math.min(rawEnd, airCutoff) : rawEnd) : undefined,
+        gain: (settings.gain ?? 0.15) * volume
+      });
+    };
     const melody = (notes, spacing, duration, gain, type = 'sine') => notes.forEach((note, i) => tone({ time: time + i * spacing, frequency: midi(note), duration, gain, type, attack: 0.008, release: duration * 0.75 }));
 
     switch (name) {
@@ -1025,6 +1316,7 @@ export class AudioEngine {
     this._weatherNodes = [];
     this._fxNodes = [];
     this._weather = null;
+    this.analyser = null;
     this.reverbNode = null;
     this.reverbGain = null;
     this.musicFilter = null;
@@ -1041,5 +1333,7 @@ export class AudioEngine {
     this._noiseBuffer = null;
     this._weatherBuffer = null;
     this._lastSound.clear();
+    this._lastImpulseTime.clear();
+    this._impulses = [];
   }
 }

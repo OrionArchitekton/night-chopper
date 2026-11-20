@@ -873,6 +873,26 @@ function spatialPan(e){
   const pt=view.project(e.x,e.y??18,e.z);
   return clamp(((pt.x/Math.max(1,view.width))-.5)*1.6,-.85,.85);
 }
+function spatialAngle(e){
+  if(!game?.player||!Number.isFinite(e?.x)||!Number.isFinite(e?.z))return 0;
+  const p=game.player,dx=e.x-p.x,dz=e.z-p.z;
+  if(Math.hypot(dx,dz)<0.25)return 0;
+  const el=view?.camera?.matrixWorld?.elements;
+  if(el){
+    const right=el[0]*dx+el[2]*dz;
+    const fwd=-el[8]*dx-el[10]*dz;
+    return Math.atan2(right,fwd);
+  }
+  return Math.atan2(dx,-dz)-(p.angle||0);
+}
+function spatialDoppler(e){
+  if(!game?.player||!Number.isFinite(e?.x)||!Number.isFinite(e?.z))return 1;
+  const p=game.player,dx=e.x-p.x,dz=e.z-p.z,d=Math.hypot(dx,dz);
+  if(d<0.5)return 1;
+  const rvx=(p.vx||0)-(e.vx||0),rvz=(p.vz||0)-(e.vz||0);
+  const closing=(rvx*dx+rvz*dz)/d;
+  return clamp(1+closing/92,0.74,1.34);
+}
 function flashDamageArc(e){
   if(!game?.player||!Number.isFinite(e?.sourceX)||!Number.isFinite(e?.sourceZ))return;
   const p=game.player,dx=e.sourceX-p.x,dz=e.sourceZ-p.z;
@@ -887,34 +907,131 @@ function distanceVolume(e){
   if(!game?.player||!Number.isFinite(e?.x)||!Number.isFinite(e?.z))return 1;
   return clamp(1-dist(game.player,e)/120,0.14,1);
 }
+function spatialCue(e,extra={}){
+  const hasPos=game?.player&&Number.isFinite(e?.x)&&Number.isFinite(e?.z);
+  return {
+    pan:spatialPan(e),
+    angle:spatialAngle(e),
+    distance:hasPos?dist(game.player,e):12,
+    doppler:spatialDoppler(e),
+    ...extra
+  };
+}
+let beaconSonarTimer=0,samSonarTimer=0;
+function drawAcousticHud(){
+  const telemetry=audio?.getTelemetry?.();
+  const spectrum=audio?.getSpectrum?.();
+  const impulses=audio?.getDirectionalImpulses?.()||[];
+  const eqWrap=$('acoustic-eq');
+  if(eqWrap&&telemetry){
+    eqWrap.dataset.bvi=telemetry.bviIntensity>0.38?'high':'normal';
+    eqWrap.dataset.threat=telemetry.samDoppler>0.35?'high':'normal';
+  }
+  const eqCanvas=$('acoustic-eq-canvas');
+  const eqCtx=eqCanvas?.getContext?.('2d');
+  if(eqCtx&&spectrum){
+    const w=eqCanvas.width,h=eqCanvas.height;
+    eqCtx.clearRect(0,0,w,h);
+    const bars=12,step=w/bars,barW=Math.max(2,step-1.5);
+    for(let i=0;i<bars;i++){
+      const idx=Math.min(spectrum.length-1,Math.floor(i*spectrum.length/bars));
+      const val=clamp(spectrum[idx]||0,0.08,1);
+      const bh=Math.max(2,Math.round(val*(h-2)));
+      const isThreat=(telemetry?.samDoppler??0)>0.38&&i>=7;
+      const isBvi=(telemetry?.bviIntensity??0)>0.32&&i>=2&&i<=6;
+      eqCtx.fillStyle=isThreat?'#ff6b72':isBvi?'#ffc178':i<4?'#7be0d6':'#a6f7d8';
+      eqCtx.fillRect(Math.round(i*step),h-bh,Math.round(barW),bh);
+    }
+  }
+  const ringCanvas=$('acoustic-ring');
+  const rCtx=ringCanvas?.getContext?.('2d');
+  if(!rCtx)return;
+  const w=ringCanvas.width,h=ringCanvas.height,cx=w*0.5,cy=h*0.5,baseR=108;
+  rCtx.clearRect(0,0,w,h);
+  if(screen!=='playing'||!game||game.state!=='playing')return;
+  const bvi=telemetry?.bviIntensity??0;
+  const slap=telemetry?.bladeSlapPulse??0;
+  // Subtle polar avionics ring + 4-blade BVI pressure ticks
+  rCtx.save();
+  rCtx.translate(cx,cy);
+  rCtx.strokeStyle=bvi>0.3?'rgba(255,196,126,0.22)':'rgba(156,236,218,0.14)';
+  rCtx.lineWidth=1;
+  rCtx.beginPath();
+  rCtx.arc(0,0,baseR,0,Math.PI*2);
+  rCtx.stroke();
+  if(bvi>0.08&&!settings.reduceMotion){
+    const rot=(game.time||0)*(game.aircraft==='airplane'?5.5:3.8);
+    const tickLen=3+bvi*7+slap*4;
+    rCtx.strokeStyle=`rgba(255,196,122,${(0.18+bvi*0.42).toFixed(3)})`;
+    rCtx.lineWidth=1.6;
+    for(let b=0;b<4;b++){
+      const a=rot+b*(Math.PI*0.5);
+      const ca=Math.cos(a),sa=Math.sin(a);
+      rCtx.beginPath();
+      rCtx.moveTo(sa*(baseR-tickLen),-ca*(baseR-tickLen));
+      rCtx.lineTo(sa*(baseR+tickLen),-ca*(baseR+tickLen));
+      rCtx.stroke();
+    }
+  }
+  // Directional visual-sound waveform lobes for active 3D cues
+  for(const imp of impulses){
+    const life=1-clamp(imp.age/Math.max(0.05,imp.ttl),0,1);
+    if(life<=0.02)continue;
+    const alpha=clamp(life*(0.35+0.55*imp.energy),0.06,0.88);
+    const color=imp.kind==='threat'?`rgba(255,96,104,${alpha.toFixed(3)})`
+      :imp.kind==='blast'?`rgba(255,184,106,${alpha.toFixed(3)})`
+      :`rgba(138,248,208,${alpha.toFixed(3)})`;
+    const span=imp.kind==='blast'?0.46:imp.kind==='threat'?0.34:0.38;
+    const freq=imp.kind==='threat'?18:imp.kind==='blast'?9:13;
+    const amp=(imp.kind==='blast'?12:imp.kind==='threat'?10:8)*imp.energy*life*(settings.reduceMotion?0.35:1);
+    const waveR=baseR+(1-life)*(imp.kind==='sonar'?14:9);
+    rCtx.strokeStyle=color;
+    rCtx.lineWidth=imp.kind==='blast'?2.2:1.75;
+    rCtx.beginPath();
+    const steps=22;
+    for(let i=0;i<=steps;i++){
+      const u=(i/steps)*2-1;
+      const env=Math.cos(u*Math.PI*0.5);
+      const osc=Math.sin(u*freq+(imp.age*24)*(imp.doppler||1));
+      const r=waveR+env*osc*amp;
+      const a=imp.angle+u*span;
+      const px=Math.sin(a)*r,py=-Math.cos(a)*r;
+      if(i===0)rCtx.moveTo(px,py);
+      else rCtx.lineTo(px,py);
+    }
+    rCtx.stroke();
+  }
+  rCtx.restore();
+}
 function handleEvents(){for(const e of game.drainEvents()){
   view.event(e);
-  const pan=spatialPan(e),vol=distanceVolume(e);
+  const vol=distanceVolume(e),cue=spatialCue(e);
   if(e.type==='rescue'){
     recentPickup=pickupNotice(game,e);
-    audio.play(e.perfect?'perfectRescue':'rescue',{pan});
+    audio.play(e.perfect?'perfectRescue':'rescue',cue);
     input?.rumble?.(0.2,0.35,90);
-    if(e.hotZone){audio.play('hotZone',{pan});if(!e.perfect)toast('HOT-ZONE MEDEVAC · +150',2000,'perfect');}
+    if(e.hotZone){audio.play('hotZone',cue);if(!e.perfect)toast('HOT-ZONE MEDEVAC · +150',2000,'perfect');}
     else if(e.urgent&&!e.perfect){toast('PRIORITY RESCUE · +300',2000,'perfect');}
   }
   else if(e.type==='radarDestroyed'){
-    audio.play('radarDestroyed',{pan,volume:vol});
+    audio.play('radarDestroyed',{...cue,volume:vol});
     if(e.text)toast(e.text,2600,'perfect');
     input?.rumble?.(0.55,0.35,160);
   }
-  else if(e.type==='winchTick')audio.play('winchTick',{pan,progress:e.progress});
-  else if(e.type==='fire')audio.play('fire',{pan,overdrive:!!e.overdrive});
-  else if(e.type==='enemyFire')audio.play('enemyFire',{pan,volume:vol*0.82});
-  else if(e.type==='samLock')audio.play('samLock',{pan,urgency:game.samLock??0.5});
+  else if(e.type==='winchTick')audio.play('winchTick',{...cue,progress:e.progress});
+  else if(e.type==='fire')audio.play('fire',{...cue,overdrive:!!e.overdrive});
+  else if(e.type==='enemyFire')audio.play('enemyFire',{...cue,volume:vol*0.82});
+  else if(e.type==='samLock')audio.play('samLock',{...cue,urgency:game.samLock??0.5});
   else if(['rocket','dryFire','explosion','chainBlast','hit','scrape','evade','flare','suppress','samLaunch','hardpointBreak','wingmateOrder','crit','missileIntercept','ambushKill','approachGate','delivery','shield','pickup','spotted','radarJam','endlessWave','hotExfil','hotExfilComplete','rookieGuard'].includes(e.type)){
-    audio.play(e.type,{pan,volume:vol,intensity:e.big?1:.8});
+    const hitSource=e.type==='hit'&&Number.isFinite(e.sourceX)?spatialCue({x:e.sourceX,z:e.sourceZ,y:game?.player?.y??18}):cue;
+    audio.play(e.type,{...hitSource,volume:vol,intensity:e.big?1:.8});
     if(e.type==='hit'){flashDamageArc(e);input?.rumble?.(0.55,0.35,160);}
     else if((e.type==='explosion'&&e.big)||e.type==='chainBlast'){input?.rumble?.(0.65,0.4,180);}
   }
   const hazardWarning=e.type==='mapWarning'||e.type==='bombWarning';
-  if(hazardWarning)audio.play('hazardWarning',{pan,volume:vol});
-  if(e.type==='shieldBlock')audio.play('shieldBlock',{pan,volume:vol});
-  if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow')audio.play('thunder',{pan,volume:vol});
+  if(hazardWarning)audio.play('hazardWarning',{...cue,volume:vol});
+  if(e.type==='shieldBlock')audio.play('shieldBlock',{...cue,volume:vol});
+  if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow')audio.play('thunder',{...cue,volume:vol});
   if(e.type==='weatherFront')audio.play(e.phase==='active'&&e.lightning?'thunder':'weatherFront');
   if(e.type==='bossIncoming'){
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} INBOUND · DEFEAT TO UNLOCK THE FINAL RESCUE`,5000,'boss');
@@ -935,7 +1052,7 @@ function handleEvents(){for(const e of game.drainEvents()){
   }else if(e.type==='spotted'){
     toast(e.text||'SEARCHLIGHT LOCK · POP FLARES [X] TO BREAK',2400,'boss');
   }else if(e.type==='radarJam'||e.type==='bossSignature'){
-    if(e.type==='bossSignature')audio.play('warning',{pan,volume:vol});
+    if(e.type==='bossSignature')audio.play('warning',{...cue,volume:vol});
     if(e.text)toast(e.text,2600,'boss');
   }else if(e.type==='endlessWave'){
     view.setUpgrades?.(game.upgrades,progress.livery);
@@ -951,7 +1068,7 @@ function handleEvents(){for(const e of game.drainEvents()){
   }else if(e.type==='crit'&&e.text){
     toast(e.text,1400,'perfect');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
-  if(e.type==='bossIncoming')audio.play('bossIncoming');if(e.type==='bossTell')audio.play('warning');if(e.type==='bossDown')audio.play('bossDown');if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
+  if(e.type==='bossIncoming')audio.play('bossIncoming',cue);if(e.type==='bossTell')audio.play('warning',cue);if(e.type==='bossDown')audio.play('bossDown',cue);if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
 let frameTimer=0;
 function afterSoftwareDraw(cb){
@@ -991,27 +1108,48 @@ function frame(now){
     const surfaceKind=view?.flightEffects?.userData?.getSurfaceKind?.()||'dust';
     const angleDelta=Math.atan2(Math.sin(game.player.angle-prevAngle),Math.cos(game.player.angle-prevAngle));
     const bankRate=dt>0.001?clamp(angleDelta/dt,-10,10):0;
-    let missileDist=Infinity;
-    for(const s of game.shots){if(s.enemy&&s.sam&&!s.dead){const d=dist(s,game.player);if(d<missileDist)missileDist=d;}}
+    let missileDist=Infinity,nearestMissile=null;
+    for(const s of game.shots){if(s.enemy&&s.sam&&!s.dead){const d=dist(s,game.player);if(d<missileDist){missileDist=d;nearestMissile=s;}}}
     audio.setBossActive?.(!!game.boss);
     audio.setHotExfil?.(!!game.hotExtractionActive);
     audio.setThreat?.({boss:!!game.boss,samLock:game.samLock??0,criticalHull:game.player.hp<game.player.maxHp*.3,spotted:(game.player.spotted??0)>0,missileDist});
-    audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing',altitude:game.player.y,climb:game.player.vy,bankRate,lowCover:game.player.lowCover,surface:surfaceKind,winching:Boolean(game.hoverTarget)});
+    audio.setIntensity(clamp(threat+.15,0,1));audio.setRotor({speed:Math.min(1,Math.hypot(game.player.vx,game.player.vz)/game.speed),boost:game.player.boosting,active:game.state==='playing',altitude:game.player.y,climb:game.player.vy,bankRate,lowCover:game.player.lowCover,surface:surfaceKind,winching:Boolean(game.hoverTarget),winchLoad:clamp(game.hoverTarget?.progress??0,0,1)});
     audio.setWeatherFront?.(game.weatherFront?.intensity??0);
+    beaconSonarTimer-=dt;
+    if(beaconSonarTimer<=0&&game.target){
+      beaconSonarTimer=1.15;
+      const td=dist(game.player,game.target);
+      if(td<145){
+        const isThreatTarget=game.target.type==='boss';
+        audio.recordImpulse?.(isThreatTarget?'warning':'beaconPing',spatialCue(game.target,{
+          volume:clamp(1-td/155,0.22,0.82),
+          intensity:isThreatTarget?0.75:0.58
+        }));
+      }
+    }
+    samSonarTimer-=dt;
+    if(samSonarTimer<=0&&nearestMissile&&missileDist<72){
+      samSonarTimer=0.26;
+      audio.recordImpulse?.('samLock',spatialCue(nearestMissile,{
+        volume:clamp(1-missileDist/75,0.35,1),
+        intensity:clamp(1-missileDist/65,0.45,1),
+        force:true
+      }));
+    }
     if(game.hoverTarget?.progress>=0.12&&!game.hoverTarget._latched){
       game.hoverTarget._latched=true;
-      audio.play('winchLatch',{pan:spatialPan(game.hoverTarget)});
+      audio.play('winchLatch',spatialCue(game.hoverTarget));
     }else if(game.hoverTarget?.progress<0.05){
       game.hoverTarget._latched=false;
     }
     for(const s of game.shots){
       if(s.enemy&&s.sam&&!s.dead&&!s._flyby&&dist(s,game.player)<15){
-        s._flyby=true;audio.play('flyby',{pan:spatialPan(s)});
+        s._flyby=true;audio.play('flyby',spatialCue(s));
       }
     }
     for(const e of game.enemies){
       if(!e.dead&&e.type==='interceptor'&&e.pass?.phase==='commit'&&!e._flybyCommit&&dist(e,game.player)<16){
-        e._flybyCommit=true;audio.play('flyby',{pan:spatialPan(e)});
+        e._flybyCommit=true;audio.play('flyby',spatialCue(e));
       }else if(e.pass?.phase!=='commit')e._flybyCommit=false;
     }
   }else{accumulator=0;audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();audio.setWeatherFront?.(0);if(screen==='menu')audio.setRotor({active:false,speed:0,boost:false});}
@@ -1019,7 +1157,10 @@ function frame(now){
   if(game&&['complete','victory'].includes(game.state)&&!handledResults.has(game))missionComplete();
   if(game?.state==='defeat'&&screen!=='defeat')showDefeat();
   updateTransition(now);
-  audio.update(dt);view.update(dt,now/1000);
+  audio.update(dt);
+  view.setAcousticTelemetry?.(audio.getTelemetry?.());
+  view.update(dt,now/1000);
+  drawAcousticHud();
   const blackout = game?.stage === 2 && game.state === 'playing' ? game.boss : null;
   if (blackout?.blackoutRing) {
     blackoutMarker = drawBlackoutCue(blackoutMarker, view, blackout, game.time, settings.reduceMotion);
