@@ -2118,7 +2118,7 @@ export class FlightView {
       }
       if (!mesh) {
         const resolvedTier=this.qualityTier??this.qualityLevel??'high';
-        mesh = e.type === 'interceptor' ? createInterceptor(this.compatibility) : createRoleEnemy(e.type,this.compatibility,{quality:resolvedTier});
+        mesh = e.type === 'interceptor' ? createInterceptor(this.compatibility, { quality: resolvedTier }) : createRoleEnemy(e.type,this.compatibility,{quality:resolvedTier});
         if (e.type === 'boss' && this.assets) {
           const stageKey = bossStageModelKey(g.stage);
           const loadKey = this.assets.templates.has(stageKey) || this.assets.lodTemplates?.has(stageKey) || !this.compatibility ? stageKey : ('boss-' + bossVisual(g.stage));

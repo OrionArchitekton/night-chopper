@@ -65,7 +65,12 @@ SLICE_SPECS = {
     "b6": {
         "steps": [("bake_biome_tiles.py", [])],
         "sync": True,
-        "description": "Seamless 512x512 Cycles PBR biome terrain and surface tile sets",
+        "description": "Seamless 768x768 Cycles PBR biome terrain and surface tile sets",
+    },
+    "p4_enemies": {
+        "steps": [("bake_enemies_pbr.py", [])],
+        "sync": True,
+        "description": "Cycles-baked standard enemy archetype GLBs (out/atlas/enemies/)",
     },
 }
 

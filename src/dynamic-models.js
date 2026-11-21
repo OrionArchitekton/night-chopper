@@ -10,6 +10,7 @@ const TAU=Math.PI*2,UP=new THREE.Vector3(0,1,0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 const ATLAS_FLEET_KEYS = new Set(['fleet-cutter', 'fleet-train', 'fleet-tender', 'fleet-telar']);
+const ATLAS_ENEMY_KEYS = new Set(['enemy-interceptor', 'enemy-gunship', 'enemy-drone', 'enemy-flak']);
 const DEFAULT_FLEET_CACHE = new Map();
 const CUSTOM_FLEET_CACHES = new WeakMap();
 
@@ -41,8 +42,9 @@ function disposeFleetTree(root) {
  materials.forEach(m => m.dispose());
 }
 
-export function attachAtlasFleetModel(group, fleetKey, { loader, quality = 'high', preserve = [] } = {}) {
- if (!group || !ATLAS_FLEET_KEYS.has(fleetKey) || quality === 'low') {
+export function attachAtlasFleetModel(group, fleetKey, { loader, quality = 'high', preserve = [], basePath = '/atlas/fleet' } = {}) {
+ const validKey = basePath === '/atlas/enemies' ? ATLAS_ENEMY_KEYS.has(fleetKey) : ATLAS_FLEET_KEYS.has(fleetKey);
+ if (!group || !validKey || quality === 'low') {
   return Promise.resolve(false);
  }
  if (!loader && typeof Image === 'undefined') {
@@ -54,7 +56,7 @@ export function attachAtlasFleetModel(group, fleetKey, { loader, quality = 'high
  const cache = getFleetCache(loader);
  let entry = cache.get(fleetKey);
  if (!entry) {
-  const url = `/atlas/fleet/${fleetKey}.glb`;
+  const url = `${basePath}/${fleetKey}.glb`;
   const newEntry = { refs: 0, template: null, settled: false, promise: null };
   const invokeLoad = () => {
    try {
@@ -183,6 +185,10 @@ export function attachAtlasFleetModel(group, fleetKey, { loader, quality = 'high
    return false;
   }
  });
+}
+
+export function attachAtlasEnemyModel(group, enemyKey, options = {}) {
+ return attachAtlasFleetModel(group, enemyKey, { ...options, basePath: '/atlas/enemies' });
 }
 
 // Each factory owns its resources. Repeated static parts are instanced.
@@ -727,12 +733,16 @@ export function createRoleEnemy(type,compatibility=false,options={}){
   root.userData.enemyType='flak';
   root.userData.turret=gunHead;
   root.userData.radar=scanner;
-  return k.finish((e,time,reduced)=>{
+  const finished=k.finish((e,time,reduced)=>{
    scanner.rotation.y=reduced?.25:Math.sin(time*2.2)*.95;
    const lock=clamp(e?.lockProgress??0,0,1);
    muzzleMat.color.set(lock>.55?'#ff4036':'#ff8b4a');
    barrels.rotation.x=-.68-(reduced?0:Math.sin(time*2.5)*.08);
   });
+  if(!compatibility){
+   attachAtlasEnemyModel(finished,'enemy-flak',{loader:options.loader,quality:options.quality??'high'});
+  }
+  return finished;
  }
  if(type==='pylon'){
   const k=kit('Boss Shield Relay Pylon'),root=k.root;
@@ -803,7 +813,13 @@ export function createRoleEnemy(type,compatibility=false,options={}){
   const model=createDrone(type);model.userData.enemyType=type;return model;
  }
  const model=createOrdinaryAirframe(type,compatibility);
- if(type!=='shield')return model;
+ if(type!=='shield'){
+  if(!compatibility){
+   const enemyKey=type==='bomber'?'enemy-gunship':'enemy-drone';
+   attachAtlasEnemyModel(model,enemyKey,{loader:options.loader,quality:options.quality??'high'});
+  }
+  return model;
+ }
  const k=kit('Escort shield field'),shield=k.root;
  const shieldUniforms=compatibility?null:{
   uTime:{value:0},
@@ -866,6 +882,9 @@ export function createRoleEnemy(type,compatibility=false,options={}){
   rim.opacity=flash?.95:.7;rim.color.set(flash?'#eef7ff':'#96c9ff');
  };
  model.userData.dispose=()=>{shield.userData.dispose();disposeHull();};
+ if(!compatibility){
+  attachAtlasEnemyModel(model,'enemy-gunship',{loader:options.loader,quality:options.quality??'high',preserve:[shield]});
+ }
  return model;
 }
 

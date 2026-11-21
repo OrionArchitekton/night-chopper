@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-21T19:37:07Z",
+  "generatedAt": "2026-11-21T21:55:31Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -30,7 +30,7 @@
       "scripts": [
         "bake_biome_tiles.py"
       ],
-      "durationSeconds": 14.1,
+      "durationSeconds": 18.06,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b6.log"
     },
     "b3": {
@@ -50,6 +50,15 @@
       ],
       "durationSeconds": 148.72,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b2.log"
+    },
+    "p4_enemies": {
+      "slice": "p4_enemies",
+      "status": "ok",
+      "scripts": [
+        "bake_enemies_pbr.py"
+      ],
+      "durationSeconds": 9.7,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/p4_enemies.log"
     }
   },
   "gp01Summary": {
@@ -524,6 +533,30 @@
       "tris": 1411
     },
     {
+      "path": "public/atlas/enemies/enemy-drone.glb",
+      "bytes": 61584,
+      "sha256": "ccf29d2d490e643dff60fe3ef90d2b0131365a92a08d61878dfaec099c9724f2",
+      "tris": 1180
+    },
+    {
+      "path": "public/atlas/enemies/enemy-flak.glb",
+      "bytes": 47684,
+      "sha256": "da7c628d8773494e5118d90ac13309ec3dae50abff02c640e1ea94c0468fe3c9",
+      "tris": 1088
+    },
+    {
+      "path": "public/atlas/enemies/enemy-gunship.glb",
+      "bytes": 56332,
+      "sha256": "71577de1f293938ab5e0f31232739db40665dcaae94e8ad819f62af4158cd2af",
+      "tris": 1208
+    },
+    {
+      "path": "public/atlas/enemies/enemy-interceptor.glb",
+      "bytes": 50436,
+      "sha256": "ef6d1f8c18d863341d260515c65c74420802e3521ac4a45a0af492cbbea853c3",
+      "tris": 1108
+    },
+    {
       "path": "public/atlas/fleet/fleet-cutter.glb",
       "bytes": 93648,
       "sha256": "31b4b83cdd88e4eac46004be4ce2bb37be24f53a185ac7574f2f44748f9ed3ee",
@@ -686,6 +719,86 @@
       "path": "public/atlas/tex/crew-survivor-orm.webp",
       "bytes": 83978,
       "sha256": "57d8a288d06b53a017119e06ef4d3bc2271b336098970585f73b9cb96db3f7a0"
+    },
+    {
+      "path": "public/atlas/tex/enemy-drone-albedo.webp",
+      "bytes": 36788,
+      "sha256": "af2a1622a80905582561fcf7c5d5b72891710190cd04ae3cde4031b5a07e5c1c"
+    },
+    {
+      "path": "public/atlas/tex/enemy-drone-emissive.webp",
+      "bytes": 11680,
+      "sha256": "9b7e90d72c7850f8c300f8935afcd76a2cf12561c6c46e99492e4fb74e8f177b"
+    },
+    {
+      "path": "public/atlas/tex/enemy-drone-normal.webp",
+      "bytes": 22016,
+      "sha256": "01dafebf4015cd507ebccfabc44a2e8bff315cfd8d0f49dbc966da432bd9a48a"
+    },
+    {
+      "path": "public/atlas/tex/enemy-drone-orm.webp",
+      "bytes": 62450,
+      "sha256": "a748651683dbb3a626b8403690c2d89f51e5d39fd79b8e4af0532a24b0cd9aab"
+    },
+    {
+      "path": "public/atlas/tex/enemy-flak-albedo.webp",
+      "bytes": 38374,
+      "sha256": "ad4a94fd5af83dec044126e163cb1a72dc40b991720abaed7d1015996d9a8fbd"
+    },
+    {
+      "path": "public/atlas/tex/enemy-flak-emissive.webp",
+      "bytes": 3366,
+      "sha256": "a0d677c685db17687e42c24af270e90719129ae9e6a052b9fb1d1c75ef5a337c"
+    },
+    {
+      "path": "public/atlas/tex/enemy-flak-normal.webp",
+      "bytes": 27272,
+      "sha256": "67147e2a2bf573eea959bac4f03ce4f7487e35b947649ea4aa8ee175d71ebfd7"
+    },
+    {
+      "path": "public/atlas/tex/enemy-flak-orm.webp",
+      "bytes": 55758,
+      "sha256": "3ce5671f7c8cfb85bd2a4704d035f6823a869f784566288081bf6c5beff68d20"
+    },
+    {
+      "path": "public/atlas/tex/enemy-gunship-albedo.webp",
+      "bytes": 27254,
+      "sha256": "966670fbe3c533ab25e3c273adcd7e34f18e907f5a5e35060738a21d4878c21b"
+    },
+    {
+      "path": "public/atlas/tex/enemy-gunship-emissive.webp",
+      "bytes": 5100,
+      "sha256": "5bea7ab3a0b605b93909233267f08483667660889cf7f83d7073c94b41c67205"
+    },
+    {
+      "path": "public/atlas/tex/enemy-gunship-normal.webp",
+      "bytes": 19318,
+      "sha256": "6b8f78913bfba833294c0a5671191d7a9b63634afde0274179642c478729c8d8"
+    },
+    {
+      "path": "public/atlas/tex/enemy-gunship-orm.webp",
+      "bytes": 50142,
+      "sha256": "0dd605f013cfa9333012b81f13b6c0a86c200c31a7743bc9f585f4f0333227b5"
+    },
+    {
+      "path": "public/atlas/tex/enemy-interceptor-albedo.webp",
+      "bytes": 25778,
+      "sha256": "6552ff10411ed42a9b5e39ffd954de044450e91780d14c878265483be7a78d00"
+    },
+    {
+      "path": "public/atlas/tex/enemy-interceptor-emissive.webp",
+      "bytes": 4686,
+      "sha256": "e6664bbbbb4011670d90efb608fabeb5ba9bcf8c92a8f837f913faa3d8ba7cfd"
+    },
+    {
+      "path": "public/atlas/tex/enemy-interceptor-normal.webp",
+      "bytes": 21054,
+      "sha256": "d044839ac33005e5ae73cf93be4b7a838479b6dbd97b39bc4db9b7d1b51d4fdc"
+    },
+    {
+      "path": "public/atlas/tex/enemy-interceptor-orm.webp",
+      "bytes": 48120,
+      "sha256": "6579bbb9c7a7c2462f2d3c05957785151df431bfd2049bee95553fd09f7cebab"
     },
     {
       "path": "public/atlas/tex/fleet-cutter-albedo.webp",
@@ -1039,93 +1152,93 @@
     },
     {
       "path": "src/textures/atlas/biome-asphalt-albedo.webp",
-      "bytes": 2882,
-      "sha256": "a9f4bc316788a4901e22e169f6d047c24bd549c01ccc3d345129ac1b9db697e9"
+      "bytes": 5322,
+      "sha256": "e54704bddbf62d38fc4b5b2b84020d99f004c46327eb2f84413464a24e80ad73"
     },
     {
       "path": "src/textures/atlas/biome-asphalt-normal.webp",
-      "bytes": 38240,
-      "sha256": "981b402e549701141e3f1cf536ce74f7d4c480452282628ddd4e4c103eb52a68"
+      "bytes": 89834,
+      "sha256": "be43c5bdf8dfde0fe5c14a1ec49c1576110bfdb90e17fb7f7abe33d3c4744cd2"
     },
     {
       "path": "src/textures/atlas/biome-asphalt-orm.webp",
-      "bytes": 9902,
-      "sha256": "c40f4f9bb3151d1ec7ab6e65ae52ed51dff8219dd203cac24cf98e7eaf3bbf33"
+      "bytes": 17110,
+      "sha256": "5812f0c1f399648034c765f983a4e6770e115d1e979312aaefd97d0480d8dbc2"
     },
     {
       "path": "src/textures/atlas/biome-basalt-albedo.webp",
-      "bytes": 4846,
-      "sha256": "5b99c40171dc43a08cd5e434aa722ea253167f01ade2405f7c9809412212e2f1"
+      "bytes": 7824,
+      "sha256": "926816235aa0e608076d69ca8b2230231cbb07259ad5bdb2e8560d4284054733"
     },
     {
       "path": "src/textures/atlas/biome-basalt-normal.webp",
-      "bytes": 58670,
-      "sha256": "5ca56237a0cc7e3860ed2efcd5c6f89feea24b63b68880f212e5fc92ca051151"
+      "bytes": 122740,
+      "sha256": "618d06dfc629677ac1587e752f31d195bf74d71329b8fc523029d761d81fbec0"
     },
     {
       "path": "src/textures/atlas/biome-basalt-orm.webp",
-      "bytes": 18786,
-      "sha256": "351152d3e8cc78c3076ab0054126980dbb05361ec313dc6bba29a428d3e18e86"
+      "bytes": 31252,
+      "sha256": "3d9561087e55c4bd8d23bfdf7673b1a1c94d945b3f0e0076e124e990b922264e"
     },
     {
       "path": "src/textures/atlas/biome-concrete-albedo.webp",
-      "bytes": 2312,
-      "sha256": "d4506213bb7d071236bbe35b5ec65b54fad78c4dd4e20af6688e73ab4f94f725"
+      "bytes": 4360,
+      "sha256": "773390d0e82500d1d483b3e6f61749573d82ddb8d4dea01b7fd8250f57675718"
     },
     {
       "path": "src/textures/atlas/biome-concrete-normal.webp",
-      "bytes": 21028,
-      "sha256": "186b4c4733ac9f272aad8ee4978e41e74d9e790d8570fc601a340fc716a32fa1"
+      "bytes": 48164,
+      "sha256": "7f10b6f9a4be61c710b4b4d9e5110f831bdb596b76b39cc9960c02286a4aacac"
     },
     {
       "path": "src/textures/atlas/biome-concrete-orm.webp",
-      "bytes": 4318,
-      "sha256": "f378f5bbf8738c995415d2e51eb40d3df9a246a543c3c952dc64623c5993d660"
+      "bytes": 7062,
+      "sha256": "970c34f986ae1c432c1f8721369ab9a2df67ac953480f3485bf90198d4a960b9"
     },
     {
       "path": "src/textures/atlas/biome-sandstone-albedo.webp",
-      "bytes": 1552,
-      "sha256": "47062c0f15fddadc862aa0c5adf515a816c3847f2611c4280dd4a9cfd125d697"
+      "bytes": 2696,
+      "sha256": "9a5d6d10adb867abea2cd2ec1feb50939477ed69150893dd80f51fd8175284b8"
     },
     {
       "path": "src/textures/atlas/biome-sandstone-normal.webp",
-      "bytes": 35384,
-      "sha256": "36b04c97114d392669d548d25515f6ec0f264805807271ce7a79f62834faf19b"
+      "bytes": 81336,
+      "sha256": "deeb28fa3605dc04e6874728b5ea17b6c74391598ca181f3ed4aa2c7c6f7a816"
     },
     {
       "path": "src/textures/atlas/biome-sandstone-orm.webp",
-      "bytes": 4330,
-      "sha256": "03f4b9611604d5063198121dd22d49aee4fdaa1cc9212eee48b69375fd7d9611"
+      "bytes": 7562,
+      "sha256": "a19a8bb9e2450756cc17dfae58fb31f548d49fe3144dd27c39ce78d41660e46c"
     },
     {
       "path": "src/textures/atlas/biome-snow-albedo.webp",
-      "bytes": 1142,
-      "sha256": "baa32a0cd186ef8c91887e9edc46f81299f3a0ab348705b23b3bef14b8917e3d"
+      "bytes": 1680,
+      "sha256": "3ba1c0adbf75cd4b371e93ebc72069dcbc63f41c9b74bd88b8b9b64491191523"
     },
     {
       "path": "src/textures/atlas/biome-snow-normal.webp",
-      "bytes": 23102,
-      "sha256": "4f83869debec974c99b1711cad97db411f9a9f6f3b8403b3422bf22ac8e51a54"
+      "bytes": 51704,
+      "sha256": "3e47529e2139a92056ad225a6ca22e5d582da94a0b86aae16553d770feca2750"
     },
     {
       "path": "src/textures/atlas/biome-snow-orm.webp",
-      "bytes": 5274,
-      "sha256": "fa6efc72fdfc41800d6e6ae9deb00f36d0e6dee589eab194fd8f4a9df9d56d01"
+      "bytes": 9532,
+      "sha256": "bcd47dc9e8dfef86ef98dc10a4d5eba68f78dd640a884b846f9609b26656f1ca"
     },
     {
       "path": "src/textures/atlas/biome-stone-albedo.webp",
-      "bytes": 2258,
-      "sha256": "066af4eb0c3964931d1b55bf25c05db8867ea83088bdfcb96fd027ef8c1e6251"
+      "bytes": 3898,
+      "sha256": "c2d8cdea50cef9dfc53c72f84ce66f087d32920efad9106c93e06817e9a9b822"
     },
     {
       "path": "src/textures/atlas/biome-stone-normal.webp",
-      "bytes": 33650,
-      "sha256": "3491aa43b5c379b95b4ad80c90b130de0560067f7cac80b5f15ffe71ab11f3c9"
+      "bytes": 72642,
+      "sha256": "6918014e8d085e449ed588ea373d20cd165dd2dc5bb0a6c69d7d93ee8d869898"
     },
     {
       "path": "src/textures/atlas/biome-stone-orm.webp",
-      "bytes": 5302,
-      "sha256": "247a07cb74150b9f25347f44af61d2921ebe3c16677fed0dde6821adb11af888"
+      "bytes": 9412,
+      "sha256": "16a754db54eebf082de5b706859c5bf3611ddbb3fb46f4154ab8bdf9053219c2"
     },
     {
       "path": "src/textures/atlas/foliage-albedo.webp",
