@@ -33,6 +33,26 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
   if (game.contract?.type === 'critical-evacuation' && game.contract.status === 'active' && game.contract.progress === 1) {
     return { kind: 'repair', icon: '+', title: 'RETURN TO BASE', text: plane ? 'Fly through the blue H at 22 m or lower.' : 'Hover over the blue H at 22 m or lower.' };
   }
+  const aws = game.altWeatherShift;
+  if (aws?.mode === 'active' && aws.hazard === 'high_lightning' && p.y > 22) {
+    return { kind: 'boss', icon: '◇', title: `UPPER-AIR LIGHTNING · DROP BELOW 22 M (${Math.ceil(aws.remaining)}s)`, text: 'High altitude drains shield energy and triggers lightning strikes.' };
+  }
+  if (aws?.mode === 'active' && aws.hazard === 'low_haze' && p.y < 18) {
+    return { kind: 'boss', icon: '◇', title: `THERMAL HAZE · CLIMB ABOVE 18 M (${Math.ceil(aws.remaining)}s)`, text: 'Dense ground haze drains boost energy—climb cleanly above 18 m!' };
+  }
+  const ed = game.escortDefense;
+  if (ed?.active) {
+    const escortTarget = game.rescues?.[ed.siteIndex];
+    return { kind: 'boss', icon: '◇', title: `DEFEND R${String((ed.siteIndex ?? 0) + 1).padStart(2, '0')} TRANSPORT · ${Math.ceil(ed.remaining)}s`, text: escortTarget ? `Intercept raiders near the moving ${escortTarget.platform?.type || 'transport'} (${Math.round(ed.hp)} HP).` : 'Intercept enemy raiders targeting the transport!' };
+  }
+  const sm = game.slingMission;
+  if (sm?.active && sm.carrying && !sm.completed) {
+    return { kind: 'rescue', icon: '↗', title: `SLING POD LOADED · FLY TO R${String(sm.targetSiteIndex + 1).padStart(2, '0')}`, text: 'Deliver the supply pod over the target LZ to unlock it and earn +400.' };
+  }
+  if (game.bonusSpotter?.status === 'waiting') {
+    const remSpotter = Math.max(1, Math.ceil((game.bonusSpotter.urgentUntil ?? 0) - game.time));
+    return { kind: 'rescue', icon: '↗', title: `DOWNED SPOTTER · ${remSpotter}s`, text: 'Rescue the gold-beacon spotter (+600) to pre-strip Boss Phase 1 shield pylons!' };
+  }
   if (game.boss && game.enemies?.some(e => !e.dead && e.type === 'pylon' && e.bossId === game.boss.id)) {
     return { kind: 'boss', icon: '◇', title: 'SHATTER RELAY PYLONS FIRST', text: 'Linked pylons halve boss hull damage. Break both cyan crystals!' };
   }

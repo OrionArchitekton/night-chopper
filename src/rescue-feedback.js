@@ -68,9 +68,35 @@ export function rescueCue(game, pickup, touch, waypoint = game.target) {
       ? { kind: 'approach', title: urgent ? `Priority skyhook (${rem}s)` : 'Line up the skyhook', detail: urgent ? '+300 bonus + rocket refill' : 'Fly through the green ring' }
       : { kind: 'approach', title: urgent ? `Priority winch (${rem}s)` : 'Line up the winch', detail: urgent ? '+300 bonus + rocket refill' : 'Hover inside the green ring' };
   }
+  const nearbyBeacon = (game.sensorBeacons || []).find(b => !b.hacked && dist(player, b) < 11);
+  if (nearbyBeacon) {
+    return { kind: 'lifting', title: 'Hacking Sensor Beacon', detail: 'Hold steady inside cyan ring to clear SAM locks', value: nearbyBeacon.progress || 0 };
+  }
+  const bs = game.bonusSpotter;
+  if (bs?.status === 'waiting' && dist(player, bs) < rescueRadius + 5) {
+    return plane
+      ? { kind: 'approach', title: 'Downed Spotter · Skyhook', detail: 'Fly through the gold beacon (+600, pre-strips boss relays)' }
+      : { kind: 'lifting', title: bs.progress > 0 ? 'Winching Downed Spotter' : 'Downed Spotter', detail: 'Hover to recover spotter (+600, strips boss relays)', value: bs.progress || 0 };
+  }
+  const farp = game.farpPad;
+  const atFarp = farp?.captured && dist(player, farp) < (plane ? 12 : 9);
+  if (atFarp) {
+    if (player.y > 26) return { kind: 'base', title: 'Above FARP height', detail: touch ? 'Hold DOWN to reach Forward FARP' : 'Hold F to reach Forward FARP' };
+    if (game.hotExtractionActive) return { kind: 'locked', title: 'FARP Exfil Locked', detail: 'Fly to Home Base blue H to finish extraction' };
+    if (game.cargo > 0 && !plane) return { kind: 'base', title: 'FARP Disembark', detail: `Offloading ${game.cargo} crew + hull repair`, value: game.baseProgress };
+    if (game.cargo > 0 && plane) return { kind: 'base', title: 'FARP Offloaded', detail: `Delivered ${game.cargo} crew · hull repaired`, value: 1 };
+    return { kind: 'base', title: 'Forward FARP Service', detail: 'Hull repair + rocket reload', value: player.hp / player.maxHp };
+  }
+  const sm = game.slingMission;
+  if (sm && sm.active && !sm.completed) {
+    const slingTarget = game.rescues[sm.targetSiteIndex];
+    if (sm.carrying && slingTarget && dist(player, slingTarget) < 13) {
+      return { kind: 'base', title: 'Delivering Supply Pod', detail: 'Hold steady above the LZ to unlock & clear hazards', value: 0.85 };
+    }
+  }
   if (dist(player, mission.base) < (plane ? 12 : 9)) {
     if (!game.inBaseAltitudeRange()) return { kind: 'base', title: 'Above supply height', detail: touch ? 'Hold DOWN to reach the blue base' : 'Hold F to reach the blue base' };
-    if (game.hotExtractionActive) return { kind: 'base', title: 'Extraction landing', detail: plane ? 'Pass through the blue H' : 'Touch down over the blue H', value: game.baseProgress || 0.25 };
+    if (game.hotExtractionActive) return { kind: 'base', title: 'Extraction touchdown', detail: plane ? 'Pass through the blue H' : 'Hold steady over the blue H (2.2s)', value: game.baseProgress || 0.2 };
     if (game.cargo && !plane) return { kind: 'base', title: 'Crew disembarking', detail: game.cabinFull ? `Offloading ${game.cargo} survivors + hull repair` : returning ? 'Hold steady for ' + game.contract.passenger : 'Optional base stop', value: game.baseProgress };
     if (game.cargo && plane) return { kind: 'base', title: 'Crew offloaded', detail: `Delivered ${game.cargo} crew · hull repaired`, value: 1 };
     if (game.time > 5) return { kind: 'base', title: 'Repairing and rearming', detail: plane ? 'Supply pass' : 'Home base', value: player.hp / player.maxHp };

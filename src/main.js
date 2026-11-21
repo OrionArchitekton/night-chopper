@@ -852,6 +852,47 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
     if(urgent)urgentEl.textContent=`GOLDEN HOUR R${String(urgent.index+1).padStart(2,'0')} · ${Math.max(1,Math.ceil(urgent.urgentUntil-game.time))}s`;
     else if(fb)urgentEl.textContent=`FIREBREAK R${String(fb.siteIndex+1).padStart(2,'0')} · ${Math.max(1,Math.ceil(fb.timer))}s`;
   }
+  const alertEl=$('alert-status');
+  if(alertEl){
+    const showAlert=game.missionOverhaul&&!game.endless&&((game.alertLevel??0)>0||(game.alertTier??0)>0);
+    alertEl.hidden=!showAlert;
+    if(showAlert){
+      alertEl.dataset.tier=String(game.alertTier||0);
+      alertEl.textContent=`ALERT T${game.alertTier||0} · ${Math.round(game.alertLevel||0)}%`;
+    }
+  }
+  const streakEl=$('streak-status');
+  if(streakEl){
+    const showStreak=game.missionOverhaul&&!game.endless&&(game.highStakesStreak??0)>0;
+    streakEl.hidden=!showStreak;
+    if(showStreak)streakEl.textContent=`CARRY STREAK ×${game.highStakesStreak}`;
+  }
+  const expEl=$('expansion-status');
+  if(expEl){
+    let label='',kind='farp';
+    const aws=game.altWeatherShift;
+    const ed=game.escortDefense;
+    const sm=game.slingMission;
+    const bs=game.bonusSpotter;
+    const farp=game.farpPad;
+    if(aws?.mode==='active'&&aws.hazard){
+      kind='weather';
+      label=aws.hazard==='high_lightning'?`ALT <22M · ${Math.ceil(aws.remaining)}s`:`ALT >18M · ${Math.ceil(aws.remaining)}s`;
+    }else if(ed?.active){
+      kind='escort';
+      label=`ESCORT R${String((ed.siteIndex??0)+1).padStart(2,'0')} · ${Math.round(ed.hp)} HP`;
+    }else if(sm&&sm.active&&!sm.completed){
+      kind='sling';
+      label=sm.carrying?`SLING → R${String(sm.targetSiteIndex+1).padStart(2,'0')}`:`PICK SLING @ H`;
+    }else if(bs?.status==='waiting'){
+      kind='spotter';
+      label=`SPOTTER · ${Math.max(1,Math.ceil((bs.urgentUntil??0)-game.time))}s`;
+    }else if(farp){
+      label=farp.captured?'FARP READY':`FARP GUARD (${Math.max(0,(farp.guardIds?.length||2)-(farp.guardKills||0))})`;
+    }
+    expEl.hidden=!label;
+    if(label){expEl.dataset.kind=kind;expEl.textContent=label;}
+  }
   const perfect=Number.isFinite(game.perfectRescues)?game.perfectRescues:0;$('perfect-count').hidden=perfect<=0;setText('perfect-value',String(perfect));
   const contract=game.contract;
   $('contract-progress').hidden=contract.status==='skipped';
@@ -1158,11 +1199,13 @@ function handleEvents(){for(const e of game.drainEvents()){
     toast(e.text,2600,'neutral');
   }else if(e.type==='crit'&&e.text){
     toast(e.text,1400,'perfect');
-  }else if(['cabinFull','zoneUnlocked','jammerDown','pylonsCleared','radioOrder','radioChoice','radioOrderComplete','urgentCall','firebreakSaved'].includes(e.type)){
-    audio.play(e.type==='radioOrderComplete'||e.type==='zoneUnlocked'||e.type==='pylonsCleared'?'approachGate':'ui',cue);
+  }else if(['cabinFull','zoneUnlocked','jammerDown','pylonsCleared','radioOrder','radioChoice','radioOrderComplete','urgentCall','firebreakSaved','farpCaptured','beaconHacked','dropshipIntercepted','wingmateActive','slingLoaded','slingDelivered','escortCleared','supplyCrate','streakBonus','spotterSaved'].includes(e.type)){
+    const soundName=['farpCaptured','beaconHacked','dropshipIntercepted','wingmateActive','slingLoaded','slingDelivered','escortCleared','supplyCrate','streakBonus','spotterSaved'].includes(e.type)?e.type:(e.type==='radioOrderComplete'||e.type==='zoneUnlocked'||e.type==='pylonsCleared'?'approachGate':'ui');
+    audio.play(soundName,cue);
     if(e.text)toast(e.text,e.type==='radioChoice'?4200:3000,e.type==='cabinFull'||e.type==='radioOrder'?'boss':e.type==='radioChoice'?'neutral':'perfect');
-  }else if(['bossPhaseShift','flakWarning','icingAlert','firebreakWarn','firebreakBurned','whiteoutPulse','seekerPod','actShift'].includes(e.type)){
-    audio.play('warning',{...cue,volume:vol});
+  }else if(['bossPhaseShift','flakWarning','icingAlert','firebreakWarn','firebreakBurned','whiteoutPulse','seekerPod','actShift','dropshipInbound','alertLockdown','escortStarted','escortStalled','altWeatherShift'].includes(e.type)){
+    const warnSound=['dropshipInbound','alertLockdown','escortStarted','escortStalled','altWeatherShift'].includes(e.type)?e.type:'warning';
+    audio.play(warnSound,{...cue,volume:vol});
     if(e.text)toast(e.text,3000,'boss');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
   if(e.type==='bossIncoming')audio.play('bossIncoming',cue);if(e.type==='bossTell')audio.play('warning',cue);if(e.type==='bossDown')audio.play('bossDown',cue);if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();

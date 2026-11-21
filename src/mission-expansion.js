@@ -1,0 +1,761 @@
+import { WORLD, PILOTS, clamp, dist, rng } from './config.js';
+import { airDistance, elevationTo } from './air-combat.js';
+
+const angleTo = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
+
+function findClearPadPoint(game, candidates, minBaseDist = 55) {
+  for (const [cx, cz] of candidates) {
+    const x = clamp(cx, WORLD.minX + 16, WORLD.maxX - 16);
+    const z = clamp(cz, WORLD.minZ + 16, WORLD.maxZ - 16);
+    if (dist({ x, z }, game.mission.base) < minBaseDist) continue;
+    if (game.rescues.some(r => dist({ x, z }, r) < 15)) continue;
+    if (game.isBlocked(x, z, 5.5, 16)) continue;
+    return { x, z, y: Math.max(1.2, game.altitudeLimits(x, z, 18, 0).surface || 1.2) };
+  }
+  const fallback = candidates[0] || [42, -42];
+  const fx = clamp(fallback[0], WORLD.minX + 18, WORLD.maxX - 18);
+  const fz = clamp(fallback[1], WORLD.minZ + 18, WORLD.maxZ - 18);
+  return { x: fx, z: fz, y: Math.max(1.2, game.altitudeLimits(fx, fz, 18, 0).surface || 1.2) };
+}
+
+function safeSpawnOffset(game, cx, cz, radius = 14) {
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const x = clamp(cx + Math.cos(a) * radius, WORLD.minX + 10, WORLD.maxX - 10);
+    const z = clamp(cz + Math.sin(a) * radius, WORLD.minZ + 10, WORLD.maxZ - 10);
+    if (!game.isBlocked(x, z, 3.2, 18) && dist({ x, z }, game.player) > 18) return { x, z };
+  }
+  return { x: clamp(cx + 8, WORLD.minX + 12, WORLD.maxX - 12), z: clamp(cz - 8, WORLD.minZ + 12, WORLD.maxZ - 12) };
+}
+
+export function initStageExpansion(game) {
+  game.alertLevel = 0;
+  game.alertTier = 1;
+  game.alertCooldownUntil = 0;
+  game.alertPassiveTick = 0;
+  game.highStakesStreak = 0;
+  game.farpPad = null;
+  game.slingMission = null;
+  game.escortDefense = null;
+  game.sensorBeacons = [];
+  game.altWeatherShift = null;
+  game.supplyCrates = [];
+  game.commsRevealUntil = 0;
+  game.blackoutRadarDim = false;
+  game.bossShieldStripped = false;
+  game.bonusSpotter = null;
+  game._expansionRandom = rng(941 + game.stage * 53);
+
+  if (!game.missionOverhaul || game.endless) return;
+
+  // 1. Capturable Forward FARP Pad (Stages >= 2)
+  if (game.stage >= 2) {
+    const padCandidates = [
+      [-game.mission.base.x * 0.72, -Math.max(24, Math.abs(game.mission.base.z) * 0.55)],
+      [54, -46], [-54, -44], [46, 36], [-46, 36]
+    ];
+    const padPos = findClearPadPoint(game, padCandidates, 52);
+    const g1Pos = safeSpawnOffset(game, padPos.x, padPos.z, 11);
+    const g2Pos = safeSpawnOffset(game, padPos.x - 9, padPos.z + 9, 14);
+    const turret = game.spawnEnemy(g1Pos.x, g1Pos.z, game.stage >= 4 ? 'flak' : 'sam');
+    const wing = game.spawnEnemy(g2Pos.x, g2Pos.z, 'chaser');
+    game.farpPad = {
+      id: game.nextId++,
+      x: padPos.x,
+      y: padPos.y,
+      z: padPos.z,
+      radius: game.aircraft === 'airplane' ? 12 : 9.5,
+      captured: false,
+      guardIds: [turret.id, wing.id],
+      guardKills: 0
+    };
+  }
+
+  // 2. Reverse Sling-Load Supply Run (Stages >= 1)
+  if (game.stage >= 1 && game.rescues.length >= 2) {
+    const finalIndex = game.rescues.length - 1;
+    const targetSite = game.rescues.find(r => r.index < finalIndex && !r.platform && r.index !== game.urgentSiteIndex)
+      || game.rescues.find(r => r.index < finalIndex)
+      || game.rescues[0];
+    if (targetSite) {
+      const kind = ['snow', 'glacier'].includes(game.mission.mapKind) ? 'cryo'
+        : ['wildfire', 'volcano'].includes(game.mission.mapKind) ? 'retardant' : 'generator';
+      game.slingMission = {
+        active: true,
+        carrying: false,
+        completed: false,
+        targetSiteIndex: targetSite.index,
+        kind,
+        radius: 10.5
+      };
+    }
+  }
+
+  // 3. Moving Vehicle Escort Defense descriptor (Stages with moving rescue vehicles)
+  const escortSite = game.rescues.find(r => r.platform && r.index < game.rescues.length - 1) || game.rescues.find(r => r.platform);
+  if (escortSite) {
+    game.escortDefense = {
+      siteIndex: escortSite.index,
+      active: false,
+      triggered: false,
+      completed: false,
+      hp: 100,
+      maxHp: 100,
+      remaining: 24,
+      stalledUntil: 0,
+      raiderIds: []
+    };
+  }
+
+  // 4. Capturable Sensor / Comms Beacons (1-2 per stage)
+  const beaconCount = game.stage >= 3 ? 2 : 1;
+  const beaconCandidates = [[26, -34], [-32, 22], [-42, -32], [44, 18], [8, 48]];
+  for (let i = 0; i < beaconCandidates.length && game.sensorBeacons.length < beaconCount; i++) {
+    const [bx, bz] = beaconCandidates[(i + game.stage) % beaconCandidates.length];
+    const x = clamp(bx, WORLD.minX + 16, WORLD.maxX - 16);
+    const z = clamp(bz, WORLD.minZ + 16, WORLD.maxZ - 16);
+    if (dist({ x, z }, game.mission.base) < 26) continue;
+    if (game.farpPad && dist({ x, z }, game.farpPad) < 18) continue;
+    if (game.rescues.some(r => dist({ x, z }, r) < 14)) continue;
+    if (game.isBlocked(x, z, 3.6, 17.5)) continue;
+    const surf = Math.max(1.2, game.altitudeLimits(x, z, 18, 0).surface || 1.2);
+    game.sensorBeacons.push({
+      id: game.nextId++,
+      x,
+      y: surf,
+      z,
+      r: 3.2,
+      radius: 11.5,
+      progress: 0,
+      hacked: false
+    });
+  }
+
+  // 5. Altitude-Shifting Weather Events
+  game.altWeatherShift = {
+    mode: 'clear',
+    hazard: 'high_lightning',
+    remaining: 0,
+    nextAt: 28,
+    boltCd: 3.5,
+    cycle: 0
+  };
+}
+
+export function closestServicePad(game) {
+  const base = game.mission.base;
+  if (game.hotExtractionActive || !game.farpPad?.captured) return base;
+  return dist(game.player, game.farpPad) < dist(game.player, base) ? game.farpPad : base;
+}
+
+export function isAtFarpServiceZone(game) {
+  if (!game.missionOverhaul || game.hotExtractionActive || !game.farpPad?.captured) return false;
+  const p = game.player, pad = game.farpPad;
+  const radius = game.aircraft === 'airplane' ? 12 : pad.radius;
+  return p.y >= pad.y && p.y <= 22 && dist(p, pad) < radius;
+}
+
+export function addAlert(game, amount, reason = '') {
+  if (!game?.missionOverhaul || game.endless || game.state !== 'playing') return;
+  if (game.bossDefeated || game.hotExtractionActive) return;
+  if (game.time < (game.alertCooldownUntil || 0)) return;
+  const prevTier = game.alertTier || 1;
+  game.alertLevel = clamp((game.alertLevel || 0) + amount, 0, 100);
+  const nextTier = game.alertLevel >= 85 ? 3 : game.alertLevel >= 40 ? 2 : 1;
+  game.alertTier = nextTier;
+
+  if (nextTier === 2 && prevTier < 2) {
+    spawnDropship(game, reason);
+  } else if (nextTier === 3 && prevTier < 3) {
+    triggerLockdownBarrage(game);
+  }
+}
+
+export function spawnDropship(game, reason = '') {
+  if (!game?.missionOverhaul || game.state !== 'playing') return null;
+  if (game.enemies.some(e => !e.dead && e.type === 'dropship')) return null;
+  const p = game.player;
+  const sideAngle = (game._expansionRandom?.() ?? 0.5) * Math.PI * 2;
+  const sx = clamp(Math.cos(sideAngle) * 86, WORLD.minX + 8, WORLD.maxX - 8);
+  const sz = clamp(Math.sin(sideAngle) * 74, WORLD.minZ + 8, WORLD.maxZ - 8);
+  const targetSite = game.rescues.find(r => r.status === 'waiting') || p;
+  const ship = game.spawnEnemy(sx, sz, 'dropship');
+  ship.y = 22;
+  ship.dropshipTarget = { x: targetSite.x, z: targetSite.z };
+  ship.dropDeployed = false;
+  game.emit('dropshipInbound', {
+    x: ship.x,
+    y: ship.y,
+    z: ship.z,
+    reason,
+    text: 'ALERT TIER 2 · ARMORED DROPSHIP INBOUND · INTERCEPT FOR +350!'
+  });
+  return ship;
+}
+
+export function triggerLockdownBarrage(game) {
+  if (!game?.missionOverhaul || game.state !== 'playing') return;
+  const p = game.player;
+  for (let i = 0; i < 3; i++) {
+    const lead = 0.25 + i * 0.42;
+    const spreadX = (i - 1) * 11;
+    const hx = clamp(p.x + p.vx * lead + spreadX, WORLD.minX + 10, WORLD.maxX - 10);
+    const hz = clamp(p.z + p.vz * lead + (i === 1 ? -8 : 6), WORLD.minZ + 10, WORLD.maxZ - 10);
+    if (!game.sheltered({ x: hx, z: hz, y: p.y })) {
+      const delay = 2.0 + i * 0.45;
+      game.hazards.push({
+        id: game.nextId++,
+        kind: 'barrage',
+        x: hx,
+        z: hz,
+        y: p.y,
+        r: 9.5,
+        age: 0,
+        delay,
+        life: delay + 0.55,
+        hit: false,
+        damage: 24
+      });
+    }
+  }
+  game.alertLevel = 15;
+  game.alertTier = 1;
+  game.alertCooldownUntil = game.time + 12;
+  game.emit('alertLockdown', {
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    text: 'ALERT TIER 3 · LOCKDOWN ARTILLERY SALVO · BREAK CORRIDOR!'
+  });
+}
+
+export function handleDropshipBehavior(game, e, dt) {
+  if (e.type !== 'dropship' || e.dead) return;
+  const tgt = e.dropshipTarget || game.player;
+  const a = angleTo(e, tgt);
+  e.angle = a;
+  const d = dist(e, tgt);
+  if (d > 10) {
+    const spd = e.cryoSlow > 0 ? 7.5 : 14;
+    e.x = clamp(e.x + Math.sin(a) * spd * dt, WORLD.minX + 6, WORLD.maxX - 6);
+    e.z = clamp(e.z - Math.cos(a) * spd * dt, WORLD.minZ + 6, WORLD.maxZ - 6);
+  } else if (!e.dropDeployed) {
+    e.dropDeployed = true;
+    const activeCount = game.enemies.filter(o => !o.dead && o.type !== 'boss' && o.type !== 'pylon').length;
+    const count = Math.max(0, Math.min(2, 9 - activeCount));
+    for (let i = 0; i < count; i++) {
+      const rx = clamp(e.x + (i === 0 ? -7 : 7), WORLD.minX + 8, WORLD.maxX - 8);
+      const rz = clamp(e.z + (i === 0 ? 6 : -6), WORLD.minZ + 8, WORLD.maxZ - 8);
+      game.spawnEnemy(rx, rz, i === 0 ? 'chaser' : 'drone');
+    }
+    e.dead = true;
+    game.emit('dropshipDeployed', {
+      x: e.x,
+      y: e.y,
+      z: e.z,
+      text: 'DROPSHIP UNLOADED SQUAD · CLEAR HOSTILES!'
+    });
+  }
+}
+
+export function handleEscortRaiderBehavior(game, e, dt) {
+  if (e.escortTargetSite == null) return false;
+  const site = game.rescues[e.escortTargetSite];
+  const defense = game.escortDefense;
+  if (!site || !defense?.active || site.status !== 'waiting') {
+    delete e.escortTargetSite;
+    return false;
+  }
+  const d = dist(e, site);
+  const a = angleTo(e, site);
+  e.angle = a;
+  if (d > 14) {
+    const spd = e.cryoSlow > 0 ? 6 : 11.5;
+    e.x = clamp(e.x + Math.sin(a) * spd * dt, WORLD.minX + 6, WORLD.maxX - 6);
+    e.z = clamp(e.z - Math.cos(a) * spd * dt, WORLD.minZ + 6, WORLD.maxZ - 6);
+  } else {
+    defense.hp = Math.max(0, defense.hp - dt * 5.2);
+  }
+  if (e.cd <= 0 && dist(e, game.player) < 34) {
+    game.shoot(e, angleTo(e, game.player), { pitch: elevationTo(e, game.player), enemy: true, speed: 30, damage: 10 });
+    e.cd = 3.2 * game.rules.enemyFire;
+  }
+  return true;
+}
+
+export function onEnemyKilledExpansion(game, e) {
+  if (!game?.missionOverhaul || game.endless || !e) return;
+  const farp = game.farpPad;
+  if (farp && !farp.captured && farp.guardIds.includes(e.id)) {
+    farp.guardKills = (farp.guardKills || 0) + 1;
+    const guardsLeft = game.enemies.some(o => !o.dead && o.id !== e.id && farp.guardIds.includes(o.id));
+    if (farp.guardKills >= farp.guardIds.length || !guardsLeft) {
+      farp.captured = true;
+      const pts = game._addScore(300);
+      game.emit('farpCaptured', {
+        x: farp.x,
+        y: farp.y,
+        z: farp.z,
+        points: pts,
+        text: `FORWARD FARP CAPTURED · MID-MAP REARM & OFFLOAD ONLINE (+${pts})`
+      });
+    }
+  }
+  const ed = game.escortDefense;
+  if (ed?.active && ed.raiderIds.includes(e.id)) {
+    ed.raiderKills = (ed.raiderKills || 0) + 1;
+  }
+  if (e.type === 'dropship' && !e.dropDeployed) {
+    const pts = game._addScore(350);
+    game.player.rockets = Math.min(game.maxRockets, game.player.rockets + 1);
+    game.emit('dropshipIntercepted', {
+      x: e.x, y: e.y, z: e.z, points: pts,
+      text: `DROPSHIP INTERCEPTED · +${pts} · +1 ROCKET`
+    });
+  }
+}
+
+export function updateExpansion(game, dt) {
+  if (!game?.missionOverhaul || game.endless || game.state !== 'playing') return;
+  const p = game.player;
+
+  // 1. Check Forward FARP Pad Capture (only after combat engagement kills at least one guard)
+  const farp = game.farpPad;
+  if (farp && !farp.captured && (farp.guardKills || 0) > 0) {
+    const guardsLeft = game.enemies.some(e => !e.dead && farp.guardIds.includes(e.id));
+    if (!guardsLeft) {
+      farp.captured = true;
+      const pts = game._addScore(300);
+      game.emit('farpCaptured', {
+        x: farp.x,
+        y: farp.y,
+        z: farp.z,
+        points: pts,
+        text: `FORWARD FARP CAPTURED · MID-MAP REARM & OFFLOAD ONLINE (+${pts})`
+      });
+    }
+  }
+
+  // 2. Reverse Sling-Load Supply Run
+  const sling = game.slingMission;
+  if (sling && sling.active && !sling.completed) {
+    const nearLoadZone = dist(p, game.mission.base) < 12 || (farp?.captured && dist(p, farp) < 12);
+    if (!sling.carrying && nearLoadZone && p.y <= 24) {
+      sling.carrying = true;
+      game.emit('slingLoaded', {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        kind: sling.kind,
+        siteIndex: sling.targetSiteIndex,
+        text: `SLING POD LOADED (${sling.kind.toUpperCase()}) · DELIVER TO RESCUE ${String(sling.targetSiteIndex + 1).padStart(2, '0')}`
+      });
+    } else if (sling.carrying) {
+      const site = game.rescues[sling.targetSiteIndex];
+      if (!site || site.status !== 'waiting') {
+        // Still allow delivery or convert to general drop at target coordinates if waiting; if rescued early, complete at site coords
+        if (site && dist(p, site) < sling.radius && p.y <= 28) {
+          completeSlingDelivery(game, sling, site);
+        }
+      } else if (dist(p, site) < sling.radius && p.y <= 28) {
+        completeSlingDelivery(game, sling, site);
+      }
+    }
+  }
+
+  // 3. Moving Vehicle Escort Defense
+  const ed = game.escortDefense;
+  if (ed && !ed.completed) {
+    const site = game.rescues[ed.siteIndex];
+    if (!site || site.status !== 'waiting') {
+      ed.active = false;
+      ed.completed = true;
+    } else if (!ed.triggered && (game.rescuedCount >= 1 || game.time >= 20) && !game.bossSpawned) {
+      ed.triggered = true;
+      ed.active = true;
+      ed.raiderIds = [];
+      for (let i = 0; i < 2; i++) {
+        const pt = safeSpawnOffset(game, site.x + (i === 0 ? -18 : 18), site.z - 16, 16);
+        const r = game.spawnEnemy(pt.x, pt.z, i === 0 ? 'chaser' : 'drone');
+        r.escortTargetSite = ed.siteIndex;
+        ed.raiderIds.push(r.id);
+      }
+      game.emit('escortStarted', {
+        x: site.x,
+        y: site.y,
+        z: site.z,
+        siteIndex: ed.siteIndex,
+        text: `CONVOY AMBUSH AT RESCUE ${String(ed.siteIndex + 1).padStart(2, '0')} · INTERCEPT RAIDERS!`
+      });
+    } else if (ed.active) {
+      ed.remaining = Math.max(0, ed.remaining - dt);
+      const raidersLeft = game.enemies.some(e => !e.dead && ed.raiderIds.includes(e.id));
+      if (ed.hp <= 0) {
+        ed.active = false;
+        ed.completed = true;
+        ed.stalledUntil = game.time + 10;
+        site.escortStalledUntil = ed.stalledUntil;
+        game.emit('escortStalled', {
+          x: site.x,
+          y: site.y,
+          z: site.z,
+          text: 'ESCORT VEHICLE DISABLED · 10S REPAIR STALL'
+        });
+      } else if (!raidersLeft || ed.remaining <= 0) {
+        ed.active = false;
+        ed.completed = true;
+        const pts = game._addScore(450);
+        p.rockets = Math.min(game.maxRockets, p.rockets + 1);
+        game.emit('escortCleared', {
+          x: site.x,
+          y: site.y,
+          z: site.z,
+          points: pts,
+          text: `ESCORT DEFENDED · +${pts} · +1 ROCKET`
+        });
+      }
+    }
+  }
+
+  // 4. Capturable Sensor / Comms Beacons
+  for (const beacon of game.sensorBeacons || []) {
+    if (beacon.hacked) continue;
+    const inHackZone = dist(p, beacon) < beacon.radius && p.y <= 28;
+    if (inHackZone) {
+      beacon.progress = Math.min(1, beacon.progress + dt / 1.5);
+      if (beacon.progress >= 1) {
+        beacon.hacked = true;
+        const pts = game._addScore(250);
+        game.samLock = 0;
+        game.samLockSource = null;
+        game.radarJammed = 0;
+        game.radarSuppressedTimer = Math.max(game.radarSuppressedTimer || 0, 14);
+        game.commsRevealUntil = game.time + 16;
+        game.alertLevel = Math.max(0, (game.alertLevel || 0) - 20);
+        game.alertTier = game.alertLevel >= 85 ? 3 : game.alertLevel >= 40 ? 2 : 1;
+        for (const e of game.enemies) {
+          if (!e.dead && e.type === 'sam') {
+            e.lockProgress = 0;
+            e.lockAlerted = false;
+            e.cd = Math.max(e.cd || 0, 4.0);
+          }
+        }
+        game.emit('beaconHacked', {
+          x: beacon.x,
+          y: beacon.y,
+          z: beacon.z,
+          points: pts,
+          text: `SENSOR BEACON HACKED · SAMS JAMMED 14S · +${pts}`
+        });
+      }
+    } else {
+      beacon.progress = Math.max(0, beacon.progress - dt * 0.25);
+    }
+  }
+
+  // 5. Sector Alert Passive Growth/Decay
+  if ((p.spotted ?? 0) > 0) {
+    addAlert(game, dt * 8, 'spotted');
+  } else if (!game.boss && game.time >= (game.alertCooldownUntil || 0)) {
+    game.alertLevel = Math.max(0, (game.alertLevel || 0) - dt * 1.4);
+    game.alertTier = game.alertLevel >= 85 ? 3 : game.alertLevel >= 40 ? 2 : 1;
+  }
+
+  // 6. Altitude-Shifting Weather Events
+  const aw = game.altWeatherShift;
+  if (aw) {
+    if (aw.mode === 'clear' && game.time >= aw.nextAt) {
+      aw.mode = 'active';
+      aw.hazard = aw.cycle % 2 === 0 ? 'high_lightning' : 'low_haze';
+      aw.remaining = 18;
+      aw.boltCd = 2.6;
+      aw.cycle++;
+      game.emit('altWeatherShift', {
+        hazard: aw.hazard,
+        text: aw.hazard === 'high_lightning'
+          ? 'UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!'
+          : 'LOW-DECK THERMAL HAZE (18S) · CLIMB ABOVE 18 M!'
+      });
+    } else if (aw.mode === 'active') {
+      aw.remaining = Math.max(0, aw.remaining - dt);
+      if (aw.hazard === 'high_lightning' && p.y > 22 && p.shield <= 0 && (p.evadeTimer ?? 0) <= 0) {
+        p.energy = Math.max(0, p.energy - dt * 22);
+        aw.boltCd -= dt;
+        if (aw.boltCd <= 0) {
+          aw.boltCd = 3.6;
+          game.hazards.push({
+            id: game.nextId++,
+            kind: 'storm',
+            x: p.x + p.vx * 0.25,
+            z: p.z + p.vz * 0.25,
+            y: p.y,
+            r: 8.5,
+            age: 0,
+            delay: 1.55,
+            life: 2.0,
+            hit: false,
+            damage: 18
+          });
+        }
+      } else if (aw.hazard === 'low_haze' && p.y < 18 && (p.winchBoost ?? 0) <= 0) {
+        p.energy = Math.max(0, p.energy - dt * 26);
+      }
+      if (aw.remaining <= 0) {
+        aw.mode = 'clear';
+        aw.nextAt = game.time + 28;
+      }
+    }
+  }
+
+  // 7. Collectible Airdropped Supply Crates (from Radio Dispatch)
+  for (const crate of game.supplyCrates || []) {
+    if (crate.collected) continue;
+    crate.life -= dt;
+    if (airDistance(crate, p) < 7.5) {
+      crate.collected = true;
+      p.hp = Math.min(p.maxHp, p.hp + 30);
+      p.rockets = Math.min(game.maxRockets, p.rockets + 2);
+      p.rotorStress = 0; p.avionicsGlitch = 0; p.winchStrain = 0; p.icing = 0;
+      const pts = game._addScore(350);
+      game._supplyCrateCollected = true;
+      game.emit('supplyCrate', {
+        x: crate.x, y: crate.y, z: crate.z, points: pts,
+        text: `SUPPLY CRATE SECURED · +30 HP · +2 ROCKETS · +${pts}`
+      });
+    }
+  }
+  if (game.supplyCrates?.length) {
+    game.supplyCrates = game.supplyCrates.filter(c => !c.collected && c.life > 0);
+  }
+
+  // 8. Escort Wingmate Point-Defense Dome intercept
+  const relay = game.relay;
+  if (relay && (relay.pdShieldUntil ?? 0) > game.time) {
+    for (const s of game.shots) {
+      if (!s.enemy || s.dead) continue;
+      if (airDistance(s, p) < 18) {
+        s.dead = true;
+        game._addScore(25);
+        game.emit('missileIntercept', { x: s.x, y: s.y, z: s.z, points: 25, text: 'POINT-DEFENSE INTERCEPT' });
+      }
+    }
+  }
+
+  // 9. Biome Boss Environmental Hooks
+  updateBossEnvironmentalHooks(game, dt);
+}
+
+function completeSlingDelivery(game, sling, site) {
+  sling.carrying = false;
+  sling.completed = true;
+  sling.active = false;
+  const p = game.player;
+  const pts = game._addScore(400);
+  p.hp = Math.min(p.maxHp, p.hp + 12);
+  p.energy = Math.min(100, p.energy + 35);
+  p.rockets = Math.min(game.maxRockets, p.rockets + 1);
+  // Clear non-boss lock or firebreak on delivered outpost
+  if (game.zoneLocks?.length) {
+    const idx = game.zoneLocks.findIndex(l => l.siteIndex === sling.targetSiteIndex && l.kind !== 'boss');
+    if (idx >= 0) {
+      game.zoneLocks.splice(idx, 1);
+      game.emit('zoneUnlocked', { siteIndex: sling.targetSiteIndex, x: site.x, y: site.y, z: site.z });
+    }
+  }
+  for (const fb of game.firebreakStates || []) {
+    if (fb.siteIndex === sling.targetSiteIndex && !fb.resolved) {
+      fb.cooledUntil = Math.max(fb.cooledUntil || 0, game.time + 22);
+    }
+  }
+  game.emit('slingDelivered', {
+    x: site.x, y: site.y, z: site.z, points: pts,
+    text: `SUPPLY POD DELIVERED · +${pts} · +12 HP · +1 ROCKET`
+  });
+}
+
+function updateBossEnvironmentalHooks(game, dt) {
+  const boss = game.boss;
+  const p = game.player;
+  game.blackoutRadarDim = false;
+  if (!boss || boss.dead) return;
+  const name = boss.name || game.bossName;
+
+  // Whiteout / Borealis Phase 2+ Freeze Ceiling (> 23 m)
+  if ((name === 'Whiteout' || name === 'Borealis') && (boss.phase || 0) >= 1) {
+    if (p.y > 23 && (p.winchBoost ?? 0) <= 0) {
+      p.icing = clamp((p.icing ?? 0) + dt * 0.085, 0, 1);
+    } else if (p.y < 17) {
+      p.icing = Math.max(0, (p.icing ?? 0) - dt * 0.22);
+    }
+  }
+
+  // Blackout Phase 2+ Radar Dim unless near a hacked beacon, intact capacitor, or active flare
+  if (name === 'Blackout' && (boss.phase || 0) >= 1) {
+    const nearRelay = (game.sensorBeacons || []).some(b => b.hacked && dist(p, b) < 38)
+      || (game.destructibles || []).some(d => !d.dead && d.kind === 'capacitor' && dist(p, d) < 28)
+      || (p.flareActive ?? 0) > 0
+      || game.wingmateDoctrine === 'pathfinder';
+    if (!nearRelay) game.blackoutRadarDim = true;
+  }
+}
+
+export function bossEnvDamageMult(game, boss) {
+  if (!game?.missionOverhaul || !boss || boss.type !== 'boss') return 1;
+  if ((boss.coolantStaggerUntil ?? 0) > game.time) return 1.35;
+  const name = boss.name || game.bossName;
+  if (name === 'Firebrand' || name === 'Tempest') {
+    const nearFire = (game.mapHazards || []).some(h => h.kind === 'fire' && h.phase === 'active' && dist(boss, h) < (h.r || 12) + 28)
+      || game.mission.mapKind === 'volcano';
+    if (nearFire) return 0.75;
+  }
+  return 1;
+}
+
+export function applyCoolantExpansion(game, radius = 24) {
+  if (!game?.missionOverhaul) return false;
+  const p = game.player;
+  const boss = game.boss;
+  if (boss && !boss.dead && airDistance(p, boss) < radius + 6) {
+    const name = boss.name || game.bossName;
+    if (name === 'Firebrand' || name === 'Tempest' || name === 'Ridgekeeper') {
+      boss.coolantStaggerUntil = game.time + 5.0;
+      boss.exposedUntil = Math.max(boss.exposedUntil || 0, game.time + 3.2);
+      game.emit('bossTell', {
+        bossName: name,
+        text: `${name.toUpperCase()} DOUSED · HEAT ARMOR BROKEN (+35% DMG)!`
+      });
+      return true;
+    }
+  }
+  return false;
+}
+
+export function triggerWingmateActive(game) {
+  if (!game?.missionOverhaul || !game.relay?.pose || game.relay.phase === 'complete') return null;
+  const relay = game.relay, pose = relay.pose, p = game.player;
+  const doctrine = game.wingmateDoctrine || 'escort';
+  const callsign = PILOTS[relay.pilot]?.callsign || 'Wingmate';
+
+  if (doctrine === 'escort') {
+    relay.pdShieldUntil = game.time + 6.0;
+    for (const s of game.shots) {
+      if (s.enemy && !s.dead && airDistance(s, p) < 26) s.dead = true;
+    }
+    const text = `${callsign}: POINT-DEFENSE DOME ONLINE (6S)`;
+    game.emit('wingmateActive', { doctrine, x: p.x, y: p.y, z: p.z, text });
+    return { doctrine, text };
+  }
+
+  if (doctrine === 'breaker') {
+    const targets = game.enemies.filter(e => !e.dead).sort((a, b) => airDistance(p, a) - airDistance(p, b));
+    const main = targets[0];
+    if (main) {
+      for (let i = 0; i < 2; i++) {
+        game.shoot(pose, angleTo(pose, main) + (i === 0 ? -0.1 : 0.1), {
+          pitch: elevationTo(pose, main),
+          rocket: true,
+          damage: 65,
+          speed: 78,
+          homing: main.id,
+          wingmate: true
+        });
+      }
+    }
+    const text = main ? `${callsign}: BREAKER ROCKET SALVO AWAY!` : `${callsign}: BREAKER OVERWATCH READY`;
+    game.emit('wingmateActive', { doctrine, x: pose.x, y: pose.y, z: pose.z, text });
+    return { doctrine, text };
+  }
+
+  // Pathfinder: Decoy Flare Corridor
+  p.flareActive = Math.max(p.flareActive || 0, 1.4);
+  p.icing = 0;
+  p.energy = Math.min(100, p.energy + 35);
+  p.spotted = 0;
+  game.radarJammed = 0;
+  if (game.whiteoutState) game.whiteoutState.phase = 'clear';
+  for (const s of game.shots) {
+    if (s.enemy && s.sam && !s.dead) s.homing = null;
+  }
+  const text = `${callsign}: PATHFINDER FLARE CORRIDOR · RADAR & ICE CLEAR`;
+  game.emit('wingmateActive', { doctrine, x: p.x, y: p.y, z: p.z, text });
+  return { doctrine, text };
+}
+
+export function onRescueExpansion(game, rescue) {
+  if (!game?.missionOverhaul || game.endless) return;
+  addAlert(game, 16, 'rescue');
+  if (rescue?.bonusSpotter) {
+    const pts = game._addScore(600);
+    game.bossShieldStripped = true;
+    for (const e of game.enemies) {
+      if (!e.dead && e.type === 'pylon') e.dead = true;
+    }
+    game.emit('spotterSaved', {
+      x: rescue.x, y: rescue.y, z: rescue.z, points: pts,
+      text: `DOWNED SPOTTER RESCUED · +${pts} · BOSS RELAYS STRIPPED!`
+    });
+  }
+}
+
+export function onCleanOffloadExpansion(game, count) {
+  if (!game?.missionOverhaul || game.endless) return 0;
+  if (count >= game.cabinCapacity) {
+    game.highStakesStreak = (game.highStakesStreak || 0) + 1;
+    const bonus = game.highStakesStreak * 200;
+    const pts = game._addScore(bonus);
+    game.emit('streakBonus', {
+      streak: game.highStakesStreak,
+      points: pts,
+      text: `NO-DAMAGE CARRY STREAK ×${game.highStakesStreak} · +${pts}`
+    });
+    return pts;
+  }
+  return 0;
+}
+
+export function onDamageExpansion(game, value) {
+  if (!game?.missionOverhaul || game.endless || !(value > 0)) return;
+  if (game.cargo > 0 && (game.highStakesStreak || 0) > 0) {
+    game.highStakesStreak = 0;
+  }
+}
+
+export function applyRadioBranchExpansion(game, kind) {
+  if (!game?.missionOverhaul || game.endless) return false;
+  if (kind === 'supply_crate') {
+    const pt = safeSpawnOffset(game, game.player.x + 28, game.player.z - 22, 20);
+    game.supplyCrates.push({
+      id: game.nextId++,
+      x: pt.x,
+      y: 17.5,
+      z: pt.z,
+      life: 45,
+      collected: false
+    });
+    game.spawnEnemy(pt.x + 6, pt.z - 6, 'drone');
+    game.emit('radioDrop', {
+      x: pt.x, y: 17.5, z: pt.z,
+      text: 'AIR-DROP INBOUND · SECURE GUARDED SUPPLY CRATE (+30 HP · +2 RKT)'
+    });
+    return true;
+  }
+  if (kind === 'bonus_spotter') {
+    const pt = findClearPadPoint(game, [[38, 32], [-40, 28], [48, -18], [-44, -26]], 36);
+    game.bonusSpotter = {
+      id: 'bonus-spotter',
+      x: pt.x,
+      y: pt.y,
+      z: pt.z,
+      status: 'waiting',
+      progress: 0,
+      urgentUntil: game.time + 48,
+      bonusSpotter: true
+    };
+    game.emit('radioDrop', {
+      x: pt.x, y: pt.y, z: pt.z,
+      text: 'DOWNED SPOTTER BEACON ACTIVE (48S) · RESCUE FOR +600 & STRIP BOSS SHIELD!'
+    });
+    return true;
+  }
+  return false;
+}

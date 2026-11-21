@@ -1,5 +1,6 @@
 import { WORLD, clamp, dist } from './config.js';
 import { airDistance } from './air-combat.js';
+import { applyRadioBranchExpansion } from './mission-expansion.js';
 
 export const STAGE_TWISTS = [
   {
@@ -476,8 +477,12 @@ function buildRadioBranches(game) {
     ? { kind: 'kill_bomber', title: 'INTERCEPT BOMBER', short: 'Drop Bomber', reward: 350 }
     : { kind: 'detonate_site', title: 'SABOTAGE SUPPLY NODE', short: 'Blast Depot', reward: 300 };
 
-  const secondary = hasCap && primary.kind !== 'detonate_site'
+  const secondary = !game.bonusSpotter && !game.bossSpawned && game.stage >= 1 && !game.endless
+    ? { kind: 'bonus_spotter', title: 'RESCUE DOWNED SPOTTER', short: 'Spotter', reward: 600 }
+    : hasCap && primary.kind !== 'detonate_site'
     ? { kind: 'detonate_site', title: 'SABOTAGE SUPPLY NODE', short: 'Blast Depot', reward: 325 }
+    : !game.endless && game.stage >= 1
+    ? { kind: 'supply_crate', title: 'SECURE SUPPLY CRATE', short: 'Supply Drop', reward: 350 }
     : { kind: 'low_cover_ambush', title: 'LOW-COVER AMBUSH', short: 'Low Ambush', reward: 400 };
 
   return [primary, secondary];
@@ -501,6 +506,7 @@ export function chooseRadioOrder(game, branchIndex = 0) {
     order: game.radioOrder,
     text: `${game.radioOrder.title} · +${picked.reward} +1 ROCKET`
   });
+  applyRadioBranchExpansion(game, picked.kind);
   return true;
 }
 
@@ -605,7 +611,10 @@ export function updateStageOverhaul(game, dt) {
     }
     if ((p.icing ?? 0) < 0.3) p._iceWarned = false;
   } else {
-    p.icing = Math.max(0, (p.icing ?? 0) - dt * 0.4);
+    const boss = game.boss;
+    const bossFreezing = boss && !boss.dead && (boss.phase || 0) >= 1
+      && ['Whiteout', 'Borealis'].includes(boss.name || game.bossName) && p.y > 23;
+    if (!bossFreezing) p.icing = Math.max(0, (p.icing ?? 0) - dt * 0.4);
   }
 
   // Stage 7 (Wildfire Reach) Active Firebreak countdown across 2 remote ridge lookouts
@@ -714,17 +723,20 @@ export function handleBossPhaseShift(game, boss) {
   const activeCapCount = (game.destructibles || []).filter(d => !d.dead && d.kind === 'capacitor').length;
   const pylonHpScale = activeCapCount > 0 ? 1.4 : 1;
 
-  // Deploy 2 shield relay pylons around the boss
+  // Deploy 2 shield relay pylons around the boss (unless Phase 1 stripped by Downed Spotter)
   const spawnedPylons = [];
-  for (let i = 0; i < 2; i++) {
-    const a = awayAngle + (i === 0 ? Math.PI * 0.45 : -Math.PI * 0.45);
-    const pos = clearPylonLocation(game, boss, a, 18);
-    const pylon = game.spawnEnemy(pos.x, pos.z, 'pylon');
-    pylon.bossId = boss.id;
-    pylon.hp = Math.round(pylon.hp * pylonHpScale);
-    pylon.maxHp = pylon.hp;
-    pylon.y = clamp(boss.y - 2 + i * 2, 12, 26);
-    spawnedPylons.push(pylon);
+  const skipPhase1Pylons = nextMilestone === 1 && game.bossShieldStripped;
+  if (!skipPhase1Pylons) {
+    for (let i = 0; i < 2; i++) {
+      const a = awayAngle + (i === 0 ? Math.PI * 0.45 : -Math.PI * 0.45);
+      const pos = clearPylonLocation(game, boss, a, 18);
+      const pylon = game.spawnEnemy(pos.x, pos.z, 'pylon');
+      pylon.bossId = boss.id;
+      pylon.hp = Math.round(pylon.hp * pylonHpScale);
+      pylon.maxHp = pylon.hp;
+      pylon.y = clamp(boss.y - 2 + i * 2, 12, 26);
+      spawnedPylons.push(pylon);
+    }
   }
 
   // Summon tactical wing escort (respecting arena cap)
@@ -749,6 +761,8 @@ export function handleBossPhaseShift(game, boss) {
     x: boss.x,
     y: boss.y,
     z: boss.z,
-    text: `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · BREAK ${activeCapCount > 0 ? 'CAPACITOR-CHARGED ' : ''}RELAY PYLONS!`
+    text: skipPhase1Pylons
+      ? `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · SHIELD RELAYS PRE-STRIPPED!`
+      : `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · BREAK ${activeCapCount > 0 ? 'CAPACITOR-CHARGED ' : ''}RELAY PYLONS!`
   });
 }

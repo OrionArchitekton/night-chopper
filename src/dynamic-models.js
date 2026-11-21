@@ -391,6 +391,31 @@ export function createRoleEnemy(type,compatibility=false){
    }
   });
  }
+ if(type==='dropship'){
+  const k=kit('Armored Assault Dropship'),root=k.root;
+  const armor=k.paint('#303b48',0,finishes.enamel),dark=k.paint('#17202b',0,finishes.graphite),trim=k.paint('#d96846',0,finishes.enamel);
+  const glass=k.paint('#5bb4cf',.15,finishes.glass),amber=k.light('#ffb962',.92),bayGlow=k.light('#ff5f4b',.86);
+  // Heavy troop-carrier fuselage + nose cockpit
+  k.mesh(prism([[0,-3.4],[1.3,-1.8],[1.55,2.4],[0,3.2],[-1.55,2.4],[-1.3,-1.8]],-.85,.95),armor);
+  k.box(dark,[0,.25,-.4],[1.8,1.1,3.6]);
+  k.box(glass,[0,.18,-2.85],[1.65,.68,1.05],[-.24,0,0]);
+  k.box(trim,[0,-.62,2.2],[2.0,.28,1.6]);
+  k.box(bayGlow,[0,-.78,2.85],[1.4,.18,.12]);
+  const rotors=[];
+  for(const side of [-1,1]){
+   k.box(armor,[side*2.15,.35,-.1],[1.65,.32,1.2],[0,0,side*-.08]);
+   k.cyl(dark,[side*2.75,.55,-.1],[.42,.58,.42]);
+   k.box(trim,[side*1.55,-.38,.6],[.55,.48,2.4]);
+   k.ball(amber,[side*2.75,.86,-.1],[.16,.16,.16]);
+   const hub=new THREE.Group();hub.position.set(side*2.75,.95,-.1);root.add(hub);
+   k.box(dark,[0,0,0],[3.6,.05,.18],[0,0,0],hub);
+   k.box(dark,[0,0,0],[.18,.05,3.6],[0,0,0],hub);
+   rotors.push(hub);
+  }
+  root.userData.enemyType='dropship';
+  root.userData.rotors=rotors;
+  return k.finish();
+ }
  if (!['drone','chaser','shield','bomber'].includes(type)) {
   const model=createDrone(type);model.userData.enemyType=type;return model;
  }
@@ -576,7 +601,7 @@ export function createBombWarning(){
  k.box(outerMaterial,[0,0,0],[1.9,.035,.045],[0,0,0],airCross);
  k.box(outerMaterial,[0,0,0],[.045,1.9,.035],[0,0,0],airCross);
  k.box(innerMaterial,[0,.02,0],[.5,.025,.06],[0,Math.PI/4,0]);k.box(innerMaterial,[0,.02,0],[.06,.025,.5],[0,Math.PI/4,0]);
- return k.finish((h,time,reduced=false)=>{root.position.set(h.x,h.y??18,h.z);root.scale.setScalar(h.r??10);const progress=clamp(h.age/Math.max(.1,h.delay),0,1);inner.scale.setScalar(reduced?.62:1-progress*.85);fillDisc.scale.setScalar(reduced?.5:Math.max(.05,progress));const isFlak=h.kind==='flak';airCross.visible=isFlak;fillMaterial.color.set(isFlak?'#ff4f38':'#ff7442');fillMaterial.opacity=h.hit?.06:(isFlak?.14:.10)+.14*progress;outerMaterial.color.set(isFlak?'#ff5740':h.kind==='bomb'?'#ff8a61':'#ff785b');outerMaterial.opacity=h.hit?.24:.86;innerMaterial.opacity=h.hit?.2:.76;});
+ return k.finish((h,time,reduced=false)=>{root.position.set(h.x,h.y??18,h.z);root.scale.setScalar(h.r??10);const progress=clamp(h.age/Math.max(.1,h.delay),0,1);inner.scale.setScalar(reduced?.62:1-progress*.85);fillDisc.scale.setScalar(reduced?.5:Math.max(.05,progress));const isFlak=h.kind==='flak',isBarrage=h.kind==='barrage';airCross.visible=isFlak||isBarrage;fillMaterial.color.set(isBarrage?'#ff2e55':isFlak?'#ff4f38':'#ff7442');fillMaterial.opacity=h.hit?.06:(isBarrage?.16:isFlak?.14:.10)+.14*progress;outerMaterial.color.set(isBarrage?'#ff355e':isFlak?'#ff5740':h.kind==='bomb'?'#ff8a61':'#ff785b');outerMaterial.opacity=h.hit?.24:.86;innerMaterial.opacity=h.hit?.2:.76;});
 }
 
 // Local X spans the escape lane, local Z follows the attack, and Y bounds the
