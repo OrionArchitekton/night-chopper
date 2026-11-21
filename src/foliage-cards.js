@@ -4,6 +4,20 @@ import { createTerrainSampler } from './terrain-mesh.js';
 
 const TAU = Math.PI * 2;
 
+const FOLIAGE_ATLAS_URLS = {
+  albedo: new URL('./textures/atlas/foliage-albedo.webp', import.meta.url).href,
+  normal: new URL('./textures/atlas/foliage-normal.webp', import.meta.url).href,
+  orm: new URL('./textures/atlas/foliage-orm.webp', import.meta.url).href
+};
+
+const FOLIAGE_QUADRANTS = {
+  pine: [0, 0],
+  broadleaf: [1, 0],
+  cypress: [0, 1],
+  spruce: [1, 1],
+  snag: [1, 1]
+};
+
 const BIOME_FOLIAGE = {
   harbor: {
     style: 'pine',
@@ -829,6 +843,9 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
   const kind = mission?.mapKind ?? world?.mapKind ?? world?.group?.userData?.mapKind ?? 'harbor';
   const config = BIOME_FOLIAGE[kind] ?? BIOME_FOLIAGE.harbor;
   const compatOption = Boolean(options?.compatibility);
+  const initialQuality = options?.quality ?? 'high';
+  const createImage = options?.createImage;
+  const quadrant = FOLIAGE_QUADRANTS[config.style] ?? FOLIAGE_QUADRANTS.pine;
 
   const root = new THREE.Group();
   root.name = `foliage-card-canopy-${kind}`;
@@ -840,7 +857,7 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
     uTime: { value: 0 }
   };
 
-  const cardTexture = createFoliageCardTexture(kind);
+  const cardTexture = createFoliageCardTexture(kind, 256);
   const trunkGeo = createBranchingTrunkGeometry(config.style);
   const cardsGeo = createFoliageCardsGeometry(config);
 
@@ -911,6 +928,87 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
 
   let disposed = false;
   const fullCount = placements.length;
+  const atlasTextures = [];
+  const atlasImages = [];
+  let settleAtlas = null;
+  let atlasSettled = false;
+  let atlasStatus = 'fallback';
+  const finishAtlas = ok => {
+    if (atlasSettled) return;
+    atlasSettled = true;
+    if (!disposed) {
+      atlasStatus = ok ? 'ready' : 'fallback';
+      root.userData.atlasStatus = atlasStatus;
+    }
+    settleAtlas?.(ok);
+    settleAtlas = null;
+  };
+  const atlasReady = new Promise(resolve => { settleAtlas = resolve; });
+
+  function configureQuadrantTexture(img, colorSpace, label) {
+    const tex = new THREE.Texture(img);
+    tex.name = `foliage-atlas-${label}-${config.style}`;
+    tex.colorSpace = colorSpace;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 4;
+    const inset = 0.004;
+    tex.repeat.set(0.5 - inset * 2, 0.5 - inset * 2);
+    tex.offset.set(quadrant[0] * 0.5 + inset, (1 - quadrant[1]) * 0.5 + inset);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  const shouldLoadAtlas = !compatOption && initialQuality !== 'low' && initialQuality !== 'compatibility'
+    && (Boolean(createImage) || typeof Image !== 'undefined');
+
+  if (!shouldLoadAtlas) {
+    finishAtlas(false);
+  } else {
+    atlasStatus = 'loading';
+    const channels = ['albedo', 'normal', 'orm'];
+    const imgs = {};
+    let loadedCount = 0;
+    for (const ch of channels) {
+      if (disposed || atlasSettled) break;
+      let img;
+      try {
+        img = createImage ? createImage(FOLIAGE_ATLAS_URLS[ch], ch, config.style) : new Image();
+      } catch {
+        finishAtlas(false);
+        break;
+      }
+      imgs[ch] = img;
+      atlasImages.push(img);
+      img.onload = () => {
+        if (disposed || atlasSettled) return;
+        loadedCount++;
+        if (loadedCount < channels.length) return;
+        const albedoTex = configureQuadrantTexture(imgs.albedo, THREE.SRGBColorSpace, 'albedo');
+        const normalTex = configureQuadrantTexture(imgs.normal, THREE.NoColorSpace, 'normal');
+        const ormTex = configureQuadrantTexture(imgs.orm, THREE.NoColorSpace, 'orm');
+        atlasTextures.push(albedoTex, normalTex, ormTex);
+        cardsMat.map = albedoTex;
+        cardsMat.normalMap = normalTex;
+        cardsMat.normalScale = new THREE.Vector2(0.75, 0.75);
+        cardsMat.roughnessMap = ormTex;
+        cardsMat.aoMap = ormTex;
+        cardsMat.aoMapIntensity = 0.75;
+        cardsMat.needsUpdate = true;
+        finishAtlas(true);
+      };
+      img.onerror = () => {
+        for (const c of Object.keys(imgs)) {
+          imgs[c].onload = null;
+          imgs[c].onerror = null;
+        }
+        finishAtlas(false);
+      };
+      img.src = FOLIAGE_ATLAS_URLS[ch];
+    }
+  }
 
   function update(
     time = 0,
@@ -963,6 +1061,14 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
   function dispose() {
     if (disposed) return;
     disposed = true;
+    finishAtlas(false);
+    atlasStatus = 'disposed';
+    root.userData.atlasStatus = 'disposed';
+    for (const img of atlasImages) {
+      img.onload = null;
+      img.onerror = null;
+    }
+    atlasImages.length = 0;
     trunksMesh.dispose();
     cardsMesh.dispose();
     trunkGeo.dispose();
@@ -970,6 +1076,8 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
     trunkMat.dispose();
     cardsMat.dispose();
     cardTexture.dispose();
+    for (const tex of atlasTextures) tex.dispose();
+    atlasTextures.length = 0;
     root.clear();
     root.removeFromParent();
   }
@@ -985,6 +1093,9 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
     trunks: trunksMesh,
     cards: cardsMesh,
     uniforms,
+    atlasStatus,
+    atlasReady,
+    atlasQuadrant: quadrant,
     update,
     dispose
   };

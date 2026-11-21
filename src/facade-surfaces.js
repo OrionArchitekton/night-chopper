@@ -1,6 +1,72 @@
 import * as THREE from 'three';
 import { createFacadePbrMaps } from './procedural-textures.js';
 
+const INTERIORS_ATLAS_URL = new URL('./textures/atlas/interiors-grid.webp', import.meta.url).href;
+
+const sharedInterior = {
+  status: 'idle',
+  image: null,
+  texture: null,
+  subscribers: new Set()
+};
+
+function configureInteriorTexture(tex, image) {
+  tex.image = image;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.name = 'Shared Cycles interior parallax atlas (3x2)';
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function subscribeSharedInterior(subscriber) {
+  sharedInterior.subscribers.add(subscriber);
+  if (sharedInterior.status === 'ready' && sharedInterior.texture) {
+    subscriber.onReady(sharedInterior.texture);
+  } else if (sharedInterior.status === 'fallback') {
+    subscriber.onFallback();
+  } else if (sharedInterior.status === 'idle') {
+    sharedInterior.status = 'loading';
+    try {
+      const img = new Image();
+      sharedInterior.image = img;
+      img.onload = () => {
+        if (sharedInterior.status !== 'loading' || sharedInterior.subscribers.size === 0) return;
+        const tex = configureInteriorTexture(new THREE.Texture(), img);
+        sharedInterior.texture = tex;
+        sharedInterior.status = 'ready';
+        for (const sub of [...sharedInterior.subscribers]) sub.onReady(tex);
+      };
+      img.onerror = () => {
+        if (sharedInterior.status !== 'loading') return;
+        sharedInterior.status = 'fallback';
+        for (const sub of [...sharedInterior.subscribers]) sub.onFallback();
+      };
+      img.src = INTERIORS_ATLAS_URL;
+    } catch {
+      sharedInterior.status = 'fallback';
+      for (const sub of [...sharedInterior.subscribers]) sub.onFallback();
+    }
+  }
+  return () => {
+    sharedInterior.subscribers.delete(subscriber);
+    if (sharedInterior.subscribers.size === 0) {
+      if (sharedInterior.image) {
+        sharedInterior.image.onload = null;
+        sharedInterior.image.onerror = null;
+      }
+      sharedInterior.texture?.dispose();
+      sharedInterior.texture = null;
+      sharedInterior.image = null;
+      sharedInterior.status = 'idle';
+    }
+  };
+}
+
 // The atlas describes materials, not a fixed number of features per building.
 // A tile contains 12 siding ribs, 3.5 x 8 bricks, two sheet-metal panels or five
 // standing roof seams. Opening-specific tiles retain their authored proportions.
@@ -82,12 +148,12 @@ const ROOM_PALETTES = {
   }
 };
 
-function finishFacade(material, kind) {
+function finishFacade(material, kind, interiorUniforms) {
   const state = material.userData.facadeSurface;
   const pal = ROOM_PALETTES[kind] || ROOM_PALETTES.harbor;
   const required = ['map_fragment','color_fragment','roughnessmap_fragment',
     'metalnessmap_fragment','normal_fragment_begin','normal_fragment_maps','emissivemap_fragment'];
-  material.customProgramCacheKey = () => `metric-architectural-facade-2/${kind}`;
+  material.customProgramCacheKey = () => `metric-architectural-facade-3/${kind}`;
   material.onBeforeCompile = shader => {
     if (!shader.vertexShader.includes('#include <begin_vertex>') ||
       !required.every(name => shader.fragmentShader.includes(`#include <${name}>`))) {
@@ -97,6 +163,9 @@ function finishFacade(material, kind) {
     }
     state.shaderReady = true;
     state.shaderFallback = false;
+    if (!shader.uniforms) shader.uniforms = {};
+    shader.uniforms.uInteriorAtlas = interiorUniforms.uInteriorAtlas;
+    shader.uniforms.uHasInteriorAtlas = interiorUniforms.uHasInteriorAtlas;
     shader.vertexShader = `
       attribute vec4 facadeMetric;
       varying vec4 vFacadeMetric;
@@ -110,6 +179,8 @@ function finishFacade(material, kind) {
       vFacadeFaceNormal = normalize(mat3(modelMatrix) * normal);
     `);
     shader.fragmentShader = `
+      uniform sampler2D uInteriorAtlas;
+      uniform float uHasInteriorAtlas;
       varying vec4 vFacadeMetric;
       varying vec2 vFacadeSourceUv;
       varying vec3 vFacadeWorld;
@@ -234,6 +305,19 @@ function finishFacade(material, kind) {
         facadeRoomLight=clamp((.35+.65*backWall-.18*ceiling+.10*floorShade+fixture*.44+ceilingStrips*.24)*(1.-blinds*.52)*(1.-curtain*.35)*mix(.42,1.18,occupied),.18,1.32);
         facadeInteriorGlow=screenGlow*(.55+.45*occupied)+ceilingGlow*blinds*occupied*.18;
         vec3 litRoom=roomBase+ceilingGlow*(fixture*.58+ceilingStrips*.36)+screenGlow*.75+ceilingGlow*blinds*occupied*.14;
+        if(uHasInteriorAtlas>.5){
+          float roomCell=floor(mod(floor(roomVariant*6.0),6.0));
+          float cellCol=mod(roomCell,3.0);
+          float cellRow=floor(roomCell/3.0);
+          vec2 cellUv=clamp(roomHit.xy*0.48+0.5,0.015,0.985);
+          vec2 interiorUv=vec2((cellCol+cellUv.x)/3.0,1.0-(cellRow+1.0-cellUv.y)/2.0);
+          vec3 bakedRoom=texture2D(uInteriorAtlas,interiorUv).rgb;
+          vec3 biomeTint=mix(wallTone*1.75,ceilingGlow,0.32);
+          vec3 cyclesRoom=bakedRoom*mix(vec3(1.0),biomeTint,0.42)*(.26+.74*occupied)*(1.0-curtain*.42)*(1.0-blinds*.82);
+          cyclesRoom+=screenGlow*.45+ceilingGlow*blinds*occupied*.14;
+          litRoom=mix(litRoom,cyclesRoom,0.82);
+          facadeRoomLight=clamp(mix(facadeRoomLight,dot(cyclesRoom,vec3(.299,.587,.114))*1.85+.35,.60),.18,1.32);
+        }
         facadeInterior=mix(litRoom,glassTint,clamp(glassFresnel*.58,0.,.72));
       }
       #ifdef USE_MAP
@@ -302,7 +386,7 @@ function finishFacade(material, kind) {
 
 /** One map-owned atlas. Final release is explicit; GPU/context disposal keeps
  * the decoded image and the same material.map available for restoration. */
-export function createFacadeSurfaceMaterial(kind='harbor', {createImage}={}) {
+export function createFacadeSurfaceMaterial(kind='harbor', {createImage,createInteriorImage}={}) {
   const maps=createFacadePbrMaps(kind);
   const night=['harbor','canal','islands'].includes(kind);
   const dusk=['snow','rain','volcano','wildfire'].includes(kind);
@@ -311,20 +395,79 @@ export function createFacadeSurfaceMaterial(kind='harbor', {createImage}={}) {
     emissiveIntensity:night?1.18:dusk?.78:.46});
   material.name='Metre-scaled architectural facades';
   material.userData.authoredPhysicalFinish=true;
-  const state=material.userData.facadeSurface={status:'fallback',shaderReady:false,
-    shaderFallback:false,samplingVersion:2,metricAttributeBytesPerVertex:16,atlasWidth:512,atlasHeight:512};
-  finishFacade(material,kind);
+  const interiorUniforms={
+    uInteriorAtlas:{value:null},
+    uHasInteriorAtlas:{value:0.0}
+  };
+  const state=material.userData.facadeSurface={status:'fallback',interiorStatus:'fallback',shaderReady:false,
+    shaderFallback:false,samplingVersion:2,metricAttributeBytesPerVertex:16,atlasWidth:512,atlasHeight:512,
+    interiorUniforms};
+  finishFacade(material,kind,interiorUniforms);
   let image=null,texture=null,released=false,settle=null;
+  let interiorImage=null,interiorTexture=null,settleInterior=null,unsubSharedInterior=null;
   material.userData.textureReady=new Promise(resolve=>{settle=resolve;});
+  material.userData.interiorReady=new Promise(resolve=>{settleInterior=resolve;});
   function resolve(value){settle?.(value);settle=null;}
+  function resolveInterior(value){settleInterior?.(value);settleInterior=null;}
   material.userData.releaseOwnedAssets=()=>{
     if(released)return;released=true;
     resolve(false);
+    resolveInterior(false);
     if(image){image.onload=null;image.onerror=null;}
     if(material.map===texture)material.map=null;
     texture?.dispose();texture=null;image=null;
+    interiorUniforms.uInteriorAtlas.value=null;
+    interiorUniforms.uHasInteriorAtlas.value=0.0;
+    if(interiorImage){interiorImage.onload=null;interiorImage.onerror=null;}
+    interiorTexture?.dispose();interiorTexture=null;interiorImage=null;
+    unsubSharedInterior?.();unsubSharedInterior=null;
     state.status='disposed';
+    state.interiorStatus='disposed';
   };
+  if(createInteriorImage){
+    try {
+      interiorImage=createInteriorImage(INTERIORS_ATLAS_URL);
+      interiorTexture=new THREE.Texture();
+      state.interiorStatus='loading';
+      interiorImage.onload=()=>{
+        if(released||state.interiorStatus!=='loading')return;
+        configureInteriorTexture(interiorTexture,interiorImage);
+        interiorUniforms.uInteriorAtlas.value=interiorTexture;
+        interiorUniforms.uHasInteriorAtlas.value=1.0;
+        state.interiorStatus='ready';
+        resolveInterior(true);
+      };
+      interiorImage.onerror=()=>{
+        if(released||state.interiorStatus!=='loading')return;
+        state.interiorStatus='fallback';
+        resolveInterior(false);
+      };
+      interiorImage.src=INTERIORS_ATLAS_URL;
+    } catch {
+      state.interiorStatus='fallback';
+      resolveInterior(false);
+    }
+  } else if(typeof Image!=='undefined'){
+    state.interiorStatus='loading';
+    unsubSharedInterior=subscribeSharedInterior({
+      onReady(tex){
+        if(released)return;
+        interiorUniforms.uInteriorAtlas.value=tex;
+        interiorUniforms.uHasInteriorAtlas.value=1.0;
+        state.interiorStatus='ready';
+        resolveInterior(true);
+      },
+      onFallback(){
+        if(released)return;
+        interiorUniforms.uInteriorAtlas.value=null;
+        interiorUniforms.uHasInteriorAtlas.value=0.0;
+        state.interiorStatus='fallback';
+        resolveInterior(false);
+      }
+    });
+  } else {
+    resolveInterior(false);
+  }
   if(!createImage&&typeof Image==='undefined'){resolve(false);return material;}
   try {
     image=createImage?createImage():new Image();

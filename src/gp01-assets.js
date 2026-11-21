@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { finishFlightGlass, makeFlightReflection } from './flight-glazing.js';
 import { finishBossMaterial } from './boss-finishes.js';
 import { finishAirframePaint } from './airframe-finishes.js';
+import { bindAtlasSidecarPbr } from './atlas-pbr.js';
 
 export const MODEL_KEYS = [
   'helicopter-niko',
@@ -85,12 +86,18 @@ const PBR_TEXTURE_SPECS = {
 };
 
 function disposeTree(root) {
+  if (!root) return;
   const g = new Set();
   const m = new Set();
+  const t = new Set();
   root.traverse(o => {
     if (o.geometry) g.add(o.geometry);
-    for (const a of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) m.add(a);
+    for (const a of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
+      m.add(a);
+      for (const val of Object.values(a)) if (val?.isTexture) t.add(val);
+    }
   });
+  t.forEach(x => x.dispose());
   g.forEach(x => x.dispose());
   m.forEach(x => x.dispose());
 }
@@ -100,14 +107,22 @@ export class GP01Assets {
   constructor(load = url => new GLTFLoader().loadAsync(url)) {
     this.reflection = makeFlightReflection();
     this.load = load;
+    this.qualityTier = 'high';
     this.pending = new Map();
     this.templates = new Map();
+    this.lodPending = new Map();
+    this.lodTemplates = new Map();
     this.disposed = false;
     this.failures = new Set();
     this._pbrMaps = new Map();
     this._pbrImages = new Set();
     this._pbrBindings = new Map();
     this._pbrRequested = false;
+  }
+
+  setQualityTier(tier = 'high') {
+    this.qualityTier = ['low', 'reduced', 'medium', 'high'].includes(tier) ? tier : 'high';
+    return this.qualityTier;
   }
 
   _ensureBrowserPbrMaps() {
@@ -167,13 +182,33 @@ export class GP01Assets {
     return () => set.delete(wrapped);
   }
 
-  get(key) {
+  get(key, { lod = 'lod0' } = {}) {
     if (!ALL_MODEL_KEYS.has(key)) return Promise.reject(new Error('Unknown GP01 model'));
+    if (lod === 'lod1') {
+      if (!this.lodPending.has(key)) {
+        this.lodPending.set(
+          key,
+          this.load('/gp01/lod1/' + key + '-lod1.glb')
+            .then(g => {
+              if (!g?.scene) throw Error('Invalid GP01 LOD1 model');
+              if (this.disposed) {
+                disposeTree(g.scene);
+                throw Error('Disposed GP01 cache');
+              }
+              this.lodTemplates.set(key, g.scene);
+              return g.scene;
+            })
+            .catch(() => (this.disposed ? null : this.get(key)))
+        );
+      }
+      return this.lodPending.get(key);
+    }
     if (!this.pending.has(key)) {
       this.pending.set(
         key,
         this.load('/gp01/' + key + '.glb')
           .then(g => {
+            if (!g?.scene) throw Error('Invalid GP01 model');
             if (this.disposed) {
               disposeTree(g.scene);
               throw Error('Disposed GP01 cache');
@@ -248,7 +283,8 @@ export class GP01Assets {
     };
 
     const isDead = () => dead;
-    root.userData.ready = this.get(key).then(template => {
+    const lod = (this.qualityTier === 'low' || this.qualityTier === 'reduced') ? 'lod1' : 'lod0';
+    root.userData.ready = this.get(key, { lod }).then(template => {
       if (dead || !template) {
         if (!dead) root.userData.status = 'fallback';
         return false;
@@ -277,6 +313,7 @@ export class GP01Assets {
                   color: m.color, map: m.map, normalMap: m.normalMap, normalScale: m.normalScale,
                   roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, aoMap: m.aoMap,
                   aoMapIntensity: m.aoMapIntensity, emissive: m.emissive,
+                  emissiveMap: m.emissiveMap,
                   emissiveIntensity: m.emissiveIntensity, roughness: Math.max(.18, m.roughness),
                   metalness: Math.min(.7, m.metalness), transparent: m.transparent,
                   opacity: m.opacity, side: m.side, vertexColors: m.vertexColors,
@@ -320,43 +357,66 @@ export class GP01Assets {
       materials = [...clones.values()];
       materials.forEach(m => saved.push(m.emissive?.clone()));
 
-      // Attach shared PBR maps strictly in browser runtime (no-op in headless Node).
+      for (const mat of materials) {
+        if (mat.userData?.atlasPbr) {
+          const unbind = bindAtlasSidecarPbr(mat, isDead);
+          if (unbind) unbinders.push(unbind);
+        }
+      }
+
+      // Attach shared PBR maps strictly in browser runtime (no-op in headless Node)
+      // and never overwrite sidecar-mapped or embedded GLB textures.
       for (const mat of paintMats) {
-        unbinders.push(this._bindBrowserPbrMap('airframeNormal', isDead, tex => {
-          mat.normalMap = tex;
-          mat.normalScale.set(.55, .55);
-          mat.needsUpdate = true;
-        }));
-        unbinders.push(this._bindBrowserPbrMap('airframeOrm', isDead, tex => {
-          mat.roughnessMap = tex;
-          mat.aoMap = tex;
-          mat.aoMapIntensity = .65;
-          mat.needsUpdate = true;
-        }));
+        if (!mat.userData?.atlasPbr && !mat.normalMap) {
+          unbinders.push(this._bindBrowserPbrMap('airframeNormal', isDead, tex => {
+            if (mat.normalMap) return;
+            mat.normalMap = tex;
+            mat.normalScale.set(.55, .55);
+            mat.needsUpdate = true;
+          }));
+        }
+        if (!mat.userData?.atlasPbr && !mat.roughnessMap && !mat.aoMap) {
+          unbinders.push(this._bindBrowserPbrMap('airframeOrm', isDead, tex => {
+            if (mat.roughnessMap || mat.aoMap) return;
+            mat.roughnessMap = tex;
+            mat.aoMap = tex;
+            mat.aoMapIntensity = .65;
+            mat.needsUpdate = true;
+          }));
+        }
       }
       for (const mat of bossArmorMats) {
-        unbinders.push(this._bindBrowserPbrMap('bossArmorNormal', isDead, tex => {
-          mat.normalMap = tex;
-          mat.normalScale.set(.85, .85);
-          mat.needsUpdate = true;
-        }));
-        unbinders.push(this._bindBrowserPbrMap('bossArmorOrm', isDead, tex => {
-          mat.roughnessMap = tex;
-          mat.aoMap = tex;
-          mat.aoMapIntensity = .85;
-          mat.needsUpdate = true;
-        }));
+        if (!mat.userData?.atlasPbr && !mat.normalMap) {
+          unbinders.push(this._bindBrowserPbrMap('bossArmorNormal', isDead, tex => {
+            if (mat.normalMap) return;
+            mat.normalMap = tex;
+            mat.normalScale.set(.85, .85);
+            mat.needsUpdate = true;
+          }));
+        }
+        if (!mat.userData?.atlasPbr && !mat.roughnessMap && !mat.aoMap) {
+          unbinders.push(this._bindBrowserPbrMap('bossArmorOrm', isDead, tex => {
+            if (mat.roughnessMap || mat.aoMap) return;
+            mat.roughnessMap = tex;
+            mat.aoMap = tex;
+            mat.aoMapIntensity = .85;
+            mat.needsUpdate = true;
+          }));
+        }
       }
       for (const mat of mfdMats) {
-        const matIdx = materials.indexOf(mat);
-        unbinders.push(this._bindBrowserPbrMap('cockpitMfd', isDead, tex => {
-          mat.map = tex;
-          mat.emissiveMap = tex;
-          mat.emissive.set('#ffffff');
-          mat.emissiveIntensity = 1.45;
-          if (matIdx >= 0 && saved[matIdx]) saved[matIdx].set('#ffffff');
-          mat.needsUpdate = true;
-        }));
+        if (!mat.map && !mat.emissiveMap) {
+          const matIdx = materials.indexOf(mat);
+          unbinders.push(this._bindBrowserPbrMap('cockpitMfd', isDead, tex => {
+            if (mat.map || mat.emissiveMap) return;
+            mat.map = tex;
+            mat.emissiveMap = tex;
+            mat.emissive.set('#ffffff');
+            mat.emissiveIntensity = 1.45;
+            if (matIdx >= 0 && saved[matIdx]) saved[matIdx].set('#ffffff');
+            mat.needsUpdate = true;
+          }));
+        }
       }
 
       // Art-only scale; root remains under the existing view transform and never enters simulation.
@@ -422,5 +482,8 @@ export class GP01Assets {
     this.templates.forEach(disposeTree);
     this.templates.clear();
     this.pending.clear();
+    this.lodTemplates.forEach(disposeTree);
+    this.lodTemplates.clear();
+    this.lodPending.clear();
   }
 }

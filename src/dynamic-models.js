@@ -1,11 +1,189 @@
 import { fitFloodBoat } from './carrier-pump-art.js';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { hasWorkingDeck, buildWorkingVehicle } from './moving-rescue-vehicles.js';
 import { createOrdinaryAirframe } from './ordinary-airframes.js';
 import { finishes } from './batched-finish.js';
 import { createDrone } from './world.js';
+import { bindAtlasSidecarPbr } from './atlas-pbr.js';
 const TAU=Math.PI*2,UP=new THREE.Vector3(0,1,0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+const ATLAS_FLEET_KEYS = new Set(['fleet-cutter', 'fleet-train', 'fleet-tender', 'fleet-telar']);
+const DEFAULT_FLEET_CACHE = new Map();
+const CUSTOM_FLEET_CACHES = new WeakMap();
+
+function getFleetCache(loader) {
+ if (!loader) return DEFAULT_FLEET_CACHE;
+ let cache = CUSTOM_FLEET_CACHES.get(loader);
+ if (!cache) {
+  cache = new Map();
+  CUSTOM_FLEET_CACHES.set(loader, cache);
+ }
+ return cache;
+}
+
+function disposeFleetTree(root) {
+ if (!root) return;
+ const geometries = new Set();
+ const materials = new Set();
+ const textures = new Set();
+ root.traverse(o => {
+  if (o.isInstancedMesh) o.dispose();
+  if (o.geometry) geometries.add(o.geometry);
+  for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
+   materials.add(m);
+   for (const val of Object.values(m)) if (val?.isTexture) textures.add(val);
+  }
+ });
+ textures.forEach(t => t.dispose());
+ geometries.forEach(g => g.dispose());
+ materials.forEach(m => m.dispose());
+}
+
+export function attachAtlasFleetModel(group, fleetKey, { loader, quality = 'high', preserve = [] } = {}) {
+ if (!group || !ATLAS_FLEET_KEYS.has(fleetKey) || quality === 'low') {
+  return Promise.resolve(false);
+ }
+ if (!loader && typeof Image === 'undefined') {
+  return Promise.resolve(false);
+ }
+
+ const preserveSet = new Set(preserve);
+ const proceduralChildren = [...group.children].filter(c => !preserveSet.has(c) && !c.userData?.isAtlasModel);
+ const cache = getFleetCache(loader);
+ let entry = cache.get(fleetKey);
+ if (!entry) {
+  const url = `/atlas/fleet/${fleetKey}.glb`;
+  const newEntry = { refs: 0, template: null, settled: false, promise: null };
+  const invokeLoad = () => {
+   try {
+    if (typeof loader === 'function') return Promise.resolve(loader(url));
+    if (typeof loader?.loadAsync === 'function') return Promise.resolve(loader.loadAsync(url));
+    if (typeof loader?.load === 'function') return new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
+    return new GLTFLoader().loadAsync(url);
+   } catch (err) {
+    return Promise.reject(err);
+   }
+  };
+  newEntry.promise = invokeLoad()
+   .then(gltf => {
+    newEntry.settled = true;
+    if (!gltf?.scene) {
+     if (cache.get(fleetKey) === newEntry) cache.delete(fleetKey);
+     return null;
+    }
+    if (newEntry.refs <= 0) {
+     disposeFleetTree(gltf.scene);
+     if (cache.get(fleetKey) === newEntry) cache.delete(fleetKey);
+     return null;
+    }
+    newEntry.template = gltf.scene;
+    return newEntry.template;
+   })
+   .catch(() => {
+    newEntry.settled = true;
+    if (cache.get(fleetKey) === newEntry) cache.delete(fleetKey);
+    return null;
+   });
+  entry = newEntry;
+  cache.set(fleetKey, entry);
+ }
+ entry.refs++;
+
+ let dead = false;
+ let released = false;
+ let mountedModel = null;
+ let clonedMaterials = [];
+ let pbrUnbinders = [];
+ let savedVisibility = null;
+ const prevDispose = group.userData?.dispose;
+ group.userData = group.userData || {};
+ group.userData.atlasKey = fleetKey;
+ group.userData.atlasStatus = 'loading';
+
+ const releaseRef = () => {
+  if (released) return;
+  released = true;
+  entry.refs = Math.max(0, entry.refs - 1);
+  if (entry.refs === 0 && entry.settled) {
+   if (entry.template) {
+    disposeFleetTree(entry.template);
+    entry.template = null;
+   }
+   if (cache.get(fleetKey) === entry) cache.delete(fleetKey);
+  }
+ };
+
+ group.userData.dispose = () => {
+  if (dead) return;
+  dead = true;
+  if (mountedModel) {
+   mountedModel.removeFromParent();
+   mountedModel = null;
+  }
+  for (const unbind of pbrUnbinders) unbind?.();
+  pbrUnbinders = [];
+  for (const m of clonedMaterials) m.dispose();
+  clonedMaterials = [];
+  releaseRef();
+  prevDispose?.();
+ };
+
+ return entry.promise.then(template => {
+  if (dead || !template) {
+   if (!dead) group.userData.atlasStatus = 'fallback';
+   releaseRef();
+   return false;
+  }
+  try {
+   const model = template.clone(true);
+   model.name = 'atlas-' + fleetKey;
+   model.userData.isAtlasModel = true;
+   const matClones = new Map();
+   model.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+    const cloneMat = m => {
+     if (!m) return m;
+     if (!matClones.has(m)) matClones.set(m, m.clone());
+     return matClones.get(m);
+    };
+    if (Array.isArray(o.material)) o.material = o.material.map(cloneMat);
+    else if (o.material) o.material = cloneMat(o.material);
+   });
+   clonedMaterials = [...matClones.values()];
+   for (const mat of clonedMaterials) {
+    if (mat.userData?.atlasPbr) {
+     const unbind = bindAtlasSidecarPbr(mat, () => dead);
+     if (unbind) pbrUnbinders.push(unbind);
+    }
+   }
+   savedVisibility = proceduralChildren.map(c => [c, c.visible]);
+   for (const [child] of savedVisibility) child.visible = false;
+   group.add(model);
+   mountedModel = model;
+   group.userData.atlasModel = model;
+   group.userData.atlasStatus = 'ready';
+   const radarNode = model.getObjectByName('sam-radar') || model.getObjectByName('radar');
+   if (radarNode) group.userData.atlasRadar = radarNode;
+   return true;
+  } catch {
+   if (savedVisibility) {
+    for (const [child, vis] of savedVisibility) child.visible = vis;
+    savedVisibility = null;
+   }
+   for (const unbind of pbrUnbinders) unbind?.();
+   pbrUnbinders = [];
+   for (const m of clonedMaterials) m.dispose();
+   clonedMaterials = [];
+   if (!dead) group.userData.atlasStatus = 'fallback';
+   releaseRef();
+   return false;
+  }
+ });
+}
 
 // Each factory owns its resources. Repeated static parts are instanced.
 function kit(name){
@@ -59,7 +237,7 @@ function loftSections(stations){
 }
 
 /** Origin is the live pickup's roof/deck datum. */
-export function createRescuePlatform(type='boat',mapKind){
+export function createRescuePlatform(type='boat',mapKind,options={}){
  const k=kit('Moving rescue '+type),root=k.root;
  const navy=k.paint('#274459',0,finishes.enamel), hullDark=k.paint('#182935',0,finishes.graphite);
  const cream=k.paint('#e5e6d6',0,finishes.enamel), green=k.paint('#398a74',0,finishes.enamel);
@@ -133,7 +311,7 @@ export function createRescuePlatform(type='boat',mapKind){
    manualWaterJet=Boolean(active);
    if(monitorJet)monitorJet.visible=manualWaterJet;
   };
-  return k.finish((state,time=0,reduced=false)=>{
+  const finished=k.finish((state,time=0,reduced=false)=>{
    const safeState=(state&&typeof state==='object')?state:{};
    baseUpdate(safeState,time,reduced);
    if(monitorJet&&manualWaterJet&&!safeState.sprayTarget){
@@ -166,6 +344,15 @@ export function createRescuePlatform(type='boat',mapKind){
     }
    }
   });
+  const fleetKey=type==='train'?'fleet-train':type==='convoy'?'fleet-tender':null;
+  if(!options.compatibility&&fleetKey){
+   const steam=root.getObjectByName('Cooled crossing steam');
+   const preserve=[];
+   if(monitorJet?.parent)preserve.push(monitorJet.parent);
+   if(steam)preserve.push(steam);
+   attachAtlasFleetModel(finished,fleetKey,{loader:options.loader,quality:options.quality??'high',preserve});
+  }
+  return finished;
  }
 
  let wake=null,reverseMaterial=null,strobeA=null,strobeB=null;
@@ -361,9 +548,10 @@ export function createRescuePlatform(type='boat',mapKind){
   rescueMark(k,green,glow,2.45,0);
  }
  Object.assign(root.userData,{platformType:type,wake,deckY:0});
- return k.finish((state,time=0,reducedMotion=false)=>{
+ const finished=k.finish((state,time=0,reducedMotion=false)=>{
   const safeState=(state&&typeof state==='object')?state:{};
   if(spinRadar)radarSpinner.rotation.y=reducedMotion?.35:time*2.6;
+  if(root.userData.atlasRadar)root.userData.atlasRadar.rotation.y=reducedMotion?.35:time*2.6;
   if(wake){wake.position.y=-.69-(safeState.y??2.3);wake.visible=Math.hypot(safeState.vx??0,safeState.vz??0)>.1;const pulse=reducedMotion?1:1+Math.sin(time*2.6)*.05;wake.scale.set(pulse,1,reducedMotion?1:1+Math.cos(time*2.1)*.045);}
   if(strobeA&&strobeB){
    const flip=reducedMotion?true:Math.sin(time*9.5)>=0;
@@ -380,9 +568,15 @@ export function createRescuePlatform(type='boat',mapKind){
   }
   if(reverseMaterial){const a=root.userData.trackAngle??safeState.angle??0,reversing=(safeState.vx??0)*Math.sin(a)-(safeState.vz??0)*Math.cos(a)<-.1;if(root.userData.reversing!==reversing){reverseMaterial.color.set(reversing?'#fff0c9':'#e67d65');root.userData.reversing=reversing;}}
  });
+ const fleetKey=type==='boat'?'fleet-cutter':type==='train'?'fleet-train':type==='convoy'?'fleet-tender':null;
+ if(!options.compatibility&&fleetKey){
+  const preserve=type==='boat'&&wake?[wake]:[];
+  attachAtlasFleetModel(finished,fleetKey,{loader:options.loader,quality:options.quality??'high',preserve});
+ }
+ return finished;
 }
 
-export function createRoleEnemy(type,compatibility=false){
+export function createRoleEnemy(type,compatibility=false,options={}){
  if(type==='sam'){
   const k=kit('AA SAM Battery'),root=k.root;
   const armor=k.paint('#3d4e5c',0,finishes.enamel);
@@ -430,14 +624,19 @@ export function createRoleEnemy(type,compatibility=false){
   root.userData.enemyType='sam';
   root.userData.turret=turret;
   root.userData.radar=radar;
-  return k.finish((e,time,reduced)=>{
+  const finished=k.finish((e,time,reduced)=>{
    const lock=clamp(e?.lockProgress??0,0,1);
    turret.rotation.y=0;
    radar.rotation.y=reduced?.4:time*(2.8+lock*5.5);
+   if(root.userData.atlasRadar)root.userData.atlasRadar.rotation.y=reduced?.4:time*(2.8+lock*5.5);
    const pulse=reduced?1:.75+.25*Math.sin(time*(5+lock*14));
    lockMat.color.set(lock>.55?'#ff3b3b':lock>.15?'#ff9848':'#ffd17a');
    lockCore.scale.setScalar((.85+lock*.75)*pulse);
   });
+  if(!compatibility){
+   attachAtlasFleetModel(finished,'fleet-telar',{loader:options.loader,quality:options.quality??'high'});
+  }
+  return finished;
  }
  if(type==='jammer'){
   const k=kit('EW Jammer AWACS'),root=k.root;

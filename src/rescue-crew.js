@@ -1,6 +1,230 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { finishes, setPartFinish, usePartFinish } from './batched-finish.js';
+import { bindAtlasSidecarPbr } from './atlas-pbr.js';
+
+const ATLAS_SURVIVOR_URL = '/atlas/crew-survivor.glb';
+let defaultSurvivorEntry = null;
+const customSurvivorCaches = new WeakMap();
+
+function getSurvivorEntry(loader) {
+  return loader ? (customSurvivorCaches.get(loader) ?? null) : defaultSurvivorEntry;
+}
+
+function setSurvivorEntry(loader, entry) {
+  if (loader) {
+    if (entry) customSurvivorCaches.set(loader, entry);
+    else customSurvivorCaches.delete(loader);
+  } else {
+    defaultSurvivorEntry = entry;
+  }
+}
+
+function disposeSurvivorTree(root) {
+  if (!root) return;
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+  root.traverse(o => {
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry) geometries.add(o.geometry);
+    for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) {
+      materials.add(m);
+      for (const val of Object.values(m)) if (val?.isTexture) textures.add(val);
+    }
+  });
+  textures.forEach(t => t.dispose());
+  geometries.forEach(g => g.dispose());
+  materials.forEach(m => m.dispose());
+}
+
+function findObjectByPattern(root, pattern) {
+  let found = null;
+  root.traverse(node => {
+    if (!found && node.name && pattern.test(node.name)) found = node;
+  });
+  return found;
+}
+
+export function attachAtlasSurvivor(person, workingDeck = false, { loader, quality = 'high' } = {}) {
+  if (!person || quality === 'low') return Promise.resolve(false);
+  if (!loader && typeof Image === 'undefined') return Promise.resolve(false);
+
+  const proceduralMeshes = [];
+  person.traverse(node => {
+    if (node.isMesh && !node.userData?.isAtlasModel) proceduralMeshes.push(node);
+  });
+  const proceduralArm = person.userData?.arm ?? null;
+
+  let entry = getSurvivorEntry(loader);
+  if (!entry) {
+    const newEntry = { refs: 0, template: null, settled: false, promise: null };
+    const invokeLoad = () => {
+      try {
+        if (typeof loader === 'function') return Promise.resolve(loader(ATLAS_SURVIVOR_URL));
+        if (typeof loader?.loadAsync === 'function') return Promise.resolve(loader.loadAsync(ATLAS_SURVIVOR_URL));
+        if (typeof loader?.load === 'function') {
+          return new Promise((resolve, reject) => loader.load(ATLAS_SURVIVOR_URL, resolve, undefined, reject));
+        }
+        return new GLTFLoader().loadAsync(ATLAS_SURVIVOR_URL);
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    };
+    newEntry.promise = invokeLoad()
+      .then(gltf => {
+        newEntry.settled = true;
+        if (!gltf?.scene) {
+          if (getSurvivorEntry(loader) === newEntry) setSurvivorEntry(loader, null);
+          return null;
+        }
+        if (newEntry.refs <= 0) {
+          disposeSurvivorTree(gltf.scene);
+          if (getSurvivorEntry(loader) === newEntry) setSurvivorEntry(loader, null);
+          return null;
+        }
+        newEntry.template = gltf.scene;
+        return newEntry.template;
+      })
+      .catch(() => {
+        newEntry.settled = true;
+        if (getSurvivorEntry(loader) === newEntry) setSurvivorEntry(loader, null);
+        return null;
+      });
+    entry = newEntry;
+    setSurvivorEntry(loader, entry);
+  }
+  entry.refs++;
+
+  let dead = false;
+  let released = false;
+  let mountedModel = null;
+  let clonedMaterials = [];
+  let pbrUnbinders = [];
+  let savedVisibility = null;
+  const prevDispose = person.userData?.dispose;
+  person.userData = person.userData || {};
+  person.userData.atlasStatus = 'loading';
+  person.userData.workingDeck = Boolean(workingDeck);
+
+  const releaseRef = () => {
+    if (released) return;
+    released = true;
+    entry.refs = Math.max(0, entry.refs - 1);
+    if (entry.refs === 0 && entry.settled) {
+      if (entry.template) {
+        disposeSurvivorTree(entry.template);
+        entry.template = null;
+      }
+      if (getSurvivorEntry(loader) === entry) setSurvivorEntry(loader, null);
+    }
+  };
+
+  person.userData.dispose = () => {
+    if (dead) return;
+    dead = true;
+    if (mountedModel) {
+      mountedModel.removeFromParent();
+      mountedModel = null;
+    }
+    for (const unbind of pbrUnbinders) unbind?.();
+    pbrUnbinders = [];
+    for (const m of clonedMaterials) m.dispose();
+    clonedMaterials = [];
+    releaseRef();
+    prevDispose?.();
+  };
+
+  return entry.promise.then(template => {
+    if (dead || !template) {
+      if (!dead) person.userData.atlasStatus = 'fallback';
+      releaseRef();
+      return false;
+    }
+    try {
+      const model = template.clone(true);
+      model.name = 'atlas-crew-survivor';
+      model.userData.isAtlasModel = true;
+      const matClones = new Map();
+      model.traverse(o => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.userData.isAtlasModel = true;
+        const cloneMat = m => {
+          if (!m) return m;
+          if (!matClones.has(m)) matClones.set(m, m.clone());
+          return matClones.get(m);
+        };
+        if (Array.isArray(o.material)) o.material = o.material.map(cloneMat);
+        else if (o.material) o.material = cloneMat(o.material);
+      });
+      clonedMaterials = [...matClones.values()];
+      for (const mat of clonedMaterials) {
+        if (mat.userData?.atlasPbr) {
+          const unbind = bindAtlasSidecarPbr(mat, () => dead);
+          if (unbind) pbrUnbinders.push(unbind);
+        }
+      }
+
+      const bodyNode = model.getObjectByName('survivor-body');
+      if (bodyNode) model.userData.body = bodyNode;
+
+      const rawArm = model.getObjectByName('survivor-arm')
+        || model.getObjectByName('Signal arm')
+        || findObjectByPattern(model, /arm/i);
+      let mountedArm;
+      if (rawArm) {
+        const hasRestRotation = Math.abs(rawArm.quaternion.x) > 1e-4
+          || Math.abs(rawArm.quaternion.y) > 1e-4
+          || Math.abs(rawArm.quaternion.z) > 1e-4;
+        if (hasRestRotation && rawArm.parent) {
+          const pivot = new THREE.Group();
+          pivot.name = 'Signal arm';
+          pivot.position.copy(rawArm.position);
+          rawArm.position.set(0, 0, 0);
+          rawArm.parent.add(pivot);
+          pivot.add(rawArm);
+          mountedArm = pivot;
+        } else {
+          rawArm.name = 'Signal arm';
+          mountedArm = rawArm;
+        }
+      } else {
+        mountedArm = new THREE.Group();
+        mountedArm.name = 'Signal arm';
+        model.add(mountedArm);
+      }
+
+      savedVisibility = proceduralMeshes.map(m => [m, m.visible]);
+      for (const [m] of savedVisibility) m.visible = false;
+      if (proceduralArm && proceduralArm !== mountedArm && proceduralArm.parent === person) {
+        proceduralArm.visible = false;
+      }
+
+      person.add(model);
+      mountedModel = model;
+      person.userData.arm = mountedArm;
+      person.userData.atlasModel = model;
+      person.userData.atlasStatus = 'ready';
+      return true;
+    } catch {
+      if (savedVisibility) {
+        for (const [m, vis] of savedVisibility) m.visible = vis;
+        savedVisibility = null;
+      }
+      if (proceduralArm) proceduralArm.visible = true;
+      for (const unbind of pbrUnbinders) unbind?.();
+      pbrUnbinders = [];
+      for (const m of clonedMaterials) m.dispose();
+      clonedMaterials = [];
+      if (!dead) person.userData.atlasStatus = 'fallback';
+      releaseRef();
+      return false;
+    }
+  });
+}
 
 const skinTones = ['#a66c50', '#e5b990', '#86533f', '#c28c66'];
 const hairColors = ['#352b2b', '#5c4635', '#26232a', '#504036'];

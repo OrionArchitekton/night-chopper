@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getMapLayout } from './map-layouts.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
-import { createSculptedTerrain } from './terrain-mesh.js';
+import { createSculptedTerrain, createTerrainSampler } from './terrain-mesh.js';
 import { createHorizonLandscape } from './horizon-landscape.js';
 import { createConiferCrownGeometry } from './vegetation-geometry.js';
 import { buildHorizonPerimeter } from './horizon-perimeter.js';
 import { createFoliageCardCanopy } from './foliage-cards.js';
 import { createRooftopKitbash } from './rooftop-kitbash.js';
 import { getRenderQuality } from './render-quality.js';
+import { bindAtlasSidecarPbr } from './atlas-pbr.js';
 
 const TAU = Math.PI * 2;
 
@@ -158,7 +160,251 @@ function installGlacierParallaxIce(material) {
   material.needsUpdate = true;
 }
 
-export function createWorldRemaster(world, mission = {}, { mineralSource } = {}) {
+const LANDMARK_CANDIDATES = {
+  harbor: [[92, 34, -0.4], [-96, 4, 0.5], [62, 6, 0.2]],
+  canal: [[-96, -84, 0.3], [96, -84, -0.3], [-96, 48, 0.0]],
+  islands: [[68, -28, -0.5], [-66, -34, 0.4], [30, 56, 0.1]],
+  canyon: [[-92, -52, 0.4], [52, -74, -0.3], [78, 30, -0.6]],
+  snow: [[-66, -42, 0.3], [56, 56, -0.4], [-94, -52, 0.2]],
+  citadel: [[0, -76, 0.0], [-78, -28, 0.5], [78, -28, -0.5]],
+  rain: [[-74, -36, 0.2], [74, -40, -0.4], [-94, -52, 0.1]],
+  wildfire: [[-76, -28, 0.3], [52, -46, -0.3], [-78, 2, 0.2]],
+  glacier: [[-74, 14, 0.4], [74, -20, -0.4], [-78, 20, 0.2]],
+  volcano: [[-76, -10, 0.3], [74, -14, -0.3], [-78, 32, 0.1]]
+};
+
+function pointToSegmentDist(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lenSq = dx * dx + dz * dz;
+  if (lenSq < 1e-6) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / lenSq));
+  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+}
+
+function collectModelResources(rootObj) {
+  const geos = new Set();
+  const mats = new Set();
+  const texs = new Set();
+  rootObj?.traverse?.(node => {
+    if (node.geometry) geos.add(node.geometry);
+    const matList = Array.isArray(node.material) ? node.material : node.material ? [node.material] : [];
+    for (const m of matList) {
+      if (!m) continue;
+      mats.add(m);
+      for (const val of Object.values(m)) {
+        if (val?.isTexture) texs.add(val);
+      }
+    }
+  });
+  return { geos, mats, texs };
+}
+
+function disposeCollectedResources({ geos, mats, texs }) {
+  for (const g of geos) g.dispose();
+  for (const t of texs) t.dispose();
+  for (const m of mats) m.dispose();
+  geos.clear();
+  mats.clear();
+  texs.clear();
+}
+
+function selectSafeLandmarkSpot(world, mission, kind, layout) {
+  const obstacles = world?.obstacles ?? [];
+  const basePos = mission?.base ?? layout.base ?? { x: -68, z: 52, y: 1.5 };
+  const sites = mission?.sites ?? [];
+  const sampler = createTerrainSampler({ ...mission, mapKind: kind, base: basePos, sites }, obstacles);
+  const waterLevel = layout.waterY ?? (layout.terrain === 'lava' ? -2.9 : -0.75);
+
+  const pathSegs = [];
+  for (const s of sites) {
+    const p = s?.platform?.path;
+    if (!p?.length) continue;
+    const segs = s.platform.loop ? p.length : p.length - 1;
+    for (let i = 0; i < segs; i++) pathSegs.push([p[i], p[(i + 1) % p.length]]);
+  }
+
+  const isClear = (x, z, requireLand = true, roadPad = 4.2) => {
+    if (Math.hypot(x - basePos.x, z - basePos.z) < 15.0) return false;
+    for (const s of sites) {
+      if (Math.hypot(x - s.x, z - s.z) < 14.0) return false;
+    }
+    for (const [a, b] of pathSegs) {
+      if (pointToSegmentDist(x, z, a.x, a.z, b.x, b.z) < 12.5) return false;
+    }
+    for (const o of obstacles) {
+      if (Math.abs(x - o.x) < (o.w ?? 0) * 0.5 + 5.2 && Math.abs(z - o.z) < (o.d ?? 0) * 0.5 + 5.2) {
+        return false;
+      }
+    }
+    if (requireLand) {
+      const onLand = layout.land.some(l =>
+        !['carrier', 'platform'].includes(l.style) &&
+        Math.abs(x - l.x) <= l.w * 0.5 - 3.0 &&
+        Math.abs(z - l.z) <= l.d * 0.5 - 3.0
+      );
+      if (!onLand) return false;
+    }
+    if (roadPad > 0) {
+      for (const r of layout.roads) {
+        const rw = r.axis === 'x' ? r.length : r.width;
+        const rd = r.axis === 'z' ? r.length : r.width;
+        if (Math.abs(x - r.x) < rw * 0.5 + roadPad && Math.abs(z - r.z) < rd * 0.5 + roadPad) return false;
+      }
+      if (layout.runway) {
+        const rw = layout.runway.axis === 'x' ? layout.runway.length : layout.runway.width;
+        const rd = layout.runway.axis === 'z' ? layout.runway.length : layout.runway.width;
+        if (Math.abs(x - layout.runway.x) < rw * 0.5 + 5.5 && Math.abs(z - layout.runway.z) < rd * 0.5 + 5.5) return false;
+      }
+      if (layout.rail) {
+        const railDist = layout.rail.axis === 'z' ? Math.abs(x - layout.rail.x) : Math.abs(z - layout.rail.z);
+        if (railDist < 7.0) return false;
+      }
+    }
+    return true;
+  };
+
+  const resolveSpot = (x, z, ry = 0) => {
+    const sample = sampler.sample(x, z);
+    const y = Math.max(waterLevel + 0.4, sample.y);
+    return { x, y, z, ry };
+  };
+
+  for (const [cx, cz, ry] of (LANDMARK_CANDIDATES[kind] ?? LANDMARK_CANDIDATES.harbor)) {
+    if (isClear(cx, cz, true, 4.2)) return resolveSpot(cx, cz, ry);
+  }
+  for (const [requireLand, roadPad] of [[true, 4.2], [true, 2.5], [false, 3.0], [false, 0]]) {
+    for (let x = -96; x <= 96; x += 8) {
+      for (let z = -82; z <= 74; z += 8) {
+        if (isClear(x, z, requireLand, roadPad)) return resolveSpot(x, z, 0);
+      }
+    }
+  }
+  return resolveSpot(96, -84, 0);
+}
+
+export function createAtlasLandmarkLayer(world = {}, mission = {}, { loader } = {}) {
+  const kind = mission?.mapKind ?? world?.mapKind ?? 'harbor';
+  const layout = getMapLayout(kind, mission?.base);
+  const spot = selectSafeLandmarkSpot(world, mission, kind, layout);
+  const url = `/atlas/landmarks/${kind}-hero.glb`;
+
+  const group = new THREE.Group();
+  group.name = 'atlas-hero-landmark';
+  group.position.set(spot.x, spot.y, spot.z);
+  group.rotation.y = spot.ry;
+
+  let disposed = false;
+  let settleReady = null;
+  let ownedResources = null;
+  const pbrUnbinders = [];
+  const ready = new Promise(resolve => { settleReady = resolve; });
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    settleReady?.(false);
+    settleReady = null;
+    for (const unbind of pbrUnbinders) unbind?.();
+    pbrUnbinders.length = 0;
+    if (ownedResources) disposeCollectedResources(ownedResources);
+    ownedResources = null;
+    group.clear();
+    group.removeFromParent();
+    group.userData.status = 'disposed';
+  }
+
+  group.dispose = dispose;
+  group.userData = {
+    tier: 'high',
+    mapKind: kind,
+    url,
+    status: 'idle',
+    pedestal: { x: spot.x, y: spot.y, z: spot.z },
+    ready,
+    dispose
+  };
+
+  const shouldLoad = Boolean(loader) || typeof Image !== 'undefined';
+  if (!shouldLoad) {
+    settleReady?.(false);
+    settleReady = null;
+    return group;
+  }
+
+  group.userData.status = 'loading';
+  let loadPromise;
+  try {
+    if (typeof loader === 'function') {
+      loadPromise = Promise.resolve(loader(url));
+    } else if (typeof loader?.loadAsync === 'function') {
+      loadPromise = Promise.resolve(loader.loadAsync(url));
+    } else if (typeof loader?.load === 'function') {
+      loadPromise = new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
+    } else {
+      loadPromise = new GLTFLoader().loadAsync(url);
+    }
+  } catch (err) {
+    loadPromise = Promise.reject(err);
+  }
+
+  loadPromise
+    .then(gltf => {
+      const model = gltf?.scene || gltf;
+      if (!model || !model.isObject3D) {
+        if (!disposed) group.userData.status = 'fallback';
+        settleReady?.(false);
+        settleReady = null;
+        return;
+      }
+      const resources = collectModelResources(model);
+      if (disposed) {
+        disposeCollectedResources(resources);
+        settleReady?.(false);
+        settleReady = null;
+        return;
+      }
+      model.traverse(node => {
+        if (node.isMesh) {
+          node.castShadow = true;
+          node.receiveShadow = true;
+          for (const mat of Array.isArray(node.material) ? node.material : node.material ? [node.material] : []) {
+            if (mat?.userData?.atlasPbr) {
+              const unbind = bindAtlasSidecarPbr(mat, () => disposed);
+              if (unbind) pbrUnbinders.push(unbind);
+            }
+          }
+        }
+      });
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z);
+      if (Number.isFinite(maxDim) && maxDim > 0) {
+        const scale = maxDim > 6.8 ? 6.8 / maxDim : maxDim < 2.0 ? 5.5 / maxDim : 1.0;
+        if (scale !== 1.0) model.scale.multiplyScalar(scale);
+        model.updateMatrixWorld(true);
+        const scaledBox = new THREE.Box3().setFromObject(model);
+        if (Number.isFinite(scaledBox.min.y)) {
+          model.position.y -= scaledBox.min.y;
+        }
+      }
+      ownedResources = resources;
+      group.add(model);
+      group.userData.model = model;
+      group.userData.status = 'ready';
+      settleReady?.(true);
+      settleReady = null;
+    })
+    .catch(() => {
+      if (!disposed) group.userData.status = 'fallback';
+      settleReady?.(false);
+      settleReady = null;
+    });
+
+  return group;
+}
+
+export function createWorldRemaster(world, mission = {}, { mineralSource, landmarkLoader, loader } = {}) {
   const kind = mission.mapKind ?? 'harbor';
   const layout = getMapLayout(kind, mission.base);
   const sites = mission.sites ?? [];
@@ -1221,6 +1467,10 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     rooftopKitbash.userData.tier = 'all';
     root.add(rooftopKitbash);
   }
+  const atlasLandmarks = createAtlasLandmarkLayer(world, mission, { loader: landmarkLoader ?? loader });
+  if (atlasLandmarks) {
+    root.add(atlasLandmarks);
+  }
 
   let disposed = false;
   let lastTrafficTime = 0;
@@ -1325,6 +1575,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
       disposed = true;
       foliageCanopy?.dispose();
       rooftopKitbash?.dispose();
+      atlasLandmarks?.userData?.dispose?.();
       for (const im of ownedInstanced) im.dispose();
       for (const g of ownedGeometries) g.dispose();
       for (const t of ownedTextures) t.dispose();

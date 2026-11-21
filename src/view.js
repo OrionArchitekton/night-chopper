@@ -18,14 +18,14 @@ import { createInterceptor, poseInterceptor, createInterceptorLabels, positionIn
 import { createWingmateVisual } from './wingmate-visual.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createFlightEffects } from './flight-effects.js';
-import { applyMissionLighting, buildBiomeEnvironment } from './mission-lighting.js';
+import { applyMissionLighting, buildBiomeEnvironment, MissionHdrProbe } from './mission-lighting.js';
 import { HEIGHT_FOG_FACTOR_GLSL } from './mission-height-fog.js';
 import { createMissionSkyMaterial } from './mission-sky.js';
 import { MissionSkyBackdrop, applySkyBackdrop } from './sky-backdrop.js';
 import { createWaterReflection, waterReflectionAllowed } from './water-reflection.js';
 import { getRenderQuality } from './render-quality.js';
 import { createRescuePlatform, createRoleEnemy, createMapHazard, createBombWarning, createBossSignal } from './dynamic-models.js';
-import { poseSurvivor } from './rescue-crew.js';
+import { poseSurvivor, attachAtlasSurvivor } from './rescue-crew.js';
 import { hasWorkingDeck } from './moving-rescue-vehicles.js';
 import { positionRescueLabels } from './rescue-labels.js';
 import { createVfxManager, createSearchlightCone } from './vfx.js';
@@ -606,7 +606,8 @@ export class FlightView {
       })
     );
     if(this.searchlightSpot){this.searchlightSpot.rotation.x=-Math.PI/2;this.searchlightSpot.visible=false;this.scene.add(this.searchlightSpot);}
-    this.assets=new GP01Assets();this.assets.preload();this.helicopter=this.assets.create('helicopter-niko',createHelicopter(PILOTS.niko.color));this.scene.add(this.helicopter);
+    const initialQuality=settings.quality==='low'||(settings.quality==='auto'&&globalThis.matchMedia?.('(pointer:coarse)').matches)?'low':'high';
+    this.assets=new GP01Assets();this.assets.setQualityTier(initialQuality);this.assets.preload();this.helicopter=this.assets.create('helicopter-niko',createHelicopter(PILOTS.niko.color));this.scene.add(this.helicopter);
     if(this.searchlightCone)this.helicopter.add(this.searchlightCone);
     this.rotorBlurDisc=this.compatibility?null:new THREE.Mesh(
       new THREE.CircleGeometry(1,32),
@@ -805,6 +806,23 @@ export class FlightView {
         }catch{this.envMap=null;}
       }
     }
+    const tier=this.qualityTier??this.qualityLevel??'high';
+    if(tier==='high'&&!this.isSoftwareGl&&this.pmremGenerator&&(this.hdrProbe||(typeof Image!=='undefined'&&typeof fetch!=='undefined'))){
+      this.hdrProbe??=new MissionHdrProbe({
+        maxAnisotropy:this.renderer?.capabilities?.getMaxAnisotropy?.()??1
+      });
+      const expectedKind=mapKind;
+      const probe=this.hdrProbe;
+      probe.load(expectedKind,this.pmremGenerator,{quality:tier}).then(ok=>{
+        if(!ok||this.disposed||this.graphicsSuspended||this.hdrProbe!==probe)return;
+        if(this.envKind!==expectedKind||!probe.currentRT?.texture)return;
+        if((this.qualityTier??this.qualityLevel??'high')!=='high')return;
+        this.envRT?.dispose();
+        this.envRT=null;
+        this.envMap=probe.currentRT.texture;
+        this.scene.environment=this.envMap;
+      });
+    }
   }
   initPostProcessing(){
     if(this.compatibility||(this.isSoftwareGl&&!reviewsHighEffects(this))||this.composer||!this.renderer?.capabilities)return;
@@ -886,6 +904,7 @@ export class FlightView {
     const resolvedTier=['low','reduced','medium','high'].includes(level)?level:'high';
     this.qualityTier=resolvedTier;
     this.qualityLevel=resolvedTier==='low'?'low':'high';
+    this.assets?.setQualityTier?.(resolvedTier);
     const budget=getRenderQuality(resolvedTier);
     this.renderSettings.quality=this.qualityLevel;
     if(this.skyMaterial?.uniforms?.skyDetail)this.skyMaterial.uniforms.skyDetail.value=resolvedTier==='high'?1:0;
@@ -926,6 +945,24 @@ export class FlightView {
     if(this.gradePass)this.gradePass.enabled=this.qualityLevel==='high'&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
     if(this.particles.length>budget.particleLimit)this.particles.splice(0,this.particles.length-budget.particleLimit);
     if(this.mission&&this.skyMaterial)this.initBackdropAsset?.(this.mission.mapKind);
+    if(this.hdrProbe&&this.mission?.mapKind&&this.scene){
+      if(resolvedTier!=='high'){
+        const hadHdr=Boolean(this.hdrProbe.currentRT);
+        this.hdrProbe.dispose();
+        this.hdrProbe=null;
+        if(hadHdr&&!this.compatibility&&!this.graphicsSuspended){
+          this.envKind=null;
+          this.envMap=null;
+          this.updateBiomeEnvironment?.(this.mission.mapKind);
+        }
+      }else if(!this.compatibility&&!this.isSoftwareGl&&!this.graphicsSuspended&&(this.hdrProbe.kind!==this.mission.mapKind||this.hdrProbe.status!=='ready')){
+        this.envKind=null;
+        this.updateBiomeEnvironment?.(this.mission.mapKind);
+      }
+    }else if(resolvedTier==='high'&&!this.hdrProbe&&this.mission?.mapKind&&this.scene&&!this.compatibility&&!this.isSoftwareGl&&!this.graphicsSuspended&&this.pmremGenerator&&typeof Image!=='undefined'&&typeof fetch!=='undefined'){
+      this.envKind=null;
+      this.updateBiomeEnvironment?.(this.mission.mapKind);
+    }
     this.resize();this.updateWaterReflection();return this.qualityLevel;
   }
   updateWaterReflection(){
@@ -1019,13 +1056,17 @@ export class FlightView {
     this.rescueModels?.forEach(m=>{disposeModel(m.beacon);disposeModel(m.person);disposeModel(m.skyhook);});
     this.deckCrew=null;
     this.deckCrewIndex=-1;
+    const resolvedTier=this.qualityTier??(this.settings?.quality==='low'||(this.settings?.quality==='auto'&&globalThis.matchMedia?.('(pointer:coarse)').matches)?'low':this.qualityLevel??'high');
     this.rescueModels=mission.sites.map((site,i)=>{
       const beacon=createBeacon(rescueColor,5.5);beacon.position.set(site.x,site.y+.2,site.z);this.dynamic.add(beacon);
       const workingDeck=hasWorkingDeck(site.platform?.type,mission.mapKind);
       const person=createSurvivor(workingDeck,{compatibility:this.compatibility,variant:mission.index+i,medic:mission.mapKind==='harbor'&&i===0});
+      if(!this.compatibility&&resolvedTier!=='low'){
+        attachAtlasSurvivor(person,workingDeck,{quality:resolvedTier});
+      }
       if(workingDeck){this.deckCrew=person;this.deckCrewIndex=i;}
       person.position.set(site.x,site.y+.3,site.z);this.dynamic.add(person);
-      const vehicle=site.platform?createRescuePlatform(site.platform.type,mission.mapKind):null;
+      const vehicle=site.platform?createRescuePlatform(site.platform.type,mission.mapKind,{quality:resolvedTier,compatibility:this.compatibility}):null;
       if(vehicle){vehicle.position.set(site.x,site.y,site.z);vehicle.userData.trackAngle=trackHeading(site);vehicle.rotation.y=-vehicle.userData.trackAngle;this.dynamic.add(vehicle);}
       const skyhook=new THREE.Group();
       const ring=new THREE.Mesh(new THREE.TorusGeometry(8.4,winter?.17:.12,5,36),new THREE.MeshBasicMaterial({color:winter?'#1d755f':'#aff8d2'}));skyhook.add(ring);
@@ -2006,10 +2047,11 @@ export class FlightView {
         mesh = null;
       }
       if (!mesh) {
-        mesh = e.type === 'interceptor' ? createInterceptor(this.compatibility) : createRoleEnemy(e.type,this.compatibility);
+        const resolvedTier=this.qualityTier??this.qualityLevel??'high';
+        mesh = e.type === 'interceptor' ? createInterceptor(this.compatibility) : createRoleEnemy(e.type,this.compatibility,{quality:resolvedTier});
         if (e.type === 'boss' && this.assets) {
           const stageKey = bossStageModelKey(g.stage);
-          const loadKey = this.assets.templates.has(stageKey) || !this.compatibility ? stageKey : ('boss-' + bossVisual(g.stage));
+          const loadKey = this.assets.templates.has(stageKey) || this.assets.lodTemplates?.has(stageKey) || !this.compatibility ? stageKey : ('boss-' + bossVisual(g.stage));
           mesh = this.assets.create(loadKey, mesh);
         }
         if (e.type === 'boss' && e.hardpoints?.length) {
@@ -2249,7 +2291,20 @@ export class FlightView {
         const sg=new THREE.Group();
         const beacon=createBeacon('#ffd86b',5.2);
         const person=createSurvivor(false,{compatibility:this.compatibility,variant:9,medic:true});
-        sg.add(beacon,person);sg.userData={beacon,person};
+        const resolvedTier=this.qualityTier??this.qualityLevel??'high';
+        if(!this.compatibility&&resolvedTier!=='low'){
+          attachAtlasSurvivor(person,false,{quality:resolvedTier});
+        }
+        sg.add(beacon,person);
+        sg.userData={
+          beacon,
+          person,
+          dispose(){
+            disposeModel(beacon);
+            disposeModel(person);
+            sg.removeFromParent();
+          }
+        };
         this.spotterGroup=sg;this.dynamic.add(sg);
       }
       this.spotterGroup.visible=true;
@@ -2423,9 +2478,15 @@ export class FlightView {
         if (node.geometry) geometries.add(node.geometry);
       });
     });
+    this.assets?.lodTemplates?.forEach(template => {
+      template.traverse(node => {
+        if (node.geometry) geometries.add(node.geometry);
+      });
+    });
     geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());
     this.restoreWithBloom ||= usesBloom(this);
     disposePostProcessing(this);
+    this.hdrProbe?.dispose();this.hdrProbe=null;
     this.envRT?.dispose();this.envRT=null;this.envKind=null;this.envMap=null;if(this.scene.environment)this.scene.environment=null;
     this.pmremGenerator?.dispose();this.pmremGenerator=null;
     this.sun.shadow.map?.dispose();this.sun.shadow.map=null;
@@ -2494,6 +2555,7 @@ export class FlightView {
     this.biomeLights=[];
     this.multiLightRig?.dispose();this.multiLightRig=null;
     this.backdropAssets?.dispose();this.backdropAssets=null;
+    this.hdrProbe?.dispose();this.hdrProbe=null;
     this.csmRig?.dispose();this.csmRig=null;
     disposePostProcessing(this);this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;this.skyTexture?.dispose();this.skyTexture=null;
     this.world?.dispose();this.world=null;disposeModel(this.flightEffects);this.flightEffects=null;disposeModel(this.helicopter);this.assets?.dispose();disposeModel(this.scene);this.scene.clear();this.renderer.dispose();this.labelLayer.innerHTML='';

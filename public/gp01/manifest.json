@@ -6,71 +6,71 @@
   "assets": [
     {
       "name": "helicopter-niko.glb",
-      "bytes": 339080
+      "bytes": 223684
     },
     {
       "name": "helicopter-kyrie.glb",
-      "bytes": 317444
+      "bytes": 222876
     },
     {
       "name": "airplane-niko.glb",
-      "bytes": 313680
+      "bytes": 189396
     },
     {
       "name": "airplane-kyrie.glb",
-      "bytes": 323484
+      "bytes": 202008
     },
     {
       "name": "boss-gunship.glb",
-      "bytes": 163248
+      "bytes": 219180
     },
     {
       "name": "boss-storm.glb",
-      "bytes": 178736
+      "bytes": 163724
     },
     {
       "name": "boss-interceptor.glb",
-      "bytes": 125944
+      "bytes": 162216
     },
     {
       "name": "boss-stage-0-harbor-warden.glb",
-      "bytes": 136388
+      "bytes": 225928
     },
     {
       "name": "boss-stage-1-crosswind.glb",
-      "bytes": 121064
+      "bytes": 160344
     },
     {
       "name": "boss-stage-2-blackout.glb",
-      "bytes": 183952
+      "bytes": 220932
     },
     {
       "name": "boss-stage-3-ridgekeeper.glb",
-      "bytes": 130876
+      "bytes": 195544
     },
     {
       "name": "boss-stage-4-whiteout.glb",
-      "bytes": 159452
+      "bytes": 227996
     },
     {
       "name": "boss-stage-5-daybreak.glb",
-      "bytes": 124208
+      "bytes": 162888
     },
     {
       "name": "boss-stage-6-downpour.glb",
-      "bytes": 131932
+      "bytes": 174192
     },
     {
       "name": "boss-stage-7-firebrand.glb",
-      "bytes": 143188
+      "bytes": 180400
     },
     {
       "name": "boss-stage-8-borealis.glb",
-      "bytes": 144428
+      "bytes": 184740
     },
     {
       "name": "boss-stage-9-tempest.glb",
-      "bytes": 164404
+      "bytes": 229312
     }
   ]
 }

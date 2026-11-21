@@ -1,7 +1,177 @@
 import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { setReflectionLight } from './flight-glazing.js';
 import { createMissionSkyMaterial, createMissionSkyUniforms, setMissionSkyUniforms } from './mission-sky.js';
 import { HEIGHT_FOG_MODEL } from './mission-height-fog.js';
+
+const HDR_PROBE_URLS = {
+  harbor: new URL('./textures/skies/harbor-ibl.hdr', import.meta.url).href,
+  canal: new URL('./textures/skies/canal-ibl.hdr', import.meta.url).href,
+  islands: new URL('./textures/skies/islands-ibl.hdr', import.meta.url).href,
+  canyon: new URL('./textures/skies/canyon-ibl.hdr', import.meta.url).href,
+  snow: new URL('./textures/skies/snow-ibl.hdr', import.meta.url).href,
+  citadel: new URL('./textures/skies/citadel-ibl.hdr', import.meta.url).href,
+  rain: new URL('./textures/skies/rain-ibl.hdr', import.meta.url).href,
+  wildfire: new URL('./textures/skies/wildfire-ibl.hdr', import.meta.url).href,
+  glacier: new URL('./textures/skies/glacier-ibl.hdr', import.meta.url).href,
+  volcano: new URL('./textures/skies/volcano-ibl.hdr', import.meta.url).href,
+};
+
+export class MissionHdrProbe {
+  constructor({ loader, maxAnisotropy = 1, onReady = () => {} } = {}) {
+    this._customLoader = Boolean(loader);
+    this.loader = loader ?? null;
+    this.maxAnisotropy = maxAnisotropy;
+    this.onReady = onReady;
+    this.generation = 0;
+    this.status = 'idle';
+    this.kind = null;
+    this.currentRT = null;
+    this.pending = null;
+    this.disposed = false;
+    this.released = new WeakSet();
+    this.ready = Promise.resolve(false);
+    this._pmrem = null;
+  }
+
+  release(resource) {
+    if (resource && !this.released.has(resource)) {
+      this.released.add(resource);
+      resource.dispose?.();
+    }
+  }
+
+  snapshot() {
+    return {
+      kind: this.kind,
+      status: this.status,
+      generation: this.generation,
+      residentCount: this.currentRT ? 1 : 0,
+      pendingCount: this.pending ? 1 : 0,
+      url: this.kind ? (HDR_PROBE_URLS[this.kind] ?? HDR_PROBE_URLS.harbor) : null,
+    };
+  }
+
+  cancelPending() {
+    if (!this.pending) return;
+    const request = this.pending;
+    this.pending = null;
+    this.release(request.texture);
+    request.resolve(false);
+  }
+
+  load(mapKind = 'harbor', pmremGenerator, { quality = 'high' } = {}) {
+    if (this.disposed) return Promise.resolve(false);
+    if (quality !== 'high') {
+      this.generation++;
+      this.cancelPending();
+      if (this.currentRT) {
+        this.release(this.currentRT);
+        this.currentRT = null;
+      }
+      this.status = 'fallback';
+      return Promise.resolve(false);
+    }
+    if (!this._customLoader && (typeof fetch === 'undefined' || typeof Image === 'undefined')) {
+      return Promise.resolve(false);
+    }
+    if (typeof pmremGenerator?.fromEquirectangular !== 'function') {
+      return Promise.resolve(false);
+    }
+    const kind = Object.hasOwn(HDR_PROBE_URLS, mapKind) ? mapKind : 'harbor';
+    const url = HDR_PROBE_URLS[kind];
+    if (this.kind === kind && this._pmrem === pmremGenerator && (this.status === 'loading' || (this.status === 'ready' && this.currentRT))) {
+      return this.ready;
+    }
+    this.generation++;
+    this.cancelPending();
+    if (this.currentRT && this.kind !== kind) {
+      this.release(this.currentRT);
+      this.currentRT = null;
+    }
+    this.kind = kind;
+    this._pmrem = pmremGenerator;
+    this.status = 'loading';
+    const generation = this.generation;
+    let resolveReady;
+    this.ready = new Promise(resolve => { resolveReady = resolve; });
+    const request = { generation, kind, texture: null, resolve: resolveReady };
+    this.pending = request;
+
+    const cleanupFailed = () => {
+      this.release(request.texture);
+      if (!this.disposed && generation === this.generation) {
+        this.pending = null;
+        this.status = 'fallback';
+      }
+      resolveReady(false);
+    };
+
+    const handleLoaded = hdrTex => {
+      if (!hdrTex || this.disposed || generation !== this.generation) {
+        this.release(hdrTex);
+        this.release(request.texture);
+        resolveReady(false);
+        return;
+      }
+      let nextRT = null;
+      try {
+        if (hdrTex.mapping !== THREE.EquirectangularReflectionMapping) {
+          hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+        }
+        nextRT = pmremGenerator.fromEquirectangular(hdrTex);
+      } catch {
+        nextRT = null;
+      } finally {
+        this.release(hdrTex);
+        this.release(request.texture);
+      }
+      if (!nextRT || this.disposed || generation !== this.generation) {
+        this.release(nextRT);
+        if (!this.disposed && generation === this.generation) {
+          this.pending = null;
+          this.status = 'fallback';
+        }
+        resolveReady(false);
+        return;
+      }
+      this.release(this.currentRT);
+      this.currentRT = nextRT;
+      this.pending = null;
+      this.status = 'ready';
+      this.onReady(nextRT, this.snapshot());
+      resolveReady(true);
+    };
+
+    try {
+      const activeLoader = this.loader ?? (this.loader = new RGBELoader());
+      if (typeof activeLoader === 'function') {
+        Promise.resolve(activeLoader(url)).then(handleLoaded, cleanupFailed);
+      } else if (typeof activeLoader.load === 'function') {
+        request.texture = activeLoader.load(url, handleLoaded, undefined, cleanupFailed);
+      } else if (typeof activeLoader.loadAsync === 'function') {
+        Promise.resolve(activeLoader.loadAsync(url)).then(handleLoaded, cleanupFailed);
+      } else {
+        cleanupFailed();
+      }
+    } catch {
+      cleanupFailed();
+    }
+    return this.ready;
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.generation++;
+    this.cancelPending();
+    this.release(this.currentRT);
+    this.currentRT = null;
+    this.kind = null;
+    this._pmrem = null;
+    this.status = 'disposed';
+  }
+}
 
 // Colors are authored in display sRGB. Fog and the bottom of the sky share a
 // color so distant geometry can dissolve into the horizon on either renderer.
@@ -203,7 +373,9 @@ export function snapshotMissionLighting(view) {
     calibration: 'Authored scene radiance; LDR backdrop pixels are not a measured light source',
     exposure: view.renderer?.toneMappingExposure,
     environment: { kind: view.envKind ?? null, ready: Boolean(view.envMap), intensity: view.scene?.environmentIntensity,
-      source: kind === 'harbor' && view.skyTexture ? 'existing LDR-assisted Harbor probe' : 'analytic mission radiance' },
+      source: view.hdrProbe?.currentRT && view.hdrProbe?.kind === kind && view.hdrProbe?.status === 'ready'
+        ? 'HDR IBL radiance probe'
+        : (kind === 'harbor' && view.skyTexture ? 'existing LDR-assisted Harbor probe' : 'analytic mission radiance') },
     key: light(view.sun), fill: light(view.fill),
     hemisphere: view.hemisphere ? { sky: color(view.hemisphere.color), ground: color(view.hemisphere.groundColor), intensity: view.hemisphere.intensity } : null,
     fog: { model: HEIGHT_FOG_MODEL, color: color(view.scene?.fog?.color), density: view.scene?.fog?.density },
