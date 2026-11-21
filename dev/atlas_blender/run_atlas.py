@@ -72,6 +72,11 @@ SLICE_SPECS = {
         "sync": True,
         "description": "Cycles-baked standard enemy archetype GLBs (out/atlas/enemies/)",
     },
+    "p4b_rooftops": {
+        "steps": [("bake_rooftops_pbr.py", [])],
+        "sync": True,
+        "description": "Cycles-baked modular rooftop architecture GLBs (out/atlas/props/)",
+    },
 }
 
 SYNC_MAP = [

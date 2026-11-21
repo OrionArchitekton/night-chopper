@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-21T21:55:31Z",
+  "generatedAt": "2026-11-21T23:21:30Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -59,6 +59,15 @@
       ],
       "durationSeconds": 9.7,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/p4_enemies.log"
+    },
+    "p4b_rooftops": {
+      "slice": "p4b_rooftops",
+      "status": "ok",
+      "scripts": [
+        "bake_rooftops_pbr.py"
+      ],
+      "durationSeconds": 8.22,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/p4b_rooftops.log"
     }
   },
   "gp01Summary": {
@@ -641,6 +650,30 @@
       "tris": 1258
     },
     {
+      "path": "public/atlas/props/roof-dish.glb",
+      "bytes": 28416,
+      "sha256": "542f56c133ba0b72fbcff53d9f12206f6c1601e7e07979b0e1d270ac7ada2fcf",
+      "tris": 648
+    },
+    {
+      "path": "public/atlas/props/roof-hvac.glb",
+      "bytes": 39796,
+      "sha256": "bdc2f76b3a62b44640baf94120fe78cd3535e45bea4c27076df0b34e45d81dae",
+      "tris": 788
+    },
+    {
+      "path": "public/atlas/props/roof-penthouse.glb",
+      "bytes": 31664,
+      "sha256": "36de2ef46e6bc704338cd568fead49b8e62c9ab7effcbbd973b23229ec3318a8",
+      "tris": 648
+    },
+    {
+      "path": "public/atlas/props/roof-tank.glb",
+      "bytes": 51056,
+      "sha256": "a2634d546911e7d14503765dac411993be675e3ceb4bcf78ca289738534c67d5",
+      "tris": 960
+    },
+    {
       "path": "public/atlas/tex/canal-hero-albedo.webp",
       "bytes": 25100,
       "sha256": "36f22ca2c715b72bcfb05ecce7e5efcbf403dfa0941d641b56e00603c5f32322"
@@ -939,6 +972,81 @@
       "path": "public/atlas/tex/rain-hero-orm.webp",
       "bytes": 51106,
       "sha256": "64523061c500b6b5c607b7cc8c6818387279ccb6d8320510e4f4f9739d35b5d4"
+    },
+    {
+      "path": "public/atlas/tex/roof-dish-albedo.webp",
+      "bytes": 9118,
+      "sha256": "85720dc3dd338b8cfaa0d32e659a3add0052c826fcdfe24e18b0f3d81b1d7d26"
+    },
+    {
+      "path": "public/atlas/tex/roof-dish-emissive.webp",
+      "bytes": 1622,
+      "sha256": "5b1afbc53ebbff512e7fec118e181aa8dd1a9ce26ef204bc33b5006d1bb829cb"
+    },
+    {
+      "path": "public/atlas/tex/roof-dish-normal.webp",
+      "bytes": 9714,
+      "sha256": "4e94fe672568864e6c70983fa89313838de41e9ba1a38430d73df1c49cf41dbf"
+    },
+    {
+      "path": "public/atlas/tex/roof-dish-orm.webp",
+      "bytes": 15208,
+      "sha256": "6b3a187f998a4311e3fe642db0078edf6b0cd98c5803f9c98c6f4e9947f1b3b2"
+    },
+    {
+      "path": "public/atlas/tex/roof-hvac-albedo.webp",
+      "bytes": 8944,
+      "sha256": "aeba47d762fe1521a300409160fb2bd994fe832eadee84ea9edd1be2fedce819"
+    },
+    {
+      "path": "public/atlas/tex/roof-hvac-emissive.webp",
+      "bytes": 790,
+      "sha256": "f5cbed504c1c534b9bbc3ded1279df9a08c1746b09772747c5a15dc5a7b4f14f"
+    },
+    {
+      "path": "public/atlas/tex/roof-hvac-normal.webp",
+      "bytes": 9410,
+      "sha256": "a4746d055d1f78ec11d0c9a2310a86aa8e2e4ce632b0812de2a79ad890d77a27"
+    },
+    {
+      "path": "public/atlas/tex/roof-hvac-orm.webp",
+      "bytes": 15626,
+      "sha256": "feae7807a8b1f5094705991ebedb4f594b773b8da307d756f20c159a834d7fa5"
+    },
+    {
+      "path": "public/atlas/tex/roof-penthouse-albedo.webp",
+      "bytes": 6586,
+      "sha256": "86c6d7698adb66e9c33afd9d3d1760dc8e1342799736903e024bd3c478046e1b"
+    },
+    {
+      "path": "public/atlas/tex/roof-penthouse-emissive.webp",
+      "bytes": 670,
+      "sha256": "e65953354c4de1bab0846bbdc88fddc504b649605bd308e860939e2b1d13221a"
+    },
+    {
+      "path": "public/atlas/tex/roof-penthouse-normal.webp",
+      "bytes": 8820,
+      "sha256": "22a41146717d723d3385600a5375036922184b6fb22099954495007326afbc42"
+    },
+    {
+      "path": "public/atlas/tex/roof-penthouse-orm.webp",
+      "bytes": 13318,
+      "sha256": "1d706e3ce79823bd8638d5ec5726686a7e110c73c7bc20336afcb03a37ca6be4"
+    },
+    {
+      "path": "public/atlas/tex/roof-tank-albedo.webp",
+      "bytes": 11776,
+      "sha256": "f83f318ac46d0923a309004adc05a0ae551f42fdaad9df602e6b760448859755"
+    },
+    {
+      "path": "public/atlas/tex/roof-tank-normal.webp",
+      "bytes": 10478,
+      "sha256": "6b09e8edc4ab83d9633405602e996dba3c4989f9934063b4b71a026e2635f284"
+    },
+    {
+      "path": "public/atlas/tex/roof-tank-orm.webp",
+      "bytes": 21368,
+      "sha256": "71ffda7a8dc7404604d12b5700ed6970db19473ce996f470539b991fdce68e1d"
     },
     {
       "path": "public/atlas/tex/snow-hero-albedo.webp",

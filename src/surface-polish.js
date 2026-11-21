@@ -1,8 +1,68 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createEnvironmentArt } from './environment-art.js';
 import { createWorldRemaster } from './world-remaster.js';
+import { bindAtlasSidecarPbr } from './atlas-pbr.js';
+
+const ATLAS_ROOFTOP_KEYS = new Set(['roof-hvac', 'roof-tank', 'roof-penthouse', 'roof-dish']);
+
+function extractPrimaryMesh(root) {
+ let found = null;
+ root?.traverse?.(o => { if (!found && o.isMesh && o.geometry) found = o; });
+ return found;
+}
+
+function upgradeInstancedRooftopProp(mesh, propKey, { loader, isDisposed, onCleanup } = {}) {
+ if (!mesh || !ATLAS_ROOFTOP_KEYS.has(propKey)) return Promise.resolve(false);
+ if (!loader && typeof Image === 'undefined') return Promise.resolve(false);
+ const url = `/atlas/props/${propKey}.glb`;
+ let loadPromise;
+ try {
+  if (typeof loader === 'function') loadPromise = Promise.resolve(loader(url));
+  else if (typeof loader?.loadAsync === 'function') loadPromise = Promise.resolve(loader.loadAsync(url));
+  else if (typeof loader?.load === 'function') loadPromise = new Promise((res, rej) => loader.load(url, res, undefined, rej));
+  else loadPromise = new GLTFLoader().loadAsync(url);
+ } catch (err) {
+  loadPromise = Promise.reject(err);
+ }
+ return loadPromise.then(gltf => {
+  const scene = gltf?.scene || gltf;
+  const srcMesh = extractPrimaryMesh(scene);
+  if (!srcMesh || isDisposed?.()) {
+   scene?.traverse?.(o => {
+    o.geometry?.dispose?.();
+    for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) m.dispose?.();
+   });
+   return false;
+  }
+  const clonedGeo = srcMesh.geometry.clone();
+  const baseMat = Array.isArray(srcMesh.material) ? srcMesh.material[0] : srcMesh.material;
+  const clonedMat = baseMat?.clone ? baseMat.clone() : null;
+  scene.traverse(o => {
+   o.geometry?.dispose?.();
+   for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) m.dispose?.();
+  });
+  if (!clonedMat) {
+   clonedGeo.dispose();
+   return false;
+  }
+  const unbindPbr = clonedMat.userData?.atlasPbr ? bindAtlasSidecarPbr(clonedMat, isDisposed) : null;
+  mesh.geometry = clonedGeo;
+  mesh.material = clonedMat;
+  mesh.userData = mesh.userData || {};
+  mesh.userData.atlasPropKey = propKey;
+  mesh.userData.atlasStatus = 'ready';
+  onCleanup?.(() => {
+   unbindPbr?.();
+   clonedGeo.dispose();
+   clonedMat.dispose();
+  });
+  return true;
+ }).catch(() => false);
+}
+
 /** Cosmetic roof detail and wet-surface ripples; never contributes obstacles. */
-export function createSurfacePolish(world,mission,{compatibility=false}={}){
+export function createSurfacePolish(world,mission,{compatibility=false,loader}={}){
  const root=new THREE.Group();root.name='GP01 surface treatments';const snow=mission.weather?.kind==='snow',wet=mission.weather?.kind==='rain',hot=['wildfire','volcano'].includes(mission.mapKind);
  const touched=new Set();world.group.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){if(!m.isMeshStandardMaterial||touched.has(m))continue;touched.add(m);if(m.userData.authoredPhysicalFinish||m.roughnessMap||m.metalnessMap)continue;m.roughness=wet?Math.max(.25,m.roughness*.68):snow?Math.max(.72,m.roughness):Math.max(.4,m.roughness);m.metalness=Math.min(m.metalness??0,wet?.32:.5);}});
  const geo=new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshStandardMaterial({color:snow?'#e1edf0':hot?'#514b48':'#8b9b9e',roughness:snow?.88:.58,metalness:.18});
@@ -111,7 +171,18 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
  const remaster=compatibility?null:createWorldRemaster(world,mission,{mineralSource});
  if(remaster)root.add(remaster);
  const roads=(world.roads?.segments||[]).slice(0,24);let disposed=false;
- root.userData={update(time,settings){environment?.userData.update(settings);remaster?.userData.update(time,settings);const low=settings.quality==='low';roofs.count=low?Math.min(n,16):n;
+ const atlasCleanups=[];
+ const rooftopUpgrades=[];
+ if(!compatibility&&roofBuildings.length){
+  const opts={loader,isDisposed:()=>disposed,onCleanup:fn=>atlasCleanups.push(fn)};
+  rooftopUpgrades.push(
+   upgradeInstancedRooftopProp(roofs,'roof-hvac',opts),
+   upgradeInstancedRooftopProp(tankMesh,'roof-tank',opts),
+   upgradeInstancedRooftopProp(pentMesh,'roof-penthouse',opts),
+   upgradeInstancedRooftopProp(dishMesh,'roof-dish',opts)
+  );
+ }
+ root.userData={rooftopReady:Promise.all(rooftopUpgrades),update(time,settings){environment?.userData.update(settings);remaster?.userData.update(time,settings);const low=settings.quality==='low';roofs.count=low?Math.min(n,16):n;
  if(tankMesh){tankMesh.visible=!low;}
  if(fanMesh){fanMesh.visible=!low;if(!low&&!settings.reduceMotion&&fanPlacements.length){for(let i=0;i<fanPlacements.length;i++){const fp=fanPlacements[i];dummy.position.set(fp.x,fp.y,fp.z);dummy.rotation.set(0,time*3.2+fp.phase,0);dummy.scale.setScalar(fp.s);dummy.updateMatrix();fanMesh.setMatrixAt(i,dummy.matrix);}fanMesh.instanceMatrix.needsUpdate=true;}}
   if(beaconMesh){beaconMesh.visible=!low;if(!low&&!settings.reduceMotion&&beaconPlacements.length){for(let i=0;i<beaconPlacements.length;i++){const bp=beaconPlacements[i],flash=Math.pow(.5+.5*Math.sin(time*3.6+bp.phase),3);beaconColor.setRGB(.38+flash*.95,.12+flash*.36,.08+flash*.16);beaconMesh.setColorAt(i,beaconColor);dummy.position.set(bp.x,bp.y,bp.z);dummy.rotation.set(0,time*.9+bp.phase,0);dummy.scale.setScalar(.75+flash*.48);dummy.updateMatrix();beaconMesh.setMatrixAt(i,dummy.matrix);}beaconMesh.instanceMatrix.needsUpdate=true;if(beaconMesh.instanceColor)beaconMesh.instanceColor.needsUpdate=true;}}
@@ -120,6 +191,6 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
   if(skyMesh){skyMesh.visible=!low;}
  if(contactMesh){contactMesh.visible=!low;}
  rings.visible=wet&&!settings.reduceMotion&&!low;rings.count=rings.visible?roads.length:0;
- if(rings.visible){for(let i=0;i<roads.length;i++){const r=roads[i],t=(time*.65+i*.618)%1;dummy.position.set((r.x1+r.x2)/2,1.13,(r.z1+r.z2)/2);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.setScalar(.25+t*1.8);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);}rings.instanceMatrix.needsUpdate=true;}},dispose(){if(disposed)return;disposed=true;remaster?.userData.dispose();environment?.userData.dispose();for(const m of [roofs,rings,tankMesh,fanMesh,beaconMesh,pentMesh,dishMesh,skyMesh,contactMesh])m?.dispose();for(const r of [geo,mat,rings.geometry,rings.material,tankGeo,tankMat,fanGeo,fanMat,beaconGeo,beaconMat,pentGeo,pentMat,dishGeo,dishMat,skyGeo,skyMat,contactGeo,contactMat,contactAlphaTex])r?.dispose();root.removeFromParent();root.clear();}};
+ if(rings.visible){for(let i=0;i<roads.length;i++){const r=roads[i],t=(time*.65+i*.618)%1;dummy.position.set((r.x1+r.x2)/2,1.13,(r.z1+r.z2)/2);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.setScalar(.25+t*1.8);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);}rings.instanceMatrix.needsUpdate=true;}},dispose(){if(disposed)return;disposed=true;for(const fn of atlasCleanups)fn();atlasCleanups.length=0;remaster?.userData.dispose();environment?.userData.dispose();for(const m of [roofs,rings,tankMesh,fanMesh,beaconMesh,pentMesh,dishMesh,skyMesh,contactMesh])m?.dispose();for(const r of [geo,mat,rings.geometry,rings.material,tankGeo,tankMat,fanGeo,fanMat,beaconGeo,beaconMat,pentGeo,pentMat,dishGeo,dishMat,skyGeo,skyMat,contactGeo,contactMat,contactAlphaTex])r?.dispose();root.removeFromParent();root.clear();}};
  root.userData.update(0,{quality:'high'});return root;
 }
