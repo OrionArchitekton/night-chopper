@@ -16,7 +16,7 @@ import { MissionHdrProbe } from '../src/mission-lighting.js';
 import { GP01Assets, MODEL_KEYS, BOSS_STAGE_KEYS } from '../src/gp01-assets.js';
 import { attachAtlasFleetModel } from '../src/dynamic-models.js';
 import { createSurvivor, poseSurvivor, attachAtlasSurvivor } from '../src/rescue-crew.js';
-import { bindAtlasSidecarPbr } from '../src/atlas-pbr.js';
+import { bindAtlasSidecarPbr, BIOME_TILE_URLS, bindBiomeTilePbr } from '../src/atlas-pbr.js';
 
 const ROOT_DIR = path.resolve(new URL('..', import.meta.url).pathname);
 
@@ -896,6 +896,114 @@ test('Sidecar PBR binder sets flipY=false, obeys isDead cancellation, shares bro
     u2();
     u2();
     assert.equal(sharedDisposals, 1);
+    m1.dispose();
+    m2.dispose();
+  } finally {
+    globalThis.Image = PrevImage;
+  }
+});
+
+test('Pass 2 B6 biome tiles, B5b emissive landmark sidecars, and quantized KHR_mesh_quantization GLBs satisfy contracts', async () => {
+  const biomeKinds = ['asphalt', 'concrete', 'sandstone', 'snow', 'stone', 'basalt'];
+  const slots = ['albedo', 'normal', 'orm'];
+  for (const kind of biomeKinds) {
+    assert.ok(BIOME_TILE_URLS[kind], `BIOME_TILE_URLS missing ${kind}`);
+    for (const slot of slots) {
+      const rel = `src/textures/atlas/biome-${kind}-${slot}.webp`;
+      assert.equal(await fileExists(rel), true, `missing ${rel}`);
+      assertValidWebpHeader(await readFile(path.join(ROOT_DIR, rel)), rel);
+    }
+  }
+
+  for (const kind of ['canal', 'harbor', 'snow', 'glacier', 'rain', 'volcano']) {
+    const rel = `public/atlas/tex/${kind}-hero-emissive.webp`;
+    assert.equal(await fileExists(rel), true, `missing ${rel}`);
+    assertValidWebpHeader(await readFile(path.join(ROOT_DIR, rel)), rel);
+  }
+  assertValidWebpHeader(await readFile(path.join(ROOT_DIR, 'public/atlas/tex/crew-survivor-emissive.webp')), 'crew-survivor-emissive.webp');
+
+  const glbRels = [
+    ...(await listMatchingFiles('public/gp01', '.glb')),
+    ...(await listMatchingFiles('public/gp01/lod1', '.glb')),
+    ...(await listMatchingFiles('public/atlas/fleet', '.glb')),
+    ...(await listMatchingFiles('public/atlas/landmarks', '.glb')),
+    'public/atlas/crew-survivor.glb',
+  ];
+  assert.equal(glbRels.length, 49, `expected 49 GLBs, found ${glbRels.length}`);
+
+  for (const rel of glbRels) {
+    const buf = await readFile(path.join(ROOT_DIR, rel));
+    const jsonLen = buf.readUInt32LE(12);
+    const gltfJson = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8').replace(/\0+$/, ''));
+    const extUsed = gltfJson.extensionsUsed || [];
+    const extReq = gltfJson.extensionsRequired || [];
+    assert.ok(extUsed.includes('KHR_mesh_quantization'), `${rel}: missing KHR_mesh_quantization in extensionsUsed`);
+    assert.ok(extReq.includes('KHR_mesh_quantization'), `${rel}: missing KHR_mesh_quantization in extensionsRequired`);
+    assert.equal(extReq.includes('KHR_draco_mesh_compression'), false, `${rel}: unexpected Draco requirement`);
+    assert.equal(extReq.includes('EXT_meshopt_compression'), false, `${rel}: unexpected Meshopt requirement`);
+
+    const gltf = await new GLTFLoader().parseAsync(
+      buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+      ''
+    );
+    assertValidGlbScene(gltf, rel, 13, false);
+  }
+});
+
+test('bindBiomeTilePbr preserves headless no-op, RepeatWrapping with flipY=true, shared refcount, and idempotent disposal', () => {
+  const headlessMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  assert.equal(bindBiomeTilePbr(headlessMat, 'sandstone', { repeat: 8 }), null);
+
+  const created = [];
+  const isoMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  const unbindIso = bindBiomeTilePbr(isoMat, 'sandstone', {
+    applyAlbedo: true,
+    repeat: 10,
+    normalScale: 0.35,
+    createImage: url => {
+      const img = { src: url, width: 512, height: 512, onload: null, onerror: null };
+      created.push(img);
+      return img;
+    }
+  });
+  assert.equal(created.length, 3);
+  for (const img of created) img.onload();
+  for (const tex of [isoMat.map, isoMat.normalMap, isoMat.roughnessMap]) {
+    assert.ok(tex);
+    assert.equal(tex.flipY, true);
+    assert.equal(tex.wrapS, THREE.RepeatWrapping);
+    assert.equal(tex.wrapT, THREE.RepeatWrapping);
+    assert.equal(tex.repeat.x, 10);
+    assert.equal(tex.repeat.y, 10);
+  }
+  assert.ok(Math.abs(isoMat.normalScale.x - 0.35) < 1e-6);
+  let isoDisposals = 0;
+  isoMat.normalMap.addEventListener('dispose', () => isoDisposals++);
+  unbindIso();
+  unbindIso();
+  assert.equal(isoDisposals, 1);
+  isoMat.dispose();
+
+  const PrevImage = globalThis.Image;
+  const sharedImgs = [];
+  globalThis.Image = makeStubImageClass(sharedImgs);
+  try {
+    const m1 = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+    const m2 = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+    const u1 = bindBiomeTilePbr(m1, 'basalt', { repeat: 6, normalScale: 0.4 });
+    const u2 = bindBiomeTilePbr(m2, 'basalt', { repeat: 6, normalScale: 0.4 });
+    assert.equal(sharedImgs.length, 2, 'shared biome tile binder should request normal+orm once');
+    for (const img of sharedImgs) img.onload();
+    assert.ok(m1.normalMap && m1.normalMap === m2.normalMap);
+    assert.ok(m1.roughnessMap && m1.roughnessMap === m2.roughnessMap);
+    let disposals = 0;
+    m1.normalMap.addEventListener('dispose', () => disposals++);
+    m1.roughnessMap.addEventListener('dispose', () => disposals++);
+    u1();
+    assert.equal(disposals, 0);
+    u2();
+    u2();
+    assert.equal(disposals, 2);
     m1.dispose();
     m2.dispose();
   } finally {

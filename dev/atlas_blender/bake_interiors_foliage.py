@@ -797,40 +797,40 @@ def _configure_botanical_materials_pass(kind, bark_mat, leaf_mat, pass_mode):
     """Configure bark and leaf material node trees for 'albedo', 'normal', or 'orm' pass."""
     palettes = {
         'pine': {
-            'bark': (0.54, 0.46, 0.42),
-            'leaf_dark': (0.42, 0.58, 0.48),
-            'leaf_light': (0.68, 0.86, 0.72),
-            'tip_accent': (0.86, 0.96, 0.84),
-            'roughness': 0.74,
+            'bark': (0.38, 0.28, 0.22),
+            'leaf_dark': (0.34, 0.60, 0.40),
+            'leaf_light': (0.56, 0.86, 0.62),
+            'tip_accent': (0.76, 0.98, 0.78),
+            'roughness': 0.72,
             'translucency': 0.84,
             'frost': 0.0,
         },
         'broadleaf': {
-            'bark': (0.56, 0.48, 0.43),
-            'leaf_dark': (0.44, 0.60, 0.44),
-            'leaf_light': (0.72, 0.90, 0.66),
-            'tip_accent': (0.88, 0.98, 0.80),
-            'roughness': 0.68,
+            'bark': (0.40, 0.30, 0.23),
+            'leaf_dark': (0.36, 0.62, 0.36),
+            'leaf_light': (0.60, 0.90, 0.56),
+            'tip_accent': (0.80, 1.00, 0.72),
+            'roughness': 0.66,
             'translucency': 0.90,
             'frost': 0.0,
         },
         'cypress': {
-            'bark': (0.58, 0.50, 0.44),
-            'leaf_dark': (0.46, 0.56, 0.42),
-            'leaf_light': (0.72, 0.84, 0.62),
-            'tip_accent': (0.86, 0.92, 0.72),
-            'roughness': 0.78,
+            'bark': (0.42, 0.32, 0.24),
+            'leaf_dark': (0.38, 0.58, 0.34),
+            'leaf_light': (0.62, 0.86, 0.54),
+            'tip_accent': (0.78, 0.94, 0.68),
+            'roughness': 0.76,
             'translucency': 0.78,
             'frost': 0.0,
         },
         'spruce': {
-            'bark': (0.52, 0.46, 0.44),
-            'leaf_dark': (0.42, 0.54, 0.52),
-            'leaf_light': (0.66, 0.80, 0.78),
-            'tip_accent': (0.94, 0.97, 1.00),
-            'roughness': 0.70,
+            'bark': (0.36, 0.29, 0.26),
+            'leaf_dark': (0.36, 0.56, 0.52),
+            'leaf_light': (0.58, 0.82, 0.76),
+            'tip_accent': (0.90, 0.97, 1.00),
+            'roughness': 0.68,
             'translucency': 0.80,
-            'frost': 0.65,
+            'frost': 0.55,
         },
     }
     cfg = palettes[kind]
@@ -1148,101 +1148,122 @@ def _create_sprig_prototype_collection(kind, leaf_mat, seed):
     return col
 
 
-def _build_botanical_skeleton(kind, seed):
-    """Build deterministic 3D branching skeleton mesh with per-vertex radius and foliage selection."""
+def _build_botanical_trees(kind, bark_mat, leaf_mat, sprig_col, seed):
+    """Build exact-radius tapered bark mesh in bmesh + Geometry Nodes 3D foliage sprig scatter."""
     rng = random.Random(seed)
-    bm = bmesh.new()
-    v_rad = {}
+    bark_bm = bmesh.new()
+    fol_bm = bmesh.new()
     v_fol = {}
+
+    def add_bark_segment(p0, p1, r0, r1, sides=6):
+        d = p1 - p0
+        length = d.length
+        if length < 1e-4:
+            return
+        mid = (p0 + p1) * 0.5
+        quat = d.normalized().to_track_quat('Z', 'Y')
+        xform = Matrix.Translation(mid) @ quat.to_matrix().to_4x4()
+        ret = bmesh.ops.create_cone(
+            bark_bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=sides,
+            radius1=float(r0),
+            radius2=float(r1),
+            depth=length,
+        )
+        bmesh.ops.transform(bark_bm, matrix=xform, verts=ret['verts'])
 
     def add_chain(pts, r0, r1, fol_start=0.0):
         prev = None
         n = len(pts) - 1
         for i, p in enumerate(pts):
             t = i / max(1, n)
-            v = bm.verts.new(p)
-            v_rad[v] = r0 + (r1 - r0) * t
+            rad = r0 + (r1 - r0) * t
+            if i > 0:
+                t_prev = (i - 1) / max(1, n)
+                rad_prev = r0 + (r1 - r0) * t_prev
+                add_bark_segment(pts[i - 1], p, rad_prev, rad, sides=6)
+            v = fol_bm.verts.new(p)
             v_fol[v] = t >= fol_start
             if prev is not None:
-                bm.edges.new((prev, v))
+                fol_bm.edges.new((prev, v))
             prev = v
 
-    # Main trunk from bottom (-0.94) to top (+0.86)
+    # Main trunk from bottom (-0.88) to top (+0.78) well inside ortho frame
     trunk_pts = []
     steps = 10
     for i in range(steps + 1):
         t = i / steps
-        sway_x = math.sin(t * math.pi * 1.6) * (0.025 if kind == 'cypress' else 0.055)
-        sway_y = math.cos(t * math.pi * 1.2) * 0.03
-        z = -0.94 + t * 1.78
+        sway_x = math.sin(t * math.pi * 1.6) * (0.02 if kind == 'cypress' else 0.042)
+        sway_y = math.cos(t * math.pi * 1.2) * 0.025
+        z = -0.88 + t * 1.66
         trunk_pts.append(Vector((sway_x, sway_y, z)))
-    add_chain(trunk_pts, 0.068 if kind != 'cypress' else 0.052, 0.010, fol_start=0.22)
+    add_chain(trunk_pts, 0.048 if kind != 'cypress' else 0.038, 0.008, fol_start=0.22)
 
-    # Tiered lateral primary and secondary branchlets
-    tiers = 10 if kind == 'cypress' else 8
-    branches_per_tier = 4 if kind != 'cypress' else 3
+    # Tiered lateral primary and secondary branchlets fitting within |X| <= 0.78
+    tiers = 12 if kind == 'cypress' else 8
+    branches_per_tier = 4
     for tier in range(tiers):
         t = tier / max(1, tiers - 1)
-        z_root = -0.58 + t * 1.30
-        base_x = math.sin((t * 0.8 + 0.18) * math.pi * 1.6) * (0.025 if kind == 'cypress' else 0.05)
+        z_root = (-0.62 + t * 1.02) if kind == 'cypress' else (-0.52 + t * 1.18)
+        base_x = math.sin((t * 0.8 + 0.18) * math.pi * 1.6) * (0.02 if kind == 'cypress' else 0.04)
         for b in range(branches_per_tier):
             yaw = (b / branches_per_tier) * math.tau + tier * 0.92 + rng.uniform(-0.22, 0.22)
-            # Bias lateral silhouette slightly into X-Z plane for rich ortho card fill while keeping 3D Y depth
             dx = math.cos(yaw)
-            dy = math.sin(yaw) * 0.42
+            dy = math.sin(yaw) * 0.40
             if kind == 'cypress':
-                reach = (0.34 - t * 0.20) * rng.uniform(0.85, 1.15)
-                rise = 0.28 + rng.uniform(0.0, 0.08)
-                mid_droop = 0.04
+                reach = (0.36 - t * 0.20) * rng.uniform(0.88, 1.12)
+                rise = 0.20 * (1.0 - t * 0.35) + rng.uniform(0.0, 0.04)
+                mid_droop = 0.02
             elif kind == 'broadleaf':
-                reach = (0.72 * math.sin(0.25 + t * 0.72 * math.pi)) * rng.uniform(0.85, 1.12)
-                rise = 0.22 - t * 0.06
-                mid_droop = 0.04
+                reach = (0.58 * math.sin(0.28 + t * 0.72 * math.pi)) * rng.uniform(0.86, 1.10)
+                rise = 0.18 - t * 0.05
+                mid_droop = 0.03
             elif kind == 'spruce':
-                reach = (0.82 * (1.0 - t * 0.72)) * rng.uniform(0.88, 1.12)
-                rise = -0.06 + t * 0.20
-                mid_droop = -0.08
+                reach = (0.66 * (1.0 - t * 0.72)) * rng.uniform(0.88, 1.10)
+                rise = -0.05 + t * 0.17
+                mid_droop = -0.06
             else:
-                # Pine coastal conifer tiered whorls
-                reach = (0.78 * (1.0 - t * 0.68)) * rng.uniform(0.88, 1.12)
-                rise = 0.08 + t * 0.16
-                mid_droop = -0.04
+                reach = (0.64 * (1.0 - t * 0.68)) * rng.uniform(0.88, 1.10)
+                rise = 0.06 + t * 0.14
+                mid_droop = -0.03
 
             p0 = Vector((base_x, 0.0, z_root))
             p1 = p0 + Vector((dx * reach * 0.5, dy * reach * 0.5, rise * 0.45 + mid_droop))
             p2 = p0 + Vector((dx * reach, dy * reach, rise))
-            r_b = 0.028 * (1.0 - t * 0.55)
-            add_chain((p0, p1, p2), r_b, 0.006, fol_start=0.0)
+            r_b = 0.020 * (1.0 - t * 0.55)
+            add_chain((p0, p1, p2), r_b, 0.005, fol_start=0.0)
 
-            # Sub-twig forks on outer limb
             if kind != 'cypress' or t < 0.75:
                 for side in (-1.0, 1.0):
                     fork_yaw = yaw + side * (0.45 if kind != 'cypress' else 0.24)
-                    sub_len = reach * 0.44
-                    sp1 = p1 + Vector((math.cos(fork_yaw) * sub_len, math.sin(fork_yaw) * sub_len * 0.4, rise * 0.35 + 0.04))
-                    add_chain((p1, sp1), r_b * 0.65, 0.005, fol_start=0.0)
+                    sub_len = reach * 0.40
+                    sp1 = p1 + Vector((math.cos(fork_yaw) * sub_len, math.sin(fork_yaw) * sub_len * 0.4, rise * 0.30 + 0.03))
+                    add_chain((p1, sp1), r_b * 0.62, 0.004, fol_start=0.0)
 
-    bm.verts.ensure_lookup_table()
-    mesh = bpy.data.meshes.new(f'Skeleton_{kind}')
-    bm.to_mesh(mesh)
+    bark_bm.normal_update()
+    bark_mesh = bpy.data.meshes.new(f'BarkMesh_{kind}')
+    bark_bm.to_mesh(bark_mesh)
+    bark_bm.free()
+    bark_mesh.materials.append(bark_mat)
+    bark_mesh.polygons.foreach_set('use_smooth', [True] * len(bark_mesh.polygons))
+    bark_obj = bpy.data.objects.new(f'Bark_{kind}', bark_mesh)
+    bpy.context.scene.collection.objects.link(bark_obj)
 
-    rad_arr = [v_rad.get(v, 0.01) for v in bm.verts]
-    fol_arr = [bool(v_fol.get(v, True)) for v in bm.verts]
-    bm.free()
-
-    a_rad = mesh.attributes.new(name='branch_radius', type='FLOAT', domain='POINT')
-    a_rad.data.foreach_set('value', rad_arr)
-    a_fol = mesh.attributes.new(name='is_foliage', type='BOOLEAN', domain='POINT')
+    fol_bm.verts.ensure_lookup_table()
+    fol_mesh = bpy.data.meshes.new(f'FoliageGuide_{kind}')
+    fol_bm.to_mesh(fol_mesh)
+    fol_arr = [bool(v_fol.get(v, True)) for v in fol_bm.verts]
+    fol_bm.free()
+    a_fol = fol_mesh.attributes.new(name='is_foliage', type='BOOLEAN', domain='POINT')
     a_fol.data.foreach_set('value', fol_arr)
 
-    obj = bpy.data.objects.new(f'Botanical_{kind}', mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    return obj
+    fol_obj = bpy.data.objects.new(f'Botanical_{kind}', fol_mesh)
+    bpy.context.scene.collection.objects.link(fol_obj)
 
-
-def _attach_botanical_geonodes(obj, kind, sprig_col, bark_mat, leaf_mat, seed):
-    """Attach Blender Geometry Nodes NODES modifier for bark spline lofting + 3D needle/leaf instancing."""
-    mod = obj.modifiers.new(name=f'GeoNodes_{kind}', type='NODES')
+    # Geometry Nodes instances ONLY 3D leaf/needle sprigs onto outer branch points
+    mod = fol_obj.modifiers.new(name=f'GeoNodes_{kind}', type='NODES')
     ng = bpy.data.node_groups.new(f'TreeGen_{kind}', 'GeometryNodeTree')
     ng.interface.new_socket(name='Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
     ng.interface.new_socket(name='Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
@@ -1265,37 +1286,13 @@ def _attach_botanical_geonodes(obj, kind, sprig_col, bark_mat, leaf_mat, seed):
     _in(resample, 'Count').default_value = 6
     links.new(_out(mesh_to_curve, 'Curve'), _in(resample, 'Curve'))
 
-    # Path 1: Tapered bark branch tubes from stored 'branch_radius'
-    attr_rad = nodes.new('GeometryNodeInputNamedAttribute')
-    attr_rad.data_type = 'FLOAT'
-    _in(attr_rad, 'Name').default_value = 'branch_radius'
-
-    set_rad = nodes.new('GeometryNodeSetCurveRadius')
-    links.new(_out(resample, 'Curve'), _in(set_rad, 'Curve'))
-    links.new(_out(attr_rad, 'Attribute'), _in(set_rad, 'Radius'))
-
-    circle = nodes.new('GeometryNodeCurvePrimitiveCircle')
-    circle.mode = 'RADIUS'
-    circle.inputs['Resolution'].default_value = 7
-    circle.inputs['Radius'].default_value = 1.0
-
-    curve_to_mesh = nodes.new('GeometryNodeCurveToMesh')
-    _in(curve_to_mesh, 'Fill Caps').default_value = True
-    links.new(_out(set_rad, 'Curve'), _in(curve_to_mesh, 'Curve'))
-    links.new(_out(circle, 'Curve'), _in(curve_to_mesh, 'Profile Curve'))
-
-    set_bark_mat = nodes.new('GeometryNodeSetMaterial')
-    _in(set_bark_mat, 'Material').default_value = bark_mat
-    links.new(_out(curve_to_mesh, 'Mesh'), _in(set_bark_mat, 'Geometry'))
-
-    # Path 2: Procedural 3D foliage sprig instancing along outer boughs
     attr_fol = nodes.new('GeometryNodeInputNamedAttribute')
     attr_fol.data_type = 'BOOLEAN'
     _in(attr_fol, 'Name').default_value = 'is_foliage'
 
     curve_pts = nodes.new('GeometryNodeCurveToPoints')
     curve_pts.mode = 'LENGTH'
-    _in(curve_pts, 'Length').default_value = 0.048 if kind != 'broadleaf' else 0.068
+    _in(curve_pts, 'Length').default_value = 0.032 if kind == 'cypress' else (0.044 if kind != 'broadleaf' else 0.062)
     links.new(_out(resample, 'Curve'), _in(curve_pts, 'Curve'))
 
     col_info = nodes.new('GeometryNodeCollectionInfo')
@@ -1305,8 +1302,8 @@ def _attach_botanical_geonodes(obj, kind, sprig_col, bark_mat, leaf_mat, seed):
 
     rand_scale = nodes.new('FunctionNodeRandomValue')
     rand_scale.data_type = 'FLOAT'
-    _in(rand_scale, 'Min').default_value = 0.78 if kind != 'broadleaf' else 0.85
-    _in(rand_scale, 'Max').default_value = 1.28 if kind != 'broadleaf' else 1.38
+    _in(rand_scale, 'Min').default_value = 0.88 if kind == 'cypress' else (0.72 if kind != 'broadleaf' else 0.80)
+    _in(rand_scale, 'Max').default_value = 1.38 if kind == 'cypress' else (1.18 if kind != 'broadleaf' else 1.25)
     _in(rand_scale, 'Seed').default_value = seed + 11
 
     inst_pts = nodes.new('GeometryNodeInstanceOnPoints')
@@ -1328,21 +1325,21 @@ def _attach_botanical_geonodes(obj, kind, sprig_col, bark_mat, leaf_mat, seed):
     links.new(_out(inst_pts, 'Instances'), _in(rot_inst, 'Instances'))
     links.new(_out(rand_rot, 'Value'), _in(rot_inst, 'Rotation'))
 
+    realize = nodes.new('GeometryNodeRealizeInstances')
+    links.new(_out(rot_inst, 'Instances'), _in(realize, 'Geometry'))
+
     set_leaf_mat = nodes.new('GeometryNodeSetMaterial')
     _in(set_leaf_mat, 'Material').default_value = leaf_mat
-    links.new(_out(rot_inst, 'Instances'), _in(set_leaf_mat, 'Geometry'))
-
-    join = nodes.new('GeometryNodeJoinGeometry')
-    links.new(_out(set_bark_mat, 'Geometry'), _in(join, 'Geometry'))
-    links.new(_out(set_leaf_mat, 'Geometry'), _in(join, 'Geometry'))
-    links.new(_out(join, 'Geometry'), _in(g_out, 'Geometry'))
+    links.new(_out(realize, 'Geometry'), _in(set_leaf_mat, 'Geometry'))
+    links.new(_out(set_leaf_mat, 'Geometry'), _in(g_out, 'Geometry'))
+    return bark_obj, fol_obj
 
 
 def _setup_foliage_camera_and_lights(scene):
     cd = bpy.data.cameras.new('FoliageCam')
     cd.type = 'ORTHO'
     cd.sensor_fit = 'VERTICAL'
-    cd.ortho_scale = 2.02
+    cd.ortho_scale = 2.35
     cd.clip_start = 0.05
     cd.clip_end = 15.0
     cam = bpy.data.objects.new('FoliageCam', cd)
@@ -1358,10 +1355,10 @@ def _setup_foliage_camera_and_lights(scene):
 
 
 FOLIAGE_SPECS = (
-    (0, 0, 'pine', (0.28, 0.48, 0.34)),
-    (1, 0, 'broadleaf', (0.32, 0.56, 0.31)),
-    (0, 1, 'cypress', (0.34, 0.46, 0.26)),
-    (1, 1, 'spruce', (0.28, 0.45, 0.44)),
+    (0, 0, 'pine', (0.34, 0.62, 0.42)),
+    (1, 0, 'broadleaf', (0.38, 0.68, 0.36)),
+    (0, 1, 'cypress', (0.40, 0.58, 0.34)),
+    (1, 1, 'spruce', (0.36, 0.56, 0.52)),
 )
 
 
@@ -1380,20 +1377,46 @@ def bake_foliage_cards(out_dir, samples=32, seed=47):
 
             bark_mat, leaf_mat = _create_botanical_shader_materials(kind)
             sprig_col = _create_sprig_prototype_collection(kind, leaf_mat, seed + idx * 101)
-            skel = _build_botanical_skeleton(kind, seed + idx * 101)
-            _attach_botanical_geonodes(skel, kind, sprig_col, bark_mat, leaf_mat, seed + idx * 101)
+            _build_botanical_trees(kind, bark_mat, leaf_mat, sprig_col, seed + idx * 101)
 
             x0, x1 = col * FOLIAGE_QUAD, (col + 1) * FOLIAGE_QUAD
             y0, y1 = row * FOLIAGE_QUAD, (row + 1) * FOLIAGE_QUAD
 
             # Pass 1: Cycles Albedo (Beauty + Alpha) -> 4px RGB dilation
             _setup_cycles(scene, samples=samples, denoiser='OPTIX')
-            _set_view_management(scene, view_transform='AgX', exposure=0.20)
+            _set_view_management(scene, view_transform='AgX', exposure=0.25)
             _configure_botanical_materials_pass(kind, bark_mat, leaf_mat, 'albedo')
             raw_alb = _render_to_topdown(
                 scene, FOLIAGE_QUAD, FOLIAGE_QUAD, tmp_dir,
                 tag=f'{kind}_albedo', fmt='PNG', color_depth='16', color_mode='RGBA', transparent=True,
             )
+
+            # Hard botanical silhouette & chroma integrity gates
+            alpha = raw_alb[..., 3]
+            solid_cov = float((alpha > 0.5).mean())
+            border_max = float(max(
+                alpha[:4, :].max(), alpha[-4:, :].max(),
+                alpha[:, :4].max(), alpha[:, -4:].max(),
+            ))
+            if not (0.18 <= solid_cov <= 0.65):
+                raise RuntimeError(
+                    f'[B4] Foliage {kind} alpha coverage cov={solid_cov:.3f} outside [0.18, 0.65] '
+                    f'(border={border_max:.4f})'
+                )
+            if border_max >= 0.02:
+                raise RuntimeError(
+                    f'[B4] Foliage {kind} border={border_max:.4f} >= 0.02 (cov={solid_cov:.3f})'
+                )
+            fg_mask = alpha > 0.5
+            fg_rgb = raw_alb[fg_mask, :3]
+            mean_r, mean_g, mean_b = float(fg_rgb[:, 0].mean()), float(fg_rgb[:, 1].mean()), float(fg_rgb[:, 2].mean())
+            if kind == 'spruce':
+                if mean_g < mean_r:
+                    raise RuntimeError(f'[B4] Foliage {kind} not green/frosted enough: rgb=({mean_r:.3f},{mean_g:.3f},{mean_b:.3f})')
+            else:
+                if mean_g <= mean_r * 1.06:
+                    raise RuntimeError(f'[B4] Foliage {kind} lacks green chroma: rgb=({mean_r:.3f},{mean_g:.3f},{mean_b:.3f})')
+
             albedo_atlas[y0:y1, x0:x1, :] = _dilate_rgb_into_alpha(
                 raw_alb, passes=4, alpha_thresh=0.02, fallback_rgb=mean_fallback, use_mean_fill=True,
             )
@@ -1429,7 +1452,10 @@ def bake_foliage_cards(out_dir, samples=32, seed=47):
                 raw_orm, passes=4, alpha_thresh=0.05, fallback_rgb=(1.0, 0.72, 0.0), use_mean_fill=False,
             )
             orm_atlas[y0:y1, x0:x1, :] = dil_orm[..., :3]
-            print(f'[B4] Rendered foliage quadrant ({col},{row}) {kind}')
+            print(
+                f'[B4] Rendered foliage quadrant ({col},{row}) {kind}: '
+                f'cov={solid_cov:.3f} border={border_max:.4f} mean_rgb=({mean_r:.3f},{mean_g:.3f},{mean_b:.3f})'
+            )
 
         _clear_scene(scene)
         albedo_path = atlas_dir / 'foliage-albedo.webp'

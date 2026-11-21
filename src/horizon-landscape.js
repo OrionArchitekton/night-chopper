@@ -1,5 +1,19 @@
 import * as THREE from 'three';
 import { createSurfacePbrMaps } from './procedural-textures.js';
+import { bindBiomeTilePbr } from './atlas-pbr.js';
+
+const HORIZON_BIOME_TILES = {
+  harbor: 'concrete',
+  canal: 'asphalt',
+  rain: 'concrete',
+  islands: 'basalt',
+  canyon: 'sandstone',
+  snow: 'snow',
+  citadel: 'stone',
+  wildfire: 'sandstone',
+  glacier: 'snow',
+  volcano: 'basalt'
+};
 
 // The two meshes are sampling windows onto one continuous landscape field.
 // They remain outside gameplay and retain the previous draw/triangle budget.
@@ -261,6 +275,22 @@ export function createHorizonLandscape(kind = 'harbor', seed = 47, layer = 0) {
     metalness: 0, normalMap: pbr.normalMap, normalScale: new THREE.Vector2(.16, .16),
     roughnessMap: pbr.roughnessMap, side: THREE.DoubleSide });
   material.name = `Horizon ${profile.landform} / ${cfg.layer}`;
+  let disposed = false;
+  const horizonTile = HORIZON_BIOME_TILES[kind] ?? null;
+  const releaseBiomeTile = (typeof Image !== 'undefined' && horizonTile)
+    ? bindBiomeTilePbr(material, horizonTile, {
+        repeat: 1,
+        normalScale: .42,
+        applyAlbedo: false,
+        isDead: () => disposed
+      })
+    : null;
+  if (releaseBiomeTile) {
+    material.addEventListener('dispose', () => {
+      disposed = true;
+      releaseBiomeTile();
+    });
+  }
   const isCold = kind === 'snow' || kind === 'glacier';
   const isWarm = kind === 'canyon' || kind === 'volcano' || kind === 'wildfire';
   const isVolcano = kind === 'volcano';

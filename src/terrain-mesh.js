@@ -2,6 +2,17 @@ import * as THREE from 'three';
 import { getMapLayout } from './map-layouts.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
 import { applyTerrainTransitions, attachTerrainTransitionFinish } from './terrain-transitions.js';
+import { bindBiomeTilePbr } from './atlas-pbr.js';
+
+const NATURAL_BIOME_TILES = {
+  islands: 'basalt',
+  canyon: 'sandstone',
+  snow: 'snow',
+  citadel: 'stone',
+  wildfire: 'sandstone',
+  glacier: 'snow',
+  volcano: 'basalt'
+};
 
 function hash2(x, z, seed = 31) {
   const n = Math.sin(x * 127.1 + z * 311.7 + seed * 74.7) * 43758.5453123;
@@ -310,10 +321,24 @@ export function createSculptedTerrain(world, mission = {}, {createImage, mineral
     kind, layout: sampler.layout, createImage, mineralSource
   });
   textures.push(...transitions.textures);
+  let releaseBiomeTile = null;
+  if (typeof Image !== 'undefined') {
+    const tileKey = urbanConcrete ? 'concrete' : (NATURAL_BIOME_TILES[kind] ?? null);
+    if (tileKey) {
+      releaseBiomeTile = bindBiomeTilePbr(material, tileKey, {
+        repeat: 1,
+        normalScale: urbanConcrete ? .19 : .52,
+        applyAlbedo: false,
+        isDead: () => disposed
+      });
+    }
+  }
   // World remaster collects the factory's resource list and releases materials
   // itself, so a material-dispose event must also cancel a pending image load.
   material.addEventListener('dispose', () => {
     disposed = true;
+    releaseBiomeTile?.();
+    releaseBiomeTile = null;
     transitions.release();
     if (image) {image.onload=null;image.onerror=null;}
     if (material.map === albedo) material.map = null;

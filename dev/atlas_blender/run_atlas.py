@@ -21,6 +21,7 @@ if str(LOCAL_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(LOCAL_SCRIPTS_DIR))
 
 import extract_sidecar_pbr  # noqa: E402
+import quantize_glb  # noqa: E402
 
 SLICE_SPECS = {
     "b0": {
@@ -60,6 +61,11 @@ SLICE_SPECS = {
         "steps": [("bake_landmarks_crew.py", [])],
         "sync": True,
         "description": "Sculpted biome landmarks and SAR survivor GLB",
+    },
+    "b6": {
+        "steps": [("bake_biome_tiles.py", [])],
+        "sync": True,
+        "description": "Seamless 512x512 Cycles PBR biome terrain and surface tile sets",
     },
 }
 
@@ -461,7 +467,7 @@ def _sync_outputs_back(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Orchestrate Night Chopper Blender bakes on atlas-01.")
-    parser.add_argument("--slices", default="b0,b1,b1b,b2,b3,b4,b5", help="Comma-separated slice IDs")
+    parser.add_argument("--slices", default="b0,b1,b1b,b2,b3,b4,b5,b6", help="Comma-separated slice IDs")
     parser.add_argument("--wait-gpu0", action="store_true", help="Require GPU0 compute-apps list to be empty")
     parser.add_argument("--poll-seconds", type=int, default=20, help="Seconds between busy GPU0 polls")
     parser.add_argument("--max-wait-minutes", type=int, default=60, help="Max minutes to wait for GPU0 before EX_TEMPFAIL (75)")
@@ -481,6 +487,11 @@ def main(argv=None):
         print(
             f"Extracted sidecar PBR maps: scanned={sidecar_summary['glbs_scanned']} "
             f"stripped={sidecar_summary['glbs_stripped']} sidecars={sidecar_summary['sidecars']}"
+        )
+        quant_summary = quantize_glb.process_repo(REPO_ROOT)
+        print(
+            f"Quantized GLBs: scanned={quant_summary['glbs_scanned']} quantized={quant_summary['glbs_quantized']} "
+            f"before={quant_summary['bytes_before']}B after={quant_summary['bytes_after']}B"
         )
         _update_local_gp01_manifest()
         blender_meta = {"blenderVersion": "5.2.2 LTS", "blenderBuildHash": "d13f752e3b9c"}
@@ -546,6 +557,11 @@ def main(argv=None):
     print(
         f"Extracted sidecar PBR maps: scanned={sidecar_summary['glbs_scanned']} "
         f"stripped={sidecar_summary['glbs_stripped']} sidecars={sidecar_summary['sidecars']}"
+    )
+    quant_summary = quantize_glb.process_repo(REPO_ROOT)
+    print(
+        f"Quantized GLBs: scanned={quant_summary['glbs_scanned']} quantized={quant_summary['glbs_quantized']} "
+        f"before={quant_summary['bytes_before']}B after={quant_summary['bytes_after']}B"
     )
     _update_local_gp01_manifest()
     blender_meta = _query_blender_metadata(args.host, args.blender_bin)

@@ -650,12 +650,14 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
           vec2 edge=smoothstep(vec2(.015),vec2(.075),sampleUv)
                    *(1.-smoothstep(vec2(.925),vec2(.985),sampleUv));
           float valid=edge.x*edge.y*uReflectionStrength;
-          float colBlur=clamp(0.0022+length(n.xz)*0.011,0.002,0.013);
-          vec3 refC=texture2D(uReflectionMap,clamp(sampleUv,.001,.999)).rgb*0.32;
-          refC+=texture2D(uReflectionMap,clamp(sampleUv+vec2(bend.x*0.35,colBlur),.001,.999)).rgb*0.20;
-          refC+=texture2D(uReflectionMap,clamp(sampleUv-vec2(bend.x*0.35,colBlur),.001,.999)).rgb*0.20;
-          refC+=texture2D(uReflectionMap,clamp(sampleUv+vec2(0.,colBlur*2.1),.001,.999)).rgb*0.14;
-          refC+=texture2D(uReflectionMap,clamp(sampleUv-vec2(0.,colBlur*2.1),.001,.999)).rgb*0.14;
+          float colBlur=clamp(0.0045+length(n.xz)*0.016,0.0045,0.018);
+          float hBlur=colBlur*0.7;
+          vec3 refC=texture2D(uReflectionMap,clamp(sampleUv,.002,.998)).rgb*0.28;
+          refC+=texture2D(uReflectionMap,clamp(sampleUv+vec2(bend.x*0.35+hBlur,colBlur),.002,.998)).rgb*0.18;
+          refC+=texture2D(uReflectionMap,clamp(sampleUv+vec2(-bend.x*0.35-hBlur,-colBlur),.002,.998)).rgb*0.18;
+          refC+=texture2D(uReflectionMap,clamp(sampleUv+vec2(-hBlur*0.8,colBlur*2.2),.002,.998)).rgb*0.18;
+          refC+=texture2D(uReflectionMap,clamp(sampleUv+vec2(hBlur*0.8,-colBlur*2.2),.002,.998)).rgb*0.18;
+          refC=min(refC,vec3(1.55));
           skyRef=mix(skyRef,refC,valid);
         }
         float wave=.5+.5*h0;

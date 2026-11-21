@@ -57,22 +57,22 @@ VFX_SPECS = {
         "ortho_scale": 5.6,
         "emitter_kind": "sphere",
         "emitter_pos": (0.0, 0.0, -1.0),
-        "emitter_radius": 0.56,
+        "emitter_radius": 0.62,
         "flow_type": "SMOKE",
-        "inflow_end": 32,
+        "inflow_end": 34,
         "sim_frames": 72,
-        "sample_range": (5, 68),
-        "density": 2.6,
-        "temperature": 1.6,
+        "sample_range": (6, 66),
+        "density": 3.0,
+        "temperature": 1.8,
         "fuel_amount": 0.0,
-        "velocity_normal": 1.6,
-        "vorticity": 0.58,
+        "velocity_normal": 1.75,
+        "vorticity": 0.62,
         "alpha": 0.06,
         "beta": 1.4,
         "dissolve_speed": 68,
-        "density_gain": 2.2,
-        "base_color": (0.78, 0.81, 0.85),
-        "shadow_color": (0.42, 0.45, 0.50),
+        "density_gain": 2.6,
+        "base_color": (0.80, 0.83, 0.87),
+        "shadow_color": (0.44, 0.47, 0.52),
         "seed_offset": 101,
     },
     "explosion": {
@@ -85,21 +85,21 @@ VFX_SPECS = {
         "ortho_scale": 6.4,
         "emitter_kind": "sphere",
         "emitter_pos": (0.0, 0.0, -0.35),
-        "emitter_radius": 0.68,
+        "emitter_radius": 0.72,
         "flow_type": "BOTH",
-        "inflow_end": 9,
+        "inflow_end": 12,
         "sim_frames": 70,
-        "sample_range": (3, 66),
-        "density": 3.2,
-        "temperature": 3.6,
-        "fuel_amount": 2.8,
-        "velocity_normal": 4.6,
+        "sample_range": (4, 62),
+        "density": 3.4,
+        "temperature": 3.8,
+        "fuel_amount": 3.0,
+        "velocity_normal": 4.4,
         "vorticity": 0.85,
-        "alpha": 0.12,
-        "beta": 1.85,
+        "alpha": 0.10,
+        "beta": 1.65,
         "dissolve_speed": 64,
-        "density_gain": 2.6,
-        "base_color": (0.34, 0.31, 0.32),
+        "density_gain": 2.9,
+        "base_color": (0.38, 0.34, 0.35),
         "shadow_color": (0.18, 0.16, 0.17),
         "seed_offset": 202,
     },
@@ -112,21 +112,21 @@ VFX_SPECS = {
         "cam_target": (0.0, 0.0, 0.35),
         "ortho_scale": 6.8,
         "emitter_kind": "torus",
-        "emitter_pos": (0.0, 0.0, -0.35),
-        "emitter_radius": 0.90,
+        "emitter_pos": (0.0, 0.0, -0.30),
+        "emitter_radius": 0.94,
         "flow_type": "SMOKE",
-        "inflow_end": 18,
+        "inflow_end": 22,
         "sim_frames": 70,
-        "sample_range": (4, 67),
-        "density": 2.5,
-        "temperature": 0.45,
+        "sample_range": (5, 65),
+        "density": 2.9,
+        "temperature": 0.55,
         "fuel_amount": 0.0,
         "velocity_normal": 2.8,
         "vorticity": 0.65,
         "alpha": -0.05,
         "beta": 0.65,
-        "dissolve_speed": 64,
-        "density_gain": 2.3,
+        "dissolve_speed": 66,
+        "density_gain": 2.6,
         "base_color": (0.86, 0.89, 0.92),
         "shadow_color": (0.56, 0.60, 0.64),
         "seed_offset": 303,
@@ -140,21 +140,21 @@ VFX_SPECS = {
         "cam_target": (0.0, 0.0, 0.9),
         "ortho_scale": 4.9,
         "emitter_kind": "helix",
-        "emitter_pos": (0.0, 0.0, -1.1),
-        "emitter_radius": 0.28,
+        "emitter_pos": (0.0, 0.0, -1.0),
+        "emitter_radius": 0.36,
         "flow_type": "SMOKE",
-        "inflow_end": 38,
+        "inflow_end": 40,
         "sim_frames": 54,
-        "sample_range": (4, 49),
-        "density": 2.8,
+        "sample_range": (4, 48),
+        "density": 3.2,
         "temperature": 2.1,
         "fuel_amount": 0.0,
-        "velocity_normal": 1.25,
-        "vorticity": 0.48,
+        "velocity_normal": 1.35,
+        "vorticity": 0.52,
         "alpha": 0.10,
         "beta": 1.85,
-        "dissolve_speed": 52,
-        "density_gain": 2.4,
+        "dissolve_speed": 56,
+        "density_gain": 2.8,
         "base_color": (0.90, 0.92, 0.94),
         "shadow_color": (0.58, 0.61, 0.65),
         "seed_offset": 404,
@@ -629,20 +629,20 @@ def _create_gas_domain(name, spec, res, cache_dir):
             dom.flame_vorticity = 0.8
 
     dom.use_noise = True
-    if hasattr(dom, "noise_upres_factor"):
-        dom.noise_upres_factor = 2
     if hasattr(dom, "noise_scale"):
         dom.noise_scale = 2
     if hasattr(dom, "noise_strength"):
-        dom.noise_strength = 1.15
+        dom.noise_strength = 1.25
     if hasattr(dom, "noise_pos_scale"):
-        dom.noise_pos_scale = 2.0
+        dom.noise_pos_scale = 2.2
     if hasattr(dom, "noise_time_anim"):
         dom.noise_time_anim = 0.25
 
-    dom.cache_type = "MODULAR"
+    dom.cache_type = "ALL"
     if hasattr(dom, "cache_data_format"):
         dom.cache_data_format = "OPENVDB"
+    if hasattr(dom, "cache_noise_format"):
+        dom.cache_noise_format = "OPENVDB"
     dom.cache_directory = str(cache_dir)
     dom.cache_frame_start = 1
     dom.cache_frame_end = int(spec["sim_frames"])
@@ -660,9 +660,7 @@ def _bake_mantaflow(dom_obj, dom):
         selected_objects=[dom_obj],
         selected_editable_objects=[dom_obj],
     ):
-        bpy.ops.fluid.bake_data()
-        if dom.use_noise and hasattr(bpy.ops.fluid, "bake_noise"):
-            bpy.ops.fluid.bake_noise()
+        bpy.ops.fluid.bake_all()
 
 
 def _in(node, *names):
@@ -827,7 +825,7 @@ def _build_lightmap_material(name, spec):
     return mat
 
 
-def _create_3axis_lights(cam_obj, sign=+1.0, energy=2.8):
+def _create_3axis_lights(cam_obj, sign=+1.0, energy=4.5):
     """Create pure R, G, B SUN lights along camera (+/-X, +/-Y, +/-Z) axes."""
     rot = cam_obj.matrix_world.to_3x3()
     cam_right = (rot @ mathutils.Vector((1.0, 0.0, 0.0))).normalized()
@@ -886,7 +884,7 @@ def _render_frames_exr(scene, sim_frames, pass_tag, samples, tmp_dir):
     return frames
 
 
-def bake_single_vfx_atlas(name, res=64, samples=32, seed=1337, tmp_dir=None):
+def bake_single_vfx_atlas(name, res=80, samples=28, seed=1337, tmp_dir=None):
     spec = VFX_SPECS[name]
     cols, rows = spec["grid"]
     total_frames = cols * rows
@@ -911,36 +909,27 @@ def bake_single_vfx_atlas(name, res=64, samples=32, seed=1337, tmp_dir=None):
     _add_force_fields(name, spec, sim_seed)
     dom_obj, dom = _create_gas_domain(name, spec, res=res, cache_dir=cache_dir)
 
-    bake_ok = True
-    try:
-        _bake_mantaflow(dom_obj, dom)
-    except RuntimeError as exc:
-        print(f"VFX_MANTAFLOW_FALLBACK {name}: {exc}")
-        bake_ok = False
+    _bake_mantaflow(dom_obj, dom)
 
     f0, f1 = spec["sample_range"]
     sample_frames = [int(round(v)) for v in np.linspace(f0, f1, total_frames)]
 
-    if bake_ok:
-        col_mat = _build_col_material(name, spec)
-        light_mat = _build_lightmap_material(name, spec)
+    col_mat = _build_col_material(name, spec)
+    light_mat = _build_lightmap_material(name, spec)
 
-        dom_obj.data.materials.clear()
-        dom_obj.data.materials.append(col_mat)
-        col_samples = max(16, int(samples) // 2)
-        col_exrs = _render_frames_exr(scene, sample_frames, f"{name}_col", col_samples, work_dir)
+    dom_obj.data.materials.clear()
+    dom_obj.data.materials.append(col_mat)
+    col_samples = max(16, int(samples) // 2)
+    col_exrs = _render_frames_exr(scene, sample_frames, f"{name}_col", col_samples, work_dir)
 
-        dom_obj.data.materials[0] = light_mat
-        pos_lights = _create_3axis_lights(cam_obj, sign=+1.0, energy=2.8)
-        pos_exrs = _render_frames_exr(scene, sample_frames, f"{name}_pos", samples, work_dir)
-        _remove_lights(pos_lights)
+    dom_obj.data.materials[0] = light_mat
+    pos_lights = _create_3axis_lights(cam_obj, sign=+1.0, energy=4.5)
+    pos_exrs = _render_frames_exr(scene, sample_frames, f"{name}_pos", samples, work_dir)
+    _remove_lights(pos_lights)
 
-        neg_lights = _create_3axis_lights(cam_obj, sign=-1.0, energy=2.8)
-        neg_exrs = _render_frames_exr(scene, sample_frames, f"{name}_neg", samples, work_dir)
-        _remove_lights(neg_lights)
-    else:
-        empty = [np.zeros((CELL_SIZE, CELL_SIZE, 4), dtype=np.float32) for _ in range(total_frames)]
-        col_exrs, pos_exrs, neg_exrs = empty, empty, empty
+    neg_lights = _create_3axis_lights(cam_obj, sign=-1.0, energy=4.5)
+    neg_exrs = _render_frames_exr(scene, sample_frames, f"{name}_neg", samples, work_dir)
+    _remove_lights(neg_lights)
 
     border_mask = _cell_border_vignette(CELL_SIZE, pad_px=6)
     col_atlas = np.zeros((atlas_size, atlas_size, 4), dtype=np.float32)
@@ -957,34 +946,20 @@ def bake_single_vfx_atlas(name, res=64, samples=32, seed=1337, tmp_dir=None):
         peak_a = float(alpha.max())
         area_frac = float((alpha > 0.05).mean())
 
-        if peak_a >= 0.25 and area_frac >= 0.015:
-            denom = np.maximum(alpha, 0.03)[..., None]
-            col_lin = np.maximum(col_raw[:, :, :3] / denom, 0.0)
-            # Soft roll-off for fiery cores so highlights preserve warm yellow-white gradation.
-            col_lin = col_lin / (1.0 + 0.45 * col_lin)
-            pos_lin = np.clip(pos_raw[:, :, :3] / denom, 0.0, 1.35)
-            pos_lin = pos_lin / (1.0 + 0.25 * pos_lin)
-            neg_lin = np.clip(neg_raw[:, :, :3] / denom, 0.0, 1.35)
-            neg_lin = neg_lin / (1.0 + 0.25 * neg_lin)
-        else:
+        if peak_a < 0.12 or area_frac < 0.008:
             fallback_cells += 1
-            syn_col, syn_pos, syn_neg, syn_a = _synthesize_6way_cell(name, idx, total_frames, CELL_SIZE, seed=seed)
-            syn_a = syn_a * border_mask
-            if peak_a >= 0.04:
-                # Blend boosted Mantaflow silhouette with deterministic volumetric core.
-                boost_a = np.clip(1.0 - np.power(1.0 - alpha, 2.5), 0.0, 1.0)
-                w_m = np.clip(boost_a / 0.35, 0.0, 1.0)[..., None]
-                denom = np.maximum(alpha, 0.03)[..., None]
-                m_col = np.maximum(col_raw[:, :, :3] / denom, 0.0)
-                m_col = m_col / (1.0 + 0.45 * m_col)
-                m_pos = np.clip(pos_raw[:, :, :3] / denom, 0.0, 1.0)
-                m_neg = np.clip(neg_raw[:, :, :3] / denom, 0.0, 1.0)
-                col_lin = syn_col * (1.0 - w_m) + m_col * w_m
-                pos_lin = syn_pos * (1.0 - w_m) + m_pos * w_m
-                neg_lin = syn_neg * (1.0 - w_m) + m_neg * w_m
-                alpha = np.maximum(boost_a, syn_a * 0.85) * border_mask
-            else:
-                col_lin, pos_lin, neg_lin, alpha = syn_col, syn_pos, syn_neg, syn_a
+            raise RuntimeError(
+                f"Mantaflow VFX cell {name}[{idx}] frame={sample_frames[idx]} "
+                f"insufficient volume (peak_a={peak_a:.3f}, area={area_frac:.4f})"
+            )
+
+        denom = np.maximum(alpha, 0.03)[..., None]
+        col_lin = np.maximum(col_raw[:, :, :3] / denom, 0.0)
+        col_lin = col_lin / (1.0 + 0.42 * col_lin)
+        pos_lin = np.clip(pos_raw[:, :, :3] / denom, 0.0, 1.45)
+        pos_lin = pos_lin / (1.0 + 0.25 * pos_lin)
+        neg_lin = np.clip(neg_raw[:, :, :3] / denom, 0.0, 1.45)
+        neg_lin = neg_lin / (1.0 + 0.25 * neg_lin)
 
         # Mask transparent background pixels to pure zero RGB for compact WebP + zero bleed.
         vis = (alpha > 1e-4)[..., None]
@@ -1066,14 +1041,14 @@ def _build_parser():
     parser.add_argument(
         "--res",
         type=int,
-        default=64,
-        help="Mantaflow gas domain resolution_max (default: 64)",
+        default=80,
+        help="Mantaflow gas domain resolution_max (default: 80)",
     )
     parser.add_argument(
         "--samples",
         type=int,
-        default=32,
-        help="Cycles OptiX samples per directional frame (default: 32)",
+        default=28,
+        help="Cycles OptiX samples per directional frame (default: 28)",
     )
     parser.add_argument(
         "--seed",

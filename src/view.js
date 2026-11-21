@@ -451,14 +451,78 @@ function createPatrolSearchlight() {
   group.name = 'Enemy patrol searchlight';
   const baseMat = new THREE.MeshStandardMaterial({ color: '#1b2734', roughness: .55, metalness: .55 });
   const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffe5a8', toneMapped: false });
-  const coneMat = new THREE.MeshBasicMaterial({ color: '#ffe5a8', transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const spotMat = new THREE.MeshBasicMaterial({ color: '#ffe5a8', transparent: true, opacity: .24, blending: THREE.AdditiveBlending, depthWrite: false });
-  const postGeo = new THREE.CylinderGeometry(.45, .75, 2.6, 8);
-  const headGeo = new THREE.SphereGeometry(.55, 10, 8);
-  const coneGeo = new THREE.ConeGeometry(7.2, 24, 18, 1, true);
+  const coneMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    uniforms: {
+      uColor: { value: new THREE.Color('#ffe5a8') },
+      uOpacity: { value: .14 }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewDir = normalize(-mv.xyz);
+        vNormalView = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewDir;
+      void main() {
+        float fromBulb = 1.0 - vUv.y;
+        float apexFade = smoothstep(0.0, 0.12, fromBulb);
+        float lengthFade = pow(clamp(vUv.y, 0.0, 1.0), 1.45) * smoothstep(0.0, 0.25, vUv.y);
+        float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 1.45);
+        float alpha = uOpacity * apexFade * lengthFade * fresnel;
+        gl_FragColor = vec4(uColor * alpha, alpha);
+      }
+    `
+  });
+  const spotMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    uniforms: {
+      uColor: { value: new THREE.Color('#ffe5a8') },
+      uOpacity: { value: .2 }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      void main() {
+        float r = length(vUv - vec2(0.5)) * 2.0;
+        float falloff = exp(-(r * r) * 4.2) * smoothstep(1.0, 0.18, r);
+        float alpha = uOpacity * falloff;
+        gl_FragColor = vec4(uColor * alpha, alpha);
+      }
+    `
+  });
+  const postGeo = new THREE.CylinderGeometry(.45, .75, 2.6, 10);
+  const headGeo = new THREE.SphereGeometry(.55, 12, 8);
+  const coneGeo = new THREE.ConeGeometry(7.2, 24, 24, 1, true);
   coneGeo.translate(0, -12, 0);
   coneGeo.rotateX(Math.PI / 2);
-  const spotGeo = new THREE.CircleGeometry(6.8, 24);
+  const spotGeo = new THREE.CircleGeometry(6.8, 32);
   spotGeo.rotateX(-Math.PI / 2);
 
   const post = new THREE.Mesh(postGeo, baseMat); post.position.y = 1.3;
@@ -1682,10 +1746,10 @@ export class FlightView {
           }
           const tint=data.alert?'#ff4c4c':'#ffe5a8';
           sl.userData.bulbMat.color.set(tint);
-          sl.userData.coneMat.color.set(tint);
-          sl.userData.spotMat.color.set(tint);
-          sl.userData.coneMat.opacity=data.alert?.24:.14;
-          sl.userData.spotMat.opacity=data.alert?.34:.2;
+          sl.userData.coneMat.uniforms.uColor.value.set(tint);
+          sl.userData.spotMat.uniforms.uColor.value.set(tint);
+          sl.userData.coneMat.uniforms.uOpacity.value=data.alert?.24:.14;
+          sl.userData.spotMat.uniforms.uOpacity.value=data.alert?.32:.18;
         }
       }
     }

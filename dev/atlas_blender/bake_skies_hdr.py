@@ -635,6 +635,12 @@ def _init_optix(scene, samples):
         scene.cycles.use_auto_tile = True
     if hasattr(scene.cycles, "tile_size"):
         scene.cycles.tile_size = 512
+    if hasattr(scene.cycles, "denoising_input_passes"):
+        try:
+            scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        except TypeError:
+            pass
+    scene.cycles.adaptive_threshold = 0.015
     scene.cycles.max_bounces = 8
     scene.cycles.diffuse_bounces = 3
     scene.cycles.glossy_bounces = 3
@@ -642,9 +648,9 @@ def _init_optix(scene, samples):
     scene.cycles.transparent_max_bounces = 8
     scene.cycles.volume_bounces = 2
     if hasattr(scene.cycles, "volume_step_rate"):
-        scene.cycles.volume_step_rate = 1.2
+        scene.cycles.volume_step_rate = 0.85
     if hasattr(scene.cycles, "volume_max_steps"):
-        scene.cycles.volume_max_steps = 96
+        scene.cycles.volume_max_steps = 128
 
 
 def _set_seed(seed):
@@ -882,9 +888,9 @@ def _build_biome_world(kind, profile, sky_calib):
     toward = _world_math_node(nt, "MAXIMUM", v1=0.0)
     links.new(dot_sun.outputs["Value"], toward.inputs[0])
 
-    pow_broad = _world_math_node(nt, "POWER", v1=8.0)
+    pow_broad = _world_math_node(nt, "POWER", v1=14.0)
     links.new(toward.outputs["Value"], pow_broad.inputs[0])
-    pow_peak = _world_math_node(nt, "POWER", v1=48.0)
+    pow_peak = _world_math_node(nt, "POWER", v1=180.0)
     links.new(toward.outputs["Value"], pow_peak.inputs[0])
 
     # Horizon glow term: exp(-u_elev * 4.4) * pow(toward, 3.0) * glow_strength
@@ -903,8 +909,8 @@ def _build_biome_world(kind, profile, sky_calib):
     h_glow_vec = _world_vec_node(nt, "SCALE", v0=glow_lin)
     links.new(h_glow_scaled.outputs["Value"], _in(h_glow_vec, "Scale"))
 
-    # Combine broad sun/moon atmospheric opening + focused HDR peak for IBL probe.
-    broad_s = _world_math_node(nt, "MULTIPLY", v1=0.22 + 0.14 * profile["glow_strength"])
+    # Combine crisp directional atmospheric opening + tight HDR peak for IBL probe.
+    broad_s = _world_math_node(nt, "MULTIPLY", v1=0.14 + 0.12 * profile["glow_strength"])
     links.new(pow_broad.outputs["Value"], broad_s.inputs[0])
     peak_s = _world_math_node(nt, "MULTIPLY", v1=float(profile["hdr_peak"]))
     links.new(pow_peak.outputs["Value"], peak_s.inputs[0])
@@ -922,6 +928,146 @@ def _build_biome_world(kind, profile, sky_calib):
     upper_total = _world_vec_node(nt, "ADD")
     links.new(_out(upper_plus_glow, "Vector"), upper_total.inputs[0])
     links.new(_out(sun_vec, "Vector"), upper_total.inputs[1])
+
+    # Crisp pinpoint Voronoi starfield on night/twilight skies (masked above horizon)
+    if float(profile["stars"]) > 0.04:
+        vor = nt.nodes.new("ShaderNodeTexVoronoi")
+        vor.feature = "F1"
+        vor.inputs["Scale"].default_value = 92.0
+        links.new(d_norm.outputs["Vector"], vor.inputs["Vector"])
+
+        star_pt = nt.nodes.new("ShaderNodeMapRange")
+        star_pt.clamp = True
+        star_pt.inputs["From Min"].default_value = 0.055
+        star_pt.inputs["From Max"].default_value = 0.010
+        star_pt.inputs["To Min"].default_value = 0.0
+        star_pt.inputs["To Max"].default_value = 1.0
+        links.new(vor.outputs["Distance"], star_pt.inputs["Value"])
+
+        star_mask = nt.nodes.new("ShaderNodeMapRange")
+        star_mask.clamp = True
+        star_mask.interpolation_type = "SMOOTHSTEP"
+        star_mask.inputs["From Min"].default_value = 0.04
+        star_mask.inputs["From Max"].default_value = 0.24
+        links.new(u_elev.outputs["Value"], star_mask.inputs["Value"])
+
+        star_gain = _world_math_node(nt, "MULTIPLY")
+        links.new(star_pt.outputs["Result"], star_gain.inputs[0])
+        links.new(star_mask.outputs["Result"], star_gain.inputs[1])
+
+        star_power = _world_math_node(nt, "MULTIPLY", v1=0.65 + 1.45 * float(profile["stars"]))
+        links.new(star_gain.outputs["Value"], star_power.inputs[0])
+
+        star_vec = _world_vec_node(nt, "SCALE", v0=(0.86, 0.92, 1.0))
+        links.new(star_power.outputs["Value"], _in(star_vec, "Scale"))
+
+        upper_with_stars = _world_vec_node(nt, "ADD")
+        links.new(_out(upper_total, "Vector"), upper_with_stars.inputs[0])
+        links.new(_out(star_vec, "Vector"), upper_with_stars.inputs[1])
+        upper_total = upper_with_stars
+
+    # Organic localized polar aurora veil for subpolar glacier & snow maps
+    if kind in ("glacier", "snow"):
+        aur_warp = nt.nodes.new("ShaderNodeTexNoise")
+        aur_warp.inputs["Scale"].default_value = 2.2
+        aur_warp.inputs["Detail"].default_value = 4.0
+        aur_warp.inputs["Roughness"].default_value = 0.55
+        links.new(d_norm.outputs["Vector"], aur_warp.inputs["Vector"])
+
+        aur_bias = _world_math_node(nt, "SUBTRACT", v1=0.5)
+        links.new(aur_warp.outputs["Fac"], aur_bias.inputs[0])
+        aur_amp = _world_math_node(nt, "MULTIPLY", v1=0.24)
+        links.new(aur_bias.outputs["Value"], aur_amp.inputs[0])
+        aur_elev_w = _world_math_node(nt, "ADD")
+        links.new(u_elev.outputs["Value"], aur_elev_w.inputs[0])
+        links.new(aur_amp.outputs["Value"], aur_elev_w.inputs[1])
+
+        aur_off = _world_math_node(nt, "SUBTRACT", v1=0.28)
+        links.new(aur_elev_w.outputs["Value"], aur_off.inputs[0])
+        aur_dist = _world_math_node(nt, "ABSOLUTE")
+        links.new(aur_off.outputs["Value"], aur_dist.inputs[0])
+
+        aur_ribbon = nt.nodes.new("ShaderNodeMapRange")
+        aur_ribbon.clamp = True
+        aur_ribbon.interpolation_type = "SMOOTHSTEP"
+        aur_ribbon.inputs["From Min"].default_value = 0.0
+        aur_ribbon.inputs["From Max"].default_value = 0.15
+        aur_ribbon.inputs["To Min"].default_value = 1.0
+        aur_ribbon.inputs["To Max"].default_value = 0.0
+        links.new(aur_dist.outputs["Value"], aur_ribbon.inputs["Value"])
+
+        aur_ray_map = nt.nodes.new("ShaderNodeMapping")
+        aur_ray_map.inputs["Scale"].default_value = (9.5, 9.5, 0.65)
+        links.new(d_norm.outputs["Vector"], aur_ray_map.inputs["Vector"])
+
+        aur_ray_noise = nt.nodes.new("ShaderNodeTexNoise")
+        aur_ray_noise.inputs["Scale"].default_value = 1.6
+        aur_ray_noise.inputs["Detail"].default_value = 5.0
+        aur_ray_noise.inputs["Roughness"].default_value = 0.6
+        links.new(aur_ray_map.outputs["Vector"], aur_ray_noise.inputs["Vector"])
+
+        aur_ray = nt.nodes.new("ShaderNodeMapRange")
+        aur_ray.clamp = True
+        aur_ray.interpolation_type = "SMOOTHSTEP"
+        aur_ray.inputs["From Min"].default_value = 0.36
+        aur_ray.inputs["From Max"].default_value = 0.84
+        aur_ray.inputs["To Min"].default_value = 0.0
+        aur_ray.inputs["To Max"].default_value = 1.0
+        links.new(aur_ray_noise.outputs["Fac"], aur_ray.inputs["Value"])
+
+        aur_az = nt.nodes.new("ShaderNodeMapRange")
+        aur_az.clamp = True
+        aur_az.interpolation_type = "SMOOTHSTEP"
+        aur_az.inputs["From Min"].default_value = -0.15
+        aur_az.inputs["From Max"].default_value = 0.55
+        aur_az.inputs["To Min"].default_value = 0.0
+        aur_az.inputs["To Max"].default_value = 1.0
+        links.new(sep.outputs["Y"], aur_az.inputs["Value"])
+
+        aur_lo = nt.nodes.new("ShaderNodeMapRange")
+        aur_lo.clamp = True
+        aur_lo.interpolation_type = "SMOOTHSTEP"
+        aur_lo.inputs["From Min"].default_value = 0.10
+        aur_lo.inputs["From Max"].default_value = 0.22
+        aur_lo.inputs["To Min"].default_value = 0.0
+        aur_lo.inputs["To Max"].default_value = 1.0
+        links.new(u_elev.outputs["Value"], aur_lo.inputs["Value"])
+
+        aur_hi = nt.nodes.new("ShaderNodeMapRange")
+        aur_hi.clamp = True
+        aur_hi.interpolation_type = "SMOOTHSTEP"
+        aur_hi.inputs["From Min"].default_value = 0.60
+        aur_hi.inputs["From Max"].default_value = 0.85
+        aur_hi.inputs["To Min"].default_value = 1.0
+        aur_hi.inputs["To Max"].default_value = 0.0
+        links.new(u_elev.outputs["Value"], aur_hi.inputs["Value"])
+
+        aur_m1 = _world_math_node(nt, "MULTIPLY")
+        links.new(aur_ribbon.outputs["Result"], aur_m1.inputs[0])
+        links.new(aur_ray.outputs["Result"], aur_m1.inputs[1])
+
+        aur_m2 = _world_math_node(nt, "MULTIPLY")
+        links.new(aur_az.outputs["Result"], aur_m2.inputs[0])
+        links.new(aur_lo.outputs["Result"], aur_m2.inputs[1])
+
+        aur_m3 = _world_math_node(nt, "MULTIPLY")
+        links.new(aur_m1.outputs["Value"], aur_m3.inputs[0])
+        links.new(aur_m2.outputs["Value"], aur_m3.inputs[1])
+
+        aur_m4 = _world_math_node(nt, "MULTIPLY")
+        links.new(aur_m3.outputs["Value"], aur_m4.inputs[0])
+        links.new(aur_hi.outputs["Result"], aur_m4.inputs[1])
+
+        aur_peak = _world_math_node(nt, "MULTIPLY", v1=0.22 if kind == "glacier" else 0.10)
+        links.new(aur_m4.outputs["Value"], aur_peak.inputs[0])
+
+        aur_vec = _world_vec_node(nt, "SCALE", v0=(0.14, 0.85, 0.62))
+        links.new(aur_peak.outputs["Value"], _in(aur_vec, "Scale"))
+
+        upper_with_aur = _world_vec_node(nt, "ADD")
+        links.new(_out(upper_total, "Vector"), upper_with_aur.inputs[0])
+        links.new(_out(aur_vec, "Vector"), upper_with_aur.inputs[1])
+        upper_total = upper_with_aur
 
     # Lower hemisphere (dz < 0) bounce radiance for full-sphere HDR IBL probe.
     neg_z = _world_math_node(nt, "MULTIPLY", v1=-1.0)
@@ -1167,40 +1313,40 @@ def _build_cloud_dome(kind, profile, seed, sun_dir):
     noise_main = nt.nodes.new("ShaderNodeTexNoise")
     noise_main.location = (-520, 260)
     noise_main.noise_dimensions = "3D"
-    noise_main.inputs["Scale"].default_value = 1.0
-    noise_main.inputs["Detail"].default_value = 9.0
-    noise_main.inputs["Roughness"].default_value = 0.58
-    noise_main.inputs["Distortion"].default_value = 0.35
+    noise_main.inputs["Scale"].default_value = 1.35
+    noise_main.inputs["Detail"].default_value = 10.0
+    noise_main.inputs["Roughness"].default_value = 0.62
+    noise_main.inputs["Distortion"].default_value = 0.42
     links.new(map_main.outputs["Vector"], noise_main.inputs["Vector"])
 
     map_cirrus = nt.nodes.new("ShaderNodeMapping")
     map_cirrus.location = (-740, 480)
     map_cirrus.inputs["Location"].default_value = off2
-    map_cirrus.inputs["Scale"].default_value = (sx_c * 0.75, sy_c * 2.4, sz_c * 1.4)
+    map_cirrus.inputs["Scale"].default_value = (sx_c * 0.90, sy_c * 2.8, sz_c * 1.6)
     map_cirrus.inputs["Rotation"].default_value = (0.0, 0.0, float(rng.uniform(0.0, math.pi)))
     links.new(geom.outputs["Position"], map_cirrus.inputs["Vector"])
 
     noise_cirrus = nt.nodes.new("ShaderNodeTexNoise")
     noise_cirrus.location = (-520, 480)
     noise_cirrus.noise_dimensions = "3D"
-    noise_cirrus.inputs["Scale"].default_value = 1.35
-    noise_cirrus.inputs["Detail"].default_value = 7.0
-    noise_cirrus.inputs["Roughness"].default_value = 0.52
-    noise_cirrus.inputs["Distortion"].default_value = 0.75
+    noise_cirrus.inputs["Scale"].default_value = 2.1
+    noise_cirrus.inputs["Detail"].default_value = 8.0
+    noise_cirrus.inputs["Roughness"].default_value = 0.58
+    noise_cirrus.inputs["Distortion"].default_value = 0.85
     links.new(map_cirrus.outputs["Vector"], noise_cirrus.inputs["Vector"])
 
     mix_noise = _world_math_node(nt, "MULTIPLY_ADD")
     links.new(noise_cirrus.outputs["Fac"], mix_noise.inputs[0])
-    mix_noise.inputs[1].default_value = float(profile["cirrus_weight"]) * 0.38
+    mix_noise.inputs[1].default_value = float(profile["cirrus_weight"]) * 0.44
     links.new(noise_main.outputs["Fac"], mix_noise.inputs[2])
 
     cover = float(profile["cloud_cover"])
-    threshold = 0.68 - 0.36 * cover
+    threshold = 0.70 - 0.34 * cover
     cloud_ramp = nt.nodes.new("ShaderNodeMapRange")
     cloud_ramp.clamp = True
     cloud_ramp.interpolation_type = "SMOOTHSTEP"
     cloud_ramp.inputs["From Min"].default_value = threshold
-    cloud_ramp.inputs["From Max"].default_value = min(0.95, threshold + 0.22)
+    cloud_ramp.inputs["From Max"].default_value = min(0.95, threshold + 0.16)
     links.new(mix_noise.outputs["Value"], cloud_ramp.inputs["Value"])
 
     # Combine cloud field * vertical height envelope * horizon gradient * zenith taper.
@@ -1302,7 +1448,7 @@ def _configure_view_transform(scene, preferred=("AgX", "Filmic", "Standard")):
     return vs.view_transform
 
 
-def bake_biome_sky(kind, out_dir, sky_calib, *, samples=64, hdr_samples=32, seed=42, tmp_dir=None):
+def bake_biome_sky(kind, out_dir, sky_calib, *, samples=48, hdr_samples=32, seed=42, tmp_dir=None):
     profile = BIOME_PROFILES[kind]
     skies_dir = Path(out_dir) / "textures" / "skies"
     skies_dir.mkdir(parents=True, exist_ok=True)
@@ -1431,8 +1577,8 @@ def _build_parser():
     parser.add_argument(
         "--samples",
         type=int,
-        default=64,
-        help="Cycles OptiX samples for 2048x2048 sky backdrop pass (default: 64)",
+        default=48,
+        help="Cycles OptiX samples for 2048x2048 sky backdrop pass (default: 48)",
     )
     parser.add_argument(
         "--hdr-samples",

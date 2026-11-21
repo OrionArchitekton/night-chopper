@@ -18,6 +18,8 @@ export function createWaterReflection(water, { maxSize = 512, maxHz = 30, now = 
   const target = reflector.getRenderTarget();
   target.texture.name = 'Bounded waterfront reflection';
   target.texture.colorSpace = THREE.LinearSRGBColorSpace;
+  target.texture.minFilter = THREE.LinearFilter;
+  target.texture.magFilter = THREE.LinearFilter;
   target.texture.generateMipmaps = false;
   const matrix = reflector.material.uniforms.textureMatrix.value;
   const previousHook = water.onBeforeRender;

@@ -474,14 +474,14 @@ def _build_landmark_harbor(b, mats):
     b.beam((0.95, 0.0, 3.55), (2.45, 0.0, 4.55), 0.09, segs=6, high_segs=10, mat=2)
     b.cyl((2.42, 0.0, 3.55), (2.42, 0.0, 4.50), 0.04, 0.04, segs=6, high_segs=10, mat=3)
     b.box((2.42, 0.0, 3.42), (0.36, 0.36, 0.32), mat=4, bevel=0.02)
-    # Observation gallery deck & cupola glazing + radar T-bar + beacon
+    # Observation gallery deck & lit lantern cupola + radar T-bar + beacon
     b.cyl((0, 0, 4.95), (0, 0, 5.20), 1.42, 1.46, segs=12, high_segs=24, mat=2, bevel=0.02)
     b.torus_ring((0, 0, 5.75), 1.38, 0.045, maj_segs=12, min_segs=5, high_maj=24, high_min=8, mat=4)
-    b.cyl((0, 0, 5.20), (0, 0, 6.25), 0.92, 0.88, segs=12, high_segs=24, mat=5, bevel=0.01)
+    b.cyl((0, 0, 5.20), (0, 0, 6.25), 0.92, 0.88, segs=12, high_segs=24, mat=6, bevel=0.01)
     b.dome((0, 0, 6.25), 0.98, 0.65, u_segs=12, v_segs=5, high_u=24, high_v=10, mat=2)
     b.cyl((0, 0, 6.90), (0, 0, 7.65), 0.10, 0.07, segs=8, high_segs=14, mat=3)
     b.box((0, 0, 7.38), (1.75, 0.22, 0.18), (0.0, 0.0, 0.35), mat=1, bevel=0.015)
-    b.sphere((0, 0, 7.72), (0.16, 0.16, 0.18), u_segs=8, v_segs=5, high_u=16, high_v=10, mat=6)
+    b.sphere((0, 0, 7.72), (0.20, 0.20, 0.22), u_segs=8, v_segs=5, high_u=16, high_v=10, mat=6)
     if b.high:
         # High-poly bolt flanges, vertical lighthouse ribs, winch drum ribs
         for i in range(8):
@@ -607,8 +607,9 @@ def _build_landmark_snow(b, mats):
     for i in range(6):
         a = (i / 6.0) * math.tau
         b.beam((0.0, 1.55, 3.55), (math.cos(a) * 1.44, 1.55 + math.sin(a) * 1.44, 3.55), 0.06, mat=3)
-    # Warm amber floodlamp under gable eaves
-    b.box((0.0, 1.72, 4.72), (0.44, 0.18, 0.16), mat=5, bevel=0.01)
+    # Warm amber floodlamp under gable eaves + illuminated operator window
+    b.box((0.0, 1.72, 4.72), (0.58, 0.22, 0.20), mat=5, bevel=0.01)
+    b.box((0.0, 1.66, 4.38), (1.55, 0.14, 0.42), mat=5, bevel=0.01)
     if b.high:
         # Timber knee braces & bullwheel rim bolt flanges
         for sy in (-1.35, 1.35):
@@ -813,15 +814,15 @@ LANDMARK_BUILDERS = {
         _make_source_material('WinchIron', (0.14, 0.17, 0.20), roughness=0.32, metallic=0.90),
         _make_source_material('SafetyYellow', (0.86, 0.62, 0.14), roughness=0.38, metallic=0.15),
         _make_source_material('CupolaGlass', (0.16, 0.32, 0.42), roughness=0.14, metallic=0.25),
-        _make_source_material('AmberBeacon', (1.0, 0.62, 0.18), roughness=0.15, emission=(1.0, 0.56, 0.14), emission_strength=1.0),
+        _make_source_material('AmberBeacon', (1.0, 0.68, 0.22), roughness=0.15, emission=(1.0, 0.62, 0.18), emission_strength=2.2),
     ]),
     'canal': (_build_landmark_canal, lambda: [
         _make_source_material('CanalConcrete', (0.28, 0.30, 0.33), roughness=0.82),
         _make_source_material('CanalAnodized', (0.13, 0.17, 0.22), roughness=0.34, metallic=0.78),
         _make_source_material('CanalSlate', (0.18, 0.24, 0.30), roughness=0.42, metallic=0.45),
         _make_source_material('CanalMast', (0.58, 0.64, 0.68), roughness=0.26, metallic=0.88),
-        _make_source_material('NeonCyan', (0.18, 0.92, 1.0), roughness=0.12, emission=(0.14, 0.90, 1.0), emission_strength=1.0),
-        _make_source_material('NeonMagenta', (1.0, 0.24, 0.78), roughness=0.12, emission=(1.0, 0.22, 0.75), emission_strength=1.0),
+        _make_source_material('NeonCyan', (0.18, 0.92, 1.0), roughness=0.12, emission=(0.18, 0.92, 1.0), emission_strength=2.2),
+        _make_source_material('NeonMagenta', (1.0, 0.24, 0.78), roughness=0.12, emission=(1.0, 0.24, 0.78), emission_strength=2.2),
     ]),
     'islands': (_build_landmark_islands, lambda: [
         _make_source_material('IslandConcrete', (0.48, 0.49, 0.46), roughness=0.86),
@@ -829,7 +830,7 @@ LANDMARK_BUILDERS = {
         _make_source_material('DarkSteel', (0.18, 0.23, 0.28), roughness=0.36, metallic=0.88),
         _make_source_material('RailYellow', (0.85, 0.64, 0.16), roughness=0.40, metallic=0.20),
         _make_source_material('RadomeShell', (0.84, 0.87, 0.89), roughness=0.44, metallic=0.05),
-        _make_source_material('StrobeRed', (1.0, 0.28, 0.18), roughness=0.15, emission=(1.0, 0.24, 0.16), emission_strength=1.0),
+        _make_source_material('StrobeRed', (1.0, 0.28, 0.18), roughness=0.15, emission=(1.0, 0.24, 0.16), emission_strength=1.8),
     ]),
     'canyon': (_build_landmark_canyon, lambda: [
         _make_source_material('MesaSandstone', (0.64, 0.35, 0.20), roughness=0.90, noise_scale=6.0, bump_strength=0.24, strata=True),
@@ -837,7 +838,7 @@ LANDMARK_BUILDERS = {
         _make_source_material('RelayMetal', (0.42, 0.46, 0.48), roughness=0.40, metallic=0.72),
         _make_source_material('SolarPanel', (0.10, 0.18, 0.34), roughness=0.20, metallic=0.65),
         _make_source_material('DishWhite', (0.80, 0.79, 0.74), roughness=0.45, metallic=0.12),
-        _make_source_material('RelayBeacon', (1.0, 0.34, 0.16), roughness=0.15, emission=(1.0, 0.32, 0.14), emission_strength=1.0),
+        _make_source_material('RelayBeacon', (1.0, 0.34, 0.16), roughness=0.15, emission=(1.0, 0.32, 0.14), emission_strength=1.8),
     ]),
     'snow': (_build_landmark_snow, lambda: [
         _make_source_material('AlpineStone', (0.36, 0.39, 0.42), roughness=0.86),
@@ -845,43 +846,43 @@ LANDMARK_BUILDERS = {
         _make_source_material('LiftSteel', (0.20, 0.25, 0.30), roughness=0.36, metallic=0.82),
         _make_source_material('BullwheelRed', (0.72, 0.22, 0.16), roughness=0.42, metallic=0.30),
         _make_source_material('SnowCap', (0.86, 0.92, 0.96), roughness=0.62, bump_strength=0.10),
-        _make_source_material('WarmFlood', (1.0, 0.80, 0.42), roughness=0.15, emission=(1.0, 0.76, 0.36), emission_strength=1.0),
+        _make_source_material('WarmFlood', (1.0, 0.80, 0.42), roughness=0.15, emission=(1.0, 0.78, 0.40), emission_strength=2.2),
     ]),
     'citadel': (_build_landmark_citadel, lambda: [
         _make_source_material('SandAshlar', (0.68, 0.52, 0.35), roughness=0.84, noise_scale=10.0, bump_strength=0.16),
         _make_source_material('CarvedTrim', (0.56, 0.41, 0.27), roughness=0.80, noise_scale=14.0, bump_strength=0.14),
         _make_source_material('DomeStone', (0.76, 0.62, 0.42), roughness=0.74),
         _make_source_material('GildedBronze', (0.74, 0.56, 0.24), roughness=0.28, metallic=0.90),
-        _make_source_material('LanternAmber', (1.0, 0.68, 0.24), roughness=0.15, emission=(1.0, 0.64, 0.20), emission_strength=1.0),
+        _make_source_material('LanternAmber', (1.0, 0.68, 0.24), roughness=0.15, emission=(1.0, 0.64, 0.20), emission_strength=2.0),
     ]),
     'rain': (_build_landmark_rain, lambda: [
         _make_source_material('SpillConcrete', (0.38, 0.42, 0.43), roughness=0.72, bump_strength=0.14),
         _make_source_material('SluiceSteel', (0.20, 0.26, 0.30), roughness=0.34, metallic=0.84),
         _make_source_material('HoistIron', (0.14, 0.18, 0.22), roughness=0.30, metallic=0.90),
         _make_source_material('SafetyYellow', (0.88, 0.68, 0.16), roughness=0.36, metallic=0.15),
-        _make_source_material('SignalGreen', (0.20, 0.96, 0.58), roughness=0.15, emission=(0.18, 0.94, 0.54), emission_strength=1.0),
-        _make_source_material('SignalAmber', (1.0, 0.62, 0.16), roughness=0.15, emission=(1.0, 0.58, 0.14), emission_strength=1.0),
+        _make_source_material('SignalGreen', (0.20, 0.96, 0.58), roughness=0.15, emission=(0.18, 0.94, 0.54), emission_strength=2.2),
+        _make_source_material('SignalAmber', (1.0, 0.62, 0.16), roughness=0.15, emission=(1.0, 0.58, 0.14), emission_strength=2.2),
     ]),
     'wildfire': (_build_landmark_wildfire, lambda: [
         _make_source_material('PadConcrete', (0.34, 0.34, 0.32), roughness=0.88),
         _make_source_material('LookoutSteel', (0.24, 0.27, 0.29), roughness=0.40, metallic=0.82),
         _make_source_material('CharTimber', (0.36, 0.26, 0.19), roughness=0.80),
         _make_source_material('RoofMetal', (0.48, 0.26, 0.18), roughness=0.46, metallic=0.55),
-        _make_source_material('CabGlow', (1.0, 0.68, 0.28), roughness=0.18, emission=(1.0, 0.62, 0.24), emission_strength=1.0),
+        _make_source_material('CabGlow', (1.0, 0.68, 0.28), roughness=0.18, emission=(1.0, 0.62, 0.24), emission_strength=2.2),
     ]),
     'glacier': (_build_landmark_glacier, lambda: [
         _make_source_material('FrostPlinth', (0.72, 0.84, 0.90), roughness=0.64),
         _make_source_material('ArcticSteel', (0.30, 0.37, 0.43), roughness=0.34, metallic=0.85),
         _make_source_material('ArcticOrange', (0.90, 0.36, 0.14), roughness=0.40, metallic=0.10),
         _make_source_material('IcePanel', (0.82, 0.89, 0.93), roughness=0.38, metallic=0.15),
-        _make_source_material('IceCyan', (0.28, 0.90, 1.0), roughness=0.15, emission=(0.24, 0.88, 1.0), emission_strength=1.0),
+        _make_source_material('IceCyan', (0.28, 0.90, 1.0), roughness=0.15, emission=(0.24, 0.88, 1.0), emission_strength=2.2),
     ]),
     'volcano': (_build_landmark_volcano, lambda: [
         _make_source_material('BasaltRock', (0.14, 0.14, 0.16), roughness=0.88, noise_scale=12.0, bump_strength=0.22),
         _make_source_material('TitaniumLeg', (0.36, 0.40, 0.44), roughness=0.32, metallic=0.88),
         _make_source_material('SensorIron', (0.18, 0.20, 0.22), roughness=0.30, metallic=0.90),
         _make_source_material('SolarFin', (0.12, 0.20, 0.34), roughness=0.20, metallic=0.65),
-        _make_source_material('MagmaVent', (1.0, 0.38, 0.08), roughness=0.18, emission=(1.0, 0.36, 0.06), emission_strength=1.0),
+        _make_source_material('MagmaVent', (1.0, 0.38, 0.08), roughness=0.18, emission=(1.0, 0.38, 0.08), emission_strength=2.2),
     ]),
 }
 
@@ -931,11 +932,15 @@ def _create_bake_target_images(prefix):
 
 
 def _attach_temp_bake_mat(low_obj, target_img):
-    mat = low_obj.data.materials[0] if low_obj.data.materials else bpy.data.materials.new(f'{low_obj.name}_BakeTemp')
-    if not low_obj.data.materials:
-        low_obj.data.materials.append(mat)
-    mat.use_nodes = True
-    nt = mat.node_tree
+    bake_mat = bpy.data.materials.get(f'{low_obj.name}_BakeTemp')
+    if bake_mat is None:
+        bake_mat = bpy.data.materials.new(f'{low_obj.name}_BakeTemp')
+        bake_mat.use_nodes = True
+    low_obj.data.materials.clear()
+    low_obj.data.materials.append(bake_mat)
+    for poly in low_obj.data.polygons:
+        poly.material_index = 0
+    nt = bake_mat.node_tree
     tex_node = nt.nodes.get('BakeTargetTex')
     if tex_node is None:
         nt.nodes.clear()
@@ -946,7 +951,7 @@ def _attach_temp_bake_mat(low_obj, target_img):
         tex_node.name = 'BakeTargetTex'
     tex_node.image = target_img
     nt.nodes.active = tex_node
-    return mat
+    return bake_mat
 
 
 def _bake_pair_into_images(scene, high_objs, low_obj, src_mats, imgs, cage_extrusion, max_ray_dist, use_clear):
@@ -1094,6 +1099,7 @@ def _finalize_baked_images_and_material(name, imgs, tmp_dir):
         nt.links.new(tex_emt.outputs['Color'], _in(bsdf, 'Emission Color', 'Emission'))
         _set_socket(bsdf, 'Emission Strength', 1.6)
 
+    mat['_has_emissive'] = has_emissive
     return mat
 
 
@@ -1168,9 +1174,12 @@ def bake_all_landmarks(out_dir, samples=32):
             imgs = _create_bake_target_images(f'lm_{kind}')
             _bake_pair_into_images(
                 scene, [high_obj], low_obj, src_mats, imgs,
-                cage_extrusion=0.045, max_ray_dist=0.18, use_clear=True,
+                cage_extrusion=0.06, max_ray_dist=0.28, use_clear=True,
             )
             pbr_mat = _finalize_baked_images_and_material(f'lm_{kind}', imgs, tmp_dir)
+            has_emt = bool(pbr_mat.get('_has_emissive', False))
+            if kind in ('canal', 'harbor', 'snow', 'glacier', 'rain', 'volcano') and not has_emt:
+                raise RuntimeError(f'[B5] Landmark {kind}-hero expected non-empty emissive bake')
 
             # Delete high-poly source before export and assign single baked PBR mat
             bpy.data.objects.remove(high_obj, do_unlink=True)
@@ -1183,7 +1192,7 @@ def bake_all_landmarks(out_dir, samples=32):
             results.append((kind, tris, sx, sy, sz, out_path.stat().st_size))
             print(
                 f'[B5] {kind}-hero.glb: {tris} tris, footprint=({sx:.2f}m x {sy:.2f}m x {sz:.2f}m), '
-                f'{out_path.stat().st_size} bytes'
+                f'emissive={has_emt}, {out_path.stat().st_size} bytes'
             )
     return results
 
