@@ -1,9 +1,14 @@
 import { clamp } from './config.js';
 
 import { createOrdinaryAirframe } from './ordinary-airframes.js';
+import { attachAtlasEnemyModel } from './dynamic-models.js';
 
-export function createInterceptor(compatibility=false) {
-  return createOrdinaryAirframe('interceptor',compatibility);
+export function createInterceptor(compatibility=false, options={}) {
+  const model = createOrdinaryAirframe('interceptor',compatibility);
+  if (!compatibility) {
+    attachAtlasEnemyModel(model, 'enemy-interceptor', { loader: options.loader, quality: options.quality ?? 'high' });
+  }
+  return model;
 }
 
 export function poseInterceptor(mesh, enemy, reducedMotion) {

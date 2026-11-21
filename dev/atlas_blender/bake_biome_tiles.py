@@ -33,9 +33,9 @@ if str(SCRIPT_DIR) not in sys.path:
 import common as _common  # noqa: E402
 
 
-TILE_SIZE = 512
+TILE_SIZE = 768
 BIOME_NAMES = ("asphalt", "concrete", "sandstone", "snow", "stone", "basalt")
-MAX_TOTAL_BYTES = 950 * 1024
+MAX_TOTAL_BYTES = 1250 * 1024
 
 
 def _in(node, *names):
@@ -115,7 +115,7 @@ def _periodic_fbm(u, v, octaves, freq_base, seed, anisotropy=(1.0, 1.0)):
     return (acc / max(norm, 1e-6)) * 0.5 + 0.5
 
 
-def _height_field(kind, n=128):
+def _height_field(kind, n=192):
     """Build exact periodic height map on [0, 1)^2 for physical 3D mesh micro-displacement."""
     lin = (np.arange(n, dtype=np.float32)) / float(n)
     uu, vv = np.meshgrid(lin, lin)
@@ -152,8 +152,8 @@ def _height_field(kind, n=128):
             np.clip(np.sin(math.tau * (uu * 3.0 + vv * 1.0 + drift * 0.55)) * 0.5 + 0.5, 0.0, 1.0),
             1.6,
         )
-        ripple = _periodic_fbm(uu, vv, 3, 5, seed=419)
-        return (sastrugi * 0.028 + drift * 0.016 + ripple * 0.006).astype(np.float32)
+        ripple = _periodic_fbm(uu, vv, 4, 5, seed=419)
+        return (sastrugi * 0.038 + drift * 0.022 + ripple * 0.009).astype(np.float32)
 
     if kind == "stone":
         rows = 4.0
@@ -585,7 +585,7 @@ def parse_args():
     default_out = REPO_ROOT / "src"
     parser = argparse.ArgumentParser(description="Bake Slice B6 seamless 512x512 Cycles biome PBR tile sets.")
     parser.add_argument("--out-dir", type=Path, default=default_out, help="Output root directory")
-    parser.add_argument("--samples", type=int, default=24, help="Cycles OptiX bake samples (default: 24)")
+    parser.add_argument("--samples", type=int, default=36, help="Cycles OptiX bake samples (default: 36)")
     parser.add_argument("--quality", type=int, default=83, help="Initial WebP quality (default: 83)")
     return parser.parse_args(raw)
 
