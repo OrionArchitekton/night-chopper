@@ -38,7 +38,13 @@ function meshBuilder(material, finishByColor) {
     const geometry = shape.index ? shape.toNonIndexed() : shape;
     geometry.deleteAttribute('uv');
     geometry.scale(sx, sy, sz);
-    geometry.rotateZ(tilt);
+    if (Array.isArray(tilt)) {
+      if (tilt[0]) geometry.rotateX(tilt[0]);
+      if (tilt[1]) geometry.rotateY(tilt[1]);
+      if (tilt[2]) geometry.rotateZ(tilt[2]);
+    } else if (tilt) {
+      geometry.rotateZ(tilt);
+    }
     geometry.translate(x, y, z);
     const rgb = new THREE.Color(color);
     const colors = new Float32Array(geometry.attributes.position.count * 3);
@@ -78,8 +84,19 @@ export function createSurvivor(workingDeck = false, { variant = 0, medic = false
   const tape = workingDeck ? '#fff5a6' : '#e5f0cd', glove = workingDeck ? '#ffe774' : '#4c463c';
   const lip = ['#8d5146','#ac7566','#663e36','#975f51'][id];
   const headgear = workingDeck ? '#f5b855' : medic ? '#dde6dc' : '#3d5669';
-  const finishByColor = new Map([[skin, finishes.skin], [lip, finishes.skin],
-    [headgear, finishes.shell], [tape, finishes.tape], ['#212c31', finishes.graphite]]);
+  const visorTint = workingDeck ? '#2a4d5c' : '#1b3646';
+  const harnessWeb = '#25343f';
+  const alloyBuckle = '#b4c5cb';
+  const radioCase = '#1e272d';
+  const flareBody = '#cf4636';
+  const flareEmber = '#fff0a4';
+  const flareGlow = '#ff7438';
+  const finishByColor = new Map([
+    [skin, finishes.skin], [lip, finishes.skin], [headgear, finishes.shell],
+    [tape, finishes.tape], ['#212c31', finishes.graphite], [visorTint, finishes.glass],
+    [alloyBuckle, finishes.alloy], [radioCase, finishes.graphite],
+    [flareBody, finishes.shell], [flareEmber, finishes.tape], [flareGlow, finishes.tape]
+  ]);
   const material = new THREE.MeshStandardMaterial({vertexColors:true});
   usePartFinish(material);
   const body = meshBuilder(material, finishByColor), arm = meshBuilder(material, finishByColor);
@@ -91,16 +108,32 @@ export function createSurvivor(workingDeck = false, { variant = 0, medic = false
     body.band('#243143',x,.31,0,.103,.107,.09,.96);
     body.oval('#212c31',x,.101,-.055,.113,.094,.185);
     body.panel('#41494a',x,.041,-.04,.202,.043,.275);
+    // Leg harness loop straps
+    body.band(harnessWeb,x,.72,0,.122,.126,.042,.92,side * -.04);
   }
   body.band(uniform,0,1.025,0,.21,.292,.43,.71);
   body.band(vest,0,1.04,-.006,.225,.286,.335,.76);
   body.band(tape,0,.97,-.006,.247,.253,.052,.76);
   body.band('#25333b',0,.829,0,.218,.221,.072,.78);
+  // Diagonal high-vis SAR chest & back harness straps + central carabiner D-ring
   for (const side of [-1,1]) {
     body.panel(tape,side*.133,1.11,-.186,.053,.18,.028,side * -.14);
     body.panel(tape,side*.116,1.108,.169,.056,.186,.028,side * .45);
+    body.panel(harnessWeb,side*.085,1.055,-.194,.044,.38,.020,[0,0,side * .54]);
+    body.panel(tape,side*.085,1.055,-.200,.018,.36,.014,[0,0,side * .54]);
+    body.panel(harnessWeb,side*.085,1.055,.176,.044,.38,.020,[0,0,side * -.54]);
+    body.panel(tape,side*.085,1.055,.182,.018,.36,.014,[0,0,side * -.54]);
     body.panel(medic?'#2f7779':'#7f552f',side*.115,.908,-.16,.12,.075,.035);
   }
+  body.panel(alloyBuckle,0,1.04,-.204,.055,.065,.024);
+  body.panel(alloyBuckle,0,.83,-.184,.068,.055,.026);
+  // Back-mounted rescue radio pack + shoulder mic + flexible whip antenna (kept below helmet crown)
+  body.panel(radioCase,-.075,1.04,.198,.135,.21,.078,[.06,0,0]);
+  body.panel(tape,-.075,1.06,.239,.095,.055,.012,[.06,0,0]);
+  body.panel(alloyBuckle,-.115,1.155,.202,.024,.032,.024);
+  body.part(new THREE.CylinderGeometry(.0055,.011,.36,6),radioCase,-.145,1.31,.224,1,1,1,[.16,0,.18]);
+  body.oval(flareGlow,-.175,1.48,.252,.012,.012,.012,6);
+  body.panel(radioCase,-.155,1.17,-.178,.046,.068,.026,[0,.25,-.18]);
   body.band('#364854',0,1.28,0,.16,.12,.10,.86);
   body.band(skin,0,1.339,0,.085,.079,.105,.86);
   // Cheekbones, tapered jaw, nose, ears and a shadowed brow give a recognizable
@@ -124,6 +157,11 @@ export function createSurvivor(workingDeck = false, { variant = 0, medic = false
   body.band(headgear,0,1.595,0,.156,.141,.064,.98);
   body.oval(headgear,0,1.629,.005,.151,.103,.151,16);
   body.oval(headgear,0,1.587,workingDeck?-.015:-.069,.166,.020,workingDeck?.168:.159,16);
+  // Sculpted wraparound SAR helmet visor + temple hinge pods
+  body.part(new THREE.CylinderGeometry(.152,.157,.058,14,1,false,Math.PI-.95,1.90),visorTint,0,1.548,-.008,1,1,1.02,[.10,0,0]);
+  for (const side of [-1,1]) {
+    body.oval(alloyBuckle,side*.148,1.576,-.022,.018,.024,.024,8);
+  }
   body.panel(workingDeck?'#61645a':'#cdd9cf',0,1.626,-.145,.065,.037,.020);
   if (medic) {
     body.panel('#307d79',.144,1.125,-.199,.063,.021,.014);
@@ -141,6 +179,11 @@ export function createSurvivor(workingDeck = false, { variant = 0, medic = false
   arm.band(tape,.183,.397,-.01,.053,.051,.040,1,-.30);
   arm.oval(glove,.204,.506,-.012,.068,.102,.047);
   arm.oval(glove,.148,.497,-.012,.030,.048,.034);
+  // Gripped bright signal flare stick in the raised glove
+  arm.part(new THREE.CylinderGeometry(.021,.019,.24,8),flareBody,.214,.552,-.014,1,1,1,[0,0,-.22]);
+  arm.part(new THREE.CylinderGeometry(.024,.024,.032,8),radioCase,.196,.476,-.014,1,1,1,[0,0,-.22]);
+  arm.oval(flareGlow,.242,.668,-.014,.036,.052,.036,8);
+  arm.oval(flareEmber,.246,.676,-.014,.022,.032,.022,8);
   const staticMesh=body.finish('Uniform, face and headgear'), armMesh=arm.finish('Raised signal sleeve and glove');
   pivot.add(armMesh);group.add(staticMesh,pivot);
   if (workingDeck) group.scale.setScalar(1.3);

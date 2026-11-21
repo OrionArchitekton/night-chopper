@@ -8,6 +8,9 @@ const MAX_DEBRIS = 96;
 const MAX_DECALS = 48;
 const MAX_WRECKS = 24;
 const MAX_HEAT = 28;
+const MAX_DOWNWASH = 96;
+const MAX_DOWNWASH_RINGS = 24;
+const MAX_FLARES = 96;
 const LIGHT_POOL = 5;
 
 function radialTexture(stops, size = 64) {
@@ -199,6 +202,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     uSunColor: { value: new THREE.Color('#ffe6c8') },
     uSkyColor: { value: new THREE.Color('#9ab4cc') },
     uGroundColor: { value: new THREE.Color('#32404f') },
+    uUnderGlowColor: { value: new THREE.Color('#ff6a2b') },
+    uUnderGlowIntensity: { value: 0 },
     uTime: { value: 0 },
     uGroundY: { value: 0.4 }
   };
@@ -288,6 +293,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
           uSunColor: lightingUniforms.uSunColor,
           uSkyColor: lightingUniforms.uSkyColor,
           uGroundColor: lightingUniforms.uGroundColor,
+          uUnderGlowColor: lightingUniforms.uUnderGlowColor,
+          uUnderGlowIntensity: lightingUniforms.uUnderGlowIntensity,
           uTime: lightingUniforms.uTime,
           uGroundY: lightingUniforms.uGroundY
         },
@@ -324,6 +331,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
           uniform vec3 uSunColor;
           uniform vec3 uSkyColor;
           uniform vec3 uGroundColor;
+          uniform vec3 uUnderGlowColor;
+          uniform float uUnderGlowIntensity;
           uniform float uTime;
           uniform float uGroundY;
           varying vec2 vUv;
@@ -351,6 +360,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
             float heat = smoothstep(0.45, 0.92, 1.0 - vUv.y) * smoothstep(0.12, 0.45, length(vColor));
             vec3 lit = vColor * (ambient + uSunColor * (keyTerm * 0.78 + (phase + rim * 0.32) * 0.45));
             lit += vec3(1.0, 0.46, 0.14) * heat * (1.0 - localN.z) * 0.14;
+            float underMask = smoothstep(0.92, 0.10, vUv.y) * clamp(0.45 - worldN.y * 0.55, 0.0, 1.0);
+            lit += uUnderGlowColor * (uUnderGlowIntensity * underMask * (0.55 + 0.45 * (1.0 - localN.z)));
             // Soft depth/height contact fade near rooftops and water surfaces
             float softGround = smoothstep(uGroundY - 0.55, uGroundY + 1.35, vWorldPos.y);
             float lifeFade = clamp(length(vColor) * 1.45, 0.0, 1.0);
@@ -538,8 +549,58 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   wreckMesh.count = 0;
   wreckGroup.add(wreckMesh);
 
+  const downwashPuffs = [];
+  const downwashRings = [];
+  const downwashGroup = new THREE.Group();
+  downwashGroup.name = 'VFX rotor downwash';
+  scene.add(downwashGroup);
+  const downwashMat = new THREE.MeshBasicMaterial({
+    map: smokeTex,
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false
+  });
+  const downwashRingMat = new THREE.MeshBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.56,
+    blending: compatibility ? THREE.NormalBlending : THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false
+  });
+  const downwashMesh = new THREE.InstancedMesh(quadGeo, downwashMat, MAX_DOWNWASH);
+  const downwashRingMesh = new THREE.InstancedMesh(ringGeo, downwashRingMat, MAX_DOWNWASH_RINGS);
+  for (const m of [downwashMesh, downwashRingMesh]) {
+    m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.count = 0;
+    downwashGroup.add(m);
+  }
+
+  const flares = [];
+  const flareTimers = new Map();
+  const flareGroup = new THREE.Group();
+  flareGroup.name = 'VFX survivor smoke flares';
+  scene.add(flareGroup);
+  const flareMat = new THREE.MeshBasicMaterial({
+    map: smokeTex,
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false
+  });
+  const flareMesh = new THREE.InstancedMesh(quadGeo, flareMat, MAX_FLARES);
+  flareMesh.frustumCulled = false;
+  flareMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  flareMesh.count = 0;
+  flareGroup.add(flareMesh);
+
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
+  const lastCamQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.68, 0, 0));
+  let disposed = false;
 
   function flashLight(x, y, z, hex, intensity = 38, distance = 48, duration = 0.28) {
     if (!lights.length) return;
@@ -582,6 +643,9 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       color: colorHex, life: duration, max: Math.max(0.5, duration),
       yaw: Math.random() * Math.PI * 2
     });
+  }
+  function spawnScorchDecal(x, y, z, radius = 4.2, colorHex = '#191412', duration = 28) {
+    spawnDecal(x, y, z, radius, colorHex, duration);
   }
   function spawnWreckage(x, y, z, scale = 1, kind = 'wreck') {
     const s = Math.max(0.5, Math.min(2.5, Number(scale) || 1));
@@ -638,6 +702,194 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
         gravity: 10
       });
     }
+  }
+  function pushDownwashPuff(p) {
+    if (downwashPuffs.length >= MAX_DOWNWASH) downwashPuffs.shift();
+    downwashPuffs.push(p);
+  }
+  function pushDownwashRing(r) {
+    if (downwashRings.length >= MAX_DOWNWASH_RINGS) downwashRings.shift();
+    downwashRings.push(r);
+  }
+  function spawnDownwash(x, y, z, surfaceKind = 'dust', intensity = 1, windX = 0, windZ = 0) {
+    if (disposed) return;
+    const inten = Math.max(0.15, Math.min(2.2, Number.isFinite(intensity) ? intensity : 1));
+    const wx = Number.isFinite(windX) ? windX : 0;
+    const wz = Number.isFinite(windZ) ? windZ : 0;
+    const kind = surfaceKind || 'dust';
+
+    if (kind === 'water') {
+      pushDownwashRing({
+        x, y: y + 0.1, z,
+        radius: 1.5,
+        maxRadius: (7.5 + Math.random() * 2.5) * Math.min(1.5, 0.75 + inten * 0.45),
+        life: 0.55,
+        max: 0.55,
+        color: '#cdf6ff'
+      });
+      const count = 4;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + Math.random() * 0.6;
+        const spd = (5.5 + Math.random() * 4.5) * (0.7 + inten * 0.3);
+        const life = 0.42 + Math.random() * 0.2;
+        pushDownwashPuff({
+          x: x + Math.cos(a) * 1.5,
+          y: y + 0.22,
+          z: z + Math.sin(a) * 1.5,
+          vx: Math.cos(a) * spd + wx * 0.45,
+          vy: 0.9 + Math.random() * 1.3,
+          vz: Math.sin(a) * spd + wz * 0.45,
+          swirl: 0,
+          life, max: life,
+          size0: 0.95 * (0.75 + inten * 0.25),
+          size1: 2.75 * (0.75 + inten * 0.35),
+          color: i % 2 ? '#e6fbff' : '#bceeff'
+        });
+      }
+      return;
+    }
+
+    if (kind === 'snow') {
+      pushDownwashRing({
+        x, y: y + 0.12, z,
+        radius: 1.8,
+        maxRadius: 6.8 * Math.min(1.5, 0.75 + inten * 0.45),
+        life: 0.62,
+        max: 0.62,
+        color: '#dff4ff'
+      });
+      for (let i = 0; i < 4; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = (4.2 + Math.random() * 4.6) * (0.7 + inten * 0.3);
+        const life = 0.62 + Math.random() * 0.32;
+        pushDownwashPuff({
+          x: x + Math.cos(a) * 1.6,
+          y: y + 0.3,
+          z: z + Math.sin(a) * 1.6,
+          vx: Math.cos(a) * spd + wx * 0.55,
+          vy: 1.5 + Math.random() * 1.8,
+          vz: Math.sin(a) * spd + wz * 0.55,
+          swirl: (i % 2 ? 1 : -1) * 0.4,
+          life, max: life,
+          size0: 1.35 * (0.8 + inten * 0.25),
+          size1: 4.3 * (0.8 + inten * 0.35),
+          color: i % 2 ? '#eff9ff' : '#d5eefc'
+        });
+      }
+      return;
+    }
+
+    const isCanyon = kind === 'canyon';
+    const isAsh = kind === 'ash';
+    const count = isAsh || isCanyon ? 4 : 3;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.7;
+      const spd = (4.0 + Math.random() * 4.8) * (0.7 + inten * 0.3);
+      const life = 0.56 + Math.random() * 0.32;
+      const tang = isAsh ? 2.6 : 0;
+      const colHex = isCanyon
+        ? (i % 2 ? '#da955f' : '#c27b48')
+        : isAsh
+          ? (i % 2 ? '#786662' : '#c07a52')
+          : (kind === 'roof' ? '#b8b0a0' : '#c4b496');
+      pushDownwashPuff({
+        x: x + Math.cos(a) * 1.4,
+        y: y + 0.25,
+        z: z + Math.sin(a) * 1.4,
+        vx: Math.cos(a) * spd - Math.sin(a) * tang + wx * 0.5,
+        vy: 1.1 + Math.random() * 1.4,
+        vz: Math.sin(a) * spd + Math.cos(a) * tang + wz * 0.5,
+        swirl: isAsh ? 1.8 : 0.35,
+        life, max: life,
+        size0: 1.1 * (0.75 + inten * 0.25),
+        size1: 3.7 * (0.75 + inten * 0.35),
+        color: colHex
+      });
+    }
+  }
+  function syncFlareMesh(time) {
+    let fCount = 0;
+    const pulse = 0.55 + 0.45 * Math.sin((Number.isFinite(time) ? time : 0) * 6.5);
+    for (let i = 0; i < flares.length; i++) {
+      const f = flares[i];
+      if (f.life <= 0) continue;
+      flares[fCount] = f;
+      const t = 1 - f.life / f.max;
+      const size = f.size0 + (f.size1 - f.size0) * t;
+      const alphaCurve = Math.min(1, t * 5.0) * Math.max(0, 1 - t);
+      dummy.position.set(f.x, f.y, f.z);
+      dummy.quaternion.copy(lastCamQuat);
+      dummy.scale.setScalar(Math.max(0.05, size));
+      dummy.updateMatrix();
+      flareMesh.setMatrixAt(fCount, dummy.matrix);
+      flareMesh.setColorAt(
+        fCount,
+        color.set(f.color).multiplyScalar((0.35 + 0.65 * alphaCurve) * (f.locked ? (0.62 + 0.38 * pulse) : 1.0))
+      );
+      fCount++;
+    }
+    flares.length = fCount;
+    flareMesh.count = fCount;
+    if (fCount) {
+      flareMesh.instanceMatrix.needsUpdate = true;
+      if (flareMesh.instanceColor) flareMesh.instanceColor.needsUpdate = true;
+    }
+  }
+  function updateFlares(dt = 0.016, time = 0, rescues = [], finalLocked = false, windX = 0, windZ = 0, quality = 'high') {
+    if (disposed) return;
+    const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(0.25, dt)) : 0;
+    const tNow = Number.isFinite(time) ? time : 0;
+    const wx = Number.isFinite(windX) ? windX : 0;
+    const wz = Number.isFinite(windZ) ? windZ : 0;
+    const isLow = quality === 'low';
+    const emitInterval = isLow ? 0.34 : 0.16;
+
+    for (let i = 0; i < flares.length; i++) {
+      const f = flares[i];
+      f.life -= safeDt;
+      if (f.life <= 0) continue;
+      f.x += (f.vx + wx * 0.65) * safeDt;
+      f.y += f.vy * safeDt;
+      f.z += (f.vz + wz * 0.65) * safeDt;
+      f.vx *= Math.max(0, 1 - safeDt * 1.2);
+      f.vz *= Math.max(0, 1 - safeDt * 1.2);
+    }
+
+    if (Array.isArray(rescues)) {
+      for (let i = 0; i < rescues.length; i++) {
+        const r = rescues[i];
+        if (!r || (r.status != null && r.status !== 'waiting')) continue;
+        if (!Number.isFinite(r.x) || !Number.isFinite(r.z)) continue;
+        const ry = Number.isFinite(r.y) ? r.y : 0;
+        const locked = Boolean(r.locked || finalLocked);
+        const prevT = flareTimers.get(i);
+        const due = prevT == null || (tNow - prevT) >= emitInterval || tNow < prevT;
+        if (due) {
+          flareTimers.set(i, tNow);
+          const colHex = locked
+            ? ((i + Math.floor(tNow * 4)) % 2 ? '#ffae36' : '#ffc85c')
+            : ((i + Math.floor(tNow * 4)) % 2 ? '#2ee896' : '#58ffc4');
+          const life = isLow ? 0.95 : 1.35;
+          if (flares.length >= MAX_FLARES) flares.shift();
+          flares.push({
+            x: r.x + (Math.random() - 0.5) * 0.45,
+            y: ry + 0.75,
+            z: r.z + (Math.random() - 0.5) * 0.45,
+            vx: (Math.random() - 0.5) * 0.9 + wx * 0.35,
+            vy: 2.6 + Math.random() * 1.4,
+            vz: (Math.random() - 0.5) * 0.9 + wz * 0.35,
+            life,
+            max: life,
+            size0: 0.78,
+            size1: isLow ? 2.4 : 3.2,
+            color: colHex,
+            locked
+          });
+        }
+      }
+    }
+
+    syncFlareMesh(tNow);
   }
   function spawnChainArc(x1, y1, z1, x2, y2, z2) {
     const steps = 6;
@@ -1054,7 +1306,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     }
   }
 
-  function setLighting({ sunDir, sunColor, skyColor, groundColor, groundY } = {}) {
+  function setLighting({ sunDir, sunColor, skyColor, groundColor, groundY, underGlowColor, underGlowIntensity } = {}) {
     if (sunDir) {
       if (sunDir.isVector3) lightingUniforms.uSunDir.value.copy(sunDir).normalize();
       else if (Array.isArray(sunDir)) lightingUniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
@@ -1063,9 +1315,12 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     if (skyColor) lightingUniforms.uSkyColor.value.set(skyColor);
     if (groundColor) lightingUniforms.uGroundColor.value.set(groundColor);
     if (Number.isFinite(groundY)) lightingUniforms.uGroundY.value = groundY;
+    if (underGlowColor) lightingUniforms.uUnderGlowColor.value.set(underGlowColor);
+    if (Number.isFinite(underGlowIntensity)) lightingUniforms.uUnderGlowIntensity.value = Math.max(0, underGlowIntensity);
   }
 
   function update(dt, camera) {
+    if (disposed) return;
     lightingUniforms.uTime.value += dt;
     for (const slot of lights) {
       if (slot.life <= 0) continue;
@@ -1075,6 +1330,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     }
 
     const camQuat = camera.quaternion;
+    lastCamQuat.copy(camQuat);
     let sCount = 0;
     for (let i = 0; i < sprites.length; i++) {
       const p = sprites[i];
@@ -1259,20 +1515,84 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
         if (heatMesh.instanceColor) heatMesh.instanceColor.needsUpdate = true;
       }
     }
+
+    let dwCount = 0;
+    for (let i = 0; i < downwashPuffs.length; i++) {
+      const p = downwashPuffs[i];
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      downwashPuffs[dwCount] = p;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (p.swirl) {
+        const sx = -p.vz * p.swirl * dt;
+        const sz = p.vx * p.swirl * dt;
+        p.vx += sx;
+        p.vz += sz;
+      }
+      p.vx *= Math.max(0, 1 - dt * 1.6);
+      p.vz *= Math.max(0, 1 - dt * 1.6);
+      const t = 1 - p.life / p.max;
+      const size = p.size0 + (p.size1 - p.size0) * t;
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.quaternion.copy(camQuat);
+      dummy.scale.setScalar(Math.max(0.05, size));
+      dummy.updateMatrix();
+      downwashMesh.setMatrixAt(dwCount, dummy.matrix);
+      downwashMesh.setColorAt(dwCount, color.set(p.color).multiplyScalar(Math.max(0, 1 - t)));
+      dwCount++;
+    }
+    downwashPuffs.length = dwCount;
+    downwashMesh.count = dwCount;
+    if (dwCount) {
+      downwashMesh.instanceMatrix.needsUpdate = true;
+      if (downwashMesh.instanceColor) downwashMesh.instanceColor.needsUpdate = true;
+    }
+
+    let dwrCount = 0;
+    for (let i = 0; i < downwashRings.length; i++) {
+      const r = downwashRings[i];
+      r.life -= dt;
+      if (r.life <= 0) continue;
+      downwashRings[dwrCount] = r;
+      const t = 1 - r.life / r.max;
+      const rad = r.radius + (r.maxRadius - r.radius) * (1 - (1 - t) * (1 - t));
+      dummy.position.set(r.x, r.y, r.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(rad, 1, rad);
+      dummy.updateMatrix();
+      downwashRingMesh.setMatrixAt(dwrCount, dummy.matrix);
+      downwashRingMesh.setColorAt(dwrCount, color.set(r.color).multiplyScalar(Math.max(0, 1 - t)));
+      dwrCount++;
+    }
+    downwashRings.length = dwrCount;
+    downwashRingMesh.count = dwrCount;
+    if (dwrCount) {
+      downwashRingMesh.instanceMatrix.needsUpdate = true;
+      if (downwashRingMesh.instanceColor) downwashRingMesh.instanceColor.needsUpdate = true;
+    }
+
+    if (flares.length) {
+      syncFlareMesh(lightingUniforms.uTime.value);
+    }
   }
 
   function clear() {
-    sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = heats.length = 0;
-    spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = wreckMesh.count = 0;
+    sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = heats.length = downwashPuffs.length = downwashRings.length = flares.length = 0;
+    flareTimers.clear();
+    spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = wreckMesh.count = downwashMesh.count = downwashRingMesh.count = flareMesh.count = 0;
     if (heatMesh) heatMesh.count = 0;
     for (const slot of lights) { slot.life = 0; slot.light.intensity = 0; }
   }
 
   function dispose() {
+    if (disposed) return;
+    disposed = true;
     clear();
     for (const slot of lights) slot.light.removeFromParent();
     lights.length = 0;
-    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh, decalMesh, wreckMesh, heatMesh]) m?.dispose();
+    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh, decalMesh, wreckMesh, heatMesh, downwashMesh, downwashRingMesh, flareMesh]) m?.dispose();
     quadGeo.dispose();
     ringGeo.dispose();
     debrisGeo.dispose();
@@ -1284,6 +1604,9 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     debrisMat.dispose();
     decalMat.dispose();
     wreckMat.dispose();
+    downwashMat.dispose();
+    downwashRingMat.dispose();
+    flareMat.dispose();
     heatMat?.dispose();
     glowTex?.dispose();
     smokeTex?.dispose();
@@ -1293,6 +1616,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     heatGroup.removeFromParent();
     decalGroup.removeFromParent();
     wreckGroup.removeFromParent();
+    downwashGroup.removeFromParent();
+    flareGroup.removeFromParent();
   }
 
   return {
@@ -1300,6 +1625,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     heatGroup,
     decalGroup,
     wreckGroup,
+    downwashGroup,
+    flareGroup,
     lightingUniforms,
     setLighting,
     spawnExplosion,
@@ -1317,9 +1644,12 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     spawnRescueFlare,
     spawnHardpointDamage,
     spawnDecal,
+    spawnScorchDecal,
     spawnWaterSpray,
     spawnWreckage,
     spawnDownwashPuff,
+    spawnDownwash,
+    updateFlares,
     spawnChainArc,
     spawnHeatShimmer,
     flashLight,

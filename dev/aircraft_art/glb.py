@@ -15,19 +15,40 @@ def face_normal(a, b, c):
     return tuple(component / length for component in cross)
 
 
+def triplanar_uv(a, b, c, scale=1.0):
+    """Compute metre-scale box/triplanar UVs from the triangle's dominant plane."""
+    nx, ny, nz = face_normal(a, b, c)
+    ax, ay, az = abs(nx), abs(ny), abs(nz)
+    if ay >= ax and ay >= az:
+        return tuple((p[0] * scale, p[2] * scale) for p in (a, b, c))
+    if ax >= ay and ax >= az:
+        return tuple((p[2] * scale, p[1] * scale) for p in (a, b, c))
+    return tuple((p[0] * scale, p[1] * scale) for p in (a, b, c))
+
+
 class Batch:
     """Faces for one fixed assembly or animated pivot, grouped by material index."""
-    def __init__(self):
+    def __init__(self, uv_scale=1.0):
         self.faces = defaultdict(list)
+        self.uv_scale = uv_scale
 
-    def triangle(self, material, a, b, c, normals=None):
+    def triangle(self, material, a, b, c, normals=None, uvs=None):
         if normals is None:
             normals = (face_normal(a, b, c),) * 3
-        self.faces[material].extend(tuple(p) + tuple(n) for p, n in zip((a, b, c), normals))
+        if uvs is None:
+            uvs = triplanar_uv(a, b, c, self.uv_scale)
+        self.faces[material].extend(
+            tuple(p) + tuple(n) + tuple(uv)
+            for p, n, uv in zip((a, b, c), normals, uvs)
+        )
 
-    def quad(self, material, a, b, c, d):
-        self.triangle(material, a, b, c)
-        self.triangle(material, a, c, d)
+    def quad(self, material, a, b, c, d, uvs=None):
+        if uvs is None:
+            self.triangle(material, a, b, c)
+            self.triangle(material, a, c, d)
+        else:
+            self.triangle(material, a, b, c, uvs=(uvs[0], uvs[1], uvs[2]))
+            self.triangle(material, a, c, d, uvs=(uvs[0], uvs[2], uvs[3]))
 
 
 def _chunk(data, kind, padding):
@@ -53,24 +74,60 @@ def write_glb(path, root_name, materials, parts):
         views.append(dict(buffer=0, byteOffset=offset, byteLength=len(binary)-offset, target=target))
         return len(accessors)-1
 
-    for name, batch, transform in parts:
-        if not batch.faces:
-            continue
-        primitives = []
-        for material, corners in sorted(batch.faces.items()):
-            # Pack once to float32 before deduplication so bounds match GPU vertices exactly.
-            float_vertex = struct.Struct('<6f')
-            rounded = [float_vertex.unpack(float_vertex.pack(*corner)) for corner in corners]
-            vertices = list(dict.fromkeys(rounded))
-            lookup = {vertex: i for i, vertex in enumerate(vertices)}
-            positions = accessor([v[:3] for v in vertices], 'f', 'VEC3', 5126, 34962, True)
-            normals = accessor([v[3:] for v in vertices], 'f', 'VEC3', 5126, 34962)
-            indices = accessor([(lookup[v],) for v in rounded], 'H', 'SCALAR', 5123, 34963)
-            primitives.append(dict(attributes=dict(POSITION=positions, NORMAL=normals),
-                                   indices=indices, material=material))
-        nodes[0]['children'].append(len(nodes))
-        nodes.append(dict(name=name, mesh=len(meshes), **transform))
-        meshes.append(dict(name='geometry-'+name, primitives=primitives))
+    float_vertex = struct.Struct('<8f')
+
+    def emit_part(part):
+        if len(part) == 4:
+            name, batch, transform, children = part
+        else:
+            name, batch, transform = part
+            children = ()
+
+        node = dict(name=name, **(transform or {}))
+        if batch is not None and batch.faces:
+            primitives = []
+            for material, corners in sorted(batch.faces.items()):
+                # Pack once to float32 before deduplication so bounds match GPU vertices exactly.
+                rounded = [float_vertex.unpack(float_vertex.pack(*corner)) for corner in corners]
+                vertices = list(dict.fromkeys(rounded))
+                lookup = {vertex: i for i, vertex in enumerate(vertices)}
+                positions = accessor([v[:3] for v in vertices], 'f', 'VEC3', 5126, 34962, True)
+                normals = accessor([v[3:6] for v in vertices], 'f', 'VEC3', 5126, 34962)
+                texcoords = accessor([v[6:8] for v in vertices], 'f', 'VEC2', 5126, 34962)
+                use_u32 = len(vertices) > 65534
+                indices = accessor(
+                    [(lookup[v],) for v in rounded],
+                    'I' if use_u32 else 'H',
+                    'SCALAR',
+                    5125 if use_u32 else 5123,
+                    34963,
+                )
+                primitives.append(dict(
+                    attributes=dict(POSITION=positions, NORMAL=normals, TEXCOORD_0=texcoords),
+                    indices=indices,
+                    material=material,
+                ))
+            node['mesh'] = len(meshes)
+            meshes.append(dict(name='geometry-' + name, primitives=primitives))
+
+        child_indices = []
+        for child in children:
+            idx = emit_part(child)
+            if idx is not None:
+                child_indices.append(idx)
+        if child_indices:
+            node['children'] = child_indices
+
+        if 'mesh' not in node and 'children' not in node:
+            return None
+        node_index = len(nodes)
+        nodes.append(node)
+        return node_index
+
+    for part in parts:
+        idx = emit_part(part)
+        if idx is not None:
+            nodes[0]['children'].append(idx)
 
     model = dict(asset=dict(version='2.0', generator='Night Chopper / aircraft art'),
                  scene=0, scenes=[dict(nodes=[0])], nodes=nodes, meshes=meshes, materials=materials,

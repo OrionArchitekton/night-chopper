@@ -7,6 +7,8 @@ import { buildRailCutCores } from './nc32-glacier-cut.js';
 import { configureWorldTheme, themeBuildingColors, buildThemeLand, buildThemeScenery } from './world-themes.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
 import { createBroadleafCanopyGeometry, createConiferCrownGeometry } from './vegetation-geometry.js';
+import { sharedDepthUniforms } from './post-effects.js';
+import { MAX_DYNAMIC_LIGHTS, attachMultiLightShader } from './multi-light.js';
 
 // Every factory owns its resources. The city batches repeated parts into instanced meshes.
 const TAU = Math.PI * 2;
@@ -40,7 +42,9 @@ function disposeGroup(group, owned = []) {
   for (const material of materials) {
     material.userData.releaseOwnedAssets?.();
     for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
-    for (const uniform of Object.values(material.uniforms || {})) if (uniform?.value?.isTexture) textures.add(uniform.value);
+    for (const [key, uniform] of Object.entries(material.uniforms || {})) {
+      if (key !== 'uDepthTex' && key !== 'uReflectionMap' && uniform?.value?.isTexture) textures.add(uniform.value);
+    }
   }
   geometries.forEach(g => g.dispose()); textures.forEach(t => t.dispose()); materials.forEach(m => m.dispose()); group.removeFromParent();
 }
@@ -216,7 +220,7 @@ export function createBeacon(color='#7de9e9',radius=4){
   group.traverse(o=>{o.castShadow=false;o.receiveShadow=false;});group.userData={ring,column,innerPlume,pot,flareCore,diamond,dispose:()=>disposeGroup(group)};return group;
 }
 
-export function createWorld(scene,mission,{texturedFacades=true}={}){
+export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=null}={}){
   const group=new THREE.Group();group.name=`Afterlight city ${mission.index??0}`;scene.add(group);
   const rand=random(mission.seed??47),obstacles=[],rescueSites=[],base={...(mission.base??{x:-68,z:52,y:1.5})};
   const sites=mission.sites??[],index=mission.index??0;
@@ -271,24 +275,79 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const roadTimeUniform={value:0};
   const baseRoadWet=kind==='rain'?.88:(kind==='harbor'||kind==='canal')?.48:0;
   const roadWetUniform={value:baseRoadWet};
-  function attachWetSurfaceShader(material,cacheTag,puddleScale=0.095,minRough=0.04,darken=0.62){
+  const isSnowBiome=kind==='snow'||kind==='glacier';
+  function attachSnowSparkleShader(material,cacheTag){
+    if(!material)return;
+    const prevCompile=typeof material.onBeforeCompile==='function'?material.onBeforeCompile:null;
+    const prevKey=typeof material.customProgramCacheKey==='function'?material.customProgramCacheKey:null;
+    material.customProgramCacheKey=function(){
+      const base=prevKey?prevKey.call(this):'';
+      return base?`${base}/afterlight-${cacheTag}-snow-v1`:`afterlight-${cacheTag}-snow-v1`;
+    };
+    material.onBeforeCompile=function(shader,renderer){
+      if(prevCompile)prevCompile.call(this,shader,renderer);
+      shader.vertexShader='varying vec3 vSnowWorld;\nvarying vec3 vSnowNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        vec4 swp=vec4(transformed,1.0);
+        vec3 swn=normal;
+        #ifdef USE_INSTANCING
+          swp=instanceMatrix*swp;
+          swn=mat3(instanceMatrix)*swn;
+        #endif
+        vSnowWorld=(modelMatrix*swp).xyz;
+        vSnowNormal=normalize(mat3(modelMatrix)*swn);`);
+      shader.fragmentShader='varying vec3 vSnowWorld;\nvarying vec3 vSnowNormal;\n'+shader.fragmentShader
+        .replace('#include <color_fragment>',`#include <color_fragment>
+          float snowUp=smoothstep(0.45,0.85,vSnowNormal.y);
+          vec2 sCell=floor(vSnowWorld.xz*7.5);
+          float sh1=fract(sin(dot(sCell,vec2(127.1,311.7)))*43758.5453);
+          float sh2=fract(sin(dot(sCell,vec2(269.5,183.3)))*28461.713);
+          vec3 microN=normalize(vec3((sh1-0.5)*1.4,1.0,(sh2-0.5)*1.4));
+          vec3 sV=normalize(cameraPosition-vSnowWorld);
+          vec3 sH=normalize(sV+normalize(vec3(-0.45,0.72,0.52)));
+          float sCamDist=length(cameraPosition-vSnowWorld);
+          float sGlintFade=1.0-smoothstep(32.0,95.0,sCamDist);
+          float snowSparkle=pow(max(0.0,dot(microN,sH)),64.0)*smoothstep(0.72,0.99,sh1)*sGlintFade*snowUp;
+          diffuseColor.rgb+=vec3(0.70,0.90,1.0)*snowSparkle*0.52;`)
+        .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+          roughnessFactor=clamp(roughnessFactor-snowSparkle*0.42,0.08,1.0);`)
+        .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+          totalEmissiveRadiance+=vec3(0.58,0.84,1.0)*snowSparkle*0.36;`);
+    };
+  }
+  function attachWetSurfaceShader(material,cacheTag,puddleScale=0.095,minRough=0.04,darken=0.62,snowSparkle=false){
+    const prevCompile=typeof material.onBeforeCompile==='function'?material.onBeforeCompile:null;
+    const prevKey=typeof material.customProgramCacheKey==='function'?material.customProgramCacheKey:null;
     material.userData.uRoadTime=roadTimeUniform;
     material.userData.uRoadWet=roadWetUniform;
-    material.customProgramCacheKey=()=>`afterlight-${cacheTag}-wet-v4-${kind}`;
-    material.onBeforeCompile=shader=>{
+    material.userData.uWet=roadWetUniform;
+    material.customProgramCacheKey=function(){
+      const base=prevKey?prevKey.call(this):'';
+      const tag=`afterlight-${cacheTag}-wet-v5-${kind}`;
+      return base?`${base}/${tag}`:tag;
+    };
+    material.onBeforeCompile=function(shader,renderer){
+      if(prevCompile)prevCompile.call(this,shader,renderer);
       shader.uniforms.uRoadTime=roadTimeUniform;
       shader.uniforms.uRoadWet=roadWetUniform;
-      shader.vertexShader='varying vec3 vRoadWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      shader.uniforms.uWet=roadWetUniform;
+      shader.vertexShader='varying vec3 vRoadWorld;\nvarying vec3 vRoadNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vec4 rwp=vec4(transformed,1.0);
+        vec3 rwn=normal;
         #ifdef USE_INSTANCING
           rwp=instanceMatrix*rwp;
+          rwn=mat3(instanceMatrix)*rwn;
         #endif
-        vRoadWorld=(modelMatrix*rwp).xyz;`);
-      shader.fragmentShader='uniform float uRoadTime,uRoadWet;\nvarying vec3 vRoadWorld;\n'+shader.fragmentShader
+        vRoadWorld=(modelMatrix*rwp).xyz;
+        vRoadNormal=normalize(mat3(modelMatrix)*rwn);`);
+      shader.fragmentShader='uniform float uRoadTime,uRoadWet,uWet;\nvarying vec3 vRoadWorld;\nvarying vec3 vRoadNormal;\n'+shader.fragmentShader
         .replace('#include <color_fragment>',`#include <color_fragment>
+          float roadUp=smoothstep(0.45,0.85,vRoadNormal.y);
           vec2 rp=vRoadWorld.xz*${puddleScale.toFixed(4)};
           float puddleMask=smoothstep(0.14,0.64,sin(rp.x*1.7+sin(rp.y*1.4))*cos(rp.y*1.9-rp.x*0.7)*0.5+0.5);
-          float rWet=puddleMask*uRoadWet;
+          vec2 basinUv=vRoadWorld.xz*${(puddleScale*0.42).toFixed(4)};
+          float basinWave=sin(basinUv.x*1.35+cos(basinUv.y*1.15)*1.15)*cos(basinUv.y*1.55-sin(basinUv.x*0.95)*1.10)*0.5+0.5;
+          float puddleBasin=(uWet>0.2?smoothstep(0.54,0.80,basinWave)*smoothstep(0.20,0.48,uWet):0.0)*roadUp;
+          float rWet=max(puddleMask*uRoadWet,puddleBasin);
           vec2 dropCellA=fract(vRoadWorld.xz*0.85)-0.5;
           vec2 dropIdA=floor(vRoadWorld.xz*0.85);
           float dropPhaseA=fract(uRoadTime*1.65+fract(sin(dot(dropIdA,vec2(12.9898,78.233)))*43758.5453));
@@ -297,27 +356,49 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
           vec2 dropIdB=floor(vRoadWorld.xz*1.15+vec2(0.37,0.61));
           float dropPhaseB=fract(uRoadTime*1.95+fract(sin(dot(dropIdB,vec2(39.346,11.135)))*28461.713));
           float dropRingB=exp(-pow((length(dropCellB)-dropPhaseB*0.44)*18.0,2.0))*(1.0-dropPhaseB);
-          float rainRipple=(dropRingA+dropRingB)*smoothstep(0.20,0.75,uRoadWet)*puddleMask;
+          float rainRipple=(dropRingA+dropRingB)*smoothstep(0.20,0.75,uRoadWet)*max(puddleMask,puddleBasin);
           diffuseColor.rgb*=mix(1.0,${darken.toFixed(2)},rWet);
+          diffuseColor.rgb*=1.0-puddleBasin*0.24;
           diffuseColor.rgb+=vec3(0.08,0.12,0.16)*rainRipple*0.42;
           vec2 rCloudUv=vRoadWorld.xz*0.017+vec2(uRoadTime*0.018,uRoadTime*0.011);
           float rCloud=sin(rCloudUv.x*2.1+sin(rCloudUv.y*1.7))*cos(rCloudUv.y*2.4-rCloudUv.x*0.9);
-          diffuseColor.rgb*=1.0-smoothstep(0.15,0.8,rCloud*0.5+0.5)*0.15;`)
+          diffuseColor.rgb*=1.0-smoothstep(0.15,0.8,rCloud*0.5+0.5)*0.15;
+          float snowSparkle=0.0;
+          ${snowSparkle?`
+          {
+            vec2 sCell=floor(vRoadWorld.xz*7.5);
+            float sh1=fract(sin(dot(sCell,vec2(127.1,311.7)))*43758.5453);
+            float sh2=fract(sin(dot(sCell,vec2(269.5,183.3)))*28461.713);
+            vec3 microN=normalize(vec3((sh1-0.5)*1.4,1.0,(sh2-0.5)*1.4));
+            vec3 sV=normalize(cameraPosition-vRoadWorld);
+            vec3 sH=normalize(sV+normalize(vec3(-0.45,0.72,0.52)));
+            float sCamDist=length(cameraPosition-vRoadWorld);
+            float sGlintFade=1.0-smoothstep(32.0,95.0,sCamDist);
+            snowSparkle=pow(max(0.0,dot(microN,sH)),64.0)*smoothstep(0.72,0.99,sh1)*sGlintFade*roadUp*(1.0-clamp(rWet,0.0,1.0));
+            diffuseColor.rgb+=vec3(0.68,0.88,1.0)*snowSparkle*0.48;
+          }`:''}`)
         .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
           roughnessFactor=mix(roughnessFactor,${minRough.toFixed(3)},clamp(rWet*1.18,0.0,1.0));
-          roughnessFactor=clamp(roughnessFactor+rainRipple*0.16,0.03,1.0);`)
+          roughnessFactor=mix(roughnessFactor,0.06,clamp(puddleBasin,0.0,1.0));
+          roughnessFactor=clamp(roughnessFactor+rainRipple*0.16*(1.0-puddleBasin*0.45)${snowSparkle?'-snowSparkle*0.42':''},0.03,1.0);`)
         .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+          if(puddleBasin>0.02){
+            vec3 flatUpView=normalize(viewMatrix[1].xyz);
+            normal=normalize(mix(normal,flatUpView,puddleBasin*0.78));
+          }
           if (rainRipple > 0.015) {
             vec3 wetDx=dFdx(-vViewPosition), wetDy=dFdy(-vViewPosition);
             vec3 wetSx=cross(wetDy,normal), wetSy=cross(normal,wetDx);
             float wetDet=dot(wetDx,wetSx);
             vec3 wetSlope=(wetSx*dFdx(rainRipple)+wetSy*dFdy(rainRipple))*sign(wetDet)/max(abs(wetDet),.00001);
             normal=normalize(normal-wetSlope*0.24);
-          }`);
+          }`)
+        .replace('#include <emissivemap_fragment>',snowSparkle?`#include <emissivemap_fragment>
+          totalEmissiveRadiance+=vec3(0.55,0.82,1.0)*snowSparkle*0.35;`:'#include <emissivemap_fragment>');
     };
   }
   if(texturedFacades){
-    attachWetSurfaceShader(mat.road,'road-puddle',0.095,0.05,0.62);
+    attachWetSurfaceShader(mat.road,'road-puddle',0.095,0.05,0.62,false);
   }
   if(texturedFacades&&kind==='volcano'&&mat.lava){
     const lavaTime={value:0};
@@ -349,8 +430,14 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   mat.building.normalMap=platePbr.normalMap;mat.building.normalScale=new THREE.Vector2(.45,.45);
   mat.roof.normalMap=platePbr.normalMap;mat.roof.normalScale=new THREE.Vector2(.5,.5);mat.roof.roughnessMap=platePbr.roughnessMap;
   if(texturedFacades){
-    attachWetSurfaceShader(mat.roof,'roof-puddle',0.125,0.08,0.68);
-    attachWetSurfaceShader(mat.sidewalk,'sidewalk-puddle',0.11,0.09,0.66);
+    attachWetSurfaceShader(mat.roof,'roof-puddle',0.125,0.08,0.68,isSnowBiome);
+    attachWetSurfaceShader(mat.sidewalk,'sidewalk-puddle',0.11,0.09,0.66,isSnowBiome);
+    if(isSnowBiome){
+      attachSnowSparkleShader(mat.ground,'ground');
+      attachSnowSparkleShader(mat.white,'white');
+      if(mat.ice)attachSnowSparkleShader(mat.ice,'ice');
+      if(mat.frozen)attachSnowSparkleShader(mat.frozen,'frozen');
+    }
   }
   const batches=new Map(),dummy=new THREE.Object3D();
   function part(type,material,x,y,z,w=1,h=1,d=1,ry=0,color=null){
@@ -405,7 +492,15 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       uWashPos:{value:new THREE.Vector3(0,0,0)},
       uImpactPos:{value:new THREE.Vector4(0,0,-999,0)},
       uShoreTex:{value:shoreTex},
-      uBoatPos:{value:new THREE.Vector4(0,0,0,0)}
+      uBoatPos:{value:new THREE.Vector4(0,0,0,0)},
+      uDepthTex:sharedDepthUniforms.uDepthTex,
+      uInvRes:sharedDepthUniforms.uInvRes,
+      uCamNear:sharedDepthUniforms.uCamNear,
+      uCamFar:sharedDepthUniforms.uCamFar,
+      uHasDepth:sharedDepthUniforms.uHasDepth,
+      uDynLightPos:multiLightRig?.uniforms?.uDynLightPos??{value:Array.from({length:MAX_DYNAMIC_LIGHTS},()=>new THREE.Vector4())},
+      uDynLightCol:multiLightRig?.uniforms?.uDynLightCol??{value:Array.from({length:MAX_DYNAMIC_LIGHTS},()=>new THREE.Vector4())},
+      uDynLightCount:multiLightRig?.uniforms?.uDynLightCount??{value:0}
     },
     vertexShader:`
       varying vec3 vPos;
@@ -446,6 +541,14 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       uniform vec4 uImpactPos;
       uniform sampler2D uShoreTex;
       uniform vec4 uBoatPos;
+      uniform sampler2D uDepthTex;
+      uniform vec2 uInvRes;
+      uniform float uCamNear;
+      uniform float uCamFar;
+      uniform float uHasDepth;
+      uniform vec4 uDynLightPos[${MAX_DYNAMIC_LIGHTS}];
+      uniform vec4 uDynLightCol[${MAX_DYNAMIC_LIGHTS}];
+      uniform int uDynLightCount;
       varying vec3 vPos;
       varying vec3 vWorldPos;
       varying float vWaveCrest;
@@ -459,6 +562,10 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float w6=sin((p.x*.91+p.y*.41)*2.35-t*2.7)*.036;
         float w7=cos((p.x*.37-p.y*.93)*4.10+t*3.3)*.018;
         return w1*.46+w2*.34+w3*.24+w4+w5+w6+w7;
+      }
+      float linearWaterSceneDepth(float rawD){
+        float zNdc=rawD*2.0-1.0;
+        return (2.0*uCamNear*uCamFar)/max(0.0001,uCamFar+uCamNear-zNdc*(uCamFar-uCamNear));
       }
       void main(){
         vec2 p=vPos.xy;
@@ -508,13 +615,18 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
             n=normalize(n+vec3(rt.x*sign(side)*arm*.28,0.,rt.y*sign(side)*arm*.28));
           }
         }
-        // Rotor downwash rings beneath the aircraft
+        // Rotor downwash rings and crisp aeration lip beneath the aircraft
         float washD=length(vWorldPos.xz-uWashPos.xy);
+        float washStr=clamp(uWashPos.z,0.0,1.35);
+        float washRingR=4.8+washStr*1.4;
+        float washAeration=0.0;
         if(uWashPos.z>.01&&washD<22.){
           float falloff=1.-smoothstep(2.,22.,washD);
           float ripple=sin(washD*2.3-t*14.)*falloff*uWashPos.z;
+          washAeration=exp(-pow((washD-washRingR)*0.92,2.0));
+          float ringSlope=(washD-washRingR)*washAeration*0.55*washStr;
           vec2 dir=(vWorldPos.xz-uWashPos.xy)/max(.1,washD);
-          n=normalize(n+vec3(dir.x*ripple*.45,0.,dir.y*ripple*.45));
+          n=normalize(n+vec3(dir.x*(ripple*.45-ringSlope),0.,dir.y*(ripple*.45-ringSlope)));
         }
         // Explosion shockwave ring on water surface
         float impAge=t-uImpactPos.z;
@@ -550,16 +662,32 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float crest=smoothstep(.60,1.02,wave*0.75+vWaveCrest*0.35);
         float lane=sin(p.x*.019+p.y*.023)*.5+.5;
         vec3 shelfCol=mix(uLight,vec3(.18,.62,.68),.38);
-        vec3 beerScatter=exp(-bathymetry*vec3(1.65,0.62,0.34)*1.95);
+        // Scene-depth Beer-Lambert underwater absorption with shoreline SDF fallback
+        float waterColumn=bathymetry*7.5;
+        if(uHasDepth>0.5){
+          float sceneRaw=texture2D(uDepthTex,clamp(gl_FragCoord.xy*uInvRes,0.001,0.999)).r;
+          if(sceneRaw<0.9995){
+            float sceneZ=linearWaterSceneDepth(sceneRaw);
+            float fragZ=linearWaterSceneDepth(gl_FragCoord.z);
+            float rayDepth=sceneZ-fragZ;
+            if(rayDepth>0.02){
+              waterColumn=min(waterColumn,rayDepth*max(0.25,abs(V.y)));
+            }
+          }
+        }
+        float depthShallow=1.0-smoothstep(0.15,3.8,waterColumn);
+        float combinedShallow=max(shallow,depthShallow*0.9);
+        vec3 beerScatter=exp(-waterColumn*vec3(0.46,0.17,0.095));
         vec3 base=mix(uDeep,shelfCol,clamp(beerScatter*vec3(0.55,0.78,0.88)+wave*0.09+lane*0.04,vec3(0.),vec3(1.)));
-        // Dual-layer seabed caustic shimmer modulated by shallow bathymetry
-        float cLayerA=pow(max(0.,sin(p.x*.55+t*1.7+sin(p.y*.42-t*1.2))*cos(p.y*.48-t*1.4)),3.0);
-        float cLayerB=pow(max(0.,sin(p.y*.68-t*1.5+cos(p.x*.51+t*1.1))*cos(p.x*.61+t*1.6)),3.0);
-        base+=shelfCol*(cLayerA*0.65+cLayerB*0.55)*shallow*.22;
+        // Refracted dual-layer seabed caustic shimmer modulated by shallow depth
+        vec2 causticP=p+n.xz*1.35;
+        float cLayerA=pow(max(0.,sin(causticP.x*.55+t*1.7+sin(causticP.y*.42-t*1.2))*cos(causticP.y*.48-t*1.4)),3.0);
+        float cLayerB=pow(max(0.,sin(causticP.y*.68-t*1.5+cos(causticP.x*.51+t*1.1))*cos(causticP.x*.61+t*1.6)),3.0);
+        base+=shelfCol*(cLayerA*0.65+cLayerB*0.55)*combinedShallow*.24;
         // Subsurface turquoise/emerald glow through sun-backlit wave peaks
         vec3 L=normalize(uSunDir);
-        float sss=pow(max(dot(V,-L+n*0.45),0.),3.0)*crest*(0.55+shallow*0.45);
-        base+=uLight*(crest*(.06+shallow*.09)+sss*.36);
+        float sss=pow(max(dot(V,-L+n*0.45),0.),3.0)*crest*(0.55+combinedShallow*0.45);
+        base+=uLight*(crest*(.06+combinedShallow*.09)+sss*.36);
         // Subtle drifting cloud shadow across open water
         vec2 wCloudUv=vWorldPos.xz*0.017+vec2(t*0.018,t*0.011);
         float wCloud=sin(wCloudUv.x*2.1+sin(wCloudUv.y*1.7))*cos(wCloudUv.y*2.4-wCloudUv.x*0.9);
@@ -568,6 +696,27 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         vec3 H=normalize(L+V);
         float spec=pow(max(dot(n,H),0.),520.)*1.25+pow(max(dot(n,H),0.),140.)*.32+pow(max(dot(n,H),0.),42.)*.09;
         col+=uSunColor*spec*cloudFactor;
+        // Dynamic multi-light water specular glints when dynamic light rig is bound
+        if(uDynLightCount>0){
+          for(int i=0;i<${MAX_DYNAMIC_LIGHTS};i++){
+            if(i>=uDynLightCount)break;
+            vec4 dlp=uDynLightPos[i];
+            vec4 dlc=uDynLightCol[i];
+            vec3 toDl=dlp.xyz-vWorldPos;
+            float dlDistSq=dot(toDl,toDl);
+            float dlNormSq=dlDistSq*dlp.w*dlp.w;
+            if(dlNormSq<1.0&&dlc.w>0.0001){
+              vec3 dlDir=toDl*inversesqrt(max(dlDistSq,0.0001));
+              float dlWin=1.0-dlNormSq;
+              float dlAtten=(dlWin*dlWin)/(1.0+dlDistSq*0.018);
+              vec3 dlH=normalize(dlDir+V);
+              float dlNdH=max(dot(n,dlH),0.0);
+              float dlSpec=pow(dlNdH,240.0)*1.65+pow(dlNdH,48.0)*0.24;
+              float dlDiff=max(dot(n,dlDir),0.0)*0.08;
+              col+=dlc.rgb*(dlc.w*dlAtten*(dlSpec+dlDiff));
+            }
+          }
+        }
         // Wind-driven whitecap foam streaks on high wave crests
         float foamNoise=sin(p.x*1.35+t*1.2)*cos(p.y*1.45-t*1.1)*0.5+0.5;
         float whitecap=smoothstep(0.72,0.98,crest)*smoothstep(0.38,0.82,foamNoise);
@@ -578,9 +727,15 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         float shoreEdge=1.-smoothstep(.008,.085,shore);
         col=mix(col,mix(uLight,vec3(.84,.96,.99),.56),clamp(shoreEdge*.34+shoreRipple*.15,0.,.46));
         if(boatWake>.01)col=mix(col,vec3(.86,.97,1.),clamp(boatWake*.52,0.,.62));
-        if(uWashPos.z>.01&&washD<18.){
-          float foam=pow(max(0.,sin(washD*2.3-t*14.)),4.)*(1.-smoothstep(1.,18.,washD))*uWashPos.z*.34;
-          col+=vec3(.78,.94,1.)*foam;
+        if(uWashPos.z>.01&&washD<20.){
+          float washAng=atan(vWorldPos.z-uWashPos.y,vWorldPos.x-uWashPos.x);
+          float washStreak=0.65+0.35*sin(washAng*14.0-t*8.5+sin(washD*1.7)*2.2);
+          float aerationRing=washAeration*(0.72+0.28*cos(washD*4.5-t*18.0));
+          float outerWaves=pow(max(0.,sin(washD*2.3-t*14.)),4.)*(1.-smoothstep(1.,18.,washD));
+          float innerCalm=(1.0-smoothstep(1.5,washRingR*0.75,washD))*0.14*washStr;
+          col*=1.0-innerCalm;
+          float foamMask=clamp((aerationRing*0.72*washStreak+outerWaves*0.34)*washStr,0.0,0.85);
+          col=mix(col,vec3(0.84,0.96,1.0),foamMask);
         }
         float farMist=smoothstep(105.,265.,length(cameraPosition.xz-vWorldPos.xz));
         col=mix(col,uHorizonColor,farMist*.9);
@@ -779,11 +934,30 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
     if(train)buildRailCutCores(box,obstacles,train.platform.path[0]);
   }
   facades?.attach(group);
+  function setMultiLightRig(rig){
+    if(!rig?.uniforms)return;
+    waterMaterial.uniforms.uDynLightPos=rig.uniforms.uDynLightPos;
+    waterMaterial.uniforms.uDynLightCol=rig.uniforms.uDynLightCol;
+    waterMaterial.uniforms.uDynLightCount=rig.uniforms.uDynLightCount;
+    const seen=new Set();
+    group.traverse(o=>{
+      if(!o.isMesh&&!o.isInstancedMesh)return;
+      const mats=Array.isArray(o.material)?o.material:[o.material];
+      for(const m of mats){
+        if(!m||seen.has(m))continue;
+        seen.add(m);
+        if(m.isMeshStandardMaterial||m.isMeshPhysicalMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial){
+          attachMultiLightShader(m,rig);
+        }
+      }
+    });
+  }
   // Freeze static matrices; keep car batches dynamic.
   const meshByKey=new Map();
   for(const [key,batch] of batches){const mesh=new THREE.InstancedMesh(batch.geometry,batch.material,batch.items.length);mesh.name=key;mesh.castShadow=!['warm','window','neon','red','yellow','ember','emberCore','lava','lavaCore'].includes(key.split(':')[1]);mesh.receiveShadow=true;
     batch.items.forEach((v,i)=>{dummy.position.set(v.x,v.y,v.z);dummy.scale.set(v.w,v.h,v.d);dummy.rotation.set(0,v.ry,0);if(v.q)dummy.quaternion.copy(v.q);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,new THREE.Color(v.color??'#ffffff'));});
     mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);meshByKey.set(key,mesh);}
+  if(multiLightRig)setMultiLightRig(multiLightRig);
   const carMeshes={body:meshByKey.get('box:white'),cabin:meshByKey.get('box:glass'),lamp:meshByKey.get('box:warm'),tail:meshByKey.get('box:red')};
   // These batches also contain static markings; disable bounds culling so moving cars stay visible.
   Object.values(carMeshes).filter(Boolean).forEach(m=>{m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);});
@@ -793,7 +967,7 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const roads={x:roadXs,z:roadZs,width:5.3,segments:layout.roads.map(r=>({x1:r.x-(r.axis==='x'?r.length/2:0),z1:r.z-(r.axis==='z'?r.length/2:0),x2:r.x+(r.axis==='x'?r.length/2:0),z2:r.z+(r.axis==='z'?r.length/2:0),width:r.width,bridge:!!r.bridge})).concat((layout.paths??[]).map(p=>({...p,bridge:false})))};
   group.userData={roads,radarLand,mapKind:kind,base,rescueSites,landBounds:{minX:-100,maxX:100,minZ:-85,maxZ:78},seed:mission.seed};
   let disposed=false;
-  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
+  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},setMultiLightRig,setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
     if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;roadWetUniform.value=Math.min(1,baseRoadWet+(Number.isFinite(frontWet)?Math.max(0,frontWet)*.65:0));
     if(strobeMesh&&towerStrobes.length){for(const s of towerStrobes){const pulse=Math.pow(.5+.5*Math.sin(time*4.2+s.phase),5);strobeColor.setRGB(.25+pulse*2.2,.08+pulse*.35,.1+pulse*.35);strobeMesh.setColorAt(s.id,strobeColor);}if(strobeMesh.instanceColor)strobeMesh.instanceColor.needsUpdate=true;}
     for(const boat of boats){boat.rotation.z=Math.sin(time*.6)*.018;boat.position.y=-.05+Math.sin(time*.85)*.08;}if(railTrain)railTrain.position.x=-68+(time*5%138);

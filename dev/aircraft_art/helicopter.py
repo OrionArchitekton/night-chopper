@@ -7,7 +7,7 @@ from glb import Batch, materials_for, write_glb
 
 
 PAINT, GRAPHITE, GLASS, IVORY, ALLOY, RED, GREEN, AMBER = range(8)
-SKY, ENAMEL, GLINT = range(8, 11)
+SKY, ENAMEL, GLINT, MFD, FLIGHTSUIT, VISOR = range(8, 14)
 OUT = Path(__file__).resolve().parents[2] / 'public' / 'gp01'
 
 
@@ -192,6 +192,140 @@ def nacelle(batch, sections, colors, caps, count=16):
     polygon(batch,caps[1],rings[-1])
 
 
+def _box(batch, material, x0, x1, y0, y1, z0, z1, front_mat=None):
+    """Axis-aligned closed box with outward CCW normals."""
+    v = [
+        (x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),  # front (-Z)
+        (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1),  # back (+Z)
+    ]
+    batch.quad(front_mat if front_mat is not None else material, v[1], v[0], v[3], v[2])  # -Z
+    batch.quad(material, v[4], v[5], v[6], v[7])  # +Z
+    batch.quad(material, v[0], v[4], v[7], v[3])  # -X
+    batch.quad(material, v[5], v[1], v[2], v[6])  # +X
+    batch.quad(material, v[3], v[7], v[6], v[2])  # +Y
+    batch.quad(material, v[0], v[1], v[5], v[4])  # -Y
+
+
+def cockpit_interior(batch, niko):
+    """Recessed cockpit tub, glare shield, bulkheads, side consoles, and overhead frame."""
+    # Tapered cockpit deck floor & rear cabin floor inside hull envelope.
+    floor = [
+        (-1.82, -.38, .38, -.32),
+        (-1.42, -.66, .66, -.34),
+        (-.45, -.74, .74, -.34),
+        (.56, -.70, .70, -.34),
+    ]
+    for (z0, l0, r0, y0), (z1, l1, r1, y1) in zip(floor, floor[1:]):
+        batch.quad(GRAPHITE, (l0, y0, z0), (r0, y0, z0), (r1, y1, z1), (l1, y1, z1))
+        # Side console bolsters stay just below the sill height.
+        for side in (-1, 1):
+            w0 = r0 if side > 0 else abs(l0)
+            w1 = r1 if side > 0 else abs(l1)
+            pts = [(side * w0, y0, z0), (side * w0, .03, z0), (side * w1, .03, z1), (side * w1, y1, z1)]
+            batch.quad(ENAMEL, *(pts if side < 0 else pts[::-1]))
+    # Aft cockpit bulkhead & doorway divider at z = -0.34 (niko) / -0.38 (kyrie).
+    bz = -.32 if niko else -.36
+    _box(batch, ENAMEL, -.72, -.24, -.34, .68, bz - .05, bz + .05)
+    _box(batch, ENAMEL, .24, .72, -.34, .68, bz - .05, bz + .05)
+    _box(batch, GRAPHITE, -.70, .70, .48, .70, bz - .05, bz + .05)
+    # Rear bench seat inside side-window bay for utility rescue crew.
+    _box(batch, ENAMEL, -.62, .62, -.34, -.04, .18, .48)
+    _box(batch, GRAPHITE, -.62, .62, -.04, .34, .42, .50)
+    # Center avionics pedestal & glare shield brow under front windshield.
+    _box(batch, GRAPHITE, -.36, .36, -.34, .06, -1.68, -1.34)
+    _box(batch, ENAMEL, -.42, .42, .05, .14, -1.72, -1.32)
+    # Center overhead switch console spine inside bubble crown.
+    _box(batch, GRAPHITE, -.11, .11, .66, .77, -1.48, -.42)
+
+
+def cockpit_mfd_node():
+    """Dedicated named cockpit-mfd child node with explicit UV-mapped glowing screen."""
+    mfd = Batch()
+    # Angled bezel housing (+Z facing pilot, tilted slightly upward).
+    hw, hh = .27, .125
+    tilt_z = .085
+    # Bezel backplate & sides.
+    _box(mfd, GRAPHITE, -hw - .025, hw + .025, -hh - .02, hh + .02, -.035, .025)
+    # Explicit UV-mapped screen quad facing +Z (pilot view) and slightly +Y.
+    p_bl = (-hw, -hh, .028 + tilt_z * .5)
+    p_br = (hw, -hh, .028 + tilt_z * .5)
+    p_tr = (hw, hh, .028 - tilt_z * .5)
+    p_tl = (-hw, hh, .028 - tilt_z * .5)
+    mfd.quad(MFD, p_bl, p_br, p_tr, p_tl, uvs=((0, 0), (1, 0), (1, 1), (0, 1)))
+    # Side warning/status annunciator LEDs on glare brow.
+    mfd.quad(GREEN, (-hw - .015, hh + .022, .01), (-hw + .04, hh + .022, .01),
+             (-hw + .04, hh + .038, -.01), (-hw - .015, hh + .038, -.01))
+    mfd.quad(AMBER, (hw - .04, hh + .022, .01), (hw + .015, hh + .022, .01),
+             (hw + .015, hh + .038, -.01), (hw - .04, hh + .038, -.01))
+    return mfd
+
+
+def pilot_seat_node(niko):
+    """Dedicated named pilot-seat child node with seat frame, cyclic stick, pilot torso & visor."""
+    crew = Batch()
+    offsets = (.27, -.27) if niko else (0.0,)
+    for idx, cx in enumerate(offsets):
+        # Armored seat pan, tall backrest & headrest.
+        _box(crew, GRAPHITE, cx - .17, cx + .17, -.02, .08, -.16, .16)
+        _box(crew, ENAMEL, cx - .16, cx + .16, .08, .50, .09, .18)
+        _box(crew, GRAPHITE, cx - .10, cx + .10, .50, .66, .08, .17)
+        # Cyclic control stick forward of seat pan.
+        spar(crew, (cx, .02, -.22), (cx, .25, -.28), .022, ALLOY, count=6)
+        spar(crew, (cx, .25, -.28), (cx, .30, -.25), .030, GRAPHITE, count=6)
+        # Seated pilot legs & flight-suit torso.
+        _box(crew, FLIGHTSUIT, cx - .13, cx + .13, .08, .19, -.15, .07)
+        _box(crew, FLIGHTSUIT, cx - .14, cx + .14, .18, .47, -.05, .10)
+        # High-visibility rescue harness / life-vest collar on torso.
+        _box(crew, PAINT if idx == 0 else IVORY, cx - .11, cx + .11, .26, .48, -.068, -.02)
+        # Arms angled forward toward cyclic/console.
+        for side in (-1, 1):
+            spar(crew, (cx + side * .14, .41, .02), (cx + side * .11, .28, -.18), .042, FLIGHTSUIT, .034, 6)
+        # Neck & sculpted spherical flight helmet + tinted polycarbonate visor.
+        spar(crew, (cx, .47, .02), (cx, .54, .01), .048, FLIGHTSUIT, count=8)
+        nacelle(crew, [
+            (-.12, cx, .61, .075, .075),
+            (-.06, cx, .61, .118, .118),
+            (.04, cx, .61, .124, .122),
+            (.12, cx, .61, .090, .090),
+        ], [IVORY, IVORY, IVORY], (IVORY, IVORY), 12)
+        # Center helmet livery crest & dark wrap-around visor facing forward (-Z).
+        _box(crew, PAINT, cx - .025, cx + .025, .64, .742, -.07, .09)
+        nacelle(crew, [
+            (-.128, cx, .605, .082, .052),
+            (-.07, cx, .605, .116, .062),
+            (-.02, cx, .605, .112, .056),
+        ], [VISOR, VISOR], (VISOR, VISOR), 12)
+    return crew
+
+
+def hull_details(batch, niko):
+    """Riveted hull panel ribs, wire-strike cutters, rescue hoist fairing, and blade antennas."""
+    # Nose cheek avionics bay strakes & panel ribs.
+    for side in (-1, 1):
+        _box(batch, ENAMEL if side > 0 else GRAPHITE,
+             side * .48, side * .62, -.42, -.24, -1.74, -1.10)
+        # Dorsal cabin panel step ribs along engine deck flank.
+        _box(batch, ALLOY, side * .74, side * .80, .64, .70, -.42, .88)
+    # Upper and lower wire-strike protection cable cutters (WSPS).
+    _box(batch, ALLOY, -.025, .025, .62, .86, -1.52, -1.24)
+    _box(batch, GRAPHITE, -.025, .025, -.74, -.52, -1.62, -1.36)
+    # Ventral radar-altimeter blade & belly strake.
+    _box(batch, GRAPHITE, -.05, .05, -.73, -.62, -.40, .82)
+    # Dorsal VHF/UHF swept blade antenna on tail boom (within fin height).
+    solid_fin(batch, [(2.05, .42), (2.22, .82), (2.46, .80), (2.36, .42)], 0, .045, ALLOY)
+    # Starboard rescue hoist / winch fairing beside the sliding door (stays within skid width).
+    wx = 1.08 if niko else .93
+    nacelle(batch, [
+        (-.08, wx, .58, .12, .11),
+        (.05, wx, .58, .145, .135),
+        (.24, wx, .58, .145, .135),
+        (.36, wx, .58, .10, .09),
+    ], [PAINT, IVORY, ENAMEL], (GRAPHITE, GRAPHITE), 10)
+    spar(batch, (wx - .20, .56, .14), (wx + .12, .52, .14), .036, ALLOY, count=8)
+    spar(batch, (wx + .11, .52, .14), (wx + .11, .34, .14), .022, ALLOY, count=6)
+    spar(batch, (wx + .11, .34, .14), (wx + .11, .26, .14), .042, AMBER, count=8)
+
+
 def skids(batch, niko):
     for side in (-1,1):
         x=(1.28 if niko else 1.09)*side
@@ -215,7 +349,14 @@ def skids(batch, niko):
                     [ENAMEL,PAINT,IVORY,PAINT,ENAMEL,PAINT], (ENAMEL,ENAMEL),12)
         x = side*(1.22 if niko else .91)
         spar(batch,(x-.04*side,-.02,.72),(x+.055*side,-.02,.72),.085,RED if side<0 else GREEN)
-    # A forward-facing landing light on a gimballed chin housing.
+    # Port chin FLIR / electro-optical gimballed sensor turret + starboard landing light.
+    spar(batch, (-.24, -.44, -1.78), (-.24, -.58, -1.80), .085, GRAPHITE, count=8)
+    nacelle(batch, [
+        (-1.97, -.24, -.60, .09, .09),
+        (-1.90, -.24, -.60, .155, .15),
+        (-1.74, -.24, -.60, .155, .15),
+        (-1.66, -.24, -.58, .09, .09),
+    ], [VISOR, ENAMEL, GRAPHITE], (VISOR, GRAPHITE), 12)
     nacelle(batch,[(-1.95,.32,-.48,.125,.115),(-1.91,.32,-.48,.18,.16),
                    (-1.73,.32,-.48,.19,.16),(-1.63,.30,-.41,.13,.10)],
             [ALLOY,GRAPHITE,ENAMEL],(AMBER,GRAPHITE),12)
@@ -248,10 +389,15 @@ def engines(batch, niko):
                            (.84,.43*side,.84,.155,.13),(.86,.43*side,.84,.11,.088),
                            (.78,.42*side,.84,.105,.08)],
                     [ENAMEL,ALLOY,ALLOY,GRAPHITE],(ENAMEL,GRAPHITE),12)
-    # Fixed mast, stationary swashplate collar and pitch links. Only the rotor yokes spin.
+    # Fixed mast, stationary swashplate collar, anti-rotation scissors and servo pitch links.
     spar(batch,(0,.92,.10),(0,1.18,.10),.245,GRAPHITE,.18,12)
     spar(batch,(0,1.15,.10),(0,1.431,.10),.108,ALLOY,count=10)
-    spar(batch,(0,1.25,.10),(0,1.30,.10),.19,ENAMEL,count=12)
+    spar(batch,(0,1.22,.10),(0,1.275,.10),.225,GRAPHITE,count=14)
+    spar(batch,(0,1.275,.10),(0,1.325,.10),.195,ENAMEL,count=12)
+    for k in range(3):
+        a = k * tau / 3 + .4
+        sx, sz = .165 * cos(a), .10 + .165 * sin(a)
+        spar(batch, (sx, 1.06, sz), (sx, 1.24, sz), .024, ALLOY, count=6)
 
 
 def solid_fin(batch, outline, x, thickness, color):
@@ -365,28 +511,51 @@ def rotor(niko, small=False):
             shell(batch,near,far,color)
             if k==len(sections)-2:
                 polygon(batch,color,far)
-    spar(batch,(0,-.052,0),(0,.057,0),.085 if small else .21,ALLOY,count=12)
+    # Detailed main rotor hub yoke, pitch-change links, elastomeric dampers & beveled cap.
+    if not small:
+        spar(batch, (0, -.09, 0), (0, .06, 0), .24, GRAPHITE, .21, 12)
+        spar(batch, (0, .06, 0), (0, .14, 0), .17, ALLOY, .11, 12)
+        for blade in range(count):
+            theta = blade * tau / count
+            c, s = cos(theta), sin(theta)
+            spar(batch, (.15 * c, -.02, -.15 * s), (.42 * c, 0, -.42 * s), .055, ENAMEL, .042, 8)
+            spar(batch, (.24 * c, -.14, -.24 * s), (.30 * c, -.01, -.30 * s), .022, ALLOY, count=6)
+    else:
+        spar(batch,(0,-.052,0),(0,.057,0),.085,ALLOY,count=12)
     return batch
 
 
 def finishes(niko):
     mats=materials_for('niko' if niko else 'kyrie','helicopter')
-    def tint(template, name, color, roughness, metal):
+    def tint(template, name, color, roughness, metal, alpha=None, emission=None):
         m=deepcopy(template)
         m['name']=name
         rgb=[int(color[i:i+2],16)/255 for i in (0,2,4)]
         rgb=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in rgb]
-        m['pbrMetallicRoughness'].update(baseColorFactor=rgb+[1],roughnessFactor=roughness,metallicFactor=metal)
+        m['pbrMetallicRoughness'].update(
+            baseColorFactor=rgb+[1 if alpha is None else alpha],
+            roughnessFactor=roughness,
+            metallicFactor=metal,
+        )
+        if alpha is not None and alpha < 1.0:
+            m['alphaMode']='BLEND'
+        if emission is not None:
+            m['emissiveFactor']=[v * emission for v in rgb]
+            m['extensions']={'KHR_materials_emissive_strength': dict(emissiveStrength=1.4)}
         return m
     mats[PAINT]=tint(mats[PAINT],'Sunbird marigold' if niko else 'Bluejay cyan',
                      'EC972B' if niko else '19C3CF',.34,.25)
     mats[GRAPHITE]=tint(mats[GRAPHITE],'Sliding door and carbon frames','19282E',.41,.29)
-    mats[GLASS]=tint(mats[GLASS],'Smoked cockpit glass','0F3B4A',.12,.42)
+    mats[GLASS]=tint(mats[GLASS],'Smoked cockpit glass','0F3B4A',.16,.35,alpha=.36)
+    mats[GLASS]['extras']={'previewSurfaceKind':5}
     mats[IVORY]=tint(mats[IVORY],'Rescue ivory','F4E5C8' if niko else 'DCEFEA',.38,.16)
-    mats.append(tint(mats[GLASS],'Glass reflecting overcast sky','356D80',.12,.33))
+    mats.append(tint(mats[GLASS],'Glass reflecting overcast sky','356D80',.16,.33,alpha=.42))
     mats.append(tint(mats[PAINT],'Sunbird oxide' if niko else 'Bluejay ink',
                      '93441E' if niko else '184563',.40,.25))
-    mats.append(tint(mats[GLASS],'Glass reflecting the horizon','79A9B3',.12,.32))
+    mats.append(tint(mats[GLASS],'Glass reflecting the horizon','79A9B3',.16,.32,alpha=.52))
+    mats.append(tint(mats[GRAPHITE],'Cockpit MFD','103834',.22,.12,emission=.85))
+    mats.append(tint(mats[GRAPHITE],'Pilot flight suit','2A3A40' if niko else '233549',.74,.05))
+    mats.append(tint(mats[GRAPHITE],'Pilot visor','0C1620',.16,.45))
     return mats
 
 
@@ -394,10 +563,16 @@ def build(pilot):
     niko=pilot=='niko'
     body=Batch()
     Cabin(body,niko).skin(niko)
+    cockpit_interior(body,niko)
+    hull_details(body,niko)
     skids(body,niko)
     engines(body,niko)
     tail(body,niko)
-    parts=[('rescue-airframe',body,{}),
+    cabin_children=[
+        ('cockpit-mfd',cockpit_mfd_node(),dict(translation=[0,.06,-1.44])),
+        ('pilot-seat',pilot_seat_node(niko),dict(translation=[0,-.28,-.92])),
+    ]
+    parts=[('rescue-airframe',body,{},cabin_children),
            ('main-rotor',rotor(niko),dict(translation=[0,1.47,.10])),
            ('tail-rotor',rotor(niko,small=True),
             dict(translation=[.26,.55,4.28],rotation=[0,0,sqrt(.5),sqrt(.5)]))]

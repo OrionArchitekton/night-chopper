@@ -5,6 +5,9 @@ import { createSculptedTerrain } from './terrain-mesh.js';
 import { createHorizonLandscape } from './horizon-landscape.js';
 import { createConiferCrownGeometry } from './vegetation-geometry.js';
 import { buildHorizonPerimeter } from './horizon-perimeter.js';
+import { createFoliageCardCanopy } from './foliage-cards.js';
+import { createRooftopKitbash } from './rooftop-kitbash.js';
+import { getRenderQuality } from './render-quality.js';
 
 const TAU = Math.PI * 2;
 
@@ -697,9 +700,9 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
       if (winter) snowCaps.push({ ...crown, y: crown.y + .025 * scale, sx: crown.sx * .97,
         sz: crown.sz * .97, sy: crown.sy * .985 });
     }
-    addInstanced('remaster-pine-trunks', cylGeo, pineTrunkMat, trunks, 'high', true);
-    addInstanced('remaster-pine-boughs', crownGeo, pineMat, crowns, 'high', true);
-    if (winter) addInstanced('remaster-pine-snow', snowCrownGeo, pineSnowMat, snowCaps, 'high', false);
+    addInstanced('remaster-pine-trunks', cylGeo, pineTrunkMat, trunks, 'legacy-pine', true);
+    addInstanced('remaster-pine-boughs', crownGeo, pineMat, crowns, 'legacy-pine', true);
+    if (winter) addInstanced('remaster-pine-snow', snowCrownGeo, pineSnowMat, snowCaps, 'legacy-pine', false);
   }
 
   // 6. 2-Axis Z-Avenue Living Traffic Vehicles & Interior Street Fabric
@@ -1208,16 +1211,48 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     .map(name => world?.group?.getObjectByName(name)?.material)
     .filter(m => m?.userData?.uTime);
 
+  const foliageCanopy = createFoliageCardCanopy(world, mission);
+  if (foliageCanopy) {
+    foliageCanopy.userData.tier = 'high';
+    root.add(foliageCanopy);
+  }
+  const rooftopKitbash = createRooftopKitbash(world, mission);
+  if (rooftopKitbash) {
+    rooftopKitbash.userData.tier = 'all';
+    root.add(rooftopKitbash);
+  }
+
   let disposed = false;
   let lastTrafficTime = 0;
   root.userData = {
     update(time, settings) {
       if (disposed) return;
-      const low = settings?.quality === 'low';
+      const quality = settings?.quality ?? 'high';
+      const budget = getRenderQuality(quality);
+      const low = quality === 'low';
       const reduced = !!settings?.reduceMotion;
       for (const child of root.children) {
         if (child.userData.tier === 'high') child.visible = !low;
+        else if (child.userData.tier === 'legacy-pine') child.visible = !low && !budget.foliageCards;
       }
+      foliageCanopy?.update(
+        time,
+        settings?.washX ?? 0,
+        settings?.washY ?? -999,
+        settings?.washZ ?? 0,
+        settings?.washPower ?? 0,
+        settings?.windX ?? 0,
+        settings?.windZ ?? 0,
+        quality,
+        reduced
+      );
+      rooftopKitbash?.update(
+        time,
+        settings?.windX ?? 0,
+        settings?.windZ ?? 0,
+        quality,
+        reduced
+      );
       for (const lm of lavaMats) lm.userData.uTime.value = reduced ? 0 : time;
       if (sculptedTerrain.mesh.material?.userData?.uCloudTime) {
         sculptedTerrain.mesh.material.userData.uCloudTime.value = reduced ? 0 : time;
@@ -1288,6 +1323,8 @@ export function createWorldRemaster(world, mission = {}, { mineralSource } = {})
     dispose() {
       if (disposed) return;
       disposed = true;
+      foliageCanopy?.dispose();
+      rooftopKitbash?.dispose();
       for (const im of ownedInstanced) im.dispose();
       for (const g of ownedGeometries) g.dispose();
       for (const t of ownedTextures) t.dispose();

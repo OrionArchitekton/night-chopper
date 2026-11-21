@@ -61,121 +61,244 @@ function loftSections(stations){
 /** Origin is the live pickup's roof/deck datum. */
 export function createRescuePlatform(type='boat',mapKind){
  const k=kit('Moving rescue '+type),root=k.root;
- if(hasWorkingDeck(type,mapKind)){
-  Object.assign(root.userData,{platformType:type,deckY:0});
-  return k.finish(buildWorkingVehicle(k,type,mapKind));
- }
  const navy=k.paint('#274459',0,finishes.enamel), hullDark=k.paint('#182935',0,finishes.graphite);
  const cream=k.paint('#e5e6d6',0,finishes.enamel), green=k.paint('#398a74',0,finishes.enamel);
  const glass=k.paint('#467d91',.10,finishes.glass), black=k.paint('#18282e',0,finishes.rubber);
  const metal=k.paint('#abc2c0',0,finishes.alloy), orange=k.paint('#de8750',0,finishes.enamel);
  const glow=k.light('#a5f7cf'), amber=k.light('#ffd07a');
  navy.flatShading=false; cream.flatShading=false;
-  let wake=null,reverseMaterial=null,strobeA=null,strobeB=null;
-  // Duplicate outer hull surfaces get smooth shading; trims remain crisp.
-  orange.flatShading=false; green.flatShading=false; hullDark.flatShading=false;
-  const radarSpinner=new THREE.Group();radarSpinner.position.set(0,3.98,-3.2);
-  let spinRadar=false;
-  if(type==='boat'){
-   spinRadar=true;
-   // Multi-station flared V-hull fitting strictly inside [-3.2..3.2] x [-7.4..6.2]
-   const hullStations=[
-    [[0,-7.0],[1.7,-4.2],[2.05,5.9],[-2.05,5.9],[-1.7,-4.2]].map(([x,z])=>[x,-3.25,z]),
-    [[0,-7.25],[2.65,-4.3],[2.95,6.05],[-2.95,6.05],[-2.65,-4.3]].map(([x,z])=>[x,-1.65,z]),
-    [[0,-7.4],[3.15,-4.5],[3.15,6.15],[-3.15,6.15],[-3.15,-4.5]].map(([x,z])=>[x,-.18,z]),
-    [[0,-7.4],[3.16,-4.5],[3.16,6.15],[-3.16,6.15],[-3.16,-4.5]].map(([x,z])=>[x,.06,z])
-   ];
-   k.mesh(loftSections(hullStations),navy);
-   // Waterline rub-rail & non-slip rescue deck
-   const belt=[[0,-7.4],[3.19,-4.5],[3.19,6.15],[-3.19,6.15],[-3.19,-4.5]];
-   k.mesh(prism(belt,-.34,-.08),orange);
-   k.mesh(prism([[0,-7.05],[2.92,-4.35],[2.92,5.95],[-2.92,5.95],[-2.92,-4.35]],-.02,.04),k.paint('#657974',0,finishes.nonskid));
-   // Sculpted forward pilothouse + brow visor + aft observation deck
-   k.mesh(prism([[-2.05,-5.15],[2.05,-5.15],[2.2,-2.15],[-2.2,-2.15]],.04,1.35),cream);
-   k.mesh(prism([[-1.78,-4.92],[1.78,-4.92],[1.92,-2.35],[-1.92,-2.35]],1.35,2.05),cream);
-   k.box(green,[0,2.14,-3.6],[4.15,.16,3.0]);
-   k.box(orange,[0,2.24,-3.6],[3.6,.07,2.4]);
-   k.box(glass,[0,1.62,-4.94],[3.15,.52,.08],[-.18,0,0]);
-   k.box(glass,[0,.82,-5.17],[3.65,.48,.07],[-.08,0,0]);
-   // Bridge window mullions & forward capstan winch
-   for(const mx of [-1.05,0,1.05])k.box(hullDark,[mx,1.62,-4.97],[.08,.54,.08],[-.18,0,0]);
-   k.cyl(metal,[0,.24,-5.95],[.38,.36,.38]);
-   k.cyl(hullDark,[0,.46,-5.95],[.22,.14,.22]);
-   // Aft hydraulic deck davit crane (starboard) + rescue RIB tender (port), strictly inside deck bounds
-   k.cyl(orange,[2.15,.55,4.25],[.26,1.05,.26]);
-   k.beam(orange,[2.15,1.02,4.25],[1.65,2.15,5.15],.13);
-   k.beam(metal,[1.65,2.15,5.15],[1.22,1.98,5.42],.09);
-   k.cyl(hullDark,[1.22,1.52,5.42],[.035,.88,.035]);
-   k.box(amber,[1.22,1.05,5.42],[.18,.22,.18]);
-   k.box(orange,[-2.1,.28,4.05],[.98,.38,2.28]);
-   k.box(hullDark,[-2.1,.46,4.05],[.58,.14,1.65]);
-   // Twin funnel stacks, liferaft canisters, bridge searchlights & radar mast
-   for(const side of [-1,1]){
-    k.cyl(hullDark,[side*1.35,1.25,-1.9],[.22,1.65,.28],[.08,0,0]);
-    k.cyl(cream,[side*2.18,.42,-2.95],[.26,.78,.26],[Math.PI/2,0,0]);
-    k.cyl(metal,[side*1.72,2.42,-4.55],[.14,.24,.14],[Math.PI/2,0,0]);
-    k.ball(amber,[side*1.72,2.42,-4.72],[.11,.11,.08]);
-    k.box(glass,[side*2.1,.95,-3.65],[.07,.62,2.4]);
-    k.box(orange,[side*3.14,-.25,1.1],[.11,.3,9.2]);
-    k.beam(metal,[side*2.92,.62,-1.6],[side*2.92,.62,5.65],.065);
-    k.beam(metal,[side*2.92,.32,-1.6],[side*2.92,.32,5.65],.045);
-    for(const z of [-1.5,1.0,3.4,5.6])k.beam(metal,[side*2.92,0,z],[side*2.92,.64,z],.05);
-    k.mesh(k.geometry('lifebuoy',()=>new THREE.TorusGeometry(.44,.12,6,14)),orange,[side*3.04,.16,2.8],[1,1,1],[0,Math.PI/2,0]);
-    k.ball(k.light(side<0?'#ff5e62':'#5df7bc'),[side*2.18,1.88,-3.9],[.13,.13,.13]);
-    k.ball(glow,[side*2.72,.2,-4.45],[.14,.12,.14]);
+ orange.flatShading=false; green.flatShading=false; hullDark.flatShading=false;
+
+ if(hasWorkingDeck(type,mapKind)){
+  Object.assign(root.userData,{platformType:type,deckY:0});
+  const baseUpdate=buildWorkingVehicle(k,type,mapKind);
+  let arcSpark=null,lightRotorL=null,lightRotorR=null,roofTurret=null,manualWaterJet=false;
+  const monitorJet=root.getObjectByName('Monitor water jet');
+
+  if(type==='train'){
+   const arctic=mapKind==='snow'||mapKind==='glacier';
+   const snowBlade=k.paint('#d9683b',0,finishes.enamel);
+   const insulator=k.paint('#cadce2',0,finishes.ceramic);
+   if(arctic){
+    // Armored wedge snowplow prow at lead nose & rear push-pull bumper (strictly inside lateral/rail bounds)
+    k.mesh(prism([[-1.48,14.28],[1.48,14.28],[.88,14.92],[0,15.05],[-.88,14.92]],-1.94,-.52),snowBlade);
+    k.mesh(prism([[-1.40,14.32],[1.40,14.32],[.82,14.88],[-.82,14.88]],-.52,-.15),hullDark);
+    k.mesh(prism([[-1.42,-2.52],[1.42,-2.52],[.82,-2.95],[-.82,-2.95]],-1.94,-.65),snowBlade);
    }
-   k.beam(metal,[0,2.2,-3.2],[-.95,3.25,-3.2],.06);k.beam(metal,[0,2.2,-3.2],[.95,3.25,-3.2],.06);
-   k.box(cream,[0,3.28,-3.2],[2.1,.12,.28]);
-   k.cyl(metal,[0,3.62,-3.2],[.055,.65,.055]);
-   root.add(radarSpinner);
-   const rBar=k.box(glow,[0,0,0],[1.32,.13,.18],[0,0,0],radarSpinner);rBar.userData.dynamic=true;
-   k.ball(amber,[0,4.16,-3.2],[.14,.14,.14]);
-   if(mapKind==='rain')fitFloodBoat(k,{orange,cream,metal,black});
-   rescueMark(k,green,glow,3.7,1.9);
-   wake=new THREE.Group();root.add(wake);
-   const foam=k.light('#b7e6ee',.42),crest=k.light('#e6fcff',.32),propWash=k.light('#ffffff',.28);
-   for(const side of [-1,1]){
-    for(const [z0,z1,w0,w1,w2,matRef,h] of [[5.6,19.4,2.1,6.6,4.1,foam,0],[6.0,15.8,1.0,3.8,2.1,crest,.02],[6.4,12.2,.4,1.9,.95,crest,.03],[5.9,9.6,.12,.85,.35,propWash,.04]]){
-     const g=new THREE.BufferGeometry();
-     g.setAttribute('position',new THREE.Float32BufferAttribute([side*w0,h,z0,side*w1,h,z1,side*w2,h,z1-1.6],3));
-     g.computeVertexNormals();k.mesh(g,matRef,[0,0,0],[1,1,1],[0,0,0],wake);
+   // Bogie truck sideframes, axleboxes & roof HVAC pods
+   for(const cz of [0,6.05,12.06]){
+    for(const side of [-1,1]){
+     k.box(hullDark,[side*1.36,-1.68,cz],[.14,.22,3.85]);
+     k.box(metal,[side*1.41,-1.76,cz],[.12,.14,1.1]);
+    }
+    if(cz>0){
+     const podY=cz===12.06?1.30:(mapKind==='glacier'?.42:1.12);
+     k.box(metal,[0,podY,cz-.5],[1.32,.14,1.15]);
     }
    }
-  }else if(type==='train'){
+   // Overhead diamond pantograph + flickering arc spark (added as Mesh so board remains first Group child)
+   const pz=12.05, py=1.24;
+   for(const sx of [-.42,.42])k.cyl(insulator,[sx,py+.06,pz],[.08,.12,.08]);
+   k.beam(metal,[-.42,py+.10,pz],[0,py+.66,pz+.42],.032);
+   k.beam(metal,[.42,py+.10,pz],[0,py+.66,pz+.42],.032);
+   k.beam(metal,[0,py+.66,pz+.42],[-.45,py+1.14,pz],.028);
+   k.beam(metal,[0,py+.66,pz+.42],[.45,py+1.14,pz],.028);
+   k.box(hullDark,[0,py+1.16,pz],[1.18,.05,.16]);
+   arcSpark=k.ball(k.light('#9cf4ff',.95),[0,py+1.24,pz],[.12,.12,.12]);
+   arcSpark.userData.dynamic=true;
+  }else if(type==='convoy'){
+   const crimson=k.paint('#c44133',0,finishes.enamel);
+   const strobeRed=k.light('#ff5342'),strobeCyan=k.light('#72efff');
+   // 6x6 flared wheel arches & hub guards + front armored cab brow & wiper mullions
+   for(const side of [-1,1]){
+    for(const z of [-1.73,1.30,2.0,5.25,7.45]){
+     k.box(hullDark,[side*1.38,-.82,z],[.32,.16,.98]);
+     k.cyl(metal,[side*1.46,-1.41,z],[.18,.07,.18],[0,0,Math.PI/2]);
+    }
+   }
+   k.box(hullDark,[0,.92,-2.66],[2.62,.10,.16]);
+   k.box(hullDark,[0,.57,-2.66],[.07,.70,.05]);
+   // Rotating emergency lightbar on cab roof
+   k.box(metal,[0,1.20,-2.01],[1.65,.08,.34]);
+   lightRotorL=k.box(strobeRed,[-.52,1.28,-2.01],[.38,.12,.20]);lightRotorL.userData.dynamic=true;
+   lightRotorR=k.box(strobeCyan,[.52,1.28,-2.01],[.38,.12,.20]);lightRotorR.userData.dynamic=true;
+   // Working roof water-cannon turret over cab/pump bulkhead (strictly inside truck bounds)
+   roofTurret=new THREE.Group();roofTurret.name='Roof water-cannon turret';roofTurret.position.set(0,1.22,-1.35);root.add(roofTurret);
+   k.box(crimson,[0,0,0],[.38,.24,.56],[0,0,0],roofTurret);
+   k.cyl(metal,[0,.06,.30],[.10,.46,.10],[Math.PI/2-.24,0,0],roofTurret);
+   k.cyl(hullDark,[0,.11,.52],[.13,.08,.13],[Math.PI/2-.24,0,0],roofTurret);
+  }
+
+  root.userData.setWaterJet=active=>{
+   manualWaterJet=Boolean(active);
+   if(monitorJet)monitorJet.visible=manualWaterJet;
+  };
+  return k.finish((state,time=0,reduced=false)=>{
+   const safeState=(state&&typeof state==='object')?state:{};
+   baseUpdate(safeState,time,reduced);
+   if(monitorJet&&manualWaterJet&&!safeState.sprayTarget){
+    monitorJet.visible=true;
+   }
+   if(monitorJet&&monitorJet.visible&&!reduced){
+    const pulse=1+.06*Math.sin(time*18);
+    monitorJet.scale.set(pulse,1+.04*Math.cos(time*14),monitorJet.scale.z||1);
+   }else if(monitorJet){
+    monitorJet.scale.x=1;monitorJet.scale.y=1;
+   }
+   if(roofTurret&&monitorJet?.parent){
+    roofTurret.rotation.y=monitorJet.parent.rotation.y;
+   }
+   if(lightRotorL&&lightRotorR){
+    if(reduced){
+     lightRotorL.rotation.y=0;lightRotorR.rotation.y=0;
+    }else{
+     lightRotorL.rotation.y=time*9.5;
+     lightRotorR.rotation.y=-time*9.5;
+    }
+   }
+   if(arcSpark){
+    if(reduced){
+     arcSpark.visible=true;arcSpark.scale.setScalar(.65);
+    }else{
+     const f=Math.sin(time*27)*Math.cos(time*19.3);
+     arcSpark.visible=f>.38;
+     arcSpark.scale.setScalar(.8+Math.max(0,f)*1.3);
+    }
+   }
+  });
+ }
+
+ let wake=null,reverseMaterial=null,strobeA=null,strobeB=null;
+ let lightRotorL=null,lightRotorR=null,arcSpark=null;
+ const radarSpinner=new THREE.Group();radarSpinner.position.set(0,3.98,-3.2);
+ let spinRadar=false;
+
+ if(type==='boat'){
+  spinRadar=true;
+  // Coast Guard cutter flared V-hull with tapered bow sheer (strictly inside [-3.19..3.19] x [-7.4..6.15])
+  const hullStations=[
+   [[0,-7.0],[1.68,-4.2],[2.05,5.9],[-2.05,5.9],[-1.68,-4.2]].map(([x,z])=>[x,-3.25,z]),
+   [[0,-7.25],[2.62,-4.3],[2.95,6.05],[-2.95,6.05],[-2.62,-4.3]].map(([x,z])=>[x,-1.65,z]),
+   [[0,-7.38],[3.14,-4.5],[3.14,6.14],[-3.14,6.14],[-3.14,-4.5]].map(([x,z])=>[x,-.18,z]),
+   [[0,-7.40],[3.16,-4.5],[3.16,6.15],[-3.16,6.15],[-3.16,-4.5]].map(([x,z])=>[x,z<-3.0?.42:.06,z])
+  ];
+  k.mesh(loftSections(hullStations),navy);
+  // Bow sheer raised bulwark coaming & Coast Guard orange-and-white racing stripes
+  const belt=[[0,-7.4],[3.19,-4.5],[3.19,6.15],[-3.19,6.15],[-3.19,-4.5]];
+  k.mesh(prism(belt,-.34,-.08),orange);
+  k.mesh(prism([[0,-7.36],[2.86,-4.65],[2.64,-4.65],[0,-7.06],[-2.64,-4.65],[-2.86,-4.65]],.06,.56),cream);
+  k.mesh(prism([[0,-7.05],[2.92,-4.35],[2.92,5.95],[-2.92,5.95],[-2.92,-4.35]],-.02,.04),k.paint('#657974',0,finishes.nonskid));
+  for(const side of [-1,1]){
+   k.box(orange,[side*3.14,-.02,-2.2],[.08,.56,1.35],[0,0,side*.08]);
+   k.box(cream,[side*3.14,-.02,-1.1],[.08,.56,.48],[0,0,side*.08]);
+   // Stern wake vents / exhaust ports recessed on transom
+   k.cyl(hullDark,[side*1.35,-.22,6.12],[.26,.26,.14],[Math.PI/2,0,0]);
+   k.box(metal,[side*1.35,-.22,6.14],[.42,.18,.06]);
+  }
+  // Sculpted forward pilothouse + brow visor + aft observation deck
+  k.mesh(prism([[-2.05,-5.15],[2.05,-5.15],[2.2,-2.15],[-2.2,-2.15]],.04,1.35),cream);
+  k.mesh(prism([[-1.78,-4.92],[1.78,-4.92],[1.92,-2.35],[-1.92,-2.35]],1.35,2.05),cream);
+  k.box(green,[0,2.14,-3.6],[4.15,.16,3.0]);
+  k.box(orange,[0,2.24,-3.6],[3.6,.07,2.4]);
+  // Canted/angled bridge windows with glare mullions
+  k.box(glass,[0,1.64,-4.96],[3.22,.54,.08],[-.22,0,0]);
+  k.box(glass,[0,.82,-5.18],[3.68,.48,.07],[-.12,0,0]);
+  for(const mx of [-1.08,0,1.08])k.box(hullDark,[mx,1.64,-5.00],[.08,.56,.08],[-.22,0,0]);
+  k.cyl(metal,[0,.24,-5.95],[.38,.36,.38]);
+  k.cyl(hullDark,[0,.46,-5.95],[.22,.14,.22]);
+  // Aft hydraulic deck davit crane (starboard) + rescue RIB tender (port)
+  k.cyl(orange,[2.15,.55,4.25],[.26,1.05,.26]);
+  k.beam(orange,[2.15,1.02,4.25],[1.65,2.15,5.15],.13);
+  k.beam(metal,[1.65,2.15,5.15],[1.22,1.98,5.42],.09);
+  k.cyl(hullDark,[1.22,1.52,5.42],[.035,.88,.035]);
+  k.box(amber,[1.22,1.05,5.42],[.18,.22,.18]);
+  k.box(orange,[-2.1,.28,4.05],[.98,.38,2.28]);
+  k.box(hullDark,[-2.1,.46,4.05],[.58,.14,1.65]);
+  // Twin funnel stacks, liferaft canisters, bridge searchlight housings, orange life rings & rails
+  for(const side of [-1,1]){
+   k.cyl(hullDark,[side*1.35,1.25,-1.9],[.22,1.65,.28],[.08,0,0]);
+   k.cyl(cream,[side*2.18,.42,-2.95],[.26,.78,.26],[Math.PI/2,0,0]);
+   // Bridge searchlight drum housings + glowing beams
+   k.cyl(metal,[side*1.72,2.44,-4.55],[.18,.32,.18],[Math.PI/2,0,0]);
+   k.cyl(hullDark,[side*1.72,2.28,-4.52],[.07,.24,.07]);
+   k.ball(amber,[side*1.72,2.44,-4.74],[.13,.13,.09]);
+   k.box(glass,[side*2.1,.95,-3.65],[.07,.62,2.4]);
+   k.box(orange,[side*3.14,-.25,1.1],[.11,.3,9.2]);
+   k.beam(metal,[side*2.92,.62,-1.6],[side*2.92,.62,5.65],.065);
+   k.beam(metal,[side*2.92,.32,-1.6],[side*2.92,.32,5.65],.045);
+   for(const z of [-1.5,1.0,3.4,5.6])k.beam(metal,[side*2.92,0,z],[side*2.92,.64,z],.05);
+   // Prominent orange life rings mounted midships and near bridge wings
+   k.mesh(k.geometry('lifebuoy',()=>new THREE.TorusGeometry(.44,.12,6,14)),orange,[side*3.04,.28,2.8],[1,1,1],[0,Math.PI/2,0]);
+   k.mesh(k.geometry('lifebuoy',()=>new THREE.TorusGeometry(.44,.12,6,14)),orange,[side*2.24,1.38,-3.1],[.85,.85,.85],[0,Math.PI/2,0]);
+   k.ball(k.light(side<0?'#ff5e62':'#5df7bc'),[side*2.18,1.88,-3.9],[.13,.13,.13]);
+   k.ball(glow,[side*2.72,.2,-4.45],[.14,.12,.14]);
+  }
+  k.beam(metal,[0,2.2,-3.2],[-.95,3.25,-3.2],.06);k.beam(metal,[0,2.2,-3.2],[.95,3.25,-3.2],.06);
+  k.box(cream,[0,3.28,-3.2],[2.1,.12,.28]);
+  k.cyl(metal,[0,3.62,-3.2],[.055,.65,.055]);
+  root.add(radarSpinner);
+  const rBar=k.box(glow,[0,0,0],[1.42,.14,.20],[0,0,0],radarSpinner);rBar.userData.dynamic=true;
+  k.box(metal,[0,.10,0],[.34,.09,.28],[0,0,0],radarSpinner).userData.dynamic=true;
+  k.ball(amber,[0,4.16,-3.2],[.14,.14,.14]);
+  if(mapKind==='rain')fitFloodBoat(k,{orange,cream,metal,black});
+  rescueMark(k,green,glow,3.7,1.9);
+  wake=new THREE.Group();root.add(wake);
+  const foam=k.light('#b7e6ee',.42),crest=k.light('#e6fcff',.32),propWash=k.light('#ffffff',.28);
+  for(const side of [-1,1]){
+   for(const [z0,z1,w0,w1,w2,matRef,h] of [[5.6,19.4,2.1,6.6,4.1,foam,0],[6.0,15.8,1.0,3.8,2.1,crest,.02],[6.4,12.2,.4,1.9,.95,crest,.03],[5.9,9.6,.12,.85,.35,propWash,.04]]){
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute([side*w0,h,z0,side*w1,h,z1,side*w2,h,z1-1.6],3));
+    g.computeVertexNormals();k.mesh(g,matRef,[0,0,0],[1,1,1],[0,0,0],wake);
+   }
+  }
+ }else if(type==='train'){
+  const arctic=mapKind==='snow'||mapKind==='glacier';
+  const bayLight=k.light('#fff0b5');
+  const insulator=k.paint('#cadce2',0,finishes.ceramic);
   for(let carriage=0;carriage<3;carriage++){
    const z=carriage*6.1;
-   // Sculpted coach shell + chamfered roof + nose cone on lead car
    k.box(cream,[0,-1.04,z],[3.48,1.98,5.42]);
    k.box(hullDark,[0,-1.84,z],[3.56,.34,5.44]);
    k.box(green,[0,-.02,z],[3.58,.18,5.48]);
    k.box(orange,[0,-1.62,z],[3.54,.14,5.46]);
-   // Rooftop HVAC, diesel exhaust manifolds & compact folded pantograph (strictly under max height)
-   k.box(metal,[0,.14,z-.9],[1.7,.16,1.6]);
-   k.box(metal,[0,.14,z+1.2],[1.4,.14,1.2]);
+   // Roof HVAC pods on every carriage
+   k.box(metal,[0,.16,z-.95],[1.72,.20,1.55]);
+   k.box(hullDark,[0,.27,z-.95],[1.22,.05,1.15]);
+   k.box(metal,[0,.15,z+1.25],[1.42,.18,1.18]);
    if(carriage===0){
     k.mesh(prism([[-1.62,-2.71],[1.62,-2.71],[1.2,-3.48],[-1.2,-3.48]],-1.92,-.04),navy);
-    // Aerodynamic lower cowcatcher snowplow + recessed LED headlamp cluster
-    k.mesh(prism([[-1.58,-2.74],[1.58,-2.74],[1.02,-3.46],[-1.02,-3.46]],-2.06,-1.62),orange);
+    k.mesh(prism([[-1.58,-2.74],[1.58,-2.74],[1.02,-3.46],[-1.02,-3.46]],-2.06,-1.62),arctic?k.paint('#d9683b',0,finishes.enamel):orange);
     k.box(glass,[0,-.65,-3.12],[2.15,.68,.12],[-.28,0,0]);
     k.box(amber,[0,-.22,-2.95],[.82,.14,.12]);
     k.cyl(hullDark,[-.45,.18,z+.2],[.18,.24,.18]);
     k.cyl(hullDark,[.45,.18,z+.2],[.18,.24,.18]);
     for(const side of [-1,1])k.ball(amber,[side*1.05,-1.38,-3.45],[.18,.18,.12]);
    }else if(carriage===1){
-    // Articulated pantograph frame sitting cleanly over the middle coach
-    k.beam(metal,[-.55,.12,z-1.6],[0,.48,z-1.95],.045);
-    k.beam(metal,[.55,.12,z-1.6],[0,.48,z-1.95],.045);
-    k.box(hullDark,[0,.50,z-1.95],[1.35,.06,.16]);
+    // Overhead diamond pantograph + flickering arc spark above middle coach
+    const pz=z-1.6, py=.12;
+    for(const sx of [-.48,.48])k.cyl(insulator,[sx,py+.05,pz],[.08,.10,.08]);
+    k.beam(metal,[-.48,py+.08,pz],[0,py+.64,pz-.38],.04);
+    k.beam(metal,[.48,py+.08,pz],[0,py+.64,pz-.38],.04);
+    k.beam(metal,[0,py+.64,pz-.38],[-.52,py+1.16,pz],.034);
+    k.beam(metal,[0,py+.64,pz-.38],[.52,py+1.16,pz],.034);
+    k.box(hullDark,[0,py+1.18,pz],[1.38,.06,.16]);
+    arcSpark=k.ball(k.light('#9cf4ff',.95),[0,py+1.26,pz],[.13,.13,.13]);
+    arcSpark.userData.dynamic=true;
    }
    for(const side of [-1,1]){
     k.box(glow,[side*1.76,-1.50,z],[.045,.11,4.95]);
+    // Glowing passenger window bays with recessed mullions
     for(const o of [-1.75,-.88,0,.88,1.75]){
-     k.box(hullDark,[side*1.75,-.75,z+o],[.04,.84,.72]);
-     k.box(glass,[side*1.77,-.75,z+o],[.05,.72,.60]);
+     k.box(hullDark,[side*1.75,-.75,z+o],[.05,.86,.74]);
+     k.box(bayLight,[side*1.765,-.75,z+o],[.03,.66,.54]);
+     k.box(glass,[side*1.778,-.75,z+o],[.03,.72,.60]);
     }
     k.box(navy,[side*1.78,-1.02,z+2.18],[.06,1.78,.52]);
-    // Bogie frames, underframe air brake cylinders + steel wheels touching exact rail datum (min.y = -2.26)
-    k.box(hullDark,[side*1.58,-1.84,z],[.26,.22,4.15]);
+    // Bogie wheel trucks (sideframe beam, bolster springs, axleboxes + steel wheels at min.y = -2.26)
+    for(const bz of [-1.40,1.40]){
+     k.box(hullDark,[side*1.64,-1.80,z+bz],[.20,.20,1.25]);
+     k.cyl(metal,[side*1.66,-1.68,z+bz],[.12,.16,.12]);
+    }
     k.cyl(metal,[side*1.42,-1.92,z],[.16,.72,.16],[Math.PI/2,0,0]);
     for(const o of [-1.68,-1.12,1.12,1.68]){
      k.cyl(black,[side*1.75,-1.84,z+o],[.42,.24,.42],[0,0,Math.PI/2]);
@@ -183,7 +306,6 @@ export function createRescuePlatform(type='boat',mapKind){
     }
    }
    if(carriage<2){
-    // Corrugated rubber bellows gangway + coupler between coaches
     k.box(hullDark,[0,-1.44,z+3.05],[1.18,.52,.88]);
     k.box(black,[0,-.96,z+3.05],[2.15,1.52,.64]);
    }
@@ -197,38 +319,41 @@ export function createRescuePlatform(type='boat',mapKind){
   strobeB=k.light('#76e8ff');
   for(let truck=0;truck<2;truck++){
    const z=truck*6.4;
-   // Heavy rescue truck chassis, wheel fenders, sloped cab + dual-tone emergency bar
+   // 6x6 armored rescue tender chassis, wheel-arch hubs & cab
    k.box(hullDark,[0,-1.28,z],[2.48,.32,4.95]);
    k.box(cream,[0,-.46,z+.62],[2.92,1.12,3.62]);
    k.box(green,[0,.14,z+.62],[2.96,.10,3.68]);
    k.box(orange,[0,-.88,z+.62],[2.95,.14,3.65]);
    k.box(cream,[0,-.26,z-1.76],[2.88,1.76,1.65]);
-   // Heavy brush-guard bumper + recessed front grille
    k.box(hullDark,[0,-.94,z-2.55],[2.72,.38,.36]);
    k.box(metal,[0,-.76,z-2.62],[1.85,.28,.12]);
    k.box(green,[0,.68,z-1.76],[2.98,.16,1.75]);
-   // Dual-tone alternating emergency strobe lightbar on cab roof
-   const barL=k.box(strobeA,[-.52,.84,z-1.65],[.78,.15,.28]);barL.userData.dynamic=true;
-   const barR=k.box(strobeB,[.52,.84,z-1.65],[.78,.15,.28]);barR.userData.dynamic=true;
-   k.box(metal,[0,.84,z-1.65],[.24,.16,.30]);
-   // Roof rescue ladder & equipment rack on rear utility box (truck 1 keeps roof clear for rescue mark)
+   // Armored windshield visor + central mullion
+   k.box(glass,[0,.16,z-2.58],[2.42,.62,.08],[-.12,0,0]);
+   k.box(hullDark,[0,.16,z-2.61],[.08,.64,.06],[-.12,0,0]);
+   k.box(hullDark,[0,.50,z-2.62],[2.52,.10,.16]);
+   // Dual-tone rotating emergency lightbar on lead & trailing cab roofs
+   k.box(metal,[0,.80,z-1.65],[1.65,.08,.32]);
+   const barL=k.box(strobeA,[-.52,.88,z-1.65],[.58,.14,.24]);barL.userData.dynamic=true;
+   const barR=k.box(strobeB,[.52,.88,z-1.65],[.58,.14,.24]);barR.userData.dynamic=true;
+   if(truck===0){lightRotorL=barL;lightRotorR=barR;}
    if(truck===1){
     k.box(metal,[-.82,.26,z+.62],[.14,.14,3.25]);
     k.box(metal,[.82,.26,z+.62],[.14,.14,3.25]);
     for(const rz of [-.65,0,.65,1.3,1.95])k.box(metal,[0,.28,z+rz],[1.68,.07,.10]);
    }
-   k.box(glass,[0,.16,z-2.58],[2.42,.62,.08],[-.12,0,0]);
    for(const side of [-1,1]){
     k.box(glass,[side*1.46,.14,z-1.76],[.05,.62,1.12]);
     k.box(amber,[side*1.12,-.52,z-2.66],[.38,.22,.08]);
-    // Twin vertical chrome exhaust stacks behind cab + side compartment roll-up seams
     k.cyl(metal,[side*1.36,.22,z-.84],[.08,1.38,.08]);
     k.box(hullDark,[side*1.47,-.46,z+.62],[.04,.82,2.85]);
     k.box(glow,[side*1.48,-.24,z+.62],[.05,.12,3.25]);
     k.box(hullDark,[side*1.48,-.98,z+1.55],[.14,.42,1.5]);
-    for(const o of [-1.72,1.15,1.88]){
+    // 6x6 3-axle wheels with flared armored wheel arches & bolted alloy hubs
+    for(const o of [-1.72,.35,1.88]){
+     k.box(hullDark,[side*1.40,-.84,z+o],[.36,.18,1.02]);
      k.cyl(black,[side*1.46,-1.43,z+o],[.66,.36,.66],[0,0,Math.PI/2]);
-     k.cyl(metal,[side*1.66,-1.43,z+o],[.28,.06,.28],[0,0,Math.PI/2]);
+     k.cyl(metal,[side*1.66,-1.43,z+o],[.30,.06,.30],[0,0,Math.PI/2]);
     }
     k.box(reverseMaterial,[side*1.12,-.52,z+2.47],[.34,.18,.07]);
    }
@@ -236,15 +361,24 @@ export function createRescuePlatform(type='boat',mapKind){
   rescueMark(k,green,glow,2.45,0);
  }
  Object.assign(root.userData,{platformType:type,wake,deckY:0});
- return k.finish((state,time,reducedMotion=false)=>{
+ return k.finish((state,time=0,reducedMotion=false)=>{
+  const safeState=(state&&typeof state==='object')?state:{};
   if(spinRadar)radarSpinner.rotation.y=reducedMotion?.35:time*2.6;
-  if(wake){wake.position.y=-.69-(state.y??2.3);wake.visible=Math.hypot(state.vx??0,state.vz??0)>.1;const pulse=reducedMotion?1:1+Math.sin(time*2.6)*.05;wake.scale.set(pulse,1,reducedMotion?1:1+Math.cos(time*2.1)*.045);}
+  if(wake){wake.position.y=-.69-(safeState.y??2.3);wake.visible=Math.hypot(safeState.vx??0,safeState.vz??0)>.1;const pulse=reducedMotion?1:1+Math.sin(time*2.6)*.05;wake.scale.set(pulse,1,reducedMotion?1:1+Math.cos(time*2.1)*.045);}
   if(strobeA&&strobeB){
    const flip=reducedMotion?true:Math.sin(time*9.5)>=0;
    strobeA.color.set(flip?'#ff5f4c':'#5e2b27');
    strobeB.color.set(flip?'#285566':'#7ef0ff');
   }
-  if(reverseMaterial){const a=root.userData.trackAngle??state.angle??0,reversing=(state.vx??0)*Math.sin(a)-(state.vz??0)*Math.cos(a)<-.1;if(root.userData.reversing!==reversing){reverseMaterial.color.set(reversing?'#fff0c9':'#e67d65');root.userData.reversing=reversing;}}
+  if(lightRotorL&&lightRotorR){
+   if(reducedMotion){lightRotorL.rotation.y=0;lightRotorR.rotation.y=0;}
+   else{lightRotorL.rotation.y=time*9.0;lightRotorR.rotation.y=-time*9.0;}
+  }
+  if(arcSpark){
+   if(reducedMotion){arcSpark.visible=true;arcSpark.scale.setScalar(.65);}
+   else{const f=Math.sin(time*27)*Math.cos(time*19.3);arcSpark.visible=f>.38;arcSpark.scale.setScalar(.8+Math.max(0,f)*1.3);}
+  }
+  if(reverseMaterial){const a=root.userData.trackAngle??safeState.angle??0,reversing=(safeState.vx??0)*Math.sin(a)-(safeState.vz??0)*Math.cos(a)<-.1;if(root.userData.reversing!==reversing){reverseMaterial.color.set(reversing?'#fff0c9':'#e67d65');root.userData.reversing=reversing;}}
  });
 }
 
@@ -257,33 +391,42 @@ export function createRoleEnemy(type,compatibility=false){
   const metal=k.paint('#9ab0ba',0,finishes.alloy);
   const lockMat=k.light('#ffaa55',.92);
   const tubeTip=k.light('#ff5b4d',.95);
-  // Reinforced octagonal armored pedestal + stabilizer struts
-  k.cyl(dark,[0,-1.25,0],[2.35,.55,2.35]);
-  k.cyl(armor,[0,-.82,0],[1.85,.45,1.85]);
-  for(let i=0;i<4;i++){
-   const a=i*Math.PI/2+Math.PI/4;
-   k.box(trim,[Math.cos(a)*1.75,-1.18,Math.sin(a)*1.75],[.55,.42,.92],[0,-a,0]);
-  }
-  // Rotating twin-pod missile turret
-  const turret=new THREE.Group();turret.name='sam-turret';turret.position.set(0,-.25,0);root.add(turret);
-  k.cyl(armor,[0,0,0],[1.22,.56,1.22],[0,0,0],turret);
-  k.box(dark,[0,.42,.2],[1.45,.62,1.65],[0,0,0],turret);
+  // Tracked TELAR armored chassis + armored side sponsons + 6 road wheels per track
+  k.mesh(prism([[-1.55,-2.35],[1.55,-2.35],[1.65,2.25],[-1.65,2.25]],-1.22,-.42),armor);
+  k.box(dark,[0,-.45,-2.05],[2.4,.52,.78],[-.22,0,0]);
+  k.box(metal,[0,-.42,1.55],[2.2,.24,.95]);
   for(const side of [-1,1]){
-   const pod=new THREE.Group();pod.position.set(side*1.28,.72,-.12);pod.rotation.x=.34;turret.add(pod);
-   k.box(armor,[0,0,0],[.78,.78,2.25],[0,0,0],pod);
-   k.box(trim,[0,.42,0],[.68,.08,1.85],[0,0,0],pod);
-   for(const ox of [-.18,.18])for(const oy of [-.18,.18]){
-    k.cyl(dark,[ox,oy,-1.12],[.14,.18,.14],[Math.PI/2,0,0],pod);
-    k.ball(tubeTip,[ox,oy,-1.18],[.09,.09,.09],[0,0,0],pod);
+   k.box(dark,[side*1.58,-1.05,0],[.58,.72,4.45]);
+   k.box(armor,[side*1.65,-.74,0],[.64,.24,4.58]);
+   for(let w=-1.65;w<=1.65;w+=.66){
+    k.cyl(metal,[side*1.76,-1.20,w],[.26,.22,.26],[0,0,Math.PI/2]);
+    k.cyl(dark,[side*1.86,-1.20,w],[.12,.06,.12],[0,0,Math.PI/2]);
+   }
+   k.box(trim,[side*1.68,-1.26,-2.18],[.42,.28,.45]);
+   k.box(trim,[side*1.68,-1.26,2.18],[.42,.28,.45]);
+  }
+  // Rotating twin-pod missile launch turret
+  const turret=new THREE.Group();turret.name='sam-turret';turret.position.set(0,-.22,0);root.add(turret);
+  k.cyl(armor,[0,0,0],[1.26,.54,1.26],[0,0,0],turret);
+  k.box(dark,[0,.42,.22],[1.48,.62,1.72],[0,0,0],turret);
+  for(const side of [-1,1]){
+   const pod=new THREE.Group();pod.position.set(side*1.28,.76,-.14);pod.rotation.x=.38;turret.add(pod);
+   k.box(armor,[0,0,0],[.76,.76,2.35],[0,0,0],pod);
+   k.box(trim,[0,.42,0],[.64,.08,1.95],[0,0,0],pod);
+   // Twin angled missile launch tubes per pod
+   for(const ox of [-.18,.18]){
+    k.cyl(metal,[ox,.04,-.05],[.17,2.48,.17],[Math.PI/2,0,0],pod);
+    k.cyl(dark,[ox,.04,-1.24],[.15,.16,.15],[Math.PI/2,0,0],pod);
+    k.ball(tubeTip,[ox,.04,-1.32],[.11,.11,.13],[0,0,0],pod);
    }
   }
   const lockCore=k.ball(lockMat,[0,.58,-.92],[.26,.26,.26],[0,0,0],turret);lockCore.userData.dynamic=true;
-  // Spinning fire-control radar dish
-  const radar=new THREE.Group();radar.name='sam-radar';radar.position.set(0,1.28,.32);turret.add(radar);
-  k.cyl(metal,[0,-.22,0],[.12,.45,.12],[0,0,0],radar);
-  k.box(metal,[0,.14,0],[1.65,.54,.14],[.18,0,0],radar);
-  k.box(trim,[0,.14,-.12],[1.2,.08,.08],[0,0,0],radar);
-  const beacon=k.ball(lockMat,[0,.52,0],[.15,.15,.15],[0,0,0],radar);beacon.userData.dynamic=true;
+  // Spinning search radar mast
+  const radar=new THREE.Group();radar.name='sam-radar';radar.position.set(0,1.32,.36);turret.add(radar);
+  k.cyl(metal,[0,-.24,0],[.12,.48,.12],[0,0,0],radar);
+  k.box(metal,[0,.14,0],[1.78,.56,.14],[.18,0,0],radar);
+  k.box(trim,[0,.14,-.12],[1.28,.09,.08],[0,0,0],radar);
+  const beacon=k.ball(lockMat,[0,.54,0],[.15,.15,.15],[0,0,0],radar);beacon.userData.dynamic=true;
   root.userData.enemyType='sam';
   root.userData.turret=turret;
   root.userData.radar=radar;
@@ -300,13 +443,20 @@ export function createRoleEnemy(type,compatibility=false){
   const k=kit('EW Jammer AWACS'),root=k.root;
   const hull=k.paint('#2d334c',0,finishes.enamel),dark=k.paint('#181c2b',0,finishes.graphite),trim=k.paint('#8f69d8',0,finishes.alloy);
   const violet=k.light('#c994ff',.92),auraMat=k.light('#a86eff',.32);
-  // Central fuselage + swept EW wing booms
-  k.mesh(prism([[0,-2.6],[1.05,-1.1],[1.18,1.9],[0,2.55],[-1.18,1.9],[-1.05,-1.1]],-.48,.52),hull);
+  // Central fuselage + tilt-rotor wing booms + twin nacelles
+  k.mesh(prism([[0,-2.65],[1.05,-1.1],[1.18,1.9],[0,2.55],[-1.18,1.9],[-1.05,-1.1]],-.48,.52),hull);
   k.box(dark,[0,.08,-.3],[1.4,.52,2.8]);
+  const rotors=[];
   for(const side of [-1,1]){
    k.mesh(prism([[side*.9,-.85],[side*3.3,.25],[side*3.15,1.25],[side*.9,.9]],-.14,.14),trim);
    k.cyl(dark,[side*2.15,-.32,.45],[.26,1.35,.26],[Math.PI/2,0,0]);
+   // Tilt-rotor nacelle pod + rotor blades
+   k.cyl(hull,[side*3.12,.38,.52],[.34,.82,.34],[.22,0,0]);
    k.ball(violet,[side*3.22,.02,.72],[.18,.18,.18]);
+   const rHub=new THREE.Group();rHub.position.set(side*3.12,.84,.44);root.add(rHub);
+   k.box(dark,[0,0,0],[2.35,.04,.14],[0,0,0],rHub);
+   k.box(dark,[0,0,0],[.14,.04,2.35],[0,0,0],rHub);
+   rotors.push(rHub);
   }
   // Upper rotating octagonal EW radome saucer
   const radome=new THREE.Group();radome.position.set(0,1.18,.1);root.add(radome);
@@ -314,6 +464,11 @@ export function createRoleEnemy(type,compatibility=false){
   k.cyl(hull,[0,0,0],[2.05,.38,2.05],[0,0,0],radome);
   k.mesh(k.geometry('ewRing',()=>new THREE.TorusGeometry(2.1,.11,6,20)),violet,[0,0,0],[1,1,1],[Math.PI/2,0,0],radome);
   k.box(violet,[0,.24,0],[2.6,.12,.22],[0,0,0],radome);
+  // Spinning ventral radome dish beneath fuselage
+  const ventralRadome=new THREE.Group();ventralRadome.position.set(0,-.74,-.15);root.add(ventralRadome);
+  k.cyl(dark,[0,.20,0],[.14,.32,.14],[0,0,0],ventralRadome);
+  k.cyl(trim,[0,-.05,0],[.88,.22,.32],[0,0,0],ventralRadome);
+  k.box(violet,[0,-.18,0],[1.45,.09,.16],[0,0,0],ventralRadome);
   // Pulsing EW interference field ring & dome around airframe
   const domeMat=k.light('#b17aff',.08);
   const dome=k.mesh(k.geometry('jamDome',()=>new THREE.SphereGeometry(6.8,16,12)),domeMat,[0,-.2,0]);
@@ -322,10 +477,14 @@ export function createRoleEnemy(type,compatibility=false){
   aura.userData.dynamic=true;
   root.userData.enemyType='jammer';
   root.userData.radome=radome;
+  root.userData.ventralRadome=ventralRadome;
+  root.userData.rotors=rotors;
   root.userData.aura=aura;
   root.userData.dome=dome;
   return k.finish((e,time,reduced)=>{
    radome.rotation.y=reduced?.3:time*3.2;
+   ventralRadome.rotation.y=reduced?-.3:-time*4.1;
+   if(reduced)rotors.forEach((r,i)=>{r.rotation.y=i*.4;});
    const pulse=reduced?1:.92+.14*Math.sin(time*4.5);
    aura.scale.setScalar(pulse);
    auraMat.opacity=reduced?.28:.22+.16*Math.sin(time*5.2);
@@ -336,29 +495,39 @@ export function createRoleEnemy(type,compatibility=false){
  if(type==='flak'){
   const k=kit('High-Altitude Flak Battery'),root=k.root;
   const armor=k.paint('#46423d',0,finishes.enamel),dark=k.paint('#23201d',0,finishes.graphite),brass=k.paint('#d98448',0,finishes.alloy);
+  const metal=k.paint('#909ca3',0,finishes.alloy),black=k.paint('#181c1e',0,finishes.rubber);
   const muzzleMat=k.light('#ff7145',.95),sensorMat=k.light('#ffd67a',.9);
-  // Heavy concrete & steel octagonal bunker base
-  k.cyl(dark,[0,-1.22,0],[2.4,.52,2.4]);
-  k.cyl(armor,[0,-.82,0],[1.95,.42,1.95]);
-  for(let i=0;i<4;i++){
-   const a=i*Math.PI/2+Math.PI/4;
-   k.box(brass,[Math.cos(a)*1.82,-1.14,Math.sin(a)*1.82],[.52,.38,.88],[0,-a,0]);
+  // 8x8 armored SPAAG chassis + 4 axles of rugged wheels with hubs
+  k.mesh(prism([[-1.45,-2.35],[1.45,-2.35],[1.52,2.25],[-1.52,2.25]],-1.15,-.38),armor);
+  k.box(dark,[0,-.42,-2.1],[2.3,.46,.72],[-.24,0,0]);
+  k.box(metal,[0,-.36,1.65],[2.1,.18,.88]);
+  for(const side of [-1,1]){
+   k.box(dark,[side*1.50,-.58,0],[.34,.22,4.25]);
+   for(const wz of [-1.62,-.54,.54,1.62]){
+    k.cyl(black,[side*1.56,-1.18,wz],[.42,.26,.42],[0,0,Math.PI/2]);
+    k.cyl(metal,[side*1.70,-1.18,wz],[.19,.06,.19],[0,0,Math.PI/2]);
+   }
   }
-  const gunHead=new THREE.Group();gunHead.position.set(0,-.25,0);root.add(gunHead);
-  k.cyl(armor,[0,0,0],[1.28,.62,1.28],[0,0,0],gunHead);
-  k.box(dark,[0,.44,.15],[1.55,.72,1.72],[0,0,0],gunHead);
-  // Twin elevated high-angle flak barrels pointed skyward
+  const gunHead=new THREE.Group();gunHead.position.set(0,-.20,0);root.add(gunHead);
+  k.cyl(armor,[0,0,0],[1.24,.56,1.24],[0,0,0],gunHead);
+  k.box(dark,[0,.44,.15],[1.58,.72,1.76],[0,0,0],gunHead);
+  for(const side of [-1,1])k.box(brass,[side*.94,.42,.22],[.32,.48,1.15],[0,0,0],gunHead);
+  // Twin elevated high-angle autocannon barrels with perforated cooling jackets & muzzle brakes
   const barrels=new THREE.Group();barrels.position.set(0,.62,-.35);barrels.rotation.x=-.68;gunHead.add(barrels);
   for(const side of [-1,1]){
    k.box(armor,[side*.48,0,.22],[.34,.36,.95],[0,0,0],barrels);
-   k.cyl(brass,[side*.48,0,-1.05],[.14,2.15,.14],[Math.PI/2,0,0],barrels);
-   const muzzle=k.ball(muzzleMat,[side*.48,0,-2.18],[.15,.15,.15],[0,0,0],barrels);
+   k.cyl(metal,[side*.48,0,-.52],[.17,.95,.17],[Math.PI/2,0,0],barrels);
+   k.cyl(brass,[side*.48,0,-1.28],[.12,2.25,.12],[Math.PI/2,0,0],barrels);
+   k.cyl(dark,[side*.48,0,-2.35],[.16,.24,.16],[Math.PI/2,0,0],barrels);
+   const muzzle=k.ball(muzzleMat,[side*.48,0,-2.52],[.15,.15,.15],[0,0,0],barrels);
    muzzle.userData.dynamic=true;
   }
-  const scanner=new THREE.Group();scanner.position.set(0,1.22,.42);gunHead.add(scanner);
-  k.box(brass,[0,0,0],[1.25,.28,.22],[0,0,0],scanner);
+  const scanner=new THREE.Group();scanner.position.set(0,1.24,.45);gunHead.add(scanner);
+  k.box(brass,[0,0,0],[1.32,.28,.22],[0,0,0],scanner);
   k.ball(sensorMat,[0,.24,0],[.18,.18,.18],[0,0,0],scanner);
   root.userData.enemyType='flak';
+  root.userData.turret=gunHead;
+  root.userData.radar=scanner;
   return k.finish((e,time,reduced)=>{
    scanner.rotation.y=reduced?.25:Math.sin(time*2.2)*.95;
    const lock=clamp(e?.lockProgress??0,0,1);
@@ -395,26 +564,41 @@ export function createRoleEnemy(type,compatibility=false){
   const k=kit('Armored Assault Dropship'),root=k.root;
   const armor=k.paint('#303b48',0,finishes.enamel),dark=k.paint('#17202b',0,finishes.graphite),trim=k.paint('#d96846',0,finishes.enamel);
   const glass=k.paint('#5bb4cf',.15,finishes.glass),amber=k.light('#ffb962',.92),bayGlow=k.light('#ff5f4b',.86);
-  // Heavy troop-carrier fuselage + nose cockpit
-  k.mesh(prism([[0,-3.4],[1.3,-1.8],[1.55,2.4],[0,3.2],[-1.55,2.4],[-1.3,-1.8]],-.85,.95),armor);
-  k.box(dark,[0,.25,-.4],[1.8,1.1,3.6]);
-  k.box(glass,[0,.18,-2.85],[1.65,.68,1.05],[-.24,0,0]);
-  k.box(trim,[0,-.62,2.2],[2.0,.28,1.6]);
-  k.box(bayGlow,[0,-.78,2.85],[1.4,.18,.12]);
+  // Twin-nacelle VTOL military transport + wing stubs + ventral ramp hatch
+  k.mesh(prism([[0,-3.55],[1.32,-1.85],[1.58,2.45],[0,3.25],[-1.58,2.45],[-1.32,-1.85]],-.82,.96),armor);
+  k.box(dark,[0,.25,-.4],[1.82,1.12,3.65]);
+  k.box(glass,[0,.18,-2.95],[1.68,.68,1.08],[-.24,0,0]);
+  k.cyl(dark,[0,-.78,-2.85],[.24,.26,.24]);
+  // Hinged ventral troop ramp hatch + illuminated bay opening
+  const rampHatch=k.box(trim,[0,-.92,2.25],[1.95,.20,1.75],[.32,0,0]);
+  rampHatch.userData.dynamic=true;
+  const bayLamp=k.box(bayGlow,[0,-.72,2.78],[1.42,.22,.16]);
+  bayLamp.userData.dynamic=true;
   const rotors=[];
   for(const side of [-1,1]){
-   k.box(armor,[side*2.15,.35,-.1],[1.65,.32,1.2],[0,0,side*-.08]);
-   k.cyl(dark,[side*2.75,.55,-.1],[.42,.58,.42]);
-   k.box(trim,[side*1.55,-.38,.6],[.55,.48,2.4]);
-   k.ball(amber,[side*2.75,.86,-.1],[.16,.16,.16]);
-   const hub=new THREE.Group();hub.position.set(side*2.75,.95,-.1);root.add(hub);
-   k.box(dark,[0,0,0],[3.6,.05,.18],[0,0,0],hub);
-   k.box(dark,[0,0,0],[.18,.05,3.6],[0,0,0],hub);
+   // Wing stubs + V-tail vertical stabilizers + side troop sponson bays
+   k.mesh(prism([[side*1.45,-.35],[side*2.95,-.05],[side*2.85,.62],[side*1.45,.78]],.18,.48),armor);
+   k.box(trim,[side*1.58,-.38,.6],[.55,.48,2.45]);
+   k.box(armor,[side*1.25,1.15,2.45],[.14,.92,1.05],[0,0,side*-.28]);
+   // Twin VTOL engine nacelles + shrouded rotor rings
+   k.cyl(dark,[side*2.88,.55,-.1],[.46,.76,.46]);
+   k.ball(amber,[side*2.88,.94,-.1],[.17,.17,.17]);
+   k.mesh(k.geometry('vtolShroud',()=>new THREE.TorusGeometry(1.92,.09,6,20)),dark,[side*2.88,1.02,-.1],[1,1,1],[Math.PI/2,0,0]);
+   const hub=new THREE.Group();hub.position.set(side*2.88,1.02,-.1);root.add(hub);
+   k.box(dark,[0,0,0],[3.55,.05,.18],[0,0,0],hub);
+   k.box(dark,[0,0,0],[.18,.05,3.55],[0,0,0],hub);
    rotors.push(hub);
   }
   root.userData.enemyType='dropship';
   root.userData.rotors=rotors;
-  return k.finish();
+  root.userData.rampHatch=rampHatch;
+  return k.finish((e,time,reduced)=>{
+   if(reduced){
+    rotors.forEach((r,i)=>{r.rotation.y=i*.5;});
+   }
+   bayGlow.color.set(!reduced&&Math.sin(time*8)>0?'#ff7c5b':'#ff4638');
+   rampHatch.rotation.x=reduced?.32:.30+.05*Math.sin(time*3.2);
+  });
  }
  if (!['drone','chaser','shield','bomber'].includes(type)) {
   const model=createDrone(type);model.userData.enemyType=type;return model;

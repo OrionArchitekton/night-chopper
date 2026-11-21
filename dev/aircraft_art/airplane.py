@@ -8,22 +8,28 @@ from math import cos, hypot, pi, sin, sqrt
 from pathlib import Path
 
 from glb import Batch, materials_for, write_glb
+from helicopter import _box, nacelle, solid_fin, spar
 
-PAINT, NAVY, GLASS, PEARL, PORT, STARBOARD, STEEL, SKY, ACCENT = range(9)
+PAINT, NAVY, GLASS, PEARL, PORT, STARBOARD, STEEL, SKY, ACCENT, MFD, FLIGHTSUIT, VISOR = range(12)
 OUTPUT = Path(__file__).resolve().parents[2] / "public" / "gp01"
 
 
-def lacquer(materials, index, name, hex_color, roughness, metallic, glass=False):
+def lacquer(materials, index, name, hex_color, roughness, metallic, glass=False, alpha=None, emission=None):
     def linear(component):
         v = int(component, 16) / 255
         return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
 
     rgb = [linear(hex_color[s:s + 2]) for s in (0, 2, 4)]
     material = dict(name=name, doubleSided=True,
-                    pbrMetallicRoughness=dict(baseColorFactor=rgb + [1],
+                    pbrMetallicRoughness=dict(baseColorFactor=rgb + [1 if alpha is None else alpha],
                                               roughnessFactor=roughness,
                                               metallicFactor=metallic),
                     extras=dict(previewSurfaceKind=5 if glass else 0))
+    if alpha is not None and alpha < 1.0:
+        material["alphaMode"] = "BLEND"
+    if emission is not None:
+        material["emissiveFactor"] = [v * emission for v in rgb]
+        material["extensions"] = {"KHR_materials_emissive_strength": dict(emissiveStrength=1.4)}
     if index == len(materials):
         materials.append(material)
     else:
@@ -35,12 +41,15 @@ def palette(sunbird):
     lacquer(mats, PAINT, "Flight amber" if sunbird else "Glacier cyan",
             "F4A337" if sunbird else "35D2E6", .32, .22)
     lacquer(mats, NAVY, "Carbon blue", "172D43", .42, .20)
-    lacquer(mats, GLASS, "Canopy deep glass", "224E63", .16, .35, True)
+    lacquer(mats, GLASS, "Canopy deep glass", "224E63", .16, .35, True, alpha=.36)
     lacquer(mats, PEARL, "Rescue ivory", "FFF0CC" if sunbird else "DAF3F3", .42, .12)
     lacquer(mats, STEEL, "Brushed alloy", "829499", .32, .63)
-    lacquer(mats, SKY, "Canopy sky glass", "8EBCC7", .16, .35, True)
+    lacquer(mats, SKY, "Canopy sky glass", "8EBCC7", .16, .35, True, alpha=.44)
     lacquer(mats, ACCENT, "Burnt copper" if sunbird else "Deep ocean",
             "AD4C22" if sunbird else "246580", .35, .28)
+    lacquer(mats, MFD, "Cockpit MFD", "0E3834", .22, .12, emission=.85)
+    lacquer(mats, FLIGHTSUIT, "Pilot flight suit", "2B3A42" if sunbird else "23354A", .74, .05)
+    lacquer(mats, VISOR, "Pilot visor", "0C1620", .16, .45)
     return mats
 
 
@@ -53,7 +62,7 @@ def sample(stations, coordinate):
     return tuple(lo + (hi - lo) * t for lo, hi in zip(a[1:], b[1:]))
 
 
-def loft(batch, stations, skin, x=0, segments=24):
+def loft(batch, stations, skin, x=0, segments=24, depress=None):
     """Smooth oval shell from sections (z, half-width, center-y, half-height)."""
     rings, normals = [], []
     for i, (z, radius, y, height) in enumerate(stations):
@@ -63,7 +72,10 @@ def loft(batch, stations, skin, x=0, segments=24):
         for j in range(segments):
             angle = j * 2 * pi / segments
             c, s = cos(angle), sin(angle)
-            ring.append((x + radius * c, y + height * s, z))
+            py = y + height * s
+            if depress is not None:
+                py -= depress(i, s)
+            ring.append((x + radius * c, py, z))
             n = (height * c * dz, radius * s * dz,
                  -radius * s * (dy + dh * s) - height * dr * c * c)
             ring_normals.append(tuple(v / hypot(*n) for v in n))
@@ -110,7 +122,12 @@ def fuselage(batch, sunbird):
             return ACCENT if sunbird else NAVY
         return PAINT
 
-    loft(batch, BODY, livery)
+    def cockpit_well(i, s):
+        if i in (5, 6) and s > .58:
+            return .34 * ((s - .58) / .42)
+        return 0.0
+
+    loft(batch, BODY, livery, depress=cockpit_well)
     # The ring lips and radial shutters read as a recessed intake at the nose.
     loft(batch, [(-2.854, .34, 0, .33), (-2.845, .415, 0, .40)],
          lambda i, a: NAVY, segments=24)
@@ -355,6 +372,103 @@ def tail_fin(batch, side, sunbird):
     batch.quad(PEARL,point(-1,cap,0),point(-1,cap,1),point(1,cap,1),point(1,cap,0))
 
 
+def cockpit_interior(batch):
+    """Recessed cockpit tub floor, side consoles, aft bulkhead, and front glare shield."""
+    _box(batch, NAVY, -.39, .39, .31, .36, -1.32, .38)
+    for side in (-1, 1):
+        _box(batch, NAVY, side * .26, side * .41, .35, .51, -1.26, .34)
+        # Side switch console trim.
+        _box(batch, STEEL, side * .28, side * .37, .51, .535, -.95, .05)
+    # Aft cockpit pressure bulkhead behind ejection seat.
+    _box(batch, NAVY, -.38, .38, .35, .74, .28, .40)
+    # Forward glare shield cowl & HUD glass combiner frame.
+    _box(batch, NAVY, -.31, .31, .48, .66, -1.24, -.94)
+    batch.quad(GLASS, (-.11, .67, -1.04), (.11, .67, -1.04), (.09, .78, -.97), (-.09, .78, -.97))
+
+
+def cockpit_mfd_node():
+    """Dedicated named cockpit-mfd child node with explicit UV-mapped dual avionics screen."""
+    mfd = Batch()
+    hw, hh = .21, .085
+    tilt = .06
+    _box(mfd, NAVY, -hw - .02, hw + .02, -hh - .015, hh + .015, -.03, .02)
+    mfd.quad(
+        MFD,
+        (-hw, -hh, .022 + tilt * .5),
+        (hw, -hh, .022 + tilt * .5),
+        (hw, hh, .022 - tilt * .5),
+        (-hw, hh, .022 - tilt * .5),
+        uvs=((0, 0), (1, 0), (1, 1), (0, 1)),
+    )
+    return mfd
+
+
+def pilot_seat_node(sunbird):
+    """Dedicated named pilot-seat child node with ejection seat, stick, pilot torso & helmet."""
+    seat = Batch()
+    # Ejection seat bucket, tall armored backrest & twin headrest rails.
+    _box(seat, NAVY, -.16, .16, 0, .07, -.15, .14)
+    _box(seat, STEEL, -.15, .15, .07, .48, .08, .16)
+    _box(seat, NAVY, -.10, .10, .48, .61, .06, .15)
+    _box(seat, ACCENT, -.03, .03, .61, .645, .04, .11)
+    # Center control stick.
+    spar(seat, (0, .04, -.22), (0, .24, -.27), .020, STEEL, count=6)
+    spar(seat, (0, .24, -.27), (0, .29, -.24), .026, NAVY, count=6)
+    # Pilot legs, flight-suit torso, rescue harness & arms.
+    _box(seat, FLIGHTSUIT, -.13, .13, .07, .17, -.14, .06)
+    _box(seat, FLIGHTSUIT, -.135, .135, .17, .43, -.05, .09)
+    _box(seat, PAINT if sunbird else PEARL, -.10, .10, .24, .44, -.065, -.02)
+    for side in (-1, 1):
+        spar(seat, (side * .135, .38, .01), (side * .09, .26, -.18), .038, FLIGHTSUIT, .030, 6)
+    # Neck, flight helmet & wrap-around visor.
+    spar(seat, (0, .43, .01), (0, .49, 0), .044, FLIGHTSUIT, count=8)
+    nacelle(seat, [
+        (-.105, 0, .55, .068, .068),
+        (-.05, 0, .55, .104, .104),
+        (.04, 0, .55, .108, .108),
+        (.105, 0, .55, .078, .078),
+    ], [PEARL, PEARL, PEARL], (PEARL, PEARL), 12)
+    _box(seat, ACCENT, -.022, .022, .58, .664, -.06, .08)
+    nacelle(seat, [
+        (-.112, 0, .545, .072, .045),
+        (-.06, 0, .545, .102, .054),
+        (-.015, 0, .545, .098, .048),
+    ], [VISOR, VISOR], (VISOR, VISOR), 12)
+    return seat
+
+
+def airframe_details(batch, main, sunbird):
+    """Riveted hull spine, ventral radiator scoop, cowl blisters, and wing flap actuator pods."""
+    # Dorsal avionics spine & VHF blade antenna behind canopy.
+    _box(batch, NAVY, -.07, .07, .33, .45, 1.15, 1.65)
+    for side in (-1, 1):
+        # Lower cowl cheek sensor/cannon blisters.
+        nacelle(batch, [
+            (-2.34, side * .54, -.24, .055, .045),
+            (-2.05, side * .57, -.24, .095, .075),
+            (-1.62, side * .55, -.24, .065, .055),
+        ], [STEEL, NAVY], (STEEL, NAVY), 10)
+        # Underwing flap actuator fairings & control-surface hinge pods along trailing flap seam.
+        for span in (1.42, 2.30, 3.12):
+            p_lead = skin_point(main, side, span, .62, top=False)
+            p_mid = skin_point(main, side, span, .73, top=False)
+            p_aft = skin_point(main, side, span, .86, top=False)
+            nacelle(batch, [
+                (p_lead[2], p_lead[0], p_lead[1] - .025, .024, .022),
+                (p_mid[2], p_mid[0], p_mid[1] - .042, .048, .040),
+                (p_aft[2], p_aft[0], p_aft[1] - .018, .018, .016),
+            ], [NAVY, STEEL], (NAVY, NAVY), 8)
+    # Ventral intercooler scoop fairing under center fuselage.
+    nacelle(batch, [
+        (-1.62, 0, -.58, .12, .06),
+        (-1.42, 0, -.61, .21, .11),
+        (-.74, 0, -.60, .20, .10),
+        (-.18, 0, -.52, .11, .05),
+    ], [STEEL, NAVY, PAINT if sunbird else ACCENT], (NAVY, NAVY), 12)
+    # Dorsal blade antenna behind cockpit.
+    solid_fin(batch, [(1.30, .42), (1.45, .70), (1.62, .68), (1.56, .42)], 0, .036, STEEL)
+
+
 def propeller(sunbird):
     rotor = Batch()
     count = 3 if sunbird else 4
@@ -377,6 +491,10 @@ def propeller(sunbird):
             for k in range(4):
                 rotor.quad(color,p[k],p[(k+1)%4],q[(k+1)%4],q[k])
         rotor.quad(PEARL,*section(sections[-1]))
+        # Pitch collar cuff at blade root.
+        spar(rotor, (.08 * cos(angle), 0, .08 * sin(angle)),
+             (.19 * cos(angle), 0, .19 * sin(angle)), .048, STEEL, .042, 8)
+    spar(rotor, (0, -.04, 0), (0, .04, 0), .13, NAVY, .11, 12)
     return rotor
 
 
@@ -384,6 +502,7 @@ def generate(pilot):
     sunbird = pilot == "niko"
     airframe = Batch()
     fuselage(airframe, sunbird)
+    cockpit_interior(airframe)
     canopy(airframe, sunbird)
     # Static spinner is a solid of revolution centered on the spinning hub.
     loft(airframe, [(-3.225,.033,0,.033),(-3.17,.166,0,.166),
@@ -407,9 +526,14 @@ def generate(pilot):
             tail_fin(airframe, side, False)
     if sunbird:
         tail_fin(airframe, 0, True)
+    airframe_details(airframe, main, sunbird)
     name = "SF-12 " + ("Sunbird 01" if sunbird else "Bluejay 02")
+    airframe_children = [
+        ("cockpit-mfd", cockpit_mfd_node(), dict(translation=[0, .57, -.96])),
+        ("pilot-seat", pilot_seat_node(sunbird), dict(translation=[0, .34, -.22])),
+    ]
     write_glb(OUTPUT / f"airplane-{pilot}.glb", "airplane-" + pilot.title(), palette(sunbird), [
-        (name, airframe, {}),
+        (name, airframe, {}, airframe_children),
         ("propeller", propeller(sunbird), dict(translation=[0,0,-2.950000047683716],
                                                 rotation=[sqrt(.5),0,0,sqrt(.5)])),
     ])

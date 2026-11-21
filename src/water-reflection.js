@@ -12,7 +12,7 @@ export function createWaterReflection(water, { maxSize = 512, maxHz = 30, now = 
   const uniforms = water?.material?.uniforms;
   if (!uniforms?.uReflectionMap || !uniforms.uReflectionMatrix || !uniforms.uReflectionStrength) return null;
   const bound = Math.min(512, Math.max(64, Math.floor(maxSize)));
-  const hz = Math.min(30, Math.max(1, maxHz));
+  const hz = Math.min(60, Math.max(1, maxHz));
   const geometry = new THREE.PlaneGeometry(1, 1);
   const reflector = new Reflector(geometry, { textureWidth: bound, textureHeight: bound, multisample: 0, clipBias: .001 });
   const target = reflector.getRenderTarget();
