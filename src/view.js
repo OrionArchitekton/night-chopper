@@ -433,10 +433,18 @@ function createUpgradeRig() {
   const finCap = new THREE.Mesh(boxGeo, aceMat); finCap.position.set(0, .66, 2.55); finCap.scale.set(.14, .46, .72);
   aceGroup.add(stripeL, stripeR, finCap);
 
+  const chinTurret = new THREE.Group();
+  chinTurret.name = 'Helicopter chin turret';
+  chinTurret.position.set(0, -.54, -1.78);
+  const turretPod = new THREE.Mesh(boxGeo, gunMat); turretPod.scale.set(.32, .22, .38);
+  const turretBarrel = new THREE.Mesh(cylGeo, gunMat); turretBarrel.position.set(0, -.03, -.62); turretBarrel.scale.set(.75, .75, .82);
+  const turretTip = new THREE.Mesh(boxGeo, muzzleMat); turretTip.position.set(0, -.03, -1.16); turretTip.scale.set(.10, .10, .12);
+  chinTurret.add(turretPod, turretBarrel, turretTip);
+
   armorGroup.visible = gunsGroup.visible = rotorGroup.visible = rocketsGroup.visible = aceGroup.visible = false;
-  group.add(armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup);
+  group.add(armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, chinTurret);
   group.userData = {
-    armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, flameL, flameR, podL, podR, gunL, gunR, tipL, tipR, stripeL, stripeR,
+    armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, chinTurret, flameL, flameR, podL, podR, gunL, gunR, tipL, tipR, stripeL, stripeR,
     dispose() {
       for (const g of [boxGeo, cylGeo, coneGeo, podGeo]) g.dispose();
       for (const m of [armorMat, gunMat, muzzleMat, exhaustMat, podMat, aceMat]) m.dispose();
@@ -1237,6 +1245,7 @@ export class FlightView {
     d.podL.scale.setScalar(u.rockets>=2?1.25:1);
     d.podR.scale.setScalar(u.rockets>=2?1.25:1);
     d.aceGroup.visible=this.activeLivery==='ace';
+    if(d.chinTurret)d.chinTurret.visible=!plane;
     d.stripeL.position.x=plane?-2.1:-.76;
     d.stripeR.position.x=plane?2.1:.76;
   }
@@ -1487,6 +1496,14 @@ export class FlightView {
       const plane=this.game.aircraft==='airplane';
       const visual=this.helicopter.userData.visual;const pitch=(p.pitch??0)+(plane?-.025+((p.throttle||1)-1)*-.06:clamp(-localForward*.007,-.25,.25)),bank=plane?-(p.bank||0):clamp(-localSide*.009-(p.bank||0)*.75,-.34,.34);
       if(visual){this.helicopter.rotation.set(0,-p.angle,0);visual.rotation.set(pitch,0,bank,'YXZ');}else this.helicopter.rotation.set(pitch,-p.angle,bank,'YXZ');this.helicopter.scale.setScalar(1);
+      const chinTurret=this.upgradeRig?.userData?.chinTurret;
+      if(chinTurret){
+        chinTurret.visible=!plane;
+        const aimDelta=!plane&&Number.isFinite(p.aimAngle)?Math.atan2(Math.sin(p.aimAngle-p.angle),Math.cos(p.aimAngle-p.angle)):0;
+        const targetYaw=-aimDelta;
+        const cur=chinTurret.rotation.y||0;
+        chinTurret.rotation.y=cur+Math.atan2(Math.sin(targetYaw-cur),Math.cos(targetYaw-cur))*(1-Math.exp(-dt*18));
+      }
       this.helicopter.visible=true;
       const surface=this.game.altitudeLimits(p.x,p.z,p.y,0).surface;
       const separation=Math.max(0,p.y-surface);
