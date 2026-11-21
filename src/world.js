@@ -615,7 +615,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
             n=normalize(n+vec3(rt.x*sign(side)*arm*.28,0.,rt.y*sign(side)*arm*.28));
           }
         }
-        // Rotor downwash rings and crisp aeration lip beneath the aircraft
+        // Rotor downwash rings, capillary wavelets, and crisp aeration lip beneath the aircraft
         float washD=length(vWorldPos.xz-uWashPos.xy);
         float washStr=clamp(uWashPos.z,0.0,1.35);
         float washRingR=4.8+washStr*1.4;
@@ -623,10 +623,12 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         if(uWashPos.z>.01&&washD<22.){
           float falloff=1.-smoothstep(2.,22.,washD);
           float ripple=sin(washD*2.3-t*14.)*falloff*uWashPos.z;
+          float washCapillary=sin(washD*4.6-t*23.0)*0.34*falloff*washStr;
           washAeration=exp(-pow((washD-washRingR)*0.92,2.0));
           float ringSlope=(washD-washRingR)*washAeration*0.55*washStr;
           vec2 dir=(vWorldPos.xz-uWashPos.xy)/max(.1,washD);
-          n=normalize(n+vec3(dir.x*(ripple*.45-ringSlope),0.,dir.y*(ripple*.45-ringSlope)));
+          float radialSlope=(ripple*.45+washCapillary-ringSlope);
+          n=normalize(n+vec3(dir.x*radialSlope,0.,dir.y*radialSlope));
         }
         // Explosion shockwave ring on water surface
         float impAge=t-uImpactPos.z;
@@ -724,10 +726,11 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         float whitecap=smoothstep(0.72,0.98,crest)*smoothstep(0.38,0.82,foamNoise);
         col=mix(col,mix(uLight,vec3(0.88,0.96,1.0),0.68),whitecap*0.26);
         if(abs(rainSplash)>0.01)col+=vec3(0.75,0.88,0.98)*max(0.0,rainSplash)*0.22;
-        // Shoreline lap rings and surf edge
+        // Shoreline lap rings, dual-phase surf lace, and crisp foam edge
         float shoreRipple=(1.-smoothstep(.015,.26,shore))*max(0.,sin(shore*38.-t*2.9+sin(p.x*.14+p.y*.14)*.9));
+        float shoreSurfLace=(1.-smoothstep(.01,.18,shore))*pow(max(0.,sin(shore*54.-t*4.1+foamNoise*3.2)),2.0)*smoothstep(0.32,0.85,foamNoise);
         float shoreEdge=1.-smoothstep(.008,.085,shore);
-        col=mix(col,mix(uLight,vec3(.84,.96,.99),.56),clamp(shoreEdge*.34+shoreRipple*.15,0.,.46));
+        col=mix(col,mix(uLight,vec3(.88,.97,1.),.62),clamp(shoreEdge*.38+shoreRipple*.16+shoreSurfLace*.22,0.,.54));
         if(boatWake>.01)col=mix(col,vec3(.86,.97,1.),clamp(boatWake*.52,0.,.62));
         if(uWashPos.z>.01&&washD<20.){
           float washAng=atan(vWorldPos.z-uWashPos.y,vWorldPos.x-uWashPos.x);

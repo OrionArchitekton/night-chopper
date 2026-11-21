@@ -52,9 +52,9 @@ function moraineFace(art, point, profile) {
     ];
   });
   const bands = [
-    ['#39404b','#555258'], ['#806f64','#635f62'], ['#397184','#5c909a'],
-    ['#85b5bc','#b7d2cf'], ['#666469','#887c71'], ['#7496a1','#abc2c3'],
-    ['#d6e3e3','#eff3ed'], ['#b4c9d1','#d3e0e0']
+    ['#434952','#4c5058'], ['#726762','#6a6260'], ['#467a8b','#508594'],
+    ['#98c1c5','#a6cacb'], ['#706b6c','#7b736f'], ['#87a8b3','#96b4bc'],
+    ['#dde7e7','#e5ecea'], ['#bed1d7','#c9d8dc']
   ];
   for (let i = 1; i < rows.length; i++) {
     const left = rows[i-1], right = rows[i];

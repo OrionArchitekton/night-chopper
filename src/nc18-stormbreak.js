@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { buildCalderaWorks } from './stormbreak-works.js';
 
 // The last mission's geothermal station is built into the existing flight map.
@@ -38,6 +39,28 @@ function computeGridNormals(grid, wrapRows = false) {
   }));
 }
 
+function computeGridColors(grid, colHexes, wrapRows = false) {
+  const rows = grid.length;
+  const cols = grid[0].length;
+  const baseLinear = colHexes.map(hex => {
+    const c = new THREE.Color(hex);
+    return [c.r, c.g, c.b];
+  });
+  return grid.map((row, i) => {
+    const phase = wrapRows ? (i * TAU / rows) : (i * 0.42);
+    return row.map((_, k) => {
+      const base = baseLinear[Math.min(k, baseLinear.length - 1)];
+      const n = 0.5 + 0.5 * Math.sin(phase * 3.0 + k * 0.85) * Math.cos(phase * 2.0 - k * 0.55);
+      const gain = 0.88 + n * 0.24;
+      return [
+        Math.min(1, Math.max(0, base[0] * gain)),
+        Math.min(1, Math.max(0, base[1] * gain)),
+        Math.min(1, Math.max(0, base[2] * gain))
+      ];
+    });
+  });
+}
+
 function crater(art) {
   const slices = 66;
   const section = [];
@@ -55,18 +78,23 @@ function crater(art) {
     ]);
   }
   const normals = computeGridNormals(section, true);
+  const craterColHex = ['#4c4149', '#6e5754', '#5b4b52', '#7e6157', '#8b6a5b', '#6d5755', '#584950', '#7c5d53', '#52444c', '#453b44'];
+  const vColors = computeGridColors(section, craterColHex, true);
   const colors = [basalt, scoria, basalt, scoria, scoria, basalt, basalt, scoria, basalt];
   for (let i = 0; i < slices; i++) {
     const next = (i + 1) % slices;
     const a = section[i], b = section[next];
     const na = normals[i], nb = normals[next];
+    const ca = vColors[i], cb = vColors[next];
     for (let layer = 0; layer < colors.length; layer++) {
       const p = colors[layer];
       art.tri(p[(i + layer) % p.length], a[layer], b[layer], b[layer + 1], 'solid', 'all', {
-        normals: [na[layer], nb[layer], nb[layer + 1]]
+        normals: [na[layer], nb[layer], nb[layer + 1]],
+        colors: [ca[layer], cb[layer], cb[layer + 1]]
       });
       art.tri(p[(i + 2 * layer + 1) % p.length], a[layer], b[layer + 1], a[layer + 1], 'solid', 'all', {
-        normals: [na[layer], nb[layer + 1], na[layer + 1]]
+        normals: [na[layer], nb[layer + 1], na[layer + 1]],
+        colors: [ca[layer], cb[layer + 1], ca[layer + 1]]
       });
     }
     // Small orange joints descend only on the inside face. The stock HUD owns
@@ -89,6 +117,8 @@ function escarpment(art, profile, at) {
       at(s + tilt, crest * .88, depth + 39), at(s, -3.4, depth + 57)];
   });
   const normals = computeGridNormals(sections, false);
+  const escColHex = ['#52464d', '#7b6055', '#5d4d53', '#846559', '#625055', '#886a5c', '#5a4a51', '#483e46'];
+  const escColors = computeGridColors(sections, escColHex, false);
   for (let i = 0; i < sections.length - 1; i++) {
     const [s,h,d] = profile[i], [end,hh,dd] = profile[i + 1];
     // Talus aprons, fluting and narrow strata give the wall an eroded face at
@@ -110,13 +140,16 @@ function escarpment(art, profile, at) {
     }
     const a = sections[i], b = sections[i + 1];
     const na = normals[i], nb = normals[i + 1];
+    const ca = escColors[i], cb = escColors[i + 1];
     for (let n = 0; n < 7; n++) {
       const tones = n % 2 ? scoria : basalt;
       art.tri(tones[(i + n) % tones.length], a[n], b[n], b[n + 1], 'solid', 'all', {
-        normals: [na[n], nb[n], nb[n + 1]]
+        normals: [na[n], nb[n], nb[n + 1]],
+        colors: [ca[n], cb[n], cb[n + 1]]
       });
       art.tri(tones[(i + n + 1) % tones.length], a[n], b[n + 1], a[n + 1], 'solid', 'all', {
-        normals: [na[n], nb[n + 1], na[n + 1]]
+        normals: [na[n], nb[n + 1], na[n + 1]],
+        colors: [ca[n], cb[n + 1], ca[n + 1]]
       });
     }
   }

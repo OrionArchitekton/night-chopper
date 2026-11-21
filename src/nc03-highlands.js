@@ -17,11 +17,11 @@ function plate(art, x, z, width, depth, yaw, shelf, tier = 'all') {
   const high = shelf ? 0.36 : -0.2;
   const edge = plateOutline.map(([u, v]) => point(u, high, v));
   const crown = point(-0.26, high + (shelf ? 0.22 : 0.08), 0.14);
-  const shades = shelf ? ['#b4d2db', '#a3c8d6', '#cddfe2'] : ['#78aebc', '#8dbbc6', '#69a4b4'];
+  const shades = shelf ? ['#b8d5de', '#b2d0da', '#c2dce1'] : ['#7cb0be', '#84b6c3', '#75abbb'];
   for (let i = 0; i < edge.length; i++) {
     const a = edge[i], b = edge[(i + 1) % edge.length];
     art.tri(shades[i % 3], crown, a, b, 'wet', tier);
-    art.quad(i % 2 ? '#387086' : '#487e91', a, [a[0], -0.88, a[2]], [b[0], -0.88, b[2]], b, 'solid', tier);
+    art.quad(i % 2 ? '#3b7388' : '#437a8e', a, [a[0], -0.88, a[2]], [b[0], -0.88, b[2]], b, 'solid', tier);
   }
   // Sastrugi taper at both ends; the darker face gives the raised drift depth.
   const lee = point(-0.01, high + 0.26, -0.1);
