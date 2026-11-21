@@ -122,11 +122,11 @@ export class AudioEngine {
     this.master = ctx.createGain();
     this.master.gain.value = 0;
     this.compressor = ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -19;
-    this.compressor.knee.value = 12;
-    this.compressor.ratio.value = 5;
-    this.compressor.attack.value = 0.006;
-    this.compressor.release.value = 0.2;
+    this.compressor.threshold.value = -14;
+    this.compressor.knee.value = 14;
+    this.compressor.ratio.value = 6;
+    this.compressor.attack.value = 0.004;
+    this.compressor.release.value = 0.16;
     this.effectsBus = ctx.createGain();
     this.effectsBus.gain.value = 0.68;
     this.musicBus = ctx.createGain();
@@ -152,13 +152,16 @@ export class AudioEngine {
       this.punchBus = ctx.createGain();
       this.punchBus.gain.value = 0.92;
       this.punchShaper = ctx.createWaveShaper();
-      const curve = new Float32Array(256);
-      for (let i = 0; i < 256; i++) {
-        const x = (i / 128) - 1;
-        curve[i] = Math.tanh(x * 1.85);
+      const shaperLen = 2049;
+      const shaperMid = (shaperLen - 1) / 2;
+      const shaperNorm = Math.tanh(1.45);
+      const curve = new Float32Array(shaperLen);
+      for (let i = 0; i < shaperLen; i++) {
+        const x = (i - shaperMid) / shaperMid;
+        curve[i] = Math.tanh(x * 1.45) / shaperNorm;
       }
       this.punchShaper.curve = curve;
-      this.punchShaper.oversample = '2x';
+      this.punchShaper.oversample = '4x';
       this.punchBus.connect(this.punchShaper).connect(this.effectsBus);
       this._fxNodes.push(this.punchBus, this.punchShaper);
     } else {
@@ -213,16 +216,62 @@ export class AudioEngine {
     }
     this.compressor.connect(ctx.destination);
 
-    // One reusable, filtered noise source buffer. No allocations per frame.
-    const length = ctx.sampleRate * 2;
+    // One reusable, seamless pink/brown aerodynamic noise buffer. No allocations per frame.
+    const length = Math.max(4096, Math.floor(ctx.sampleRate * 4));
+    const fadeLen = Math.min(4096, Math.floor(length / 8));
+    const totalLen = length + fadeLen;
+    const raw = new Float32Array(totalLen);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, brown = 0;
+    for (let i = 0; i < totalLen; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+      b6 = white * 0.115926;
+      brown = (brown + 0.028 * white) / 1.028;
+      raw[i] = pink * 0.45 + brown * 1.15;
+    }
     this._noiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const channel = this._noiseBuffer.getChannelData(0);
-    let brown = 0;
     for (let i = 0; i < length; i++) {
-      const white = Math.random() * 2 - 1;
-      brown = (brown + 0.035 * white) / 1.035;
-      channel[i] = white * 0.66 + brown * 2.8;
+      let s = raw[i];
+      if (i < fadeLen) {
+        const t = i / fadeLen;
+        const wIn = Math.sin(t * Math.PI * 0.5);
+        const wOut = Math.cos(t * Math.PI * 0.5);
+        s = raw[i] * wIn + raw[length + i] * wOut;
+      }
+      channel[i] = s;
     }
+    // Gentle circular 1-pole air-damping pass guarantees zero wrap click and removes harsh static sizzle.
+    let lp = channel[length - 1];
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < length; i++) {
+        lp += (channel[i] - lp) * 0.28;
+        channel[i] = lp;
+      }
+    }
+    const seamDelta = channel[0] - channel[length - 1];
+    const seamSpan = Math.min(256, length - 1);
+    for (let k = 0; k < seamSpan; k++) {
+      const w = 0.5 * (1 + Math.cos((k / seamSpan) * Math.PI));
+      channel[length - 1 - k] += seamDelta * w;
+    }
+    let sum = 0;
+    for (let i = 0; i < length; i++) sum += channel[i];
+    const mean = sum / length;
+    let peak = 1e-6;
+    for (let i = 0; i < length; i++) {
+      channel[i] -= mean;
+      const a = Math.abs(channel[i]);
+      if (a > peak) peak = a;
+    }
+    const norm = 0.78 / peak;
+    for (let i = 0; i < length; i++) channel[i] *= norm;
     this._createRotor();
     this._createWeather();
     ctx.onstatechange = () => {
@@ -364,11 +413,25 @@ export class AudioEngine {
     const ctx = this.context;
     const len = Math.max(1, Math.floor(ctx.sampleRate * seconds));
     const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    const fadeIn = Math.max(1, Math.floor(ctx.sampleRate * 0.004));
     for (let ch = 0; ch < 2; ch++) {
       const data = ir.getChannelData(ch);
+      let lp = 0;
+      let peak = 1e-6;
       for (let i = 0; i < len; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+        const frac = i / len;
+        const white = Math.random() * 2 - 1;
+        // Progressive high-frequency air absorption along the reverb tail eliminates static hiss.
+        const alpha = 0.42 * (1 - 0.84 * frac);
+        lp += (white - lp) * alpha;
+        const env = Math.pow(1 - frac, decay) * (i < fadeIn ? Math.sin((i / fadeIn) * Math.PI * 0.5) : 1);
+        const v = lp * env;
+        data[i] = v;
+        const a = Math.abs(v);
+        if (a > peak) peak = a;
       }
+      const norm = 0.34 / peak;
+      for (let i = 0; i < len; i++) data[i] *= norm;
     }
     return ir;
   }
@@ -383,9 +446,13 @@ export class AudioEngine {
       wildfire: [1.15, 3.0, 0.15],
       volcano: [1.3, 2.9, 0.17],
     };
+    const key = profiles[kind] ? kind : 'default';
     const [sec, dec, wet] = profiles[kind] || [1.1, 3.2, 0.14];
-    this.reverbNode.buffer = this._createReverbIR(sec, dec);
-    if (this.reverbGain) this.reverbGain.gain.value = wet;
+    if (this._reverbBiomeKey !== key) {
+      this._reverbBiomeKey = key;
+      this.reverbNode.buffer = this._createReverbIR(sec, dec);
+    }
+    if (this.reverbGain) this._target(this.reverbGain.gain, wet, 0.08);
   }
 
   _createWeather() {
@@ -396,15 +463,20 @@ export class AudioEngine {
     this._weatherBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const samples = this._weatherBuffer.getChannelData(0);
     const decay = Math.exp(-1 / (ctx.sampleRate * 0.012));
-    let envelope = 0, smooth = 0;
+    let envelope = 0, smooth = 0, wPeak = 1e-6;
     for (let i = 0; i < length; i++) {
       if (Math.random() < 7 / ctx.sampleRate) envelope = Math.min(1, envelope + 0.2 + Math.random() * 0.55);
       envelope *= decay;
       const white = Math.random() * 2 - 1;
-      smooth = smooth * 0.84 + white * 0.16;
+      smooth = smooth * 0.88 + white * 0.12;
       const edge = Math.min(1, i / 512, (length - 1 - i) / 512);
-      samples[i] = (white * 0.65 + smooth * 0.35) * envelope * edge;
+      const s = (white * 0.24 + smooth * 0.76) * envelope * edge;
+      samples[i] = s;
+      const a = Math.abs(s);
+      if (a > wPeak) wPeak = a;
     }
+    const wNorm = Math.min(1, 0.72 / wPeak);
+    for (let i = 0; i < length; i++) samples[i] *= wNorm;
     const layer = (buffer, type, frequency, pan, offset = 0) => {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
@@ -443,14 +515,20 @@ export class AudioEngine {
     this._canopyBuffer = ctx.createBuffer(1, canopyLen, ctx.sampleRate);
     const canopySamples = this._canopyBuffer.getChannelData(0);
     const dropDecay = Math.exp(-1 / (ctx.sampleRate * 0.0045));
-    let dropEnv = 0;
+    let dropEnv = 0, dropSmooth = 0, cPeak = 1e-6;
     for (let i = 0; i < canopyLen; i++) {
       if (Math.random() < 26 / ctx.sampleRate) dropEnv = Math.min(1, dropEnv + 0.35 + Math.random() * 0.65);
       dropEnv *= dropDecay;
       const white = Math.random() * 2 - 1;
+      dropSmooth = dropSmooth * 0.62 + white * 0.38;
       const edge = Math.min(1, i / 384, (canopyLen - 1 - i) / 384);
-      canopySamples[i] = white * (0.04 + dropEnv * 0.96) * edge;
+      const s = dropSmooth * (0.04 + dropEnv * 0.96) * edge;
+      canopySamples[i] = s;
+      const a = Math.abs(s);
+      if (a > cPeak) cPeak = a;
     }
+    const cNorm = Math.min(1, 0.72 / cPeak);
+    for (let i = 0; i < canopyLen; i++) canopySamples[i] *= cNorm;
     const patterSource = ctx.createBufferSource();
     patterSource.buffer = this._canopyBuffer;
     patterSource.loop = true;
@@ -511,12 +589,13 @@ export class AudioEngine {
     // and quick exits keep a mission change or pause from producing a surge.
     this._target(this.weatherBus.gain, audible ? clamp(baseGain + frontGain, 0, 0.95) : 0, audible ? 0.7 : 0.035);
     this._target(this._weather.wind.filter.frequency, profile.cutoff * (1 + front * 0.35), 0.55);
-    this._target(this._weather.wind.gain.gain, profile.wind * (1 + front * 0.45), 0.55);
+    const windTarget = profile.wind * (1 + front * 0.45);
+    this._target(this._weather.wind.gain.gain, windTarget, 0.55);
     this._target(this._weather.detail.filter.frequency, profile.detailHz, 0.55);
     this._target(this._weather.detail.gain.gain, profile.detail * (1 + front * 0.35), 0.55);
     this._target(this._weather.crackle.gain.gain, profile.crackle * (1 + front * 0.3), 0.55);
     this._target(this._weather.gust.frequency, profile.rate * (1 + front * 0.5), 0.6);
-    this._target(this._weather.gustDepth.gain, profile.gust * (1 + front * 0.85), 0.55);
+    this._target(this._weather.gustDepth.gain, Math.min(profile.gust * (1 + front * 0.85), windTarget * 0.82), 0.55);
     if (this._weather.canopyPatter) {
       const rainActive = state.active && state.kind === 'rain' ? state.intensity : 0;
       const hailScale = state.active && state.kind === 'snow' ? 0.65 : 1.0;

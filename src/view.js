@@ -1315,7 +1315,12 @@ export class FlightView {
       this.burst(e,'hit');
       this.vfx?.spawnExplosion(e.x,e.y??18,e.z,false,'hit',this.qualityLevel,reduce);
     }else if(e.type==='fire'){
-      this.vfx?.spawnMuzzle(e.x,e.y??18,e.z,this.game?.player.angle??0,e.overdrive?'#fff08a':e.rail?'#7ef4ff':'#9fffe4',false);
+      const muzzleCol=e.overdrive?'#fff08a':e.rail?'#7ef4ff':'#9fffe4';
+      this.vfx?.spawnMuzzle(e.x,e.y??18,e.z,this.game?.player.angle??0,muzzleCol,false);
+      if(this._transientLights){
+        if(this._transientLights.length>=16)this._transientLights.shift();
+        this._transientLights.push({x:e.x,y:e.y??18,z:e.z,color:muzzleCol,intensity:e.rail?7.5:5.5,radius:18,life:.065,maxLife:.065});
+      }
     }else if(e.type==='rocket'){
       this.vfx?.spawnMuzzle(e.x,e.y??18,e.z,this.game?.player.angle??0,'#ffae60',true);
       if(this._transientLights){
@@ -1358,6 +1363,7 @@ export class FlightView {
       this.vfx?.spawnWingmateOrder(e.x??this.game?.player.x??0,e.y??this.game?.player.y??18,e.z??this.game?.player.z??0);
     }else if(e.type==='crit'){
       this.vfx?.spawnRicochet(e.x,e.y??18,e.z,'#7ef8ff');
+      if(!reduce)this.camRecoil=Math.max(this.camRecoil,.16);
     }else if(e.type==='missileIntercept'){
       this.burst({...e,y:e.y??18,big:false},'explosion');
       this.vfx?.spawnExplosion(e.x,e.y??18,e.z,false,'explosion',this.qualityLevel,reduce);
