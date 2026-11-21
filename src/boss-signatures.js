@@ -130,8 +130,9 @@ export function updateBiomeBossTelegraph(game, boss, dt, engaged) {
   }
 
   const p = game.player;
-  const tellDur = TELL_TIME[game.difficulty] || 1.25;
-  const phaseFactor = boss.phase ? 1 : 1.32;
+  const tellBase = TELL_TIME[game.difficulty] || 1.25;
+  const tellDur = boss.phase >= 2 ? tellBase * 0.84 : tellBase;
+  const phaseFactor = boss.phase >= 2 ? 0.74 : boss.phase === 1 ? 0.96 : 1.28;
 
   if (boss.bossTelegraph?.phase === 'tell') {
     const t = boss.bossTelegraph;
@@ -227,6 +228,13 @@ function executeTelegraphedStrike(game, boss, t, p) {
     openBossCoreWindow(boss, game, 2.1, 'MORTARS RELOADING');
   } else if (t.kind === 'frost') {
     game.triggerBossSignature(boss, angleToPlayer, shotPitch, p);
+    if (boss.phase >= 1 && !game.sheltered({ x: p.x, z: p.z, y: p.y })) {
+      game.hazards.push({
+        id: game.nextId++, kind: 'boss', x: clamp(p.x + p.vx * 0.25, WORLD.minX + 10, WORLD.maxX - 10),
+        z: clamp(p.z + p.vz * 0.25, WORLD.minZ + 10, WORLD.maxZ - 10), y: p.y,
+        r: 10.5, age: 0, delay: 1.55, life: 2.0, hit: false, damage: 20,
+      });
+    }
     if (dist(boss, p) < t.r && (p.evadeTimer ?? 0) <= 0 && p.shield <= 0) {
       p.energy = Math.max(0, p.energy - 14);
     }

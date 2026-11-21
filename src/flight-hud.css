@@ -141,6 +141,8 @@
 #hud #stealth-status { color: #9bf5d0; font-size: 8px; letter-spacing: .6px; border: 1px solid #65bfa055; padding: 1px 5px; border-radius: 3px; background: #0f2c26cc; }
 #hud #spotted-status { color: #ffb488; font-size: 8px; letter-spacing: .6px; border: 1px solid #ff7a6680; padding: 1px 5px; border-radius: 3px; background: #3b1718e0; }
 #hud #jammed-status { color: #d5b4ff; font-size: 8px; letter-spacing: .6px; border: 1px solid #9f75ff80; padding: 1px 5px; border-radius: 3px; background: #26183de0; }
+#hud #urgent-status { color: #ffe0a8; font: bold 9px/1.2 var(--mono); letter-spacing: .5px; border: 1px solid #f7a64d; padding: 2px 6px; border-radius: 3px; background: #3b2010e8; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#hud #urgent-status[hidden] { display: none; }
 #hud .acoustic-eq {
   display: inline-flex; align-items: center; gap: 5px;
   padding-left: 10px; border-left: 1px solid var(--seam);
@@ -220,17 +222,48 @@
 }
 #hud #radio-order {
   justify-self: start;
-  padding: 5px 9px;
+  padding: 6px 9px;
   border-left: 2px solid #ffb96b;
   border-radius: 2px;
   background: #231926f0;
   color: #ffe2b8;
   font: 10px/1.4 var(--mono);
+  pointer-events: auto;
 }
 #hud #radio-order[data-status="complete"] {
   border-left-color: #79f7c4;
   background: #102a25f0;
   color: #c6ffe8;
+}
+#hud #radio-order .radio-branch-head {
+  display: block;
+  margin-bottom: 5px;
+  color: #ffd394;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+#hud #radio-order .radio-branch-list {
+  display: grid;
+  gap: 4px;
+}
+#hud #radio-order .radio-branch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 7px;
+  border: 1px solid #8a6445;
+  border-radius: 3px;
+  background: #1a2430;
+  color: #fff2dc;
+  font: 10px/1.25 var(--mono);
+  text-align: left;
+  cursor: pointer;
+}
+#hud #radio-order .radio-branch:hover {
+  border-color: #ffca84;
+  background: #283546;
 }
 
 /* Cockpit rescue instrument, above the flight controls on both layouts. */

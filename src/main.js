@@ -11,19 +11,19 @@ import { laneContains } from './nc27-boss-encounters.js';
 import { FlightView } from './view.js';
 import { FlightInput } from './input.js';
 import { AudioEngine } from './audio.js';
-import { VERSION, MISSIONS, PILOTS, AIRCRAFT, DIFFICULTIES, DIFFICULTY_PROFILES, TACTICAL_MODS, UPGRADES, WINGMATE_DOCTRINES, ENDLESS_PERKS, DAILY_MUTATORS, dailyMutatorForDate, CHALLENGE_RIBBONS, clamp, dist } from './config.js';
+import { VERSION, MISSIONS, PILOTS, AIRCRAFT, DIFFICULTIES, DIFFICULTY_PROFILES, TACTICAL_MODS, RISK_MODIFIERS, UPGRADES, WINGMATE_DOCTRINES, ENDLESS_PERKS, DAILY_MUTATORS, dailyMutatorForDate, CHALLENGE_RIBBONS, clamp, dist } from './config.js';
 import { readProgress, campaignFor, recordMission, recordEndless, loadoutForStage, resumeStageFor, markMissionStarted, savePreset, ribbonsForStage } from './progress.js';
 import { createSaveStore, encodeBackup, decodeBackup } from './save-store.js';
 import { AdaptiveQuality } from './adaptive-quality.js';
 import { flightGuide } from './flight-guide.js';
 import { pickupNotice, rescueCue } from './rescue-feedback.js';
-import { stageTwistFor } from './mission-overhaul.js';
+import { stageTwistFor, activeUrgentRescue, chooseRadioOrder } from './mission-overhaul.js';
 
 const $=id=>document.getElementById(id);
 const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSave.data;
 let progress=readProgress(stored),saveStatus=initialSave.status,qualityController;
 const settings=readSettings(stored.settings);
-let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
+let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),riskMod=savedChoice(RISK_MODIFIERS,stored.riskMod,'none'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
 let graphicsRecovery='ready',recoveryAudioHold=false,transition=null,entrySnapshot=null;
 let recentPickup = null;
 let blackoutMarker = null;
@@ -67,7 +67,7 @@ function readSettings(value={}){
   const source=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
   return {muted:source.muted===true,music:source.music!==false,quality:['auto','high','low'].includes(source.quality)?source.quality:'auto',reduceMotion:typeof source.reduceMotion==='boolean'?source.reduceMotion:matchMedia('(prefers-reduced-motion:reduce)').matches,camera:['close','overview'].includes(source.camera)?source.camera:'mission',coach:source.coach!==false};
 }
-function saveData(){return {...progress,pilot,difficulty,aircraft,tacticalMod,settings:{...settings}};}
+function saveData(){return {...progress,pilot,difficulty,aircraft,tacticalMod,riskMod,settings:{...settings}};}
 function syncStorageNote(){
   const note=$('storage-note');if(!note)return;
   note.hidden=saveStatus==='ready';note.dataset.state=saveStatus;
@@ -104,12 +104,12 @@ async function importProgress(file){
     if(file.size>262144)throw new Error('Choose a Night Chopper progress backup smaller than 256 KB.');
     const data=decodeBackup(await file.text());if(screen!=='settings-menu')return;
     const restored=readProgress(data);
-    const restoredPilot=savedChoice(PILOTS,data.pilot,'niko'),restoredDifficulty=savedChoice(DIFFICULTIES,data.difficulty,'rookie'),restoredAircraft=savedChoice(AIRCRAFT,data.aircraft,'helicopter'),restoredMod=savedChoice(TACTICAL_MODS,data.tacticalMod,'standard'),restoredSettings=readSettings(data.settings);
+    const restoredPilot=savedChoice(PILOTS,data.pilot,'niko'),restoredDifficulty=savedChoice(DIFFICULTIES,data.difficulty,'rookie'),restoredAircraft=savedChoice(AIRCRAFT,data.aircraft,'helicopter'),restoredMod=savedChoice(TACTICAL_MODS,data.tacticalMod,'standard'),restoredRisk=savedChoice(RISK_MODIFIERS,data.riskMod,'none'),restoredSettings=readSettings(data.settings);
     const count=Object.values(restored.campaigns).reduce((n,c)=>n+Object.keys(c.records).length,0);
     screen='restore-menu';dialog('YOUR SAVED FLIGHTS','Restore this backup?',count+' completed map records. This replaces the campaign progress and preferences on this browser.');
     action('RESTORE PROGRESS',()=>{
       progress=restored;
-      pilot=restoredPilot;difficulty=restoredDifficulty;aircraft=restoredAircraft;tacticalMod=restoredMod;
+      pilot=restoredPilot;difficulty=restoredDifficulty;aircraft=restoredAircraft;tacticalMod=restoredMod;riskMod=restoredRisk;
       Object.assign(settings,restoredSettings);chooseQuality(settings.quality);
       audio.setMuted(settings.muted);audio.setMusicEnabled(settings.music);
       selectedMission=resumeStageFor(campaign());persist();goMenu();
@@ -219,7 +219,7 @@ function syncMenu(){
   if(patrolMode==='daily')selectedMission=dailyInfo.stage;
   const saved=campaign(),mission=MISSIONS[selectedMission],locked=patrolMode!=='daily'&&selectedMission>saved.unlocked,resumeStage=resumeStageFor(saved);
   $('menu').dataset.crew = pilot;
-  setText('crew-brief', `${PILOTS[pilot].callsign} · ${AIRCRAFT[aircraft].name} · ${DIFFICULTIES[difficulty].name} · ${TACTICAL_MODS[tacticalMod].name}`);
+  setText('crew-brief', `${PILOTS[pilot].callsign} · ${AIRCRAFT[aircraft].name} · ${DIFFICULTIES[difficulty].name} · ${TACTICAL_MODS[tacticalMod].name}${riskMod!=='none'?' · '+RISK_MODIFIERS[riskMod].name:''}`);
   setText('dispatch-level', `${patrolMode==='daily' ? 'DAILY SORTIE' : locked ? 'PREVIEW' : 'MISSION'} ${String(selectedMission + 1).padStart(2, '0')} / ${String(MISSIONS.length).padStart(2, '0')}`);
   const sector = $('sector-sites');
   if (sector.dataset.chartMission !== String(selectedMission)) {
@@ -231,10 +231,12 @@ function syncMenu(){
   $('menu').querySelectorAll('button[data-pilot]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pilot===pilot)));
   $('menu').querySelectorAll('button[data-difficulty]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.difficulty===difficulty)));
   $('menu').querySelectorAll('button[data-mod]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mod===tacticalMod)));
+  $('menu').querySelectorAll('button[data-risk]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.risk===riskMod)));
   $('menu').querySelectorAll('button[data-aircraft]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.aircraft===aircraft)));
   $('menu').querySelectorAll('button[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===patrolMode)));
   if($('difficulty-help'))$('difficulty-help').textContent=DIFFICULTY_PROFILES[difficulty]?.summary||'';
   if($('mod-help'))$('mod-help').textContent=TACTICAL_MODS[tacticalMod]?.summary||'';
+  if($('risk-help'))$('risk-help').textContent=RISK_MODIFIERS[riskMod]?.summary||'';
   if($('mode-help')){
     const dailyCleared=progress.daily?.lastDate===dailyInfo.dateKey;
     $('mode-help').textContent=patrolMode==='daily'
@@ -388,6 +390,7 @@ function enterMission(next,autoStart=false){
     ${game.stageTwist?`<div class="brief-intel"><b>${game.stageTwist.title}</b><span>${game.stageTwist.brief}</span></div>`:''}
     <div class="brief-intel"><b>${guide.label}</b><span>${guide.hint}</span></div>
     <div class="brief-intel"><b>Mod · ${TACTICAL_MODS[game.tacticalMod]?.name||'Standard Issue'}</b><span>${TACTICAL_MODS[game.tacticalMod]?.summary||''}</span></div>
+    ${game.riskMod&&game.riskMod!=='none'?`<div class="brief-intel"><b>Risk · ${RISK_MODIFIERS[game.riskMod]?.name||''}</b><span>${RISK_MODIFIERS[game.riskMod]?.summary||''}</span></div>`:''}
     ${mutInfo?`<div class="brief-intel"><b>Daily Mutator · ${mutInfo.name}</b><span>${mutInfo.description}</span></div>`:''}
     <p class="sortie-hint">${pairedHint('Space assists your aim. E fires a rocket. Q raises your shield. N toggles NVG visor. B cycles wingmate doctrine.','Hold FIRE to aim and shoot. Tap ROCKET or SHIELD.')} Cabin holds ${game.cabinCapacity} crew; hover or pass over the blue H to offload and repair.</p>
     <div class="sortie-record"><span>${record?'Personal best':'Gold wings'}</span><b>${personalBest}</b></div>`;
@@ -402,12 +405,12 @@ function startMission(){
   if(patrolMode==='daily'){
     const dailyInfo=dailyMutatorForDate();
     audioUnlock();
-    enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,mutator:dailyInfo.mutatorId,dailyChallenge:true,dailyDateKey:dailyInfo.dateKey,hotExtraction:true,urgentRescues:true,missionOverhaul:true,stage:dailyInfo.stage,endless:false,upgrades:loadoutForStage(campaign(),dailyInfo.stage)}));
+    enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,riskMod,mutator:dailyInfo.mutatorId,dailyChallenge:true,dailyDateKey:dailyInfo.dateKey,hotExtraction:true,urgentRescues:true,missionOverhaul:true,stage:dailyInfo.stage,endless:false,upgrades:loadoutForStage(campaign(),dailyInfo.stage)}));
     return;
   }
   if(selectedMission>campaign().unlocked)return;
   audioUnlock();
-  enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,hotExtraction:patrolMode==='campaign',urgentRescues:true,missionOverhaul:patrolMode!=='endless',stage:selectedMission,endless:patrolMode==='endless',upgrades:loadoutForStage(campaign(),selectedMission)}));
+  enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,riskMod,hotExtraction:patrolMode==='campaign',urgentRescues:true,missionOverhaul:patrolMode!=='endless',stage:selectedMission,endless:patrolMode==='endless',upgrades:loadoutForStage(campaign(),selectedMission)}));
 }
 function goMenu(){transition=null;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view.setVisor?.(false);view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();$('launch').focus({preventScroll:true});}
 function resume(){if(graphicsRecovery!=='ready'||!game||game.state!=='paused')return;closeDialog();screen='playing';game.resume();input.reset();input.setEnabled(true);audioUnlock();resumeAudio();audio.setWeather(game.mission.weather,true);document.body.classList.add('playing');$('game-canvas').focus({preventScroll:true});}
@@ -611,7 +614,7 @@ function showDefeat(){
   const endlessNote=game.endless?`Night-Shift Patrol reached Wave ${game.wave} · Best Wave ${progress.endless.bestWave}.${!hadAce&&progress.aceUnlocked?' Ace Gold Finish unlocked in Hangar!':''}`:`Restart ${game.mission.name} with a fresh aircraft and the upgrades you brought into this level.`;
   dialog(game.endless?`Night-Shift Endless · Wave ${game.wave}`:`Level ${game.stage+1} / ${MISSIONS.length} · Flight ended`,game.endless?'Patrol complete':'One more flight?',endlessNote);
   $('dialog-content').innerHTML=tacticalDebrief(stats,`${game.rescuedCount} / ${game.totalRescues}`)+contractResult(game.contract);
-  action(game.endless?'FLY NIGHT-SHIFT AGAIN ↗':'TRY AGAIN ↗',()=>{enterMission(new FlightGame({pilot:game.pilot,difficulty:game.difficulty,aircraft:game.aircraft,tacticalMod:game.tacticalMod,hotExtraction:game.hotExtractionEnabled,urgentRescues:game.urgentRescuesEnabled,missionOverhaul:game.missionOverhaul,stage:game.endless?selectedMission:game.stage,endless:!!game.endless,upgrades:game.endless?loadoutForStage(campaign(),selectedMission):{...game.upgrades},...(game.endless?{}:entrySnapshot)}));},true);action('HANGAR',goMenu);focusDialog();
+  action(game.endless?'FLY NIGHT-SHIFT AGAIN ↗':'TRY AGAIN ↗',()=>{enterMission(new FlightGame({pilot:game.pilot,difficulty:game.difficulty,aircraft:game.aircraft,tacticalMod:game.tacticalMod,riskMod:game.riskMod||'none',hotExtraction:game.hotExtractionEnabled,urgentRescues:game.urgentRescuesEnabled,missionOverhaul:game.missionOverhaul,stage:game.endless?selectedMission:game.stage,endless:!!game.endless,upgrades:game.endless?loadoutForStage(campaign(),selectedMission):{...game.upgrades},...(game.endless?{}:entrySnapshot)}));},true);action('HANGAR',goMenu);focusDialog();
 }
 function updateWarningHUD(){
   let warning=game?.state==='playing'?game.activeWarning:null;
@@ -841,6 +844,14 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   }
   if($('spotted-status'))$('spotted-status').hidden=!((p.spotted??0)>0);
   if($('jammed-status'))$('jammed-status').hidden=!(p.jammedByDrone||(game.radarJammed??0)>0);
+  const urgentEl=$('urgent-status');
+  if(urgentEl){
+    const urgent=activeUrgentRescue(game);
+    const fb=!urgent?(game.firebreakStates||[]).find(f=>!f.resolved&&game.time>(f.cooledUntil||0)&&f.timer<35):null;
+    urgentEl.hidden=!urgent&&!fb;
+    if(urgent)urgentEl.textContent=`GOLDEN HOUR R${String(urgent.index+1).padStart(2,'0')} · ${Math.max(1,Math.ceil(urgent.urgentUntil-game.time))}s`;
+    else if(fb)urgentEl.textContent=`FIREBREAK R${String(fb.siteIndex+1).padStart(2,'0')} · ${Math.max(1,Math.ceil(fb.timer))}s`;
+  }
   const perfect=Number.isFinite(game.perfectRescues)?game.perfectRescues:0;$('perfect-count').hidden=perfect<=0;setText('perfect-value',String(perfect));
   const contract=game.contract;
   $('contract-progress').hidden=contract.status==='skipped';
@@ -867,11 +878,31 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   }
   const radioEl=$('radio-order');
   if(radioEl){
+    const choice=game.radioChoice&&!game.radioChoice.resolved?game.radioChoice:null;
     const order=game.radioOrder;
-    radioEl.hidden=!order;
-    if(order){
+    radioEl.hidden=!choice&&!order;
+    if(choice){
+      const key=choice.options.map(o=>o.kind).join('|');
+      radioEl.dataset.status='choice';
+      if(radioEl.dataset.choiceId!==key){
+        radioEl.dataset.choiceId=key;
+        radioEl.innerHTML=`<span class="radio-branch-head">RADIO DISPATCH · SELECT [1] OR [2]</span><div class="radio-branch-list">${choice.options.map((opt,i)=>`<button type="button" class="radio-branch" data-radio-choice="${i}"><span>[${i+1}] ${opt.title}</span><b>+${opt.reward}</b></button>`).join('')}</div>`;
+        radioEl.querySelectorAll('[data-radio-choice]').forEach(btn=>btn.addEventListener('click',()=>{
+          if(!game||game.state!=='playing')return;
+          const idx=Number(btn.dataset.radioChoice);
+          if(chooseRadioOrder(game,idx)){
+            if(audioStarted)audio.play('ui');
+            handleEvents();
+            updateHUD();
+          }
+        }));
+      }
+    }else if(order){
+      delete radioEl.dataset.choiceId;
       radioEl.dataset.status=order.status||'active';
-      radioEl.textContent=order.status==='complete'?`${order.title} · COMPLETE (+${order.reward})`:`${order.title} · +${order.reward} +1 RKT`;
+      radioEl.textContent=order.status==='complete'?`${order.title} · COMPLETE (+${order.reward})`:`${order.title} · +${order.reward} +1 RKT +15 HP`;
+    }else{
+      delete radioEl.dataset.choiceId;
     }
   }
   updateWarningHUD();
@@ -1127,12 +1158,12 @@ function handleEvents(){for(const e of game.drainEvents()){
     toast(e.text,2600,'neutral');
   }else if(e.type==='crit'&&e.text){
     toast(e.text,1400,'perfect');
-  }else if(['cabinFull','zoneUnlocked','jammerDown','pylonsCleared','radioOrder','radioOrderComplete','urgentCall','firebreakSaved'].includes(e.type)){
+  }else if(['cabinFull','zoneUnlocked','jammerDown','pylonsCleared','radioOrder','radioChoice','radioOrderComplete','urgentCall','firebreakSaved'].includes(e.type)){
     audio.play(e.type==='radioOrderComplete'||e.type==='zoneUnlocked'||e.type==='pylonsCleared'?'approachGate':'ui',cue);
-    if(e.text)toast(e.text,3000,e.type==='cabinFull'||e.type==='radioOrder'?'boss':'perfect');
-  }else if(['bossPhaseShift','flakWarning','icingAlert','firebreakWarn','firebreakBurned','whiteoutPulse'].includes(e.type)){
+    if(e.text)toast(e.text,e.type==='radioChoice'?4200:3000,e.type==='cabinFull'||e.type==='radioOrder'?'boss':e.type==='radioChoice'?'neutral':'perfect');
+  }else if(['bossPhaseShift','flakWarning','icingAlert','firebreakWarn','firebreakBurned','whiteoutPulse','seekerPod','actShift'].includes(e.type)){
     audio.play('warning',{...cue,volume:vol});
-    if(e.text)toast(e.text,2900,'boss');
+    if(e.text)toast(e.text,3000,'boss');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
   if(e.type==='bossIncoming')audio.play('bossIncoming',cue);if(e.type==='bossTell')audio.play('warning',cue);if(e.type==='bossDown')audio.play('bossDown',cue);if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
@@ -1347,6 +1378,7 @@ function init(){
     $('menu').querySelectorAll('button[data-aircraft]').forEach(b=>b.addEventListener('click',()=>{aircraft=b.dataset.aircraft;selectedMission=resumeStageFor(campaign());view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);persist();syncMenu();if(audioStarted)audio.play('ui');}));
     $('menu').querySelectorAll('button[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficulty=b.dataset.difficulty;selectedMission=resumeStageFor(campaign());view.setMenu(pilot,selectedMission,aircraft);persist();syncMenu();if(audioStarted)audio.play('ui');}));
     $('menu').querySelectorAll('button[data-mod]').forEach(b=>b.addEventListener('click',()=>{tacticalMod=savedChoice(TACTICAL_MODS,b.dataset.mod,'standard');persist();syncMenu();if(audioStarted)audio.play('ui');}));
+    $('menu').querySelectorAll('button[data-risk]').forEach(b=>b.addEventListener('click',()=>{riskMod=savedChoice(RISK_MODIFIERS,b.dataset.risk,'none');persist();syncMenu();if(audioStarted)audio.play('ui');}));
     $('menu').querySelectorAll('button[data-mode]').forEach(b=>b.addEventListener('click',()=>{patrolMode=['campaign','endless','daily'].includes(b.dataset.mode)?b.dataset.mode:'campaign';view.setMenu(pilot,patrolMode==='daily'?dailyMutatorForDate().stage:selectedMission,aircraft);syncMenu();if(audioStarted)audio.play('ui');}));
     $('menu').querySelectorAll('button[data-preset]').forEach(b=>b.addEventListener('click',()=>{
       const idx=Number(b.dataset.preset);
@@ -1395,7 +1427,7 @@ function init(){
     if(import.meta.env.DEV&&params.get('highEffects')==='1'){chooseQuality('high');view.setHighEffectsReviewMode?.(true);}
     $('loading').hidden=true;$('menu').hidden=false;
     if(params.get('autostart')==='1'){
-      enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,hotExtraction:params.get('hotExtraction')==='1',missionOverhaul:params.get('overhaul')!=='0',stage:selectedMission,upgrades:loadoutForStage(campaign(),selectedMission)}),true);
+      enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,riskMod,hotExtraction:params.get('hotExtraction')==='1',missionOverhaul:params.get('overhaul')!=='0',stage:selectedMission,upgrades:loadoutForStage(campaign(),selectedMission)}),true);
     }
     requestAnimationFrame(frame);
   }catch(error){

@@ -5,118 +5,169 @@ export const STAGE_TWISTS = [
   {
     stage: 0,
     key: 'harbor_jammer',
-    title: 'PORT JAMMER BLOCKADE',
-    short: 'Jammer locks Rescue 02',
-    brief: 'An EW Jammer locks Rescue 02 until shot down. Ignite pier fuel silos for chain blasts.',
+    title: '2-ACT PORT DEFENSE',
+    short: 'Jammer locks Rescue 02 · Tugboat swarm',
+    brief: 'Act 1: Clear the EW Jammer locking Rescue 02 (use pier fuel silos for chain blasts). Act 2: Defend the tugboat & defeat Harbor Warden.',
     lockSite: 1,
     lockKind: 'jammer',
     lockLabel: 'DESTROY EW JAMMER',
+    locks: [{ siteIndex: 1, kind: 'jammer', label: 'DESTROY EW JAMMER' }],
+    fuelAnchor: { x: 26, z: -20 },
     spawns: [{ x: 34, z: -18, type: 'jammer' }]
   },
   {
     stage: 1,
     key: 'rail_blockade',
-    title: 'ELEVATED RAIL AA',
-    short: 'Flak locks Rescue 03',
-    brief: 'A Flak battery denies high altitude (>24 m) and locks Rescue 03. Dive low to clear the canal.',
-    lockSite: 2,
+    title: 'BLOCKADE RUNNER',
+    short: 'Rail AA locks Skytrain · Flak >24 m',
+    brief: 'Armored rail AA turrets lock the stalled Skytrain (Rescue 02) and deny high altitude (>24 m). Clear the blockade before rescuing the train.',
+    lockSite: 1,
     lockKind: 'flak',
-    lockLabel: 'DESTROY FLAK BATTERY',
-    spawns: [{ x: 54, z: 18, type: 'flak' }]
+    lockLabel: 'CLEAR RAIL BLOCKADE',
+    locks: [{ siteIndex: 1, kind: 'flak', label: 'CLEAR RAIL BLOCKADE' }],
+    spawns: [{ x: 18, z: -22, type: 'flak' }, { x: -16, z: -20, type: 'sam' }, { x: 54, z: 18, type: 'interceptor' }]
   },
   {
     stage: 2,
     key: 'blackout_grid',
-    title: 'GRID RELAY BLACKOUT',
-    short: 'Capacitors lock Rescue 04',
-    brief: 'Island sector blackout seals Rescue 04 until the Grid Capacitors are shattered.',
+    title: 'GRID RESTORATION',
+    short: '2 Sectors blacked out · Pop Capacitors',
+    brief: 'Two island sectors (Rescue 03 & 04) are blacked out. Shatter Grid Capacitors to restore the LZs before Blackout triggers EMP rings.',
     lockSite: 3,
     lockKind: 'capacitor',
     lockLabel: 'SHATTER CAPACITOR RELAY',
+    locks: [
+      { siteIndex: 2, kind: 'capacitor', label: 'RESTORE SECTOR 03' },
+      { siteIndex: 3, kind: 'capacitor', label: 'RESTORE SECTOR 04' }
+    ],
     spawns: [{ x: 52, z: -2, type: 'jammer' }, { x: 24, z: 24, type: 'flak' }]
   },
   {
     stage: 3,
     key: 'flak_canyon',
-    title: 'HIGH-ALTITUDE FLAK RIDGE',
-    short: 'Ridge Flak (>24 m) active',
-    brief: 'Twin canyon Flak batteries punish high-altitude flight. Hug ravines below 24 m and clear the lock on Rescue 04.',
+    title: 'LOW-DECK CANYON RUN',
+    short: 'Twin Flak (>24 m) · Venturi Shear',
+    brief: 'Twin canyon Flak batteries punish flight above 24 m and lock Rescue 02 & 04. Thread deep through ravines and quarry cranes.',
     lockSite: 3,
     lockKind: 'flak',
     lockLabel: 'CLEAR RIDGE FLAK',
+    locks: [
+      { siteIndex: 3, kind: 'flak', label: 'CLEAR EAST FLAK' },
+      { siteIndex: 1, kind: 'flak', label: 'CLEAR WEST FLAK' }
+    ],
     spawns: [{ x: 58, z: -48, type: 'flak' }, { x: -38, z: -42, type: 'flak' }]
   },
   {
     stage: 4,
     key: 'frostline_icing',
-    title: 'ROTOR ICING + LINE JAMMER',
-    short: 'Icing above 24 m · Purge [V]',
-    brief: 'High-altitude cold above 24 m builds wing ice, slowing climb and thrust. Skim low (<17 m) or fire Coolant [V].',
+    title: 'THERMAL BLEED & TRAIN ESCORT',
+    short: 'Icing >24 m · Dip low or Coolant [V]',
+    brief: 'High-altitude cold above 24 m builds wing ice, capping climb and boost recharge. Skim below 17 m, pass thermal stacks, or fire Coolant [V].',
     lockSite: 4,
     lockKind: 'jammer',
     lockLabel: 'DESTROY LINE JAMMER',
+    locks: [
+      { siteIndex: 4, kind: 'jammer', label: 'DESTROY LINE JAMMER' },
+      { siteIndex: 2, kind: 'flak', label: 'CLEAR FJORD FLAK' }
+    ],
     icing: true,
     spawns: [{ x: 74, z: -12, type: 'jammer' }, { x: -46, z: -28, type: 'flak' }]
   },
   {
     stage: 5,
     key: 'citadel_shield',
-    title: 'PERIMETER RADAR BARRIER',
-    short: 'Radars seal Rescue 07 · Low-Cover bypass',
-    brief: 'Citadel Radars seal Rescue 07 until the radar towers fall—or slip inside under 12 m Low Cover.',
+    title: 'PERIMETER SIEGE',
+    short: '3 Rim Radars · Low-Cover (<12 m) bypass',
+    brief: 'Three Citadel Radars ring the Crown Island and seal Rescue 06 & 07. Snipe the outer radars or slip inside under 12 m Low Cover.',
     lockSite: 6,
     lockKind: 'radar',
     lockLabel: 'DESTROY RADAR OR FLY LOW',
+    locks: [
+      { siteIndex: 6, kind: 'radar', label: 'DESTROY RADAR OR FLY LOW', allowLowCoverBypass: true },
+      { siteIndex: 5, kind: 'radar', label: 'DESTROY RADAR OR FLY LOW', allowLowCoverBypass: true }
+    ],
+    radarCount: 3,
     allowLowCoverBypass: true,
     spawns: [{ x: 22, z: 18, type: 'jammer' }, { x: -18, z: -36, type: 'flak' }]
   },
   {
     stage: 6,
     key: 'hydro_flak',
-    title: 'DELTA FLAK + EW DRONE',
-    short: 'Flak & Jammer lock Lockhouse',
-    brief: 'Channel Flak and an EW Jammer seal the South Lockhouse (Rescue 07) beneath shifting monsoon squalls.',
+    title: 'RISING SQUALL & SEARCHLIGHT SWEEP',
+    short: 'Delta AA & Jammer lock Lockhouses',
+    brief: 'Patrolling searchlights and monsoon squalls sweep the delta while Channel Flak and an EW Jammer lock Rescue 05 & 07.',
     lockSite: 6,
     lockKind: 'jammer',
     lockLabel: 'CLEAR EW JAMMER',
+    locks: [
+      { siteIndex: 6, kind: 'jammer', label: 'CLEAR EW JAMMER' },
+      { siteIndex: 4, kind: 'flak', label: 'CLEAR SPILLWAY FLAK' }
+    ],
+    extraSearchlights: 2,
     spawns: [{ x: 8, z: 42, type: 'jammer' }, { x: 48, z: -42, type: 'flak' }]
   },
   {
     stage: 7,
     key: 'firebreak_race',
-    title: 'ACTIVE FIREBREAK COUNTDOWN',
-    short: 'Cool Ridge 09 with [V] or Tender',
-    brief: 'Advancing heat threatens Ridge Lookout (Rescue 09). Cool the line with Coolant [V] or rescue Tender 10 first.',
+    title: 'ACTIVE FIREBREAK RACE',
+    short: '2 Lookouts ticking · Cool [V] or Tender',
+    brief: 'Advancing fire corridors threaten Ridge Lookouts (Rescue 04 & 09). Drop Coolant [V] to carve safe windows or rescue Tender 10 early.',
     lockSite: 7,
     lockKind: 'flak',
     lockLabel: 'DESTROY RIDGE FLAK',
-    firebreakSite: 8,
+    locks: [
+      { siteIndex: 7, kind: 'flak', label: 'DESTROY RIDGE FLAK' },
+      { siteIndex: 4, kind: 'jammer', label: 'CLEAR CANYON JAMMER' }
+    ],
+    firebreakSites: [3, 8],
     spawns: [{ x: 34, z: -14, type: 'flak' }, { x: -42, z: -26, type: 'jammer' }]
   },
   {
     stage: 8,
     key: 'whiteout_pulses',
-    title: 'WHITEOUT RADAR SQUALLS',
-    short: 'Squalls dim radar · Flares [X] clear',
-    brief: 'Arctic whiteouts scramble radar every 26 s. Flares [X] or Pathfinder Wingmate [B] pierce the squall.',
+    title: 'WHITEOUT BEACON NAVIGATION',
+    short: 'Blizzard waves · Flare [X] / Pathfinder [B]',
+    brief: 'Heavy whiteouts dim radar every 26 s. Flares [X] or Pathfinder Wingmate [B] light up safe convoy corridors while Borealis sweeps twin beams.',
     lockSite: 5,
     lockKind: 'jammer',
     lockLabel: 'DESTROY ARCTIC JAMMER',
+    locks: [
+      { siteIndex: 5, kind: 'jammer', label: 'DESTROY ARCTIC JAMMER' },
+      { siteIndex: 6, kind: 'flak', label: 'CLEAR SHELF FLAK' }
+    ],
     whiteoutPulses: true,
     spawns: [{ x: 64, z: -12, type: 'jammer' }, { x: -38, z: -44, type: 'flak' }]
   },
   {
     stage: 9,
     key: 'caldera_siege',
-    title: '3-ACT CALDERA SIEGE',
-    short: 'Rim Radars · Phase Pylons · Hot Exfil',
-    brief: 'Shatter the Volcanic Rim Radars, break Tempest phase pylons at 60%/30% hull, then sprint to Home Base under pursuit.',
+    title: '3-ACT CALDERA FINALE',
+    short: '3 Rim Radars · Tempest Escorts · Hot Exfil',
+    brief: 'Act 1: Disable 3 thermal rim radars & evacuate crews. Act 2: Shatter Tempest phase pylons. Act 3: Full-alert Hot Extraction under Seeker pursuit.',
     lockSite: 4,
     lockKind: 'radar',
     lockLabel: 'DESTROY RIM RADAR',
+    locks: [
+      { siteIndex: 4, kind: 'radar', label: 'DESTROY RIM RADAR' },
+      { siteIndex: 7, kind: 'radar', label: 'DESTROY BASALT RADAR' }
+    ],
+    radarCount: 3,
     spawns: [{ x: 18, z: -60, type: 'flak' }, { x: -42, z: -38, type: 'jammer' }]
   }
 ];
+
+const URGENT_CALLOUTS = {
+  harbor: ['CRANE COLLAPSING ON QUAY', 'PIER FLOODING FAST'],
+  canal: ['BARGE BREAKING MOORING', 'BRIDGE DECK FAILING'],
+  islands: ['STORM SURGE RISING', 'SEA WALL BREACHING'],
+  canyon: ['QUARRY RIG SLIPPING', 'ROCKSLIDE CLOSING IN'],
+  snow: ['ICE SHELF CRACKING', 'FROST SHELTER FAILING'],
+  citadel: ['CROWN TOWER COLLAPSING', 'RAMPART UNDER FIRE'],
+  rain: ['SPILLWAY OVERFLOWING', 'LOCK GATE BUCKLING'],
+  wildfire: ['WILDFIRE CLOSING ON LOOKOUT', 'TIMBER RIDGE IGNITING'],
+  glacier: ['GLACIER CREVASSE SHIFTING', 'BEACON POWER FAILING'],
+  volcano: ['MAGMA VENT ERUPTING', 'CRATER RIM COLLAPSING']
+};
 
 export function stageTwistFor(stage = 0) {
   const index = clamp(Number.isFinite(stage) ? Math.floor(stage) : 0, 0, STAGE_TWISTS.length - 1);
@@ -127,6 +178,16 @@ export function cabinCapacityFor(aircraft = 'helicopter', upgrades = {}, tactica
   const base = aircraft === 'airplane' ? 3 : 2;
   const bonus = tacticalMod === 'heavy_winch' || (upgrades?.armor ?? 0) >= 2 ? 1 : 0;
   return base + bonus;
+}
+
+export function activeUrgentRescue(game) {
+  if (!game?.rescues) return null;
+  let best = null;
+  for (const r of game.rescues) {
+    if (r.status !== 'waiting' || !(r.urgentUntil > game.time)) continue;
+    if (!best || r.urgentUntil < best.urgentUntil) best = r;
+  }
+  return best;
 }
 
 function safeDropPoint(game, targetX, targetZ, minPlayerDist = 24) {
@@ -151,72 +212,124 @@ export function initStageOverhaul(game) {
   const twist = stageTwistFor(game.stage);
   game.stageTwist = { ...twist };
   game.zoneLocks = [];
+  game.midSortieUrgentCount = 0;
   game.midSortieUrgentTriggered = false;
   game.radioOrder = null;
+  game.radioChoice = null;
   game.radioOrderTriggered = false;
-  game.firebreakState = twist.firebreakSite != null
-    ? { siteIndex: twist.firebreakSite, timer: 95, cooledUntil: 0, warned: false, bonus: 350 }
-    : null;
+  game.harborAct2Triggered = false;
+  game.seekerPodCargoCooldown = 0;
+  game.seekerPodTriggeredForCargo = false;
+
+  const fbSites = Array.isArray(twist.firebreakSites) ? twist.firebreakSites : (twist.firebreakSite != null ? [twist.firebreakSite] : []);
+  game.firebreakStates = fbSites.map((siteIndex, idx) => ({
+    siteIndex,
+    timer: idx === 0 ? 85 : 105,
+    cooledUntil: 0,
+    warned: false,
+    failed: false,
+    resolved: false,
+    bonus: 350
+  }));
+  game.firebreakState = game.firebreakStates[0] || null;
   game.whiteoutState = twist.whiteoutPulses
     ? { phase: 'clear', nextAt: 24, activeUntil: 0, cycle: 0 }
     : null;
 
   if (!game.missionOverhaul) return;
 
-  // Stage-specific enemy placements (Jammer / Flak) + Zone Locks
-  const spawnedLockTargetIds = new Map();
+  // Stage-specific enemy placements (Jammer / Flak / SAM)
+  const spawnedLockTargetsByKind = new Map();
   for (const spec of twist.spawns || []) {
     const pt = safeDropPoint(game, spec.x, spec.z, 26);
     const enemy = game.spawnEnemy(pt.x, pt.z, spec.type);
-    if (spec.type === twist.lockKind && !spawnedLockTargetIds.has(spec.type)) {
-      spawnedLockTargetIds.set(spec.type, enemy.id);
+    if (!spawnedLockTargetsByKind.has(spec.type)) spawnedLockTargetsByKind.set(spec.type, []);
+    spawnedLockTargetsByKind.get(spec.type).push(enemy.id);
+  }
+
+  // Stage 0: ensure a fuel silo near the pier jammer for chain-detonation
+  if (twist.fuelAnchor && !(game.destructibles || []).some(d => !d.dead && d.kind === 'fuel' && dist(d, twist.fuelAnchor) < 28)) {
+    const fpt = safeDropPoint(game, twist.fuelAnchor.x, twist.fuelAnchor.z, 18);
+    game.destructibles.push({ id: game.nextId++, x: fpt.x, y: 17.5, z: fpt.z, r: 2.2, kind: 'fuel', dead: false });
+  }
+
+  // Stage 2: ensure 2 capacitors for dual Grid Restoration locks
+  const lockSpecs = twist.locks?.length ? twist.locks : (twist.lockSite != null ? [{ siteIndex: twist.lockSite, kind: twist.lockKind, label: twist.lockLabel, allowLowCoverBypass: !!twist.allowLowCoverBypass }] : []);
+  if (lockSpecs.some(l => l.kind === 'capacitor')) {
+    const capAnchors = [[38, -28], [-22, -38]];
+    let caps = (game.destructibles || []).filter(d => !d.dead && d.kind === 'capacitor');
+    let idx = 0;
+    while (caps.length < 2 && idx < capAnchors.length) {
+      const [cx, cz] = capAnchors[idx++];
+      const pt = safeDropPoint(game, cx, cz, 22);
+      const cap = { id: game.nextId++, x: pt.x, y: 17.5, z: pt.z, r: 2.2, kind: 'capacitor', dead: false };
+      game.destructibles.push(cap);
+      caps.push(cap);
     }
   }
 
-  // Ensure Stage 2 has dedicated Capacitor locks & Stage 9 has 2 Rim Radars
-  if (twist.lockKind === 'capacitor') {
-    let capIds = (game.destructibles || []).filter(d => !d.dead && d.kind === 'capacitor').map(d => d.id);
-    if (!capIds.length) {
-      const pt = safeDropPoint(game, 38, -28, 22);
-      const cap = { id: game.nextId++, x: pt.x, y: 17.5, z: pt.z, r: 2.2, kind: 'capacitor', dead: false };
-      game.destructibles.push(cap);
-      capIds = [cap.id];
-    }
-    if (twist.lockSite < game.rescues.length - 1) {
-      game.zoneLocks.push({
-        siteIndex: twist.lockSite,
-        kind: 'capacitor',
-        targetIds: capIds.slice(0, 2),
-        label: twist.lockLabel,
-        allowLowCoverBypass: false
-      });
-    }
-  } else if (twist.lockKind === 'radar') {
-    let radIds = (game.destructibles || []).filter(d => !d.dead && d.kind === 'radar').map(d => d.id);
-    if (game.stage === 9 && radIds.length < 2) {
-      const pt = safeDropPoint(game, -34, -54, 22);
+  // Stages with Perimeter/Rim Radars: ensure exact radarCount (e.g. 3 for Citadel & Caldera)
+  if (twist.radarCount) {
+    const radarAnchors = [[36, -34], [-34, -54], [48, 26], [-48, -18]];
+    let radars = (game.destructibles || []).filter(d => !d.dead && d.kind === 'radar');
+    let idx = 0;
+    while (radars.length < twist.radarCount && idx < radarAnchors.length) {
+      const [rx, rz] = radarAnchors[idx++];
+      const pt = safeDropPoint(game, rx, rz, 22);
       const rad = { id: game.nextId++, x: pt.x, y: 17.5, z: pt.z, r: 2.2, kind: 'radar', dead: false };
       game.destructibles.push(rad);
-      radIds.push(rad.id);
+      radars.push(rad);
     }
-    if (radIds.length && twist.lockSite < game.rescues.length - 1) {
-      game.zoneLocks.push({
-        siteIndex: twist.lockSite,
-        kind: 'radar',
-        targetIds: radIds,
-        label: twist.lockLabel,
-        allowLowCoverBypass: !!twist.allowLowCoverBypass
+  }
+
+  // Extra searchlights on Rainfall Basin or Blackout Grid risk mod
+  const extraLights = (twist.extraSearchlights || 0) + (game.riskMod === 'blackout_comms' ? 1 : 0);
+  if (extraLights > 0 && game.searchlights) {
+    const extraAnchors = [[-22, 12], [28, -12], [0, -34]];
+    for (let i = 0; i < extraLights && i < extraAnchors.length; i++) {
+      const [lx, lz] = extraAnchors[i];
+      const pt = safeDropPoint(game, lx, lz, 24);
+      game.searchlights.push({
+        id: game.nextId++, x: pt.x, y: 2, z: pt.z, range: 26,
+        baseAngle: i * 1.4, angle: i * 1.4, sweepArc: 1.05, speed: 0.72, phase: i * 1.7, alert: false
       });
     }
-  } else if (twist.lockSite != null && twist.lockSite < game.rescues.length - 1) {
-    const targetId = spawnedLockTargetIds.get(twist.lockKind);
-    if (targetId != null) {
+  }
+
+  // Register 1-2 Zone Locks per stage (never locking the final boss-gated site)
+  const capIds = (game.destructibles || []).filter(d => !d.dead && d.kind === 'capacitor').map(d => d.id);
+  const radIds = (game.destructibles || []).filter(d => !d.dead && d.kind === 'radar').map(d => d.id);
+  let capCursor = 0;
+  for (const spec of lockSpecs) {
+    if (spec.siteIndex >= game.rescues.length - 1) continue;
+    let targetIds = [];
+    if (spec.kind === 'capacitor') {
+      if (capIds.length) {
+        targetIds = [capIds[capCursor % capIds.length]];
+        capCursor++;
+      }
+    } else if (spec.kind === 'radar') {
+      targetIds = [...radIds];
+    } else {
+      const pool = spawnedLockTargetsByKind.get(spec.kind) || [];
+      if (pool.length) {
+        const picked = pool.shift();
+        targetIds = [picked];
+      } else {
+        // Fallback: spawn dedicated guard at site perimeter
+        const site = game.rescues[spec.siteIndex];
+        const pt = safeDropPoint(game, site.x * 0.75, site.z * 0.75, 24);
+        const guard = game.spawnEnemy(pt.x, pt.z, spec.kind === 'sam' || spec.kind === 'flak' ? spec.kind : 'jammer');
+        targetIds = [guard.id];
+      }
+    }
+    if (targetIds.length) {
       game.zoneLocks.push({
-        siteIndex: twist.lockSite,
-        kind: twist.lockKind,
-        targetIds: [targetId],
-        label: twist.lockLabel,
-        allowLowCoverBypass: !!twist.allowLowCoverBypass
+        siteIndex: spec.siteIndex,
+        kind: spec.kind,
+        targetIds,
+        label: spec.label,
+        allowLowCoverBypass: !!(spec.allowLowCoverBypass ?? twist.allowLowCoverBypass)
       });
     }
   }
@@ -285,57 +398,139 @@ export function updateJammerEffects(game) {
   }
 }
 
+export function spawnSeekerPod(game, reason = 'pursuit') {
+  if (!game?.missionOverhaul || game.state !== 'playing') return [];
+  const p = game.player;
+  const spawned = [];
+  const baseAngle = Math.atan2(p.vx || 0, -(p.vz || -1)) + Math.PI;
+  for (let i = 0; i < 2; i++) {
+    const a = baseAngle + (i === 0 ? 0.55 : -0.55);
+    const sx = clamp(p.x + Math.sin(a) * 56, WORLD.minX + 10, WORLD.maxX - 10);
+    const sz = clamp(p.z - Math.cos(a) * 56, WORLD.minZ + 10, WORLD.maxZ - 10);
+    if (dist({ x: sx, z: sz }, p) < 22) continue;
+    const e = game.spawnEnemy(sx, sz, 'interceptor');
+    e.seekerPod = true;
+    e.y = clamp(p.y + (i === 0 ? 3 : -2), 14, 34);
+    e.pass = { phase: 'patrol', bank: 0, direction: 0, remaining: 0, feedbackUntil: 0 };
+    spawned.push(e);
+  }
+  if (spawned.length) {
+    game.emit('seekerPod', {
+      reason,
+      count: spawned.length,
+      x: spawned[0].x,
+      y: spawned[0].y,
+      z: spawned[0].z,
+      text: 'SEEKER INTERCEPTOR POD INBOUND · EVADE [SHIFT] OR FLARE [X]'
+    });
+  }
+  return spawned;
+}
+
 function triggerDynamicUrgentCall(game) {
-  if (!game.urgentRescuesEnabled || game.endless || game.midSortieUrgentTriggered) return;
-  const threshold = Math.max(1, Math.floor(game.totalRescues * 0.35));
-  if (game.rescuedCount < threshold && game.time < 28) return;
+  if (!game.urgentRescuesEnabled || game.endless) return;
+  const maxCalls = game.totalRescues >= 6 ? 2 : 1;
+  if ((game.midSortieUrgentCount || 0) >= maxCalls) return;
+
+  const nextCallNum = (game.midSortieUrgentCount || 0) + 1;
+  const minTime = nextCallNum === 1 ? 24 : 58;
+  const minRescued = nextCallNum === 1 ? Math.max(1, Math.floor(game.totalRescues * 0.3)) : Math.max(2, Math.floor(game.totalRescues * 0.6));
+  if (game.rescuedCount < minRescued && game.time < minTime) return;
+
   const finalIndex = game.totalRescues - 1;
   const candidates = game.rescues
-    .filter(r => r.status === 'waiting' && r.index !== finalIndex && r.index !== game.urgentSiteIndex && !game.isRescueLocked?.(r))
+    .filter(r => r.status === 'waiting' && r.index !== finalIndex && r.index !== game.urgentSiteIndex && !(r.urgentUntil > game.time) && !game.isRescueLocked?.(r))
     .sort((a, b) => dist(game.player, b) - dist(game.player, a));
-  const pick = candidates[0];
+  game.midSortieUrgentCount = nextCallNum;
   game.midSortieUrgentTriggered = true;
+  const pick = candidates[0];
   if (!pick) return;
+
+  const duration = 40;
   game.urgentSiteIndex = pick.index;
-  pick.urgentUntil = game.time + 42;
+  pick.urgentUntil = game.time + duration;
   const num = String(pick.index + 1).padStart(2, '0');
+  const lines = URGENT_CALLOUTS[game.mission.mapKind] || URGENT_CALLOUTS.harbor;
+  const flavor = lines[(nextCallNum - 1) % lines.length];
   game.emit('urgentCall', {
     siteIndex: pick.index,
     x: pick.x,
     y: pick.y,
     z: pick.z,
     until: pick.urgentUntil,
-    text: `GOLDEN HOUR CALL · RESCUE ${num} (42s · +300)`
+    text: `GOLDEN HOUR · ${flavor} AT RESCUE ${num} (${duration}s · +300)`
   });
 }
 
-function maybeTriggerRadioOrder(game) {
-  if (!game.missionOverhaul || game.endless || game.radioOrderTriggered) return;
-  if (game.time < 22 && game.rescuedCount < 1) return;
-  game.radioOrderTriggered = true;
-
+function buildRadioBranches(game) {
   const hasJammer = game.enemies.some(e => !e.dead && e.type === 'jammer');
   const hasFlak = game.enemies.some(e => !e.dead && e.type === 'flak');
   const hasBomber = game.enemies.some(e => !e.dead && e.type === 'bomber');
-  const hasCap = (game.destructibles || []).some(d => !d.dead && (d.kind === 'capacitor' || d.kind === 'fuel'));
+  const hasCap = (game.destructibles || []).some(d => !d.dead && (d.kind === 'capacitor' || d.kind === 'fuel' || d.kind === 'radar'));
 
-  let order;
-  if (hasJammer) {
-    order = { kind: 'kill_jammer', title: 'RADIO ORDER · SILENCE EW JAMMER', progress: 0, target: 1, reward: 350, status: 'active' };
-  } else if (hasFlak) {
-    order = { kind: 'kill_flak', title: 'RADIO ORDER · NEUTRALIZE FLAK AA', progress: 0, target: 1, reward: 350, status: 'active' };
-  } else if (hasCap) {
-    order = { kind: 'detonate_site', title: 'RADIO ORDER · SABOTAGE SUPPLY NODE', progress: 0, target: 1, reward: 300, status: 'active' };
-  } else if (hasBomber) {
-    order = { kind: 'kill_bomber', title: 'RADIO ORDER · INTERCEPT BOMBER', progress: 0, target: 1, reward: 350, status: 'active' };
-  } else {
-    order = { kind: 'low_cover_ambush', title: 'RADIO ORDER · LOW-COVER KILL', progress: 0, target: 1, reward: 350, status: 'active' };
+  const primary = hasJammer
+    ? { kind: 'kill_jammer', title: 'SILENCE EW JAMMER', short: 'Drop Jammer', reward: 350 }
+    : hasFlak
+    ? { kind: 'kill_flak', title: 'NEUTRALIZE FLAK AA', short: 'Clear Flak', reward: 350 }
+    : hasBomber
+    ? { kind: 'kill_bomber', title: 'INTERCEPT BOMBER', short: 'Drop Bomber', reward: 350 }
+    : { kind: 'detonate_site', title: 'SABOTAGE SUPPLY NODE', short: 'Blast Depot', reward: 300 };
+
+  const secondary = hasCap && primary.kind !== 'detonate_site'
+    ? { kind: 'detonate_site', title: 'SABOTAGE SUPPLY NODE', short: 'Blast Depot', reward: 325 }
+    : { kind: 'low_cover_ambush', title: 'LOW-COVER AMBUSH', short: 'Low Ambush', reward: 400 };
+
+  return [primary, secondary];
+}
+
+export function chooseRadioOrder(game, branchIndex = 0) {
+  const choice = game?.radioChoice;
+  if (!choice || choice.resolved) return false;
+  const picked = choice.options[clamp(branchIndex, 0, choice.options.length - 1)];
+  choice.resolved = true;
+  game.radioChoice = null;
+  game.radioOrder = {
+    kind: picked.kind,
+    title: `RADIO ORDER · ${picked.title}`,
+    progress: 0,
+    target: 1,
+    reward: picked.reward,
+    status: 'active'
+  };
+  game.emit('radioOrder', {
+    order: game.radioOrder,
+    text: `${game.radioOrder.title} · +${picked.reward} +1 ROCKET`
+  });
+  return true;
+}
+
+function maybeTriggerRadioOrder(game) {
+  if (!game.missionOverhaul || game.endless) return;
+  if (game.radioChoice && !game.radioChoice.resolved && game.time >= game.radioChoice.expiresAt) {
+    chooseRadioOrder(game, 0);
+    return;
   }
-  game.radioOrder = order;
-  game.emit('radioOrder', { order, text: `${order.title} · +${order.reward} +1 ROCKET` });
+  if (game.radioOrderTriggered) return;
+  if (game.time < 22 && game.rescuedCount < 1) return;
+  game.radioOrderTriggered = true;
+
+  const options = buildRadioBranches(game);
+  game.radioChoice = {
+    options,
+    expiresAt: game.time + 7.5,
+    resolved: false
+  };
+  game.emit('radioChoice', {
+    options,
+    text: `RADIO DISPATCH · [1] ${options[0].short.toUpperCase()} (+${options[0].reward}) OR [2] ${options[1].short.toUpperCase()} (+${options[1].reward})`
+  });
 }
 
 export function advanceRadioOrder(game, eventKind) {
+  if (game.radioChoice && !game.radioChoice.resolved) {
+    const matchIdx = game.radioChoice.options.findIndex(o => o.kind === eventKind);
+    if (matchIdx >= 0) chooseRadioOrder(game, matchIdx);
+  }
   const order = game.radioOrder;
   if (!order || order.status !== 'active') return;
   if (order.kind !== eventKind) return;
@@ -353,23 +548,53 @@ export function advanceRadioOrder(game, eventKind) {
   }
 }
 
+export function onRescueCompletedOverhaul(game, rescue) {
+  if (!game.missionOverhaul) return;
+  // Stage 0 (Harbor Lights) Act 2: after clearing Rescue 02, drone swarm pressures the moving boat
+  if (game.stage === 0 && !game.harborAct2Triggered && rescue?.index === 1 && !game.bossSpawned) {
+    game.harborAct2Triggered = true;
+    const boat = game.rescues[2];
+    if (boat) {
+      for (let i = 0; i < 2; i++) {
+        const pt = safeDropPoint(game, boat.x + (i === 0 ? -16 : 16), boat.z - 16, 20);
+        game.spawnEnemy(pt.x, pt.z, i === 0 ? 'chaser' : 'drone');
+      }
+      game.emit('actShift', { text: 'ACT 2 · PROTECT THE RESCUE TUGBOAT FROM PORT DRONES!' });
+    }
+  }
+  // Carrying >= 2 survivors triggers a Seeker Interceptor Pod pursuit flight
+  if (!game.endless && game.cargo >= 2 && !game.seekerPodTriggeredForCargo && (game.seekerPodCargoCooldown ?? 0) <= 0) {
+    game.seekerPodTriggeredForCargo = true;
+    game.seekerPodCargoCooldown = 28;
+    spawnSeekerPod(game, 'cargo');
+  }
+}
+
 export function updateStageOverhaul(game, dt) {
   if (!game.missionOverhaul) return;
   const p = game.player;
+
+  game.seekerPodCargoCooldown = Math.max(0, (game.seekerPodCargoCooldown ?? 0) - dt);
+  if (game.cargo < 2) game.seekerPodTriggeredForCargo = false;
 
   clearExpiredZoneLocks(game);
   updateJammerEffects(game);
   triggerDynamicUrgentCall(game);
   maybeTriggerRadioOrder(game);
 
+  // Stage 2 (Afterlight) searchlight corridor restore: flying briefly inside a searchlight illuminates a blacked-out capacitor lock if still locked
   // Stage 4 (Frostline) Rotor / Wing Icing buildup at sustained high/exposed altitude
   if (game.stageTwist?.icing) {
+    const nearThermalStack = game.inBaseServiceZone ||
+      game.rescues.some(r => r.platform?.type === 'train' && dist(p, r) < 16) ||
+      (game.destructibles || []).some(d => !d.dead && d.kind === 'fuel' && dist(p, d) < 15);
     const frozenAir = p.y > 23.5 || game.weatherFront?.phase === 'active';
-    const thawing = p.y < 16.5 || (p.winchBoost ?? 0) > 0 || game.inBaseServiceZone;
+    const thawing = p.y < 16.5 || (p.winchBoost ?? 0) > 0 || nearThermalStack;
     if (thawing) {
-      p.icing = Math.max(0, (p.icing ?? 0) - dt * 0.24);
+      p.icing = Math.max(0, (p.icing ?? 0) - dt * 0.28);
     } else if (frozenAir) {
-      const rate = game.weatherFront?.phase === 'active' ? 0.055 : 0.032;
+      const pathfinderRelief = game.wingmateDoctrine === 'pathfinder' ? 0.55 : 1;
+      const rate = (game.weatherFront?.phase === 'active' ? 0.055 : 0.032) * pathfinderRelief;
       p.icing = clamp((p.icing ?? 0) + dt * rate, 0, 1);
       if (p.icing >= 0.65 && !p._iceWarned) {
         p._iceWarned = true;
@@ -383,37 +608,46 @@ export function updateStageOverhaul(game, dt) {
     p.icing = Math.max(0, (p.icing ?? 0) - dt * 0.4);
   }
 
-  // Stage 7 (Wildfire Reach) Firebreak countdown on Ridge Lookout (Rescue 09)
-  const fb = game.firebreakState;
-  if (fb && !fb.resolved) {
+  // Stage 7 (Wildfire Reach) Active Firebreak countdown across 2 remote ridge lookouts
+  const tender = game.stage === 7 ? game.rescues[9] : null;
+  const tenderRescued = Boolean(tender && tender.status !== 'waiting');
+  for (const fb of game.firebreakStates || []) {
+    if (fb.resolved) continue;
     const site = game.rescues[fb.siteIndex];
     if (!site || site.status !== 'waiting') {
       if (!fb.failed && fb.timer > 0) {
         fb.resolved = true;
         const pts = game._addScore(fb.bonus);
-        game.emit('firebreakSaved', { text: `FIREBREAK HELD · +${pts} BONUS` });
+        game.emit('firebreakSaved', { text: `FIREBREAK HELD ON RESCUE ${String(fb.siteIndex + 1).padStart(2, '0')} · +${pts} BONUS` });
       } else {
         fb.resolved = true;
       }
-    } else {
-      if ((p.winchBoost ?? 0) > 0 && dist(p, site) < 38) {
-        fb.cooledUntil = Math.max(fb.cooledUntil || 0, game.time + 12);
+      continue;
+    }
+    if ((p.winchBoost ?? 0) > 0 && dist(p, site) < 42) {
+      fb.cooledUntil = Math.max(fb.cooledUntil || 0, game.time + 14);
+    }
+    if (tenderRescued && !fb._tenderCooled) {
+      fb._tenderCooled = true;
+      fb.cooledUntil = Math.max(fb.cooledUntil || 0, game.time + 18);
+    }
+    if (game.time > (fb.cooledUntil || 0)) {
+      fb.timer = Math.max(0, fb.timer - dt);
+      if (fb.timer < 25 && !fb.warned) {
+        fb.warned = true;
+        const num = String(fb.siteIndex + 1).padStart(2, '0');
+        game.emit('firebreakWarn', { text: `FIREBREAK SURGE ON RESCUE ${num} · COOL [V] OR WINCH SOON!` });
       }
-      if (game.time > (fb.cooledUntil || 0)) {
-        fb.timer = Math.max(0, fb.timer - dt);
-        if (fb.timer < 25 && !fb.warned) {
-          fb.warned = true;
-          game.emit('firebreakWarn', { text: 'FIREBREAK SURGE ON RESCUE 09 · COOL [V] OR WINCH SOON!' });
-        }
-        if (fb.timer <= 0 && !fb.failed) {
-          fb.failed = true;
-          fb.resolved = true;
-          fb.bonus = 0;
-          game.emit('firebreakBurned', { text: 'FIREBREAK OVERRUN · SMOKE PENALTY ON RESCUE 09' });
-        }
+      if (fb.timer <= 0 && !fb.failed) {
+        fb.failed = true;
+        fb.resolved = true;
+        fb.bonus = 0;
+        const num = String(fb.siteIndex + 1).padStart(2, '0');
+        game.emit('firebreakBurned', { text: `FIREBREAK OVERRUN AT RESCUE ${num} · HEAT PENALTY` });
       }
     }
   }
+  game.firebreakState = (game.firebreakStates || []).find(fb => !fb.resolved) || game.firebreakStates?.[0] || null;
 
   // Stage 8 (Polar Crown) Whiteout Radar Squalls pierced by Flares [X] or Pathfinder Doctrine [B]
   const ws = game.whiteoutState;
@@ -422,10 +656,10 @@ export function updateStageOverhaul(game, dt) {
       ws.phase = 'clear';
     } else if (game.time >= ws.nextAt) {
       ws.phase = 'squall';
-      ws.activeUntil = game.time + 6.5;
+      ws.activeUntil = game.time + 8.0;
       ws.nextAt = game.time + 26;
       ws.cycle++;
-      game.emit('whiteoutPulse', { text: 'WHITEOUT RADAR SQUALL · FLARE [X] OR PATHFINDER [B] CLEARS' });
+      game.emit('whiteoutPulse', { text: 'WHITEOUT SQUALL · FLARE [X] OR PATHFINDER [B] LIGHTS BEACONS' });
     } else if (ws.phase === 'squall') {
       if (game.time >= ws.activeUntil) ws.phase = 'clear';
       else game.radarJammed = Math.max(game.radarJammed || 0, 0.25);
@@ -476,6 +710,10 @@ export function handleBossPhaseShift(game, boss) {
     boss.z = targetZ;
   }
 
+  // Capacitor destructibles still intact empower boss shield pylons
+  const activeCapCount = (game.destructibles || []).filter(d => !d.dead && d.kind === 'capacitor').length;
+  const pylonHpScale = activeCapCount > 0 ? 1.4 : 1;
+
   // Deploy 2 shield relay pylons around the boss
   const spawnedPylons = [];
   for (let i = 0; i < 2; i++) {
@@ -483,6 +721,8 @@ export function handleBossPhaseShift(game, boss) {
     const pos = clearPylonLocation(game, boss, a, 18);
     const pylon = game.spawnEnemy(pos.x, pos.z, 'pylon');
     pylon.bossId = boss.id;
+    pylon.hp = Math.round(pylon.hp * pylonHpScale);
+    pylon.maxHp = pylon.hp;
     pylon.y = clamp(boss.y - 2 + i * 2, 12, 26);
     spawnedPylons.push(pylon);
   }
@@ -492,18 +732,23 @@ export function handleBossPhaseShift(game, boss) {
   if (activeNonBoss < 3) {
     const wingPos = clearPylonLocation(game, boss, awayAngle + Math.PI, 22);
     if (dist(wingPos, game.player) > 18) {
-      game.spawnEnemy(wingPos.x, wingPos.z, nextMilestone === 2 ? 'jammer' : 'chaser');
+      const wingType = nextMilestone === 2 ? 'jammer' : 'interceptor';
+      const escort = game.spawnEnemy(wingPos.x, wingPos.z, wingType);
+      if (wingType === 'interceptor') {
+        escort.pass = { phase: 'patrol', bank: 0, direction: 0, remaining: 0, feedbackUntil: 0 };
+      }
     }
   }
 
-  boss.cd = Math.min(boss.cd || 2, 1.4);
+  boss.cd = Math.min(boss.cd || 2, 1.35);
   game.emit('bossPhaseShift', {
     phase: nextMilestone + 1,
     bossName: boss.name || game.bossName,
     pylonIds: spawnedPylons.map(p => p.id),
+    capacitorBoosted: activeCapCount > 0,
     x: boss.x,
     y: boss.y,
     z: boss.z,
-    text: `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · BREAK RELAY PYLONS!`
+    text: `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · BREAK ${activeCapCount > 0 ? 'CAPACITOR-CHARGED ' : ''}RELAY PYLONS!`
   });
 }

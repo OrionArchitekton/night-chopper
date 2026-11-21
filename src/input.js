@@ -12,9 +12,9 @@ export class FlightInput {
   constructor(canvas, {onPause,onSound,onCamera,onVisor,onDoctrine,onInteraction,onModeChange}={}){
     this.canvas=canvas;this.keys=new Set();this.queued=emptyQueue();this.mouseQueued=emptyQueue();this.mouse={x:innerWidth*.65,y:innerHeight*.45,active:false,fire:false,rocket:false};this.touch={x:0,z:0,fire:false,rocket:false,shield:false,boost:false,climb:false,descend:false,flare:false,suppress:false,wingmateCmd:false};this.enabled=false;this.coarse=false;this.onInteraction=onInteraction;this.onModeChange=onModeChange;
     this._onPause=onPause;this._onCamera=onCamera;this._onVisor=onVisor;this._onDoctrine=onDoctrine;this._gpPrevButtons=new Set();
-    this.stickId=null;this.mousePointerId=null;this.actionPointers=new Map(actionNames.map(key=>[key,new Set()]));this.actionButtons=new Map();
+    this.stickId=null;this.mousePointerId=null;this.actionPointers=new Map(actionNames.map(key=>[key,new Set()]));this.actionButtons=new Map();this.queuedRadioChoice=null;
     this.touchQueued=new Map(['fire','rocket','shield','flare','suppress','wingmateCmd'].map(key=>[key,new Set()]));this.modeInitialized=false;this.modeNotificationPending=false;
-    const blocked=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyR','KeyF','KeyX','KeyV','KeyG','KeyN','KeyB']);
+    const blocked=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyR','KeyF','KeyX','KeyV','KeyG','KeyN','KeyB','Digit1','Digit2']);
     window.addEventListener('keydown',e=>{
       if(['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName))return;
       this.setTouch(false);
@@ -22,7 +22,7 @@ export class FlightInput {
       if(e.code==='KeyM'&&!e.repeat)onSound?.();
       if(e.code==='KeyC'&&!e.repeat)onCamera?.();
       if(!this.enabled)return;
-      if(blocked.has(e.code))e.preventDefault();if(!e.repeat){if(e.code==='KeyE')this.queued.rocket=true;if(e.code==='KeyQ')this.queued.shield=true;if(e.code==='KeyX')this.queued.flare=true;if(e.code==='KeyV')this.queued.suppress=true;if(e.code==='KeyG')this.queued.wingmateCmd=true;if(e.code==='KeyN')onVisor?.();if(e.code==='KeyB'){this.queued.wingmateDoctrine=true;onDoctrine?.();}if(e.code==='Space')this.queued.fire=true;this.keys.add(e.code);}
+      if(blocked.has(e.code))e.preventDefault();if(!e.repeat){if(e.code==='KeyE')this.queued.rocket=true;if(e.code==='KeyQ')this.queued.shield=true;if(e.code==='KeyX')this.queued.flare=true;if(e.code==='KeyV')this.queued.suppress=true;if(e.code==='KeyG')this.queued.wingmateCmd=true;if(e.code==='KeyN')onVisor?.();if(e.code==='KeyB'){this.queued.wingmateDoctrine=true;onDoctrine?.();}if(e.code==='Space')this.queued.fire=true;if(e.code==='Digit1')this.queuedRadioChoice=0;if(e.code==='Digit2')this.queuedRadioChoice=1;this.keys.add(e.code);}
     });
     window.addEventListener('keyup',e=>this.keys.delete(e.code));
     window.addEventListener('blur',()=>this.reset());
@@ -89,7 +89,7 @@ export class FlightInput {
   reset(){
     const captures=[[this.canvas,this.mousePointerId],[this.stick,this.stickId]];
     for(const [key,pointers] of this.actionPointers){for(const id of pointers)captures.push([this.actionButtons.get(key),id]);pointers.clear();}
-    this.queued=emptyQueue();this.mouseQueued=emptyQueue();for(const pointers of this.touchQueued.values())pointers.clear();
+    this.queued=emptyQueue();this.mouseQueued=emptyQueue();this.queuedRadioChoice=null;for(const pointers of this.touchQueued.values())pointers.clear();
     this.stickId=this.mousePointerId=null;this.keys.clear();this.mouse.fire=this.mouse.rocket=false;this._gpPrevButtons.clear();
     Object.assign(this.touch,{x:0,z:0,fire:false,rocket:false,shield:false,boost:false,climb:false,descend:false,flare:false,suppress:false,wingmateCmd:false});if(this.knob)this.knob.style.transform='';
     // Invalidate owners before release: lostpointercapture may fire immediately.
@@ -143,7 +143,8 @@ export class FlightInput {
     if(!this.enabled)return {};
     const k=this.keys,q=this.queued,gp=this._pollGamepad();
     for(const key of Object.keys(q))q[key]=q[key]||this.mouseQueued[key]||Boolean(this.touchQueued.get(key)?.size);
-    this.queued=emptyQueue();this.mouseQueued=emptyQueue();for(const pointers of this.touchQueued.values())pointers.clear();return {
+    const radioChoice=this.queuedRadioChoice;
+    this.queued=emptyQueue();this.mouseQueued=emptyQueue();this.queuedRadioChoice=null;for(const pointers of this.touchQueued.values())pointers.clear();return {
       moveX:Math.max(-1,Math.min(1,(k.has('KeyD')||k.has('ArrowRight')?1:0)-(k.has('KeyA')||k.has('ArrowLeft')?1:0)+this.touch.x+gp.moveX)),
       moveZ:Math.max(-1,Math.min(1,(k.has('KeyS')||k.has('ArrowDown')?1:0)-(k.has('KeyW')||k.has('ArrowUp')?1:0)+this.touch.z+gp.moveZ)),
       vertical:Number(k.has('KeyR')||this.touch.climb||gp.climb)-Number(k.has('KeyF')||this.touch.descend||gp.descend),
@@ -154,6 +155,7 @@ export class FlightInput {
       suppress:q.suppress||k.has('KeyV')||this.touch.suppress||gp.suppress,
       wingmateCmd:q.wingmateCmd||k.has('KeyG')||this.touch.wingmateCmd||gp.wingmateCmd,
       wingmateDoctrine:q.wingmateDoctrine||gp.wingmateDoctrine,
+      radioChoice,
       boost:k.has('ShiftLeft')||k.has('ShiftRight')||this.touch.boost||gp.boost,
       aimX:this.mouse.active&&!this.coarse?aim?.x:undefined,aimId:this.mouse.active&&!this.coarse?aim?.id:undefined,aimY:this.mouse.active&&!this.coarse?aim?.y:undefined,aimZ:this.mouse.active&&!this.coarse?aim?.z:undefined,
       aimActive:this.mouse.active&&!this.coarse,autoAim:k.has('Space')||this.coarse||gp.aimActive,

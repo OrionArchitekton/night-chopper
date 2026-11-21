@@ -1,4 +1,5 @@
 import { dist } from './config.js';
+import { activeUrgentRescue } from './mission-overhaul.js';
 
 /** One useful next action, with urgent warnings left to their dedicated banner. */
 export function flightGuide(game, { touch = false, enabled = true, warning = false } = {}) {
@@ -12,11 +13,22 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
   if ((p.icing ?? 0) >= 0.65) {
     return { kind: 'repair', icon: '+', title: 'WING ICING · THAW OR COOLANT [V]', text: touch ? 'Drop below 17 m to thaw your rotors.' : 'Drop below 17 m or press V to purge ice.' };
   }
+  if (game.enemies?.some(e => !e.dead && e.seekerPod && dist(p, e) < 42)) {
+    return { kind: 'boss', icon: '◇', title: 'SEEKER POD CLOSING · EVADE [SHIFT]', text: touch ? 'Tap BOOST or FLARE as interceptors close in!' : 'Barrel-roll EVADE [Space/Shift] or FLARE [X] to shake pursuers.' };
+  }
   if (game.hotExtractionActive) {
     return { kind: 'rescue', icon: '↗', title: 'HOT EXTRACTION · ' + Math.ceil(game.hotExtractionTimer) + 's', text: plane ? 'Bank fast for the blue H before pursuers box you in!' : 'Sprint back to the blue H and descend below 24 m!' };
   }
   if (game.cabinFull && game.totalRescues > game.rescuedCount) {
     return { kind: 'repair', icon: '+', title: `CABIN FULL (${game.cargo}/${game.cabinCapacity}) · RETURN TO BASE`, text: plane ? 'Pass over the blue H to offload and repair.' : 'Hover at the blue H to offload squad (+150/extra).' };
+  }
+  const hotFirebreak = (game.firebreakStates || []).find(fb => !fb.resolved && fb.timer < 30 && game.time > (fb.cooledUntil || 0));
+  if (hotFirebreak) {
+    return { kind: 'rescue', icon: '↗', title: `FIREBREAK R${String(hotFirebreak.siteIndex + 1).padStart(2, '0')} · ${Math.ceil(hotFirebreak.timer)}s`, text: 'Fly near the lookout and press [V] Coolant or winch the crew!' };
+  }
+  const urgent = activeUrgentRescue(game);
+  if (urgent && !game.isRescueLocked?.(urgent)) {
+    return { kind: 'rescue', icon: '↗', title: `GOLDEN HOUR · RESCUE ${String(urgent.index + 1).padStart(2, '0')} (${Math.ceil(urgent.urgentUntil - game.time)}s)`, text: 'Sprint for the flashing survivor before the deadline (+300 & +1 rocket).' };
   }
   if (game.contract?.type === 'critical-evacuation' && game.contract.status === 'active' && game.contract.progress === 1) {
     return { kind: 'repair', icon: '+', title: 'RETURN TO BASE', text: plane ? 'Fly through the blue H at 22 m or lower.' : 'Hover over the blue H at 22 m or lower.' };

@@ -52,7 +52,8 @@ function beginTell(game, boss) {
   const e = boss.encounter;
   const shift = boss.name === DAYBREAK || (boss.name === TEMPEST && e.cycle % 2 === 1);
   const preferUp = !shift || (boss.name === DAYBREAK && e.cycle % 2 === 1);
-  const duration = TELL_SECONDS[game.difficulty] - (boss.name === TEMPEST && shift ? .35 : 0);
+  const phaseSpeed = (boss.phase || 0) >= 2 ? 0.78 : (boss.phase || 0) === 1 ? 0.88 : 1;
+  const duration = Math.max(1.45, (TELL_SECONDS[game.difficulty] - (boss.name === TEMPEST && shift ? .35 : 0)) * phaseSpeed);
   const lane = lockLane(game, boss, duration, preferUp);
   if (!lane) return;
   e.cycle++;
@@ -90,12 +91,13 @@ export function updateBossEncounter(game, boss, dt) {
     return;
   }
   if (e.phase === 'strike') {
+    const recoveryScale = (boss.phase || 0) >= 2 ? 0.72 : (boss.phase || 0) === 1 ? 0.85 : 1;
     if (boss.name === TEMPEST && e.beat === 'sweep') {
-      setPhase(e, 'idle', .65);
+      setPhase(e, 'idle', .65 * recoveryScale);
     } else {
       e.coreOpen = boss.name !== HARBOR;
       if (e.coreOpen) e.targetHeight = e.lane.y + (e.lane.escape === 'up' ? BAND_OFFSET : -BAND_OFFSET);
-      setPhase(e, 'recovery', e.coreOpen ? 2.4 : 2.8);
+      setPhase(e, 'recovery', (e.coreOpen ? 2.4 : 2.8) * recoveryScale);
     }
     e.lane = null;
     return;

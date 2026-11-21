@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { RISK_MODIFIERS } from '../src/config.js';
 import { FlightGame } from '../src/game.js';
 import {
   cabinCapacityFor,
   stageTwistFor,
   bossDamageMultiplier,
-  advanceRadioOrder
+  advanceRadioOrder,
+  chooseRadioOrder,
+  activeUrgentRescue
 } from '../src/mission-overhaul.js';
 
 const DT = 1 / 60;
@@ -40,17 +43,19 @@ test('cabin full blocks additional pickups until RTB offload at Home Base and he
   g.drainEvents();
 
   // Pick up 2 survivors (base helicopter cabin capacity = 2)
+  // Earned healing: first regular non-steady pickup heals 0 HP; 2-clean streak heals +8 HP
   g.rescues[0].progress = 0.999;
   Object.assign(g.player, { x: g.rescues[0].x, z: g.rescues[0].z, vx: 0, vz: 0, y: g.rescues[0].y + 6 });
   g.updateRescues(0.05);
   assert.equal(g.cargo, 1);
-  assert.equal(g.player.hp, 65, 'regular pickup heals +5 HP');
+  assert.equal(g.player.hp, 60, 'first plain pickup grants 0 auto-heal in overhaul');
 
   g.rescues[1].progress = 0.999;
   g.player.windX = 0; g.player.windZ = 0;
   Object.assign(g.player, { x: g.rescues[1].x, z: g.rescues[1].z, vx: 0, vz: 0, y: g.rescues[1].y + 6 });
   g.updateRescues(0.05);
   assert.equal(g.cargo, 2);
+  assert.equal(g.player.hp, 68, 'clean pickup streak of 2 earns +8 HP');
   assert.equal(g.cabinFull, true);
   assert.equal(g.target, g.mission.base, 'target switches to home base when cabin is full');
 
@@ -213,3 +218,81 @@ test('stage 4 Frostline icing accumulates above 24 m and Stage 8 whiteout squall
   assert.equal(g8.player.rockets, 2);
   assert.equal(g8.player.hp, 65);
 });
+
+test('interactive radio choice, Golden Hour calls, seeker pods, destructible links, and risk modifiers', () => {
+  // Interactive radio choice via input Digit1/2 or UI selection
+  const g = new FlightGame({ stage: 2, missionOverhaul: true, riskMod: 'blackout_comms' });
+  assert.equal(g.scoreMult, RISK_MODIFIERS.blackout_comms.scoreMult);
+  g.enemies = [];
+  g.mapHazards = [];
+  g.zoneLocks = [];
+  g.spawnClock = Infinity;
+  g.start();
+  g.drainEvents();
+  // blackout_comms adds an extra searchlight and widens jammer dome
+  assert.ok(g.searchlights.length >= 2);
+  const jam = g.spawnEnemy(20, -20, 'jammer');
+  assert.equal(jam.jamRadius, 46);
+
+  // Trigger interactive radio branch and pick option [1]
+  g.time = 22.5;
+  step(g, 0.1);
+  const choice = g.radioChoice;
+  assert.ok(choice && !choice.resolved);
+  assert.equal(chooseRadioOrder(g, 1), true);
+  assert.equal(choice.resolved, true);
+  assert.ok(g.radioOrder && g.radioOrder.status === 'active');
+
+  // Stage 2 Blackout Grid locks two sectors via capacitors
+  const g2 = new FlightGame({ stage: 2, missionOverhaul: true });
+  assert.equal(g2.zoneLocks.length, 2);
+
+  // Stage 5 & 9 rim radars + Stage 7 dual firebreak states
+  const g5 = new FlightGame({ stage: 5, missionOverhaul: true });
+  assert.ok(g5.destructibles.filter(d => d.kind === 'radar').length >= 3);
+  const g7 = new FlightGame({ stage: 7, missionOverhaul: true });
+  assert.equal(g7.firebreakStates.length, 2);
+  g7.start();
+  const site0 = g7.rescues[g7.firebreakStates[0].siteIndex];
+  Object.assign(g7.player, { x: site0.x, z: site0.z, y: site0.y + 6 });
+  step(g7, 0.1, { suppress: true });
+  assert.ok(g7.firebreakStates[0].cooledUntil > g7.time, 'Coolant [V] cools nearby firebreak');
+
+  // Fuel chain-detonation destroys pursuers and awards chain bonus
+  const gFuel = new FlightGame({ stage: 0, missionOverhaul: true });
+  gFuel.enemies = [];
+  gFuel.mapHazards = [];
+  gFuel.zoneLocks = [];
+  gFuel.start();
+  gFuel.drainEvents();
+  const fuel = gFuel.destructibles.find(d => d.kind === 'fuel');
+  assert.ok(fuel);
+  const chaser = gFuel.spawnEnemy(fuel.x + 8, fuel.z, 'chaser');
+  const scoreBefore = gFuel.score;
+  gFuel.detonateDestructible(fuel);
+  assert.equal(chaser.dead, true);
+  assert.ok(gFuel.score - scoreBefore >= 400);
+
+  // Intact capacitor empowers boss relay pylons (1.4x HP)
+  const gCap = new FlightGame({ stage: 0, missionOverhaul: true });
+  gCap.enemies = [];
+  gCap.mapHazards = [];
+  gCap.zoneLocks = [];
+  gCap.destructibles = [{ id: 99, kind: 'capacitor', x: 0, y: 10, z: 0, hp: 50, maxHp: 50, dead: false }];
+  gCap.start();
+  gCap.drainEvents();
+  const boss = gCap.spawnEnemy(20, -20, 'boss');
+  gCap.hitEnemy(boss, Math.ceil(boss.maxHp * 0.45));
+  const phaseEv = gCap.drainEvents().find(e => e.type === 'bossPhaseShift');
+  const pylon = gCap.enemies.find(e => e.type === 'pylon');
+  assert.ok(pylon && pylon.maxHp === Math.round(55 * gCap.rules.enemyHealth * 1.4));
+  assert.equal(phaseEv?.capacitorBoosted, true);
+
+  // Seeker Pod spawns on hotExtraction start & Golden Hour activeUrgentRescue lookup works
+  gCap.startHotExtraction();
+  assert.ok(gCap.enemies.some(e => e.seekerPod && !e.dead));
+  gCap.rescues[0].status = 'waiting';
+  gCap.rescues[0].urgentUntil = gCap.time + 25;
+  assert.equal(activeUrgentRescue(gCap), gCap.rescues[0]);
+});
+

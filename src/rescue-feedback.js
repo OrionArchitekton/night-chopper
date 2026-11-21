@@ -1,4 +1,5 @@
 import { dist } from './config.js';
+import { activeUrgentRescue } from './mission-overhaul.js';
 
 // A completion cue follows the simulation clock, so a pause cannot consume it.
 export function pickupNotice(game, event) {
@@ -60,15 +61,18 @@ export function rescueCue(game, pickup, touch, waypoint = game.target) {
     return { kind: 'interrupted', title: 'Winch slipping', detail: 'Fly back over the ring', value: slipping.progress };
   }
   if (nearby) {
-    const urgent = game.urgentSiteIndex === nearby.index && game.time <= (nearby.urgentUntil || 0);
+    const activeUrgent = activeUrgentRescue(game);
+    const urgent = nearby.urgentUntil > 0 && game.time <= nearby.urgentUntil;
+    const rem = urgent ? Math.max(1, Math.ceil(nearby.urgentUntil - game.time)) : (activeUrgent === nearby ? Math.max(1, Math.ceil(nearby.urgentUntil - game.time)) : 0);
     return plane
-      ? { kind: 'approach', title: urgent ? 'Priority skyhook (+300)' : 'Line up the skyhook', detail: 'Fly through the green ring' }
-      : { kind: 'approach', title: urgent ? 'Priority winch (+300)' : 'Line up the winch', detail: 'Hover inside the green ring' };
+      ? { kind: 'approach', title: urgent ? `Priority skyhook (${rem}s)` : 'Line up the skyhook', detail: urgent ? '+300 bonus + rocket refill' : 'Fly through the green ring' }
+      : { kind: 'approach', title: urgent ? `Priority winch (${rem}s)` : 'Line up the winch', detail: urgent ? '+300 bonus + rocket refill' : 'Hover inside the green ring' };
   }
   if (dist(player, mission.base) < (plane ? 12 : 9)) {
     if (!game.inBaseAltitudeRange()) return { kind: 'base', title: 'Above supply height', detail: touch ? 'Hold DOWN to reach the blue base' : 'Hold F to reach the blue base' };
     if (game.hotExtractionActive) return { kind: 'base', title: 'Extraction landing', detail: plane ? 'Pass through the blue H' : 'Touch down over the blue H', value: game.baseProgress || 0.25 };
     if (game.cargo && !plane) return { kind: 'base', title: 'Crew disembarking', detail: game.cabinFull ? `Offloading ${game.cargo} survivors + hull repair` : returning ? 'Hold steady for ' + game.contract.passenger : 'Optional base stop', value: game.baseProgress };
+    if (game.cargo && plane) return { kind: 'base', title: 'Crew offloaded', detail: `Delivered ${game.cargo} crew · hull repaired`, value: 1 };
     if (game.time > 5) return { kind: 'base', title: 'Repairing and rearming', detail: plane ? 'Supply pass' : 'Home base', value: player.hp / player.maxHp };
   }
   if (game.hotExtractionActive) {

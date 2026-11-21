@@ -180,6 +180,12 @@ export const DAILY_MUTATORS = {
   glass_cannon: { id: 'glass_cannon', name: 'Glass Cannon', tag: 'LETHAL · +25%', scoreMult: 1.25, description: '0.65× enemy armor and 1.65× firepower on all airframes.' },
   twin_boss: { id: 'twin_boss', name: 'Winged Escort', tag: 'BOSS · +30%', scoreMult: 1.3, description: 'Boss arrives with two shielded interceptor escorts.' }
 };
+export const RISK_MODIFIERS = {
+  none: { id: 'none', name: 'Standard', short: 'Standard', scoreMult: 1, description: 'Standard rules, normal cabin drag, and regular patrol pacing.' },
+  heavy_cabin: { id: 'heavy_cabin', name: 'Heavy Cabin', short: 'Heavy', scoreMult: 1.15, description: '+15% score. Carrying survivors adds noticeable cargo inertia.' },
+  blackout_comms: { id: 'blackout_comms', name: 'Blackout Grid', short: 'Blackout', scoreMult: 1.2, description: '+20% score. Wider EW jammer domes and extra sweep searchlights.' },
+  hot_skies: { id: 'hot_skies', name: 'Hot Skies', short: 'Hot Skies', scoreMult: 1.25, description: '+25% score. Faster reinforcements and aggressive Seeker interceptor pods.' }
+};
 export function dailyMutatorForDate(date = new Date()) {
   const iso = date.toISOString().slice(0, 10);
   let hash = 2166136261;

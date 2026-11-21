@@ -314,17 +314,23 @@ export function createRoleEnemy(type,compatibility=false){
   k.cyl(hull,[0,0,0],[2.05,.38,2.05],[0,0,0],radome);
   k.mesh(k.geometry('ewRing',()=>new THREE.TorusGeometry(2.1,.11,6,20)),violet,[0,0,0],[1,1,1],[Math.PI/2,0,0],radome);
   k.box(violet,[0,.24,0],[2.6,.12,.22],[0,0,0],radome);
-  // Pulsing EW interference field ring below airframe
+  // Pulsing EW interference field ring & dome around airframe
+  const domeMat=k.light('#b17aff',.08);
+  const dome=k.mesh(k.geometry('jamDome',()=>new THREE.SphereGeometry(6.8,16,12)),domeMat,[0,-.2,0]);
+  dome.userData.dynamic=true;dome.castShadow=false;dome.receiveShadow=false;
   const aura=k.mesh(k.geometry('jamAura',()=>new THREE.TorusGeometry(6.8,.14,6,32)),auraMat,[0,-.65,0],[1,1,1],[Math.PI/2,0,0]);
   aura.userData.dynamic=true;
   root.userData.enemyType='jammer';
   root.userData.radome=radome;
   root.userData.aura=aura;
+  root.userData.dome=dome;
   return k.finish((e,time,reduced)=>{
    radome.rotation.y=reduced?.3:time*3.2;
    const pulse=reduced?1:.92+.14*Math.sin(time*4.5);
    aura.scale.setScalar(pulse);
    auraMat.opacity=reduced?.28:.22+.16*Math.sin(time*5.2);
+   dome.scale.setScalar(reduced?1:.96+.06*Math.sin(time*3.6));
+   domeMat.opacity=reduced?.07:.05+.05*Math.sin(time*4.2);
   });
  }
  if(type==='flak'){

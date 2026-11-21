@@ -101,9 +101,10 @@ export function updateAltitude(game, command, dt) {
   const etlClimbBonus = !plane && stick > 0 ? 1 + (p.etl || 0) * 0.14 : 1;
   const vrsClimbPenalty = !plane && stick > 0 && (p.vrs || 0) > 0.25 ? 1 - (p.vrs || 0) * 0.48 : 1;
   const rotorPenalty = (p.rotorStress || 0) > 0 && stick > 0 ? 0.86 : 1;
+  const icingClimbPenalty = stick > 0 && (p.icing || 0) > 0.1 ? 1 - (p.icing || 0) * (plane ? 0.35 : 0.42) : 1;
   const rate = plane
-    ? clamp(airspeed, 14, 58) * (stick < 0 ? .57 : .42)
-    : (stick < 0 ? 12 : 15 * etlClimbBonus * vrsClimbPenalty * rotorPenalty);
+    ? clamp(airspeed, 14, 58) * (stick < 0 ? .57 : .42 * icingClimbPenalty)
+    : (stick < 0 ? 12 : 15 * etlClimbBonus * vrsClimbPenalty * rotorPenalty * icingClimbPenalty);
   p.vy += (stick * rate - p.vy) * (1 - Math.exp(-(plane ? 3.5 : 8) * dt));
   if (!plane && (p.vrs || 0) > 0.35 && stick > 0) {
     // Pulling collective inside an active vortex ring without forward cyclic airspeed deepens recirculation sink.
