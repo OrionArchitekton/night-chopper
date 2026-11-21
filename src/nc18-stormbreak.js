@@ -7,6 +7,37 @@ const TAU = Math.PI * 2;
 const basalt = ['#51444c', '#655358', '#635057', '#413e48', '#725a56'];
 const scoria = ['#88685b', '#775b50', '#9a7561', '#785a52'];
 
+function computeGridNormals(grid, wrapRows = false) {
+  const rows = grid.length;
+  const cols = grid[0].length;
+  const accum = Array.from({ length: rows }, () => Array.from({ length: cols }, () => [0, 0, 0]));
+  const addTri = (ra, ca, rb, cb, rc, cc) => {
+    const a = grid[ra][ca], b = grid[rb][cb], c = grid[rc][cc];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    for (const [rr, ccIdx] of [[ra, ca], [rb, cb], [rc, cc]]) {
+      accum[rr][ccIdx][0] += nx;
+      accum[rr][ccIdx][1] += ny;
+      accum[rr][ccIdx][2] += nz;
+    }
+  };
+  const limit = wrapRows ? rows : rows - 1;
+  for (let i = 0; i < limit; i++) {
+    const next = (i + 1) % rows;
+    for (let k = 0; k < cols - 1; k++) {
+      addTri(i, k, next, k, next, k + 1);
+      addTri(i, k, next, k + 1, i, k + 1);
+    }
+  }
+  return accum.map(row => row.map(v => {
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / len, v[1] / len, v[2] / len];
+  }));
+}
+
 function crater(art) {
   const slices = 66;
   const section = [];
@@ -23,13 +54,20 @@ function crater(art) {
       local(16.5, 5.15 + corrugation * .55), local(14.2, 1.31, .025)
     ]);
   }
+  const normals = computeGridNormals(section, true);
   const colors = [basalt, scoria, basalt, scoria, scoria, basalt, basalt, scoria, basalt];
   for (let i = 0; i < slices; i++) {
-    const a = section[i], b = section[(i + 1) % slices];
+    const next = (i + 1) % slices;
+    const a = section[i], b = section[next];
+    const na = normals[i], nb = normals[next];
     for (let layer = 0; layer < colors.length; layer++) {
       const p = colors[layer];
-      art.tri(p[(i + layer) % p.length], a[layer], b[layer], b[layer + 1]);
-      art.tri(p[(i + 2 * layer + 1) % p.length], a[layer], b[layer + 1], a[layer + 1]);
+      art.tri(p[(i + layer) % p.length], a[layer], b[layer], b[layer + 1], 'solid', 'all', {
+        normals: [na[layer], nb[layer], nb[layer + 1]]
+      });
+      art.tri(p[(i + 2 * layer + 1) % p.length], a[layer], b[layer + 1], a[layer + 1], 'solid', 'all', {
+        normals: [na[layer], nb[layer + 1], na[layer + 1]]
+      });
     }
     // Small orange joints descend only on the inside face. The stock HUD owns
     // the hazard boundary, which is deliberately distinct from these seams.
@@ -50,6 +88,7 @@ function escarpment(art, profile, at) {
       at(s - tilt, crest * .72, depth + 19), at(s + tilt, crest, depth + 25),
       at(s + tilt, crest * .88, depth + 39), at(s, -3.4, depth + 57)];
   });
+  const normals = computeGridNormals(sections, false);
   for (let i = 0; i < sections.length - 1; i++) {
     const [s,h,d] = profile[i], [end,hh,dd] = profile[i + 1];
     // Talus aprons, fluting and narrow strata give the wall an eroded face at
@@ -69,11 +108,16 @@ function escarpment(art, profile, at) {
       const p=at(center+span*.28,height*.32,setback+5.2);
       art.tri('#957362',p,saddle,at(center-span*.78,height*.28,setback+6.1),'solid','high');
     }
+    const a = sections[i], b = sections[i + 1];
+    const na = normals[i], nb = normals[i + 1];
     for (let n = 0; n < 7; n++) {
-      const a = sections[i], b = sections[i + 1];
       const tones = n % 2 ? scoria : basalt;
-      art.tri(tones[(i + n) % tones.length], a[n], b[n], b[n + 1]);
-      art.tri(tones[(i + n + 1) % tones.length], a[n], b[n + 1], a[n + 1]);
+      art.tri(tones[(i + n) % tones.length], a[n], b[n], b[n + 1], 'solid', 'all', {
+        normals: [na[n], nb[n], nb[n + 1]]
+      });
+      art.tri(tones[(i + n + 1) % tones.length], a[n], b[n + 1], a[n + 1], 'solid', 'all', {
+        normals: [na[n], nb[n + 1], na[n + 1]]
+      });
     }
   }
 }

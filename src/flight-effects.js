@@ -7,6 +7,7 @@ import { getRenderQuality } from './render-quality.js';
 const POINTS=24,TAU=Math.PI*2;
 const Z_AXIS=new THREE.Vector3(0,0,1);
 const TRAIL_COLOR=new THREE.Color('#d6f1ee'),BOOST_TRAIL_COLOR=new THREE.Color('#ffe8a6');
+const VRS_BASE_COLOR=new THREE.Color('#d8f7ff'),VRS_WARN_COLOR=new THREE.Color('#ffb86e');
 const SURFACE_COLORS={water:new THREE.Color('#b6e4ec'),snow:new THREE.Color('#b8d9e8'),dust:new THREE.Color('#c8b698'),canyon:new THREE.Color('#cf8e63'),ash:new THREE.Color('#c89c7c'),roof:new THREE.Color('#b8cccb')};
 const WATER_SPRAY_COLOR=new THREE.Color('#d2f3f8'),SNOW_COLOR=new THREE.Color('#e0f3f8'),ASH_COLOR=new THREE.Color('#d89c68'),CANYON_COLOR=new THREE.Color('#d29368'),DUST_COLOR=new THREE.Color('#cbbfa6');
 const contains=(r,x,z)=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2;
@@ -40,7 +41,7 @@ export function createFlightEffects(){
   const arcGeometry=new THREE.RingGeometry(.94,1,5,1,0,Math.PI*.26);arcGeometry.rotateX(-Math.PI/2);
   const mistGeometry=new THREE.PlaneGeometry(2.2,2.2);mistGeometry.rotateX(-Math.PI/2);
   const mistTex=softMistTexture(96);
-  const washUniforms={uTime:{value:0},uStrength:{value:0},uIsWater:{value:0}};
+  const washUniforms={uTime:{value:0},uStrength:{value:0},uIsWater:{value:0},uVrs:{value:0},uIcing:{value:0}};
   const makeMaterial=(opacity,map=null)=>new THREE.MeshBasicMaterial({color:'#ffffff',map,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide});
   const trailsMat=makeMaterial(.24);
   trailsMat.customProgramCacheKey=()=>'afterlight-wingtip-vortex-v2';
@@ -104,11 +105,51 @@ export function createFlightEffects(){
   const mist=new THREE.InstancedMesh(mistGeometry,mistMat,18);
   trails.name='wingtip-ribbons';wash.name='rotor-surface-arcs';drift.name='rotor-surface-drift';mist.name='valley-mist';
   for(const mesh of [trails,wash,drift,mist]){mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);}
+
+  const vrsGeo=new THREE.TorusGeometry(4.55,.34,10,36);vrsGeo.rotateX(Math.PI/2);
+  const vrsMat=new THREE.MeshBasicMaterial({color:'#d8f7ff',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false});
+  vrsMat.customProgramCacheKey=()=>'afterlight-vrs-halo-v1';
+  vrsMat.onBeforeCompile=shader=>{
+    shader.uniforms.uTime=washUniforms.uTime;
+    shader.uniforms.uVrs=washUniforms.uVrs;
+    shader.vertexShader='varying vec2 vVrsUv;\nvarying vec3 vVrsLocal;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvVrsUv=uv;\nvVrsLocal=position;');
+    shader.fragmentShader='uniform float uTime;\nuniform float uVrs;\nvarying vec2 vVrsUv;\nvarying vec3 vVrsLocal;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float spiral=0.55+0.45*sin(vVrsUv.x*25.1327-uTime*(8.0+uVrs*9.0)+sin(vVrsUv.y*12.5663-uTime*5.2)*1.5);
+      float roll=0.65+0.35*cos(vVrsUv.y*12.5663+uTime*(7.0+uVrs*6.0));
+      diffuseColor.rgb*=0.85+0.45*spiral;
+      diffuseColor.a*=spiral*roll;`);
+  };
+  const vrsHalo=new THREE.Mesh(vrsGeo,vrsMat);
+  vrsHalo.name='vrs-recirculation-halo';vrsHalo.visible=false;vrsHalo.frustumCulled=false;vrsHalo.castShadow=false;vrsHalo.receiveShadow=false;
+
+  const icingGeo=new THREE.IcosahedronGeometry(1,1);
+  const icingMat=new THREE.MeshBasicMaterial({color:'#cceeff',transparent:true,opacity:0,depthWrite:false,side:THREE.FrontSide,blending:THREE.AdditiveBlending,toneMapped:false});
+  icingMat.customProgramCacheKey=()=>'afterlight-airframe-icing-v1';
+  icingMat.onBeforeCompile=shader=>{
+    shader.uniforms.uTime=washUniforms.uTime;
+    shader.uniforms.uIcing=washUniforms.uIcing;
+    shader.vertexShader='varying vec3 vIceNormal;\nvarying vec3 vIceView;\nvarying vec3 vIceLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      vIceLocal=position;
+      vIceNormal=normalize(normalMatrix*normal);
+      vIceView=normalize(-(modelViewMatrix*vec4(transformed,1.0)).xyz);`);
+    shader.fragmentShader='uniform float uTime;\nuniform float uIcing;\nvarying vec3 vIceNormal;\nvarying vec3 vIceView;\nvarying vec3 vIceLocal;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float fresnel=pow(1.0-clamp(abs(dot(normalize(vIceNormal),normalize(vIceView))),0.0,1.0),1.85);
+      float glint=pow(max(0.0,sin(vIceLocal.x*13.0+vIceLocal.y*9.0)*cos(vIceLocal.z*13.0-uTime*2.2)),3.0);
+      float frost=clamp(fresnel*0.85+glint*0.45,0.0,1.0);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.92,0.98,1.0),glint*0.6);
+      diffuseColor.a*=frost*(0.45+0.55*uIcing);`);
+  };
+  const icingOverlay=new THREE.Mesh(icingGeo,icingMat);
+  icingOverlay.name='airframe-icing-overlay';icingOverlay.visible=false;icingOverlay.frustumCulled=false;icingOverlay.castShadow=false;icingOverlay.receiveShadow=false;
+  // Attached under mist so group.children preserves its 4-mesh InstancedMesh contract.
+  mist.add(vrsHalo,icingOverlay);
+
   const points=new Float32Array(POINTS*6),times=new Float64Array(POINTS);
   const transform=new THREE.Object3D(),delta=new THREE.Vector3(),left=new THREE.Vector3(),right=new THREE.Vector3(),tint=new THREE.Color();
+  const worldPos=new THREE.Vector3(),worldQuat=new THREE.Quaternion(),worldScale=new THREE.Vector3(),haloAnchor=new THREE.Vector3(),iceAnchor=new THREE.Vector3();
   const surface={kind:'dust',y:1.17,maxRadius:12};
-  let world=null,mission=null,layout=null,mistAnchors=[],head=-1,count=0,lastSample=-Infinity,lastTime=NaN,lastX=NaN,lastZ=NaN,disposed=false;
-  function reset(){head=-1;count=0;lastSample=-Infinity;lastTime=NaN;lastX=NaN;lastZ=NaN;trails.count=wash.count=drift.count=mist.count=0;}
+  let world=null,mission=null,layout=null,mistAnchors=[],head=-1,count=0,lastSample=-Infinity,lastTime=NaN,lastX=NaN,lastZ=NaN,lastVrs=0,lastIcing=0,disposed=false;
+  function reset(){head=-1;count=0;lastSample=-Infinity;lastTime=NaN;lastX=NaN;lastZ=NaN;lastVrs=0;lastIcing=0;trails.count=wash.count=drift.count=mist.count=0;vrsHalo.visible=false;icingOverlay.visible=false;washUniforms.uVrs.value=0;washUniforms.uIcing.value=0;}
   function setWorld(nextMission,nextWorld){
     mission=nextMission;world=nextWorld;layout=getMapLayout(mission.mapKind,mission.base);
     mistAnchors=[];
@@ -259,6 +300,38 @@ export function createFlightEffects(){
     mist.count=countLimit;
     mist.instanceMatrix.needsUpdate=true;
   }
+  function updateAeroOverlays(game,model,time,vrsLevel,icingLevel){
+    const plane=game.aircraft==='airplane';
+    washUniforms.uVrs.value=vrsLevel;
+    washUniforms.uIcing.value=icingLevel;
+    const needVrs=!plane&&vrsLevel>0.04;
+    const needIce=icingLevel>0.04;
+    if(!needVrs&&!needIce){vrsHalo.visible=false;icingOverlay.visible=false;return;}
+    model.updateWorldMatrix(true,false);
+    model.matrixWorld.decompose(worldPos,worldQuat,worldScale);
+    if(needVrs){
+      vrsHalo.visible=true;
+      haloAnchor.set(0,1.78,0.05).applyMatrix4(model.matrixWorld);
+      vrsHalo.position.copy(haloAnchor);
+      vrsHalo.quaternion.copy(worldQuat);
+      const pulse=0.96+0.08*Math.sin(time*10.0)*vrsLevel;
+      vrsHalo.scale.set(pulse,0.75+vrsLevel*0.45,pulse);
+      vrsHalo.material.opacity=clamp(vrsLevel*0.54,0,0.58);
+      vrsHalo.material.color.copy(VRS_BASE_COLOR).lerp(VRS_WARN_COLOR,clamp((vrsLevel-0.5)*1.4,0,0.75));
+    }else{
+      vrsHalo.visible=false;
+    }
+    if(needIce){
+      icingOverlay.visible=true;
+      iceAnchor.set(0,0.14,plane?-0.35:0.05).applyMatrix4(model.matrixWorld);
+      icingOverlay.position.copy(iceAnchor);
+      icingOverlay.quaternion.copy(worldQuat);
+      icingOverlay.scale.set(plane?4.35:1.72,plane?0.88:1.24,plane?3.15:2.75);
+      icingOverlay.material.opacity=clamp(icingLevel*0.34,0,0.38);
+    }else{
+      icingOverlay.visible=false;
+    }
+  }
   let lastQuality=null;
   function update(game,model,time,dt,options={}){
     if(disposed)return;
@@ -270,18 +343,21 @@ export function createFlightEffects(){
     washUniforms.uTime.value=time;
     washUniforms.uIsWater.value=surface.kind==='water'?1:0;
     const quality=options.quality==='low'?'low':'high';
-    if(time===lastTime&&dt===0&&quality===lastQuality&&p.x===lastX&&p.z===lastZ)return;
+    const vrsLevel=clamp(p.vrs??0,0,1),icingLevel=clamp(p.icing??0,0,1);
+    if(time===lastTime&&dt===0&&quality===lastQuality&&p.x===lastX&&p.z===lastZ&&vrsLevel===lastVrs&&icingLevel===lastIcing)return;
     if(time<lastTime||Math.hypot(p.x-lastX,p.z-lastZ)>24)reset();
     const budget=getRenderQuality(quality);
-    updateTrails(game,model,time,dt,budget);updateWash(game,model,time,budget);updateMist(game,time,quality);
-    lastTime=time;lastX=p.x;lastZ=p.z;lastQuality=quality;
+    updateTrails(game,model,time,dt,budget);updateWash(game,model,time,budget);updateMist(game,time,quality);updateAeroOverlays(game,model,time,vrsLevel,icingLevel);
+    lastTime=time;lastX=p.x;lastZ=p.z;lastQuality=quality;lastVrs=vrsLevel;lastIcing=icingLevel;
   }
   function dispose(){
     if(disposed)return;disposed=true;
+    vrsHalo.geometry.dispose();vrsHalo.material.dispose();vrsHalo.removeFromParent();
+    icingOverlay.geometry.dispose();icingOverlay.material.dispose();icingOverlay.removeFromParent();
     for(const mesh of [trails,wash,drift,mist]){mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();}
     mistTex?.dispose();
     group.removeFromParent();world=mission=layout=null;mistAnchors=[];
   }
-  group.userData={setWorld,reset,update,dispose,trails,wash,drift,mist,washUniforms,getSurfaceKind:()=>surface.kind,getSurfaceState:()=>({kind:surface.kind,y:surface.y,maxRadius:surface.maxRadius})};
+  group.userData={setWorld,reset,update,dispose,trails,wash,drift,mist,vrsHalo,icingOverlay,washUniforms,getSurfaceKind:()=>surface.kind,getSurfaceState:()=>({kind:surface.kind,y:surface.y,maxRadius:surface.maxRadius})};
   return group;
 }

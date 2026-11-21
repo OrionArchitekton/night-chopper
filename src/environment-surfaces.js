@@ -1,5 +1,16 @@
 import * as THREE from 'three';
 import { createSurfacePbrMaps } from './procedural-textures.js';
+import { bindBiomeTilePbr } from './atlas-pbr.js';
+
+const NATURAL_SURFACE_TILES = {
+  islands: 'basalt',
+  canyon: 'sandstone',
+  snow: 'snow',
+  citadel: 'stone',
+  wildfire: 'sandstone',
+  glacier: 'snow',
+  volcano: 'basalt'
+};
 
 // World-space finishes keep a consistent scale on the game's differently sized
 // slabs and roofs. All patterns are static, share the standard light/shadow pass,
@@ -103,6 +114,26 @@ export function applyEnvironmentSurfaces(world, kind) {
           concrete.anisotropy = 8;
         }
         material.map = concrete;
+      }
+    }
+    if (typeof Image !== 'undefined') {
+      const batchTile = name === 'road' ? 'asphalt'
+        : ['harbor', 'canal', 'rain'].includes(kind) ? 'concrete'
+        : (NATURAL_SURFACE_TILES[kind] ?? null);
+      if (batchTile) {
+        let matDisposed = false;
+        const releaseTile = bindBiomeTilePbr(material, batchTile, {
+          repeat: 1,
+          normalScale: name === 'road' ? .48 : concreteFinish ? .44 : .46,
+          applyAlbedo: false,
+          isDead: () => matDisposed
+        });
+        if (releaseTile) {
+          material.addEventListener('dispose', () => {
+            matDisposed = true;
+            releaseTile();
+          });
+        }
       }
     }
     material.roughness = 1;

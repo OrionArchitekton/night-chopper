@@ -57,8 +57,17 @@ function harbor(art, mission) {
 function neon({ box, beam }) {
   const cx=-15, cy=23, z=-101, r=17.2, n=24;
   const circle=(a,rad,depth)=>[cx+Math.cos(a)*rad,cy+Math.sin(a)*rad,z+depth];
-  box('#6e6974',cx,1.25,z,41,6.3,15.6);
-  box('#ac9e90',cx,4.55,z,41.4,.43,15.82);
+  // Ribbed dark waterfront pier plinth + stepped promenade deck + illuminated bays
+  box('#283744',cx,0.75,z,42,5.3,16.2);
+  box('#3b4e5c',cx,3.85,z,41,1.3,15.2);
+  box('#c7b8a3',cx,4.62,z,41.6,.36,15.82);
+  box('#58e8e6',cx,4.42,z+7.95,39.4,.14,.12,'glow');
+  for (let px = cx - 18; px <= cx + 18; px += 6) {
+    box('#465a68',px,2.1,z+8.12,1.15,3.8,.32);
+    if (Math.abs(px - cx) <= 12) {
+      box('#ffd89c',px+3,2.35,z+8.02,3.4,1.15,.12,'glow');
+    }
+  }
   // Rim faces, spokes and hanging cars make the silhouette recognizable
   // against the tower blocks from the west station and canal approaches.
   for(const edge of [-2.8,2.8]){

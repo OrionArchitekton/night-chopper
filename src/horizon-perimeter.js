@@ -260,7 +260,7 @@ export function buildHorizonPerimeter(ctx, world, mission) {
     color: '#ffffff',
     roughness: 0.78,
     metalness: 0.08,
-    flatShading: true
+    flatShading: false
   }));
 
   const glowWindowMat = registerMat(new THREE.MeshBasicMaterial({
@@ -745,19 +745,37 @@ export function buildHorizonPerimeter(ctx, world, mission) {
 
   function addSkylineArc(bands, wallHex, glowHexA, glowHexB) {
     for (const band of bands) {
+      const footY = Math.min(band.baseY, seaLevel - 4.0);
       for (let i = 0; i < band.count; i++) {
         const t = i / Math.max(1, band.count - 1);
         const bx = band.x0 + (band.x1 - band.x0) * t + (random() - 0.5) * 6;
         const bz = band.z0 + (band.z1 - band.z0) * t + (random() - 0.5) * 6;
         const h = band.hMin + random() * (band.hMax - band.hMin);
+        const fullH = (band.baseY - footY) + h;
         const w = 7 + random() * 7;
         const d = 7 + random() * 7;
-        perimeterBlocks.push({ x: bx, y: band.baseY + h * 0.5, z: bz, sx: w, sy: h, sz: d, color: wallHex });
+        perimeterBlocks.push({ x: bx, y: footY + fullH * 0.5, z: bz, sx: w, sy: fullH, sz: d, color: wallHex });
         if (h > 22) {
           perimeterBlocks.push({ x: bx, y: band.baseY + h + 2.0, z: bz, sx: w * 0.58, sy: 4.0, sz: d * 0.58, color: '#2b3f4f' });
         }
         const gCol = i % 3 === 0 ? glowHexB : glowHexA;
         perimeterGlows.push({ x: bx, y: band.baseY + h - 2.2, z: bz, sx: w + 0.25, sy: 0.55, sz: d + 0.25, color: gCol });
+        if (h > 20) {
+          const bandCount = h > 32 ? 3 : 2;
+          for (let bIdx = 0; bIdx < bandCount; bIdx++) {
+            const bandFrac = 0.28 + (bIdx / bandCount) * 0.48;
+            const bandCol = (i + bIdx) % 2 === 0 ? glowHexA : glowHexB;
+            perimeterGlows.push({
+              x: bx,
+              y: band.baseY + h * bandFrac,
+              z: bz,
+              sx: w + 0.18,
+              sy: 0.36,
+              sz: d + 0.18,
+              color: bandCol
+            });
+          }
+        }
         if (i % 2 === 0) {
           perimeterGlows.push({ x: bx, y: band.baseY + h * 0.55, z: bz + d * 0.51, sx: 0.32, sy: h * 0.65, sz: 0.22, color: gCol });
         }

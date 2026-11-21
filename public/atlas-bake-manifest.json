@@ -1,0 +1,1211 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-21T19:37:07Z",
+  "host": "atlas-01",
+  "blenderVersion": "5.2.2 LTS",
+  "blenderBuildHash": "d13f752e3b9c",
+  "seed": 42,
+  "slices": {
+    "b4": {
+      "slice": "b4",
+      "status": "ok",
+      "scripts": [
+        "bake_interiors_foliage.py"
+      ],
+      "durationSeconds": 107.39,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b4.log"
+    },
+    "b5": {
+      "slice": "b5",
+      "status": "ok",
+      "scripts": [
+        "bake_landmarks_crew.py"
+      ],
+      "durationSeconds": 22.96,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b5.log"
+    },
+    "b6": {
+      "slice": "b6",
+      "status": "ok",
+      "scripts": [
+        "bake_biome_tiles.py"
+      ],
+      "durationSeconds": 14.1,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b6.log"
+    },
+    "b3": {
+      "slice": "b3",
+      "status": "ok",
+      "scripts": [
+        "bake_vfx_6way.py"
+      ],
+      "durationSeconds": 257.13,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b3.log"
+    },
+    "b2": {
+      "slice": "b2",
+      "status": "ok",
+      "scripts": [
+        "bake_skies_hdr.py"
+      ],
+      "durationSeconds": 148.72,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b2.log"
+    }
+  },
+  "gp01Summary": {
+    "lod0Count": 17,
+    "lod1Count": 17,
+    "totalBytes": 6029842
+  },
+  "assets": [
+    {
+      "path": "public/gp01/airplane-kyrie.glb",
+      "bytes": 163008,
+      "sha256": "c2c7a18788f153b14e867dbabfa0862eebb9ded7ea7bf6716f5480ab321ca93d",
+      "tris": 4146
+    },
+    {
+      "path": "public/gp01/airplane-niko.glb",
+      "bytes": 153200,
+      "sha256": "8d6da40513c1201f2cca849b9d713f0e2be8de6193b0fbf15054f6969877e635",
+      "tris": 3924
+    },
+    {
+      "path": "public/gp01/boss-gunship.glb",
+      "bytes": 176636,
+      "sha256": "38b2b424a4549dbeabc05b2ad5da0b1846a1b07482acf9e7aeba6a39c6d05e55",
+      "tris": 4164
+    },
+    {
+      "path": "public/gp01/boss-interceptor.glb",
+      "bytes": 130948,
+      "sha256": "c13b5c9e85d360f42e424a53195a5f97e4c906d27a7ba528da906716ca195469",
+      "tris": 3064
+    },
+    {
+      "path": "public/gp01/boss-stage-0-harbor-warden.glb",
+      "bytes": 181824,
+      "sha256": "ba9e4af33746808581e3df921c33dccce3b8aa0f487c415fec0f931b59590fdf",
+      "tris": 4240
+    },
+    {
+      "path": "public/gp01/boss-stage-1-crosswind.glb",
+      "bytes": 130792,
+      "sha256": "d4fc2de001c7466cbd46aee41f4ca60203bc49cfb216d31b834f94eabd82a188",
+      "tris": 3092
+    },
+    {
+      "path": "public/gp01/boss-stage-2-blackout.glb",
+      "bytes": 177356,
+      "sha256": "c81efeb8b7c624cab77402d2d4a9c67ebeafa9f1d2c15b2c4d5c3e5cd6c0b0fa",
+      "tris": 4260
+    },
+    {
+      "path": "public/gp01/boss-stage-3-ridgekeeper.glb",
+      "bytes": 158220,
+      "sha256": "aead5f1d757d5ab0daf448e017d421108361357198c16e10443bbc59211a5ec9",
+      "tris": 3740
+    },
+    {
+      "path": "public/gp01/boss-stage-4-whiteout.glb",
+      "bytes": 183592,
+      "sha256": "9de137152e49d77d0235473804c0cf3065bca0c1fc4a04e15031c4ef5a37d047",
+      "tris": 4388
+    },
+    {
+      "path": "public/gp01/boss-stage-5-daybreak.glb",
+      "bytes": 132676,
+      "sha256": "9c0f49ea0afe28b354a51e2cdedae9b2018633f02057e303142171610855acfb",
+      "tris": 3048
+    },
+    {
+      "path": "public/gp01/boss-stage-6-downpour.glb",
+      "bytes": 141508,
+      "sha256": "a9f1f718478a48a6caa8537633d8c0e309c1ed8f753609f0da51ceaaf80e2122",
+      "tris": 3264
+    },
+    {
+      "path": "public/gp01/boss-stage-7-firebrand.glb",
+      "bytes": 146320,
+      "sha256": "4ca1c13517c9380d219d490930a935ce947802467e1577fa45df0281f1630199",
+      "tris": 3452
+    },
+    {
+      "path": "public/gp01/boss-stage-8-borealis.glb",
+      "bytes": 149652,
+      "sha256": "d8743ace2e36b6751fbc2bc4aeabc6e208a0f21cc423ba50d42f94ff1edfa7f5",
+      "tris": 3508
+    },
+    {
+      "path": "public/gp01/boss-stage-9-tempest.glb",
+      "bytes": 184656,
+      "sha256": "c6945d418bd893a2adb7f8d64e37887b35eede91958505bae558dfed1d541247",
+      "tris": 4468
+    },
+    {
+      "path": "public/gp01/boss-storm.glb",
+      "bytes": 132100,
+      "sha256": "4ae582c4458d0a553a52d57d45cc720599ed14aed052313e65c8d9a1b68121bd",
+      "tris": 3084
+    },
+    {
+      "path": "public/gp01/helicopter-kyrie.glb",
+      "bytes": 179824,
+      "sha256": "9828318a7c159e0c66f15e4e0d8d2de32ecd245fc7107c4297de625c26ab95b4",
+      "tris": 3744
+    },
+    {
+      "path": "public/gp01/helicopter-niko.glb",
+      "bytes": 180716,
+      "sha256": "5082d5229a259cc5d94eb5205c9d067ec8b3b8e1ab6b7800cbeb20de330779fd",
+      "tris": 3904
+    },
+    {
+      "path": "public/gp01/lod1/airplane-kyrie-lod1.glb",
+      "bytes": 99824,
+      "sha256": "06ffa35d8d8fa79098c1e85d81cb23ad50bd6c24deda222b8e39445a1448feb3",
+      "tris": 1840
+    },
+    {
+      "path": "public/gp01/lod1/airplane-niko-lod1.glb",
+      "bytes": 88196,
+      "sha256": "179f56e79b8ca4da278bf71541922839309149a0ede20870d362316efcf17dc4",
+      "tris": 1734
+    },
+    {
+      "path": "public/gp01/lod1/boss-gunship-lod1.glb",
+      "bytes": 105948,
+      "sha256": "90f8785cc08bec1a502482b5a4e10ca42275d9c4023bbe4d4005f81a7388d0af",
+      "tris": 1914
+    },
+    {
+      "path": "public/gp01/lod1/boss-interceptor-lod1.glb",
+      "bytes": 77580,
+      "sha256": "9016d7ed625f740e5661cb874d9d0a5a65eacea48be01e128c18a86ad9a5e550",
+      "tris": 1382
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-0-harbor-warden-lod1.glb",
+      "bytes": 108932,
+      "sha256": "0867420d79b2fe15250788018c1f47ae7ec61f86e95ee4bb34c8375152d2badc",
+      "tris": 1946
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-1-crosswind-lod1.glb",
+      "bytes": 83008,
+      "sha256": "e1570062e423df531926f3034767e76a58c646d8eb984cc6949958df3e4b08f0",
+      "tris": 1492
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-2-blackout-lod1.glb",
+      "bytes": 102552,
+      "sha256": "085a0c0e1f41f0e99135d7acb9758196980e7ecb8313858ca0ea8110f543cfb5",
+      "tris": 1934
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-3-ridgekeeper-lod1.glb",
+      "bytes": 96452,
+      "sha256": "0d1df061cb4cd247d98b39e6c88258db3f56addb8b54492229dac08d82546e66",
+      "tris": 1736
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-4-whiteout-lod1.glb",
+      "bytes": 113720,
+      "sha256": "31679d469a8138fb68e2bdc2e0d6a3be07940e2f8047da09adf681218eb06e2e",
+      "tris": 2008
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-5-daybreak-lod1.glb",
+      "bytes": 82864,
+      "sha256": "d8eb5404d92a641d973042c6331142c9583b3d0028cc7e5fb5d849dbc9a76b95",
+      "tris": 1460
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-6-downpour-lod1.glb",
+      "bytes": 88312,
+      "sha256": "3376e624be369666eab25a9b3047837cc78989a57eb8b672b865a936d908208d",
+      "tris": 1536
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-7-firebrand-lod1.glb",
+      "bytes": 91520,
+      "sha256": "e0a74f3d81d027e4b813056e797da45ed6790441366cfb7b26e4c98cd226f602",
+      "tris": 1670
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-8-borealis-lod1.glb",
+      "bytes": 94044,
+      "sha256": "96e677540f211d084d72e0e603dff16ec3d3a346cbae096f211139591851a7c0",
+      "tris": 1694
+    },
+    {
+      "path": "public/gp01/lod1/boss-stage-9-tempest-lod1.glb",
+      "bytes": 111484,
+      "sha256": "5380f12fd04c1d29c1f4067c003bd600b955c62e14d65c8beaab490385a0c693",
+      "tris": 2056
+    },
+    {
+      "path": "public/gp01/lod1/boss-storm-lod1.glb",
+      "bytes": 77940,
+      "sha256": "69d0d80bc7df524926175033226c30ecf6105ae6085af5397a4c576b40a2368f",
+      "tris": 1390
+    },
+    {
+      "path": "public/gp01/lod1/helicopter-kyrie-lod1.glb",
+      "bytes": 110592,
+      "sha256": "59023b311faff3de4cf1a731cd7bc2213747c2efd964d21e9a37e90c7df8619a",
+      "tris": 1730
+    },
+    {
+      "path": "public/gp01/lod1/helicopter-niko-lod1.glb",
+      "bytes": 111608,
+      "sha256": "2dbe6c1deb73749e2cfee1e238496c95e6a46cc414f37d5d6a9062635453862e",
+      "tris": 1809
+    },
+    {
+      "path": "public/gp01/tex/airplane-kyrie-albedo.webp",
+      "bytes": 58142,
+      "sha256": "1f00e76c0d9380796e739a36dbe892d2447de13ace2c57c228e7e82a9bda6505"
+    },
+    {
+      "path": "public/gp01/tex/airplane-kyrie-normal.webp",
+      "bytes": 57504,
+      "sha256": "ec78a1a5b6f7609b3d12b1d409becec92ac96488dac17123bd9b24b60a128851"
+    },
+    {
+      "path": "public/gp01/tex/airplane-kyrie-orm.webp",
+      "bytes": 64148,
+      "sha256": "2c1d436fe92bc66e75f0db8ebc7b9c604374c84b37c5fe6ae8dbd10e3d932aa0"
+    },
+    {
+      "path": "public/gp01/tex/airplane-niko-albedo.webp",
+      "bytes": 60082,
+      "sha256": "eba8728b5cd9c4d09042bf7b9493c874894f736fcf5d870be925c80c37704c33"
+    },
+    {
+      "path": "public/gp01/tex/airplane-niko-normal.webp",
+      "bytes": 51976,
+      "sha256": "c50e92c2ec7aa4e8186feb8d7bd433e1ff255971130fa70a11ccf07b811d3138"
+    },
+    {
+      "path": "public/gp01/tex/airplane-niko-orm.webp",
+      "bytes": 57654,
+      "sha256": "7ae46d83f52c4f43fd40093e0de15b837afac0aee6435ba3b04150c48d517760"
+    },
+    {
+      "path": "public/gp01/tex/boss-gunship-albedo.webp",
+      "bytes": 25380,
+      "sha256": "3e67f7e656b3b23ec9e556a671374f57e68e3c61f9d006c45b5a2b6438e66b86"
+    },
+    {
+      "path": "public/gp01/tex/boss-gunship-normal.webp",
+      "bytes": 12688,
+      "sha256": "af919d416fc4ea61feeb6e54a8395522af225d45eae264880f159037859b2664"
+    },
+    {
+      "path": "public/gp01/tex/boss-gunship-orm.webp",
+      "bytes": 36758,
+      "sha256": "15fc63d8c7baf9a24b9e82e9fc1219c925091f8fb98a8b178b457b17d9956a2f"
+    },
+    {
+      "path": "public/gp01/tex/boss-interceptor-albedo.webp",
+      "bytes": 24056,
+      "sha256": "41305664adbb0c54d9f52eaea1cfbea04a0a9fa4ca5481472cbc0bad5c547283"
+    },
+    {
+      "path": "public/gp01/tex/boss-interceptor-normal.webp",
+      "bytes": 14170,
+      "sha256": "9ae3ea20e7cc07db710d12b8989557019ab0e7d8938d6168eafc9a64bf94c553"
+    },
+    {
+      "path": "public/gp01/tex/boss-interceptor-orm.webp",
+      "bytes": 33424,
+      "sha256": "8098db88dcc95d196d61cca562d274225946bba9c320e2d578690bf9adc7e585"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-0-harbor-warden-albedo.webp",
+      "bytes": 28262,
+      "sha256": "1c5db859fabf443057b271c431985f78a938cb6b7ba2bcf26949291471cda95f"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-0-harbor-warden-normal.webp",
+      "bytes": 11388,
+      "sha256": "eec66c3a8d2f4034914a4d9c287b1c86f77a9be87da398f3671f043fdd4ae423"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-0-harbor-warden-orm.webp",
+      "bytes": 39474,
+      "sha256": "8ddb59f07ef0f5c7aad6999a8768323684b612307784d5174ac07887690a966b"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-1-crosswind-albedo.webp",
+      "bytes": 20506,
+      "sha256": "afe5c842a291ba7e1ee9de43075ea416c92a090b3502f22d236b6690c792dc7c"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-1-crosswind-normal.webp",
+      "bytes": 12188,
+      "sha256": "d5278899ec5241aa58a39cae59ffb07b6f6720c55c6ceee0736d964413e2e16b"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-1-crosswind-orm.webp",
+      "bytes": 30658,
+      "sha256": "49691831dff034b00ab5c0b0d59f1f857f5438d86febe631c7e6f131e801a85f"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-2-blackout-albedo.webp",
+      "bytes": 19604,
+      "sha256": "36dc254be881990942c38286de71fec2a75ab8e8511814a54ba87230e19bb802"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-2-blackout-normal.webp",
+      "bytes": 8758,
+      "sha256": "3bd89b8892f5e733e263c8bc4d03782983420f1fc4d85af145e0c246d282d520"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-2-blackout-orm.webp",
+      "bytes": 25972,
+      "sha256": "4bfff6fe3e445235f994d124402dbe9ab4a045eec816a3b4ba78134f0505fc81"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-3-ridgekeeper-albedo.webp",
+      "bytes": 26024,
+      "sha256": "ebeca284d48c67b11063b9cc7a0365d39a18249ccdafb4ab8a1c97a3a12ba079"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-3-ridgekeeper-normal.webp",
+      "bytes": 10634,
+      "sha256": "28ac01e95520efe7c74a410e38c2f76332c59ef9d4e7ff61beca6810ef35eaec"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-3-ridgekeeper-orm.webp",
+      "bytes": 31350,
+      "sha256": "f31f1d044b72b33bdfbbb52bd74785624d5ea914c92a86a9ca60d26510e8ca93"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-4-whiteout-albedo.webp",
+      "bytes": 27774,
+      "sha256": "8690d3bfe3de797e26b7c0d230a539950b3b41695f0b1f15a9bb69d40231d8a4"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-4-whiteout-normal.webp",
+      "bytes": 12258,
+      "sha256": "1f2da6173dfc39489106398e999d3e5bd03b79008b7d240e8c7338b30e4864c0"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-4-whiteout-orm.webp",
+      "bytes": 34376,
+      "sha256": "128468ec344cb558d2f2ae9456326d6d635b716a868e933144238526b0b38029"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-5-daybreak-albedo.webp",
+      "bytes": 27056,
+      "sha256": "8ae3a7387fb43bb2af8d0b84b282d4acc4f272cc4672fffff3683caec83a9d6f"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-5-daybreak-normal.webp",
+      "bytes": 11206,
+      "sha256": "a4821b6de62894c6a6046e19391a31ff44e1c63b09f2f3595e264d6f87750221"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-5-daybreak-orm.webp",
+      "bytes": 31340,
+      "sha256": "cec4752a2b0dfce74ca5e990bb34de5fd9a90c9f8e6b650efbb28076f1efb386"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-6-downpour-albedo.webp",
+      "bytes": 28678,
+      "sha256": "380f5a5f21f1ad95d0fbabb0cb31b9566d80a0e876efc0b4b2628aebb0db0b4d"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-6-downpour-normal.webp",
+      "bytes": 14028,
+      "sha256": "429d46e82fe17c70f28d1d6c8e24af4f30213b8724f4bd03a84f180dff5e97ee"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-6-downpour-orm.webp",
+      "bytes": 25818,
+      "sha256": "4e570b86afc5a205986dbe57539210b377f40b5a3d2b5222934954cdb762041e"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-7-firebrand-albedo.webp",
+      "bytes": 19632,
+      "sha256": "6ef024ef7011cc6212a418ddfe77b2fc83f449ced9ad2964a30fe48c7db8b540"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-7-firebrand-normal.webp",
+      "bytes": 11704,
+      "sha256": "9bfff6fdfd9d20323a8c8661673758ca167cdd17918beeddbc56e2602eb3407f"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-7-firebrand-orm.webp",
+      "bytes": 29798,
+      "sha256": "9d611844ee3b9a08535d88be8563cd34f06a309c2af5f79a6d87b47fc7c55a78"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-8-borealis-albedo.webp",
+      "bytes": 23696,
+      "sha256": "473e5ce9e85ae2d3c07b51dca1f538ff4fa831fb676a3fb50d10c8a6ffb8e79b"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-8-borealis-normal.webp",
+      "bytes": 14062,
+      "sha256": "4fcd0448802257ea8b4a644306102deaba4d5ccce0bbeaf08f604e144a32b06c"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-8-borealis-orm.webp",
+      "bytes": 30938,
+      "sha256": "cc48d514863fca8a0cc1be0418493c04f02f85d7b4eaca1cefe8250792f536da"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-9-tempest-albedo.webp",
+      "bytes": 25894,
+      "sha256": "b1f38fda986e102eb3525e5268aabee3a07824243d9740d7fab693968d420977"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-9-tempest-normal.webp",
+      "bytes": 11512,
+      "sha256": "1ff0ade20a671e5ce9abbc904288858277a4fa2ca04d67d7b4199747fb583989"
+    },
+    {
+      "path": "public/gp01/tex/boss-stage-9-tempest-orm.webp",
+      "bytes": 36412,
+      "sha256": "0271f28731bc53ae1319e1718a2d3a72add889dd4b87e6b6209f78ae9e0abfe1"
+    },
+    {
+      "path": "public/gp01/tex/boss-storm-albedo.webp",
+      "bytes": 20986,
+      "sha256": "09352de90bcb63309511652059981f49ab02eead84892511017ffabe9ca2e867"
+    },
+    {
+      "path": "public/gp01/tex/boss-storm-normal.webp",
+      "bytes": 6244,
+      "sha256": "2486485c6bfa3091ee77f9b3ee195d115d9a88dfc31bbc9907fd0e3ae2ef5986"
+    },
+    {
+      "path": "public/gp01/tex/boss-storm-orm.webp",
+      "bytes": 26358,
+      "sha256": "03f4ce094a10d40d1fff7acb851ec81b5071bbea3553a8d6b44c5c637a74618f"
+    },
+    {
+      "path": "public/gp01/tex/helicopter-kyrie-albedo.webp",
+      "bytes": 72592,
+      "sha256": "c8c8575b4227f3d711e4b5ade808573caa182d73fd62b63c4c8952ab41fff872"
+    },
+    {
+      "path": "public/gp01/tex/helicopter-kyrie-normal.webp",
+      "bytes": 68052,
+      "sha256": "b25d6c2c2edf71338260fe8f310a2e99a839af408356bbb613c9c9e343763fce"
+    },
+    {
+      "path": "public/gp01/tex/helicopter-kyrie-orm.webp",
+      "bytes": 86164,
+      "sha256": "759b0ae7e1e824c836f9070a2e8de5886f01b6655c4013515bf67c47b7f59691"
+    },
+    {
+      "path": "public/gp01/tex/helicopter-niko-albedo.webp",
+      "bytes": 77002,
+      "sha256": "ac545010e64d15248b3fa2e464bf62063b7ad4ec4653c023574ec8344da4d691"
+    },
+    {
+      "path": "public/gp01/tex/helicopter-niko-normal.webp",
+      "bytes": 65564,
+      "sha256": "051464e9987e69668d30739017a17d9570fd7790cfa13a08ef509c1c4305952d"
+    },
+    {
+      "path": "public/gp01/tex/helicopter-niko-orm.webp",
+      "bytes": 80750,
+      "sha256": "fa4d521738b7494d5ffc2bc67296279a63b0ce0991e12e5935c0539f5ee286a3"
+    },
+    {
+      "path": "public/atlas/crew-survivor.glb",
+      "bytes": 81560,
+      "sha256": "a56a85c6126c1bff827bd4b0c37e420b8ae8208606d7036ce009a98216c7d951",
+      "tris": 1411
+    },
+    {
+      "path": "public/atlas/fleet/fleet-cutter.glb",
+      "bytes": 93648,
+      "sha256": "31b4b83cdd88e4eac46004be4ce2bb37be24f53a185ac7574f2f44748f9ed3ee",
+      "tris": 2124
+    },
+    {
+      "path": "public/atlas/fleet/fleet-telar.glb",
+      "bytes": 110776,
+      "sha256": "7f40bf3e6339f00f3f6ea091a211fa42e9beb77c8e2d54dc8fc36cfbeb659307",
+      "tris": 2612
+    },
+    {
+      "path": "public/atlas/fleet/fleet-tender.glb",
+      "bytes": 98508,
+      "sha256": "281b0462357f11b6e6793c032aca94e580edcd76a9c1b826df9c3c0d50d543f8",
+      "tris": 2400
+    },
+    {
+      "path": "public/atlas/fleet/fleet-train.glb",
+      "bytes": 144536,
+      "sha256": "0f117ab02301702df0070f976bcbf84accacc1a25f8a8f41ac45458b69131fa2",
+      "tris": 3432
+    },
+    {
+      "path": "public/atlas/landmarks/canal-hero.glb",
+      "bytes": 50972,
+      "sha256": "62b264eca2e2f2ccf04814dc496c6c4c7fd881f3e1dbcc18817864501c1f3ebb",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/landmarks/canyon-hero.glb",
+      "bytes": 46472,
+      "sha256": "4ee58a60f865f438d52bcdf8e9abb39af6ada75ecf3074cd96ed88b16f106e30",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/landmarks/citadel-hero.glb",
+      "bytes": 52744,
+      "sha256": "9278e7960c1f34b30eda18c098a0a4a68aa543516d97b73451056c324dc86e38",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/landmarks/glacier-hero.glb",
+      "bytes": 55928,
+      "sha256": "3fda06155bdec3faf17423b6c705acea5a3e4dffa810b4751bf7988e6ba3c0cf",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/landmarks/harbor-hero.glb",
+      "bytes": 52100,
+      "sha256": "b325f3a67743f29b405466b44509d7d8c92f5b7176fc45f503f9c8e86a64b408",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/landmarks/islands-hero.glb",
+      "bytes": 62788,
+      "sha256": "5d2c6da015f09494a3b6cd6f10b57f2bf662ec82a4cb51ecee6c8f776062b562",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/landmarks/rain-hero.glb",
+      "bytes": 57732,
+      "sha256": "8b06a7404acf2a2fc877e6d74047da13847e87645604516a8df01a86c8cdef93",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/landmarks/snow-hero.glb",
+      "bytes": 56108,
+      "sha256": "7958bd4e91285f861dfebc94a4cf4d44645f1ffa48f3bad78bbffc83cfe18a12",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/landmarks/volcano-hero.glb",
+      "bytes": 52204,
+      "sha256": "59ae1f49895effecbb768200000ea5c77d74b2e58a457f41167436ea3c3378ff",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/landmarks/wildfire-hero.glb",
+      "bytes": 67900,
+      "sha256": "6fb2db85841732904d7ae6cd785ee8c932fa88ef46f0e94585131172d110014f",
+      "tris": 1258
+    },
+    {
+      "path": "public/atlas/tex/canal-hero-albedo.webp",
+      "bytes": 25100,
+      "sha256": "36f22ca2c715b72bcfb05ecce7e5efcbf403dfa0941d641b56e00603c5f32322"
+    },
+    {
+      "path": "public/atlas/tex/canal-hero-emissive.webp",
+      "bytes": 15828,
+      "sha256": "622e767ce77445c37f34dc4f19f31a1a2a9e7533f2e8cad4f48f2fb37f0129fb"
+    },
+    {
+      "path": "public/atlas/tex/canal-hero-normal.webp",
+      "bytes": 23422,
+      "sha256": "afe93bd2cf771e63821b6665c7851bea87743c2573b40f05564e0539311ddb2b"
+    },
+    {
+      "path": "public/atlas/tex/canal-hero-orm.webp",
+      "bytes": 42382,
+      "sha256": "52d05e6054c2d354a320e7bcea9ba0b4efaf476ef9031f1c8130534f7dc21408"
+    },
+    {
+      "path": "public/atlas/tex/canyon-hero-albedo.webp",
+      "bytes": 52942,
+      "sha256": "a70d59a62237805c4a0db5b7f0ef6c7ad4ac1696ed2b877e7c1816cca6d3a16b"
+    },
+    {
+      "path": "public/atlas/tex/canyon-hero-emissive.webp",
+      "bytes": 1842,
+      "sha256": "3b247db6b7555073e0e1bd5b16d39f856d72386f7670fe763c5556191e834c70"
+    },
+    {
+      "path": "public/atlas/tex/canyon-hero-normal.webp",
+      "bytes": 29224,
+      "sha256": "3780b25201e666b7f0e24c3a2b7e78f5a49a61c3909c10f0a9a8ee4265e0c072"
+    },
+    {
+      "path": "public/atlas/tex/canyon-hero-orm.webp",
+      "bytes": 69698,
+      "sha256": "2ccdb34e1f22e88fa93c1e7a19e32d2b1200bbd6ee2ed62a67f368bdae7b5eac"
+    },
+    {
+      "path": "public/atlas/tex/citadel-hero-albedo.webp",
+      "bytes": 37228,
+      "sha256": "a5a29a44f640f87d551f5acef5d2b94b069caaf36c1389f49e7908cc16bf05b6"
+    },
+    {
+      "path": "public/atlas/tex/citadel-hero-emissive.webp",
+      "bytes": 2002,
+      "sha256": "0bd1bd8212577aca9c8ca125e2b7a7ddcfa716742e95f961f40dfecbf3ebc2bc"
+    },
+    {
+      "path": "public/atlas/tex/citadel-hero-normal.webp",
+      "bytes": 33676,
+      "sha256": "4766c5b0f3d9ee5bf34e6c8ad758ef9df7b65facfeac111979cf8e800c594cd1"
+    },
+    {
+      "path": "public/atlas/tex/citadel-hero-orm.webp",
+      "bytes": 61062,
+      "sha256": "0ce4745ce5e21e16dbb4aa5fcf2cba53eb841aeb0f70c96248a9d754cb52f645"
+    },
+    {
+      "path": "public/atlas/tex/crew-survivor-albedo.webp",
+      "bytes": 59596,
+      "sha256": "f36b6f2c141680a288233cf1c9d5cb80f3d859981ebf0a39aabb55a0e79c57b7"
+    },
+    {
+      "path": "public/atlas/tex/crew-survivor-emissive.webp",
+      "bytes": 3632,
+      "sha256": "a8f3c7b2f5bc23ad9f019c72ecdb3b678b88a3967c016441e141f7fabb43b46f"
+    },
+    {
+      "path": "public/atlas/tex/crew-survivor-normal.webp",
+      "bytes": 42812,
+      "sha256": "abf3191bbae856e2cbcf1a4c1bc98a9357d9b6d711349e30a8db7cbb6a6076c2"
+    },
+    {
+      "path": "public/atlas/tex/crew-survivor-orm.webp",
+      "bytes": 83978,
+      "sha256": "57d8a288d06b53a017119e06ef4d3bc2271b336098970585f73b9cb96db3f7a0"
+    },
+    {
+      "path": "public/atlas/tex/fleet-cutter-albedo.webp",
+      "bytes": 28016,
+      "sha256": "7a8c08d252f498af5315117b09c5aab912438838b28aea0be98557f28af40de2"
+    },
+    {
+      "path": "public/atlas/tex/fleet-cutter-normal.webp",
+      "bytes": 20060,
+      "sha256": "6e80c44eaf5356d595f468925f60a6d6a9d3885bb9fe2eef714ab0fa84b8c72e"
+    },
+    {
+      "path": "public/atlas/tex/fleet-cutter-orm.webp",
+      "bytes": 30622,
+      "sha256": "1b8ddf2dff0c54726535a8baec19788f1237d1e240660c497e948f16b8414862"
+    },
+    {
+      "path": "public/atlas/tex/fleet-telar-albedo.webp",
+      "bytes": 30916,
+      "sha256": "369b5a66dbb75a5c9281a0683bb7475c153ccbb1ac9ef3c66d7d2c6e6b098150"
+    },
+    {
+      "path": "public/atlas/tex/fleet-telar-normal.webp",
+      "bytes": 19600,
+      "sha256": "34c6dc4fab0ddd0bae73095394b46dba7acbc1aef3229addf808b288435777f6"
+    },
+    {
+      "path": "public/atlas/tex/fleet-telar-orm.webp",
+      "bytes": 42346,
+      "sha256": "6b492b04377d27b98d873ff2a4d690d2cadfae507d605db59f3022c2d60851fd"
+    },
+    {
+      "path": "public/atlas/tex/fleet-tender-albedo.webp",
+      "bytes": 40740,
+      "sha256": "d961ce98a20b5e28455b983319b93154f644e5183a9dcec2f3ebec0632824ff3"
+    },
+    {
+      "path": "public/atlas/tex/fleet-tender-normal.webp",
+      "bytes": 23706,
+      "sha256": "bf4884f23c7437495938661778eb5c118c2f16b79bfa2cd693f89bf606b03afc"
+    },
+    {
+      "path": "public/atlas/tex/fleet-tender-orm.webp",
+      "bytes": 40082,
+      "sha256": "72d403af12a4130cba3cca874b9794aa5ba271279b0b6b45fbb68839217aef46"
+    },
+    {
+      "path": "public/atlas/tex/fleet-train-albedo.webp",
+      "bytes": 52284,
+      "sha256": "694c7078aca0d4db9e7c8da4ffa125bb22461d0e4fc3d081b5a09f340528b2f9"
+    },
+    {
+      "path": "public/atlas/tex/fleet-train-normal.webp",
+      "bytes": 45872,
+      "sha256": "177c314e22f77ecbe5864b06bc4a0bbd9ae610be562e3fa78d75273338983ec3"
+    },
+    {
+      "path": "public/atlas/tex/fleet-train-orm.webp",
+      "bytes": 51116,
+      "sha256": "db7422e1e20012b5e9dd63d913c63cb094390cbbdf765da6f528764879d67c6c"
+    },
+    {
+      "path": "public/atlas/tex/glacier-hero-albedo.webp",
+      "bytes": 44918,
+      "sha256": "35fa898be442799549bf17f2dc187b2a6d3d526173f87f7db4576bfa4d35108e"
+    },
+    {
+      "path": "public/atlas/tex/glacier-hero-emissive.webp",
+      "bytes": 5436,
+      "sha256": "24c6a8498277b1946666ed830678706fb83a817ff8d284162ecb59ab1ac2fa8b"
+    },
+    {
+      "path": "public/atlas/tex/glacier-hero-normal.webp",
+      "bytes": 30918,
+      "sha256": "24e2752e324b66d8a4036fe68438d8b91a68d216ed4e862955c919cffe8bb586"
+    },
+    {
+      "path": "public/atlas/tex/glacier-hero-orm.webp",
+      "bytes": 57136,
+      "sha256": "6f1bf6aeff0b8cc8eb511d05b5b3e714fd045221da1213d6d725cd24ca010da0"
+    },
+    {
+      "path": "public/atlas/tex/harbor-hero-albedo.webp",
+      "bytes": 45760,
+      "sha256": "8493ebc60f4c509386cef7ef6d03c73dbfa0609be73e62ba30bc522b04dce901"
+    },
+    {
+      "path": "public/atlas/tex/harbor-hero-emissive.webp",
+      "bytes": 10866,
+      "sha256": "4e70202c5aa348345303308c14e5ebc1b99688affe61806b1152006c82765906"
+    },
+    {
+      "path": "public/atlas/tex/harbor-hero-normal.webp",
+      "bytes": 38698,
+      "sha256": "9094c6e9b3ef609b7a759c3f69184ba3303af2c3cdcd4afda6251f2b355b7034"
+    },
+    {
+      "path": "public/atlas/tex/harbor-hero-orm.webp",
+      "bytes": 68268,
+      "sha256": "5846fb2b8020986f360f8e01bfda18b2db69e54018e44b932f72184e94b3368e"
+    },
+    {
+      "path": "public/atlas/tex/islands-hero-albedo.webp",
+      "bytes": 35590,
+      "sha256": "5eef84d1d3888b67203b7ad366e4ae1e27ad584371aff7a5bedd799c0bf9c482"
+    },
+    {
+      "path": "public/atlas/tex/islands-hero-emissive.webp",
+      "bytes": 1696,
+      "sha256": "4552881a5fb822ccaee2be409820f40a77e8d518a8e1ebfb1baa6eb062cfb0ce"
+    },
+    {
+      "path": "public/atlas/tex/islands-hero-normal.webp",
+      "bytes": 33742,
+      "sha256": "641dc470d0b97901155aa2801a1d785d45d3c6fc31d0aa9ce05dc466e133da2d"
+    },
+    {
+      "path": "public/atlas/tex/islands-hero-orm.webp",
+      "bytes": 62010,
+      "sha256": "e08a1cff387c70293708756fa6faf7838e0c15771c4fa2a871b514d3dd11a899"
+    },
+    {
+      "path": "public/atlas/tex/rain-hero-albedo.webp",
+      "bytes": 27710,
+      "sha256": "ab0c3f9aeb9ef79c40cb1593bbb8f33f91e15f786e3fde22aadbca05e84da16d"
+    },
+    {
+      "path": "public/atlas/tex/rain-hero-emissive.webp",
+      "bytes": 2574,
+      "sha256": "25dcfbd735b623367d62960d9462a2a67839c0fbc310f76a2336c418f7eede2e"
+    },
+    {
+      "path": "public/atlas/tex/rain-hero-normal.webp",
+      "bytes": 24362,
+      "sha256": "ac4a1d8bd530e6fe06deaaafc0e90a08dc935c53a473bb7989a6435c98750a45"
+    },
+    {
+      "path": "public/atlas/tex/rain-hero-orm.webp",
+      "bytes": 51106,
+      "sha256": "64523061c500b6b5c607b7cc8c6818387279ccb6d8320510e4f4f9739d35b5d4"
+    },
+    {
+      "path": "public/atlas/tex/snow-hero-albedo.webp",
+      "bytes": 28590,
+      "sha256": "5df2be2a6baaf5aebeb6294defe967e886ce509ca41299d445b493c71e068112"
+    },
+    {
+      "path": "public/atlas/tex/snow-hero-emissive.webp",
+      "bytes": 2386,
+      "sha256": "8cd4b5a78b356bc1fc094e2f641b116e7dd3597a18f159b2e877cf6b0c62bd37"
+    },
+    {
+      "path": "public/atlas/tex/snow-hero-normal.webp",
+      "bytes": 21158,
+      "sha256": "9d2fc5fb56fda28c49c071799727739a0d3dc75b10f98dddd6a11597dd0977e7"
+    },
+    {
+      "path": "public/atlas/tex/snow-hero-orm.webp",
+      "bytes": 47412,
+      "sha256": "9410c4e4feec2853b95b415a678dcc32cee641c259f9678831b319ececbfd742"
+    },
+    {
+      "path": "public/atlas/tex/volcano-hero-albedo.webp",
+      "bytes": 23300,
+      "sha256": "6e9c7ecacd1636496f982552fcd6a537d49a46cbcb0c13d562e2c439a6e93f71"
+    },
+    {
+      "path": "public/atlas/tex/volcano-hero-emissive.webp",
+      "bytes": 7926,
+      "sha256": "7e88b4e05f818793f3a919a40613f24587d732fcecb72b017c800685e27521ab"
+    },
+    {
+      "path": "public/atlas/tex/volcano-hero-normal.webp",
+      "bytes": 28972,
+      "sha256": "1837781ffbbff14a75a2fa1c081a549f7bcf362cdf29ea86bdb83afc2f5a0ca1"
+    },
+    {
+      "path": "public/atlas/tex/volcano-hero-orm.webp",
+      "bytes": 54136,
+      "sha256": "a55f2930071a269ae5a459a9338db71af721fe9c0cd6d390f68c23cab9d5e263"
+    },
+    {
+      "path": "public/atlas/tex/wildfire-hero-albedo.webp",
+      "bytes": 31784,
+      "sha256": "f3645452a8668f895cbc9505ad3b451c378cb1ee1c5e1f6a85488bdcb650574a"
+    },
+    {
+      "path": "public/atlas/tex/wildfire-hero-emissive.webp",
+      "bytes": 7442,
+      "sha256": "86344a0e7c3e0dd719acf3b06d3321b9b5a0005175f9dde9f1b03d42747ed15f"
+    },
+    {
+      "path": "public/atlas/tex/wildfire-hero-normal.webp",
+      "bytes": 34326,
+      "sha256": "f79973de3c774ba3569a7079468212466f9de298a45bf70ecf5b7e445ae9780c"
+    },
+    {
+      "path": "public/atlas/tex/wildfire-hero-orm.webp",
+      "bytes": 61312,
+      "sha256": "881605f10a049286ce1a7a56586cefcba3b52ade98247a1e867826342ff548e2"
+    },
+    {
+      "path": "src/textures/skies/canal-ibl.hdr",
+      "bytes": 50309,
+      "sha256": "f566692b4ffc40cb6f98690bf2bcea822fcf7bb5f037b600fdf72fb829c488fb"
+    },
+    {
+      "path": "src/textures/skies/canal-low.webp",
+      "bytes": 6436,
+      "sha256": "28f8689e9f34f3ef1479f77f277d246efc622834e8484f82cf02e0609fa81dbc"
+    },
+    {
+      "path": "src/textures/skies/canal.webp",
+      "bytes": 15230,
+      "sha256": "23ce1b5f7d35c5c9b2e86b34a70fc1eabcd1e44f7142b51d2c27d905ff25651d"
+    },
+    {
+      "path": "src/textures/skies/canyon-ibl.hdr",
+      "bytes": 54900,
+      "sha256": "a48705702d424aa767c9cf8e7b184d7754043df20b3bb096c65797e853f66494"
+    },
+    {
+      "path": "src/textures/skies/canyon-low.webp",
+      "bytes": 8654,
+      "sha256": "0c1dd26ed90bc166b762428bcb24b598ba357f9f788a358c8fcdedf9b9d0d981"
+    },
+    {
+      "path": "src/textures/skies/canyon.webp",
+      "bytes": 28614,
+      "sha256": "46e179ee4b9dda018d4457c6bf5c429c12020f8e4192da15796fb8e9f15a83a8"
+    },
+    {
+      "path": "src/textures/skies/citadel-ibl.hdr",
+      "bytes": 55357,
+      "sha256": "1b6c28deec40bf811fe75b62cdb59cfa98e3750918b3a5527300ff85be1fa0c5"
+    },
+    {
+      "path": "src/textures/skies/citadel-low.webp",
+      "bytes": 9460,
+      "sha256": "c9cb522f2ebdfe343ea6dcfd24fd3ee15baf8d139de59b7a75d5197c421ddfda"
+    },
+    {
+      "path": "src/textures/skies/citadel.webp",
+      "bytes": 27246,
+      "sha256": "92292bf58e2965db38674e49c3c425eb6bd9e6ba019f96916b903221fef036c6"
+    },
+    {
+      "path": "src/textures/skies/glacier-ibl.hdr",
+      "bytes": 53196,
+      "sha256": "5b9b2ab2a650c1885fe7387668b04628e636fff940d8024d3ade736fb8111a6e"
+    },
+    {
+      "path": "src/textures/skies/glacier-low.webp",
+      "bytes": 7022,
+      "sha256": "62e59749aaa6a8b21b1b4f8b6de85f7a104bc87be9fcf7dbbeb97eee3044917e"
+    },
+    {
+      "path": "src/textures/skies/glacier.webp",
+      "bytes": 21098,
+      "sha256": "46c0a25b9bc34e111f0c22fdcaa3c3435ea0d98613af3da76db95cd7f5e90313"
+    },
+    {
+      "path": "src/textures/skies/harbor-ibl.hdr",
+      "bytes": 53462,
+      "sha256": "0aba28453c1e0bb41ed5690405ad0f5c2a2f47e21635acd381d3068fab2a8769"
+    },
+    {
+      "path": "src/textures/skies/harbor-low.webp",
+      "bytes": 7760,
+      "sha256": "ab899447098f2929595451364e970f230035a7d04dc32120e2ab1667a5f4c376"
+    },
+    {
+      "path": "src/textures/skies/harbor.webp",
+      "bytes": 19020,
+      "sha256": "e7423a089d15914d7b105d94b3cab6bad82e128c87c74fb469e734afdaf08a5c"
+    },
+    {
+      "path": "src/textures/skies/islands-ibl.hdr",
+      "bytes": 49712,
+      "sha256": "058df97b51918dc0b237606aedc5cd812397158b1719c5abc562476586af1dd4"
+    },
+    {
+      "path": "src/textures/skies/islands-low.webp",
+      "bytes": 5864,
+      "sha256": "e2237853504e323740c2e8dd8aca136c8940f8bf8ccd6707e5c917a72b765e18"
+    },
+    {
+      "path": "src/textures/skies/islands.webp",
+      "bytes": 15680,
+      "sha256": "43aeec49fffc9ec3927a400de12c9214031a6bd8d5f82a5e29f28877f8960d00"
+    },
+    {
+      "path": "src/textures/skies/rain-ibl.hdr",
+      "bytes": 54918,
+      "sha256": "92107f2115157a37c545cbe073ef91bb7f05d92182d906eeabe1a4ba44955ff5"
+    },
+    {
+      "path": "src/textures/skies/rain-low.webp",
+      "bytes": 6112,
+      "sha256": "f3aea7b0d029780d0a2682e5dfd3ac9f61a7a15a8d71ec9ca28f5f6b1523ee95"
+    },
+    {
+      "path": "src/textures/skies/rain.webp",
+      "bytes": 15636,
+      "sha256": "4c9876b86cea3bca3876884763e3621b679fc9e11c311dac3b5d73f55e5b04a0"
+    },
+    {
+      "path": "src/textures/skies/snow-ibl.hdr",
+      "bytes": 49284,
+      "sha256": "650a63de192b0bb50b0167642087614914e0ac5b7c7805d683ad4ddec0be2c58"
+    },
+    {
+      "path": "src/textures/skies/snow-low.webp",
+      "bytes": 6768,
+      "sha256": "90db55b0e54069d6b895a7a1b30a0677935de4ae02f7a170cb5075aa895f344f"
+    },
+    {
+      "path": "src/textures/skies/snow.webp",
+      "bytes": 17548,
+      "sha256": "5f70bd86b55c36355c5693abae6a8eaa54b8d97313d5d85d4f79c0ffa584792d"
+    },
+    {
+      "path": "src/textures/skies/volcano-ibl.hdr",
+      "bytes": 55804,
+      "sha256": "7eb21f86761f36202d4b723e0e9ea49fb08dcbd25ded35bd9c955de036192a53"
+    },
+    {
+      "path": "src/textures/skies/volcano-low.webp",
+      "bytes": 10216,
+      "sha256": "800840d1dc681dc77a76ce7987cd1771358f2b2511a0ecb1701094d9bf2abfae"
+    },
+    {
+      "path": "src/textures/skies/volcano.webp",
+      "bytes": 37770,
+      "sha256": "bde37664b1e5f25f739a4402e8f7c07a989f89b4e79af90eb72c29f16eea3a71"
+    },
+    {
+      "path": "src/textures/skies/wildfire-ibl.hdr",
+      "bytes": 54035,
+      "sha256": "aac22c1aa3b38bbf58e05f8a33409fc09d457365f9d0ebd79f805d1f7fdc3bca"
+    },
+    {
+      "path": "src/textures/skies/wildfire-low.webp",
+      "bytes": 10208,
+      "sha256": "689cd82d0b7f55db0de1309681e80f29f0bc2b48964f5408f0680cabbd2431c3"
+    },
+    {
+      "path": "src/textures/skies/wildfire.webp",
+      "bytes": 27184,
+      "sha256": "f0da7b5155ae6c65c3fe543e5d2cbcde895cbeddd4d05932eab4fdc7bf74a755"
+    },
+    {
+      "path": "src/textures/atlas/biome-asphalt-albedo.webp",
+      "bytes": 2882,
+      "sha256": "a9f4bc316788a4901e22e169f6d047c24bd549c01ccc3d345129ac1b9db697e9"
+    },
+    {
+      "path": "src/textures/atlas/biome-asphalt-normal.webp",
+      "bytes": 38240,
+      "sha256": "981b402e549701141e3f1cf536ce74f7d4c480452282628ddd4e4c103eb52a68"
+    },
+    {
+      "path": "src/textures/atlas/biome-asphalt-orm.webp",
+      "bytes": 9902,
+      "sha256": "c40f4f9bb3151d1ec7ab6e65ae52ed51dff8219dd203cac24cf98e7eaf3bbf33"
+    },
+    {
+      "path": "src/textures/atlas/biome-basalt-albedo.webp",
+      "bytes": 4846,
+      "sha256": "5b99c40171dc43a08cd5e434aa722ea253167f01ade2405f7c9809412212e2f1"
+    },
+    {
+      "path": "src/textures/atlas/biome-basalt-normal.webp",
+      "bytes": 58670,
+      "sha256": "5ca56237a0cc7e3860ed2efcd5c6f89feea24b63b68880f212e5fc92ca051151"
+    },
+    {
+      "path": "src/textures/atlas/biome-basalt-orm.webp",
+      "bytes": 18786,
+      "sha256": "351152d3e8cc78c3076ab0054126980dbb05361ec313dc6bba29a428d3e18e86"
+    },
+    {
+      "path": "src/textures/atlas/biome-concrete-albedo.webp",
+      "bytes": 2312,
+      "sha256": "d4506213bb7d071236bbe35b5ec65b54fad78c4dd4e20af6688e73ab4f94f725"
+    },
+    {
+      "path": "src/textures/atlas/biome-concrete-normal.webp",
+      "bytes": 21028,
+      "sha256": "186b4c4733ac9f272aad8ee4978e41e74d9e790d8570fc601a340fc716a32fa1"
+    },
+    {
+      "path": "src/textures/atlas/biome-concrete-orm.webp",
+      "bytes": 4318,
+      "sha256": "f378f5bbf8738c995415d2e51eb40d3df9a246a543c3c952dc64623c5993d660"
+    },
+    {
+      "path": "src/textures/atlas/biome-sandstone-albedo.webp",
+      "bytes": 1552,
+      "sha256": "47062c0f15fddadc862aa0c5adf515a816c3847f2611c4280dd4a9cfd125d697"
+    },
+    {
+      "path": "src/textures/atlas/biome-sandstone-normal.webp",
+      "bytes": 35384,
+      "sha256": "36b04c97114d392669d548d25515f6ec0f264805807271ce7a79f62834faf19b"
+    },
+    {
+      "path": "src/textures/atlas/biome-sandstone-orm.webp",
+      "bytes": 4330,
+      "sha256": "03f4b9611604d5063198121dd22d49aee4fdaa1cc9212eee48b69375fd7d9611"
+    },
+    {
+      "path": "src/textures/atlas/biome-snow-albedo.webp",
+      "bytes": 1142,
+      "sha256": "baa32a0cd186ef8c91887e9edc46f81299f3a0ab348705b23b3bef14b8917e3d"
+    },
+    {
+      "path": "src/textures/atlas/biome-snow-normal.webp",
+      "bytes": 23102,
+      "sha256": "4f83869debec974c99b1711cad97db411f9a9f6f3b8403b3422bf22ac8e51a54"
+    },
+    {
+      "path": "src/textures/atlas/biome-snow-orm.webp",
+      "bytes": 5274,
+      "sha256": "fa6efc72fdfc41800d6e6ae9deb00f36d0e6dee589eab194fd8f4a9df9d56d01"
+    },
+    {
+      "path": "src/textures/atlas/biome-stone-albedo.webp",
+      "bytes": 2258,
+      "sha256": "066af4eb0c3964931d1b55bf25c05db8867ea83088bdfcb96fd027ef8c1e6251"
+    },
+    {
+      "path": "src/textures/atlas/biome-stone-normal.webp",
+      "bytes": 33650,
+      "sha256": "3491aa43b5c379b95b4ad80c90b130de0560067f7cac80b5f15ffe71ab11f3c9"
+    },
+    {
+      "path": "src/textures/atlas/biome-stone-orm.webp",
+      "bytes": 5302,
+      "sha256": "247a07cb74150b9f25347f44af61d2921ebe3c16677fed0dde6821adb11af888"
+    },
+    {
+      "path": "src/textures/atlas/foliage-albedo.webp",
+      "bytes": 135296,
+      "sha256": "2db50aeda6105a1b8a264d402ceccfe44e1d50976b77e5f894ee71c72ee40ef1"
+    },
+    {
+      "path": "src/textures/atlas/foliage-normal.webp",
+      "bytes": 157480,
+      "sha256": "18b2e5dc03fdb6ff37b341cda22ee9f90e96f48b24338a3fa7a0cfcd4b4b904b"
+    },
+    {
+      "path": "src/textures/atlas/foliage-orm.webp",
+      "bytes": 124720,
+      "sha256": "f370f9275b0d6e89e441f37a4df547678cc3ec192eb6d59280e4afb2a55c6aad"
+    },
+    {
+      "path": "src/textures/atlas/interiors-grid.webp",
+      "bytes": 44512,
+      "sha256": "b4d06f83a450afe909ac361cc39544e40522f5531d2397ec85d062ee0807d233"
+    },
+    {
+      "path": "src/textures/atlas/vfx-downwash-col.webp",
+      "bytes": 122076,
+      "sha256": "5569df27c5809b87046c15239215201141c2dbba97033f45a28af9d89daa01ab"
+    },
+    {
+      "path": "src/textures/atlas/vfx-downwash-neg.webp",
+      "bytes": 143124,
+      "sha256": "71875b3e2f75b6a8b8756db5a38aa8e9155265416f53c60df6b7acd8e0dce64f"
+    },
+    {
+      "path": "src/textures/atlas/vfx-downwash-pos.webp",
+      "bytes": 136468,
+      "sha256": "25c4af96cc6587a7aa8a19d739f59f78b2b9cc6104528ac6fb3d6b2bd621fe9b"
+    },
+    {
+      "path": "src/textures/atlas/vfx-explosion-col.webp",
+      "bytes": 210398,
+      "sha256": "2bbb733670959d2160aa2c98a2816b35e6f9ea704cf10ad23de61fad6b7b0d6c"
+    },
+    {
+      "path": "src/textures/atlas/vfx-explosion-neg.webp",
+      "bytes": 225988,
+      "sha256": "b5ee7c1d84f353bcaa961b1feff2a852b027d634f543ba13e19c57899150e56b"
+    },
+    {
+      "path": "src/textures/atlas/vfx-explosion-pos.webp",
+      "bytes": 219398,
+      "sha256": "8dff3f4cf78d054c742a80199faee29b51668a883bd4f0e3800c3626a85858d8"
+    },
+    {
+      "path": "src/textures/atlas/vfx-flare-col.webp",
+      "bytes": 25506,
+      "sha256": "8cb2e74a0e975b85fa8a690aa872c010bd3405aa0c832cedbd6021f82dfd83ee"
+    },
+    {
+      "path": "src/textures/atlas/vfx-flare-neg.webp",
+      "bytes": 28768,
+      "sha256": "ba25f75c4a910502b0daa4abd7d88544e01c4b7ba12db571d84937761a818685"
+    },
+    {
+      "path": "src/textures/atlas/vfx-flare-pos.webp",
+      "bytes": 29154,
+      "sha256": "70d2386380bd0cc174db05cd47f8f701e40374beef03fb791bcc5ef9ff7fa2ae"
+    },
+    {
+      "path": "src/textures/atlas/vfx-smoke-col.webp",
+      "bytes": 106894,
+      "sha256": "81ac6b0f747c7da7c2e2dcce5d50c22b668ea0a9382d1a70882ce1dd057c9566"
+    },
+    {
+      "path": "src/textures/atlas/vfx-smoke-neg.webp",
+      "bytes": 119448,
+      "sha256": "1f66db9be473f8943ca5a1ae85cc784c23cca472fdfc5a8cefecc4c3e30a9bfe"
+    },
+    {
+      "path": "src/textures/atlas/vfx-smoke-pos.webp",
+      "bytes": 120720,
+      "sha256": "087692b7daa828bc7e8f74aa11ea32d5c9d90e15438ae06124382b9ff5fd59da"
+    }
+  ]
+}

@@ -8,7 +8,110 @@ const MAX_DEBRIS = 96;
 const MAX_DECALS = 48;
 const MAX_WRECKS = 24;
 const MAX_HEAT = 28;
+const MAX_DOWNWASH = 96;
+const MAX_DOWNWASH_RINGS = 24;
+const MAX_FLARES = 96;
 const LIGHT_POOL = 5;
+
+const VFX_FLIPBOOK_SPECS = {
+  smoke: {
+    grid: [8, 8],
+    col: new URL('./textures/atlas/vfx-smoke-col.webp', import.meta.url).href,
+    pos: new URL('./textures/atlas/vfx-smoke-pos.webp', import.meta.url).href,
+    neg: new URL('./textures/atlas/vfx-smoke-neg.webp', import.meta.url).href
+  },
+  explosion: {
+    grid: [8, 8],
+    col: new URL('./textures/atlas/vfx-explosion-col.webp', import.meta.url).href,
+    pos: new URL('./textures/atlas/vfx-explosion-pos.webp', import.meta.url).href,
+    neg: new URL('./textures/atlas/vfx-explosion-neg.webp', import.meta.url).href
+  },
+  downwash: {
+    grid: [8, 8],
+    col: new URL('./textures/atlas/vfx-downwash-col.webp', import.meta.url).href,
+    pos: new URL('./textures/atlas/vfx-downwash-pos.webp', import.meta.url).href,
+    neg: new URL('./textures/atlas/vfx-downwash-neg.webp', import.meta.url).href
+  },
+  flare: {
+    grid: [4, 4],
+    col: new URL('./textures/atlas/vfx-flare-col.webp', import.meta.url).href,
+    pos: new URL('./textures/atlas/vfx-flare-pos.webp', import.meta.url).href,
+    neg: new URL('./textures/atlas/vfx-flare-neg.webp', import.meta.url).href
+  }
+};
+
+const SIX_WAY_PARTICLE_VERT = `
+  attribute float aFlipPhase;
+  varying vec2 vUv;
+  varying vec3 vColor;
+  varying vec3 vWorldPos;
+  varying vec3 vRight;
+  varying vec3 vUp;
+  varying vec3 vFwd;
+  varying float vFlipPhase;
+  void main() {
+    vUv = uv;
+    vFlipPhase = aFlipPhase;
+    #ifdef USE_INSTANCING_COLOR
+      vColor = instanceColor;
+    #else
+      vColor = vec3(1.0);
+    #endif
+    mat4 inst = mat4(1.0);
+    #ifdef USE_INSTANCING
+      inst = instanceMatrix;
+    #endif
+    vec4 worldPos = modelMatrix * inst * vec4(position, 1.0);
+    vWorldPos = worldPos.xyz;
+    vRight = normalize((modelMatrix * inst * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+    vUp = normalize((modelMatrix * inst * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+    vFwd = normalize(cameraPosition - worldPos.xyz);
+    gl_Position = projectionMatrix * viewMatrix * worldPos;
+  }
+`;
+
+const SIX_WAY_GLSL_HELPERS = `
+  vec2 ncFlipbookUv(vec2 uv, float frameIdx, vec2 grid) {
+    float col = mod(frameIdx, grid.x);
+    float row = floor(frameIdx / grid.x);
+    vec2 cellUv = clamp(uv, 0.004, 0.996);
+    return vec2((col + cellUv.x) / grid.x, 1.0 - (row + 1.0 - cellUv.y) / grid.y);
+  }
+  vec4 ncSampleFlipbook(sampler2D tex, vec2 uv, float phase, vec2 grid) {
+    float totalFrames = max(1.0, grid.x * grid.y);
+    float f = clamp(phase, 0.0, 0.9999) * max(0.0, totalFrames - 1.0);
+    float f0 = floor(f);
+    float f1 = min(totalFrames - 1.0, f0 + 1.0);
+    return mix(
+      texture2D(tex, ncFlipbookUv(uv, f0, grid)),
+      texture2D(tex, ncFlipbookUv(uv, f1, grid)),
+      fract(f)
+    );
+  }
+  float ncSixWayBasis(vec3 L, vec3 posSample, vec3 negSample) {
+    return max(0.0, L.x) * posSample.r + max(0.0, -L.x) * negSample.r
+         + max(0.0, L.y) * posSample.g + max(0.0, -L.y) * negSample.g
+         + max(0.0, L.z) * posSample.b + max(0.0, -L.z) * negSample.b;
+  }
+  vec3 ncEvalSixWayColor(
+    vec3 baseCol, float alpha, vec3 posSample, vec3 negSample,
+    vec3 rightAxis, vec3 upAxis, vec3 fwdAxis,
+    vec3 sunDir, vec3 sunCol, vec3 skyCol, vec3 groundCol,
+    vec3 underCol, float underInt
+  ) {
+    vec3 L = normalize(sunDir);
+    vec3 Llocal = vec3(dot(L, rightAxis), dot(L, upAxis), dot(L, fwdAxis));
+    vec3 skyWorld = vec3(0.0, 1.0, 0.0);
+    vec3 skyLocal = vec3(dot(skyWorld, rightAxis), dot(skyWorld, upAxis), dot(skyWorld, fwdAxis));
+    float sunBasis = ncSixWayBasis(Llocal, posSample, negSample);
+    float skyBasis = ncSixWayBasis(skyLocal, posSample, negSample);
+    float groundBasis = ncSixWayBasis(-skyLocal, posSample, negSample);
+    vec3 ambient = skyCol * (skyBasis * 0.62 + 0.16) + groundCol * (groundBasis * 0.45 + 0.12);
+    vec3 lit = baseCol * (ambient + sunCol * sunBasis * 1.18);
+    lit += underCol * (underInt * groundBasis * 1.10 * alpha);
+    return lit;
+  }
+`;
 
 function radialTexture(stops, size = 64) {
   if (typeof document === 'undefined') return null;
@@ -179,10 +282,11 @@ export function createSearchlightCone() {
   return mesh;
 }
 
-export function createVfxManager(scene, { compatibility = false } = {}) {
+export function createVfxManager(scene, { compatibility = false, quality = 'high', createImage } = {}) {
   const group = new THREE.Group();
   group.name = 'VFX system';
   scene.add(group);
+  let activeQuality = quality;
 
   const glowTex = radialTexture([
     [0.0, 'rgba(255,255,255,1)'],
@@ -199,11 +303,36 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     uSunColor: { value: new THREE.Color('#ffe6c8') },
     uSkyColor: { value: new THREE.Color('#9ab4cc') },
     uGroundColor: { value: new THREE.Color('#32404f') },
+    uUnderGlowColor: { value: new THREE.Color('#ff6a2b') },
+    uUnderGlowIntensity: { value: 0 },
     uTime: { value: 0 },
     uGroundY: { value: 0.4 }
   };
 
+  function makeSixWayUniforms(grid) {
+    return {
+      uFlipCol: { value: null },
+      uFlipPos: { value: null },
+      uFlipNeg: { value: null },
+      uUse6Way: { value: 0.0 },
+      uGridSize: { value: new THREE.Vector2(grid[0], grid[1]) }
+    };
+  }
+
+  function makeInstancedQuadGeo(capacity) {
+    const g = new THREE.PlaneGeometry(1, 1);
+    const phaseAttr = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+    phaseAttr.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aFlipPhase', phaseAttr);
+    return { geo: g, phaseAttr };
+  }
+
   const quadGeo = new THREE.PlaneGeometry(1, 1);
+  const { geo: spriteGeo, phaseAttr: spritePhaseAttr } = makeInstancedQuadGeo(MAX_SPRITES);
+  const { geo: smokeGeo, phaseAttr: smokePhaseAttr } = makeInstancedQuadGeo(MAX_SMOKE);
+  const { geo: downwashGeo, phaseAttr: downwashPhaseAttr } = makeInstancedQuadGeo(MAX_DOWNWASH);
+  const { geo: flareGeo, phaseAttr: flarePhaseAttr } = makeInstancedQuadGeo(MAX_FLARES);
+
   const spriteMat = compatibility
     ? new THREE.MeshBasicMaterial({
         map: glowTex,
@@ -222,36 +351,56 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
         uniforms: {
           uMap: { value: glowTex },
           uTime: lightingUniforms.uTime,
-          uGroundY: lightingUniforms.uGroundY
+          uGroundY: lightingUniforms.uGroundY,
+          uSunDir: lightingUniforms.uSunDir,
+          uSunColor: lightingUniforms.uSunColor,
+          uSkyColor: lightingUniforms.uSkyColor,
+          uGroundColor: lightingUniforms.uGroundColor,
+          uUnderGlowColor: lightingUniforms.uUnderGlowColor,
+          uUnderGlowIntensity: lightingUniforms.uUnderGlowIntensity,
+          ...makeSixWayUniforms(VFX_FLIPBOOK_SPECS.explosion.grid)
         },
-        vertexShader: `
-          varying vec2 vUv;
-          varying vec3 vColor;
-          varying float vWorldY;
-          void main() {
-            vUv = uv;
-            #ifdef USE_INSTANCING_COLOR
-              vColor = instanceColor;
-            #else
-              vColor = vec3(1.0);
-            #endif
-            vec4 localPos = vec4(position, 1.0);
-            #ifdef USE_INSTANCING
-              localPos = instanceMatrix * localPos;
-            #endif
-            vec4 worldPos = modelMatrix * localPos;
-            vWorldY = worldPos.y;
-            gl_Position = projectionMatrix * viewMatrix * worldPos;
-          }
-        `,
+        vertexShader: SIX_WAY_PARTICLE_VERT,
         fragmentShader: `
           uniform sampler2D uMap;
+          uniform sampler2D uFlipCol;
+          uniform sampler2D uFlipPos;
+          uniform sampler2D uFlipNeg;
+          uniform float uUse6Way;
+          uniform vec2 uGridSize;
+          uniform vec3 uSunDir;
+          uniform vec3 uSunColor;
+          uniform vec3 uSkyColor;
+          uniform vec3 uGroundColor;
+          uniform vec3 uUnderGlowColor;
+          uniform float uUnderGlowIntensity;
           uniform float uTime;
           uniform float uGroundY;
           varying vec2 vUv;
           varying vec3 vColor;
-          varying float vWorldY;
+          varying vec3 vWorldPos;
+          varying vec3 vRight;
+          varying vec3 vUp;
+          varying vec3 vFwd;
+          varying float vFlipPhase;
+          ${SIX_WAY_GLSL_HELPERS}
           void main() {
+            float softGround = smoothstep(uGroundY - 0.35, uGroundY + 0.85, vWorldPos.y);
+            if (uUse6Way > 0.5 && vFlipPhase >= 0.0) {
+              vec4 colSample = ncSampleFlipbook(uFlipCol, vUv, vFlipPhase, uGridSize);
+              if (colSample.a < 0.015) discard;
+              vec3 posSample = ncSampleFlipbook(uFlipPos, vUv, vFlipPhase, uGridSize).rgb;
+              vec3 negSample = ncSampleFlipbook(uFlipNeg, vUv, vFlipPhase, uGridSize).rgb;
+              vec3 lit = ncEvalSixWayColor(
+                colSample.rgb * vColor, colSample.a, posSample, negSample,
+                vRight, vUp, vFwd, uSunDir, uSunColor, uSkyColor, uGroundColor,
+                uUnderGlowColor, uUnderGlowIntensity
+              );
+              vec3 fireCol = mix(lit, colSample.rgb * vColor * 1.35, 0.55);
+              float lifeFade = 1.0 - smoothstep(0.75, 1.0, vFlipPhase);
+              gl_FragColor = vec4(fireCol, colSample.a * 0.92 * softGround * lifeFade);
+              return;
+            }
             vec2 centered = vUv * 2.0 - 1.0;
             float r = length(centered);
             if (r > 1.0) discard;
@@ -259,11 +408,10 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
             // Blackbody core incandescence: hot white-yellow core shifting to rich ember rim
             float core = exp(-r * r * 5.2);
             float corona = pow(max(0.0, 1.0 - r), 1.65);
-            float flicker = 0.92 + 0.08 * sin(uTime * 19.0 + vWorldY * 3.1);
+            float flicker = 0.92 + 0.08 * sin(uTime * 19.0 + vWorldPos.y * 3.1);
             vec3 hotCore = mix(vColor, vec3(1.0, 0.98, 0.88), core * 0.68);
             vec3 emberRim = vColor * (0.85 + 0.35 * corona);
             vec3 col = mix(emberRim, hotCore, core) * flicker;
-            float softGround = smoothstep(uGroundY - 0.35, uGroundY + 0.85, vWorldY);
             float alpha = tex.a * corona * 0.96 * softGround;
             gl_FragColor = vec4(col, alpha);
           }
@@ -288,42 +436,27 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
           uSunColor: lightingUniforms.uSunColor,
           uSkyColor: lightingUniforms.uSkyColor,
           uGroundColor: lightingUniforms.uGroundColor,
+          uUnderGlowColor: lightingUniforms.uUnderGlowColor,
+          uUnderGlowIntensity: lightingUniforms.uUnderGlowIntensity,
           uTime: lightingUniforms.uTime,
-          uGroundY: lightingUniforms.uGroundY
+          uGroundY: lightingUniforms.uGroundY,
+          ...makeSixWayUniforms(VFX_FLIPBOOK_SPECS.smoke.grid)
         },
-        vertexShader: `
-          varying vec2 vUv;
-          varying vec3 vColor;
-          varying vec3 vWorldPos;
-          varying vec3 vRight;
-          varying vec3 vUp;
-          varying vec3 vFwd;
-          void main() {
-            vUv = uv;
-            #ifdef USE_INSTANCING_COLOR
-              vColor = instanceColor;
-            #else
-              vColor = vec3(1.0);
-            #endif
-            mat4 inst = mat4(1.0);
-            #ifdef USE_INSTANCING
-              inst = instanceMatrix;
-            #endif
-            vec4 worldPos = modelMatrix * inst * vec4(position, 1.0);
-            vWorldPos = worldPos.xyz;
-            vRight = normalize((modelMatrix * inst * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
-            vUp = normalize((modelMatrix * inst * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-            vFwd = normalize(cameraPosition - worldPos.xyz);
-            gl_Position = projectionMatrix * viewMatrix * worldPos;
-          }
-        `,
+        vertexShader: SIX_WAY_PARTICLE_VERT,
         fragmentShader: `
           uniform sampler2D uMap;
           uniform sampler2D uNormalMap;
+          uniform sampler2D uFlipCol;
+          uniform sampler2D uFlipPos;
+          uniform sampler2D uFlipNeg;
+          uniform float uUse6Way;
+          uniform vec2 uGridSize;
           uniform vec3 uSunDir;
           uniform vec3 uSunColor;
           uniform vec3 uSkyColor;
           uniform vec3 uGroundColor;
+          uniform vec3 uUnderGlowColor;
+          uniform float uUnderGlowIntensity;
           uniform float uTime;
           uniform float uGroundY;
           varying vec2 vUv;
@@ -332,7 +465,28 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
           varying vec3 vRight;
           varying vec3 vUp;
           varying vec3 vFwd;
+          varying float vFlipPhase;
+          ${SIX_WAY_GLSL_HELPERS}
           void main() {
+            float softGround = smoothstep(uGroundY - 0.55, uGroundY + 1.35, vWorldPos.y);
+            float lifeFade = clamp(length(vColor) * 1.45, 0.0, 1.0);
+            if (uUse6Way > 0.5) {
+              vec4 colSample = ncSampleFlipbook(uFlipCol, vUv, vFlipPhase, uGridSize);
+              if (colSample.a < 0.015) discard;
+              vec3 posSample = ncSampleFlipbook(uFlipPos, vUv, vFlipPhase, uGridSize).rgb;
+              vec3 negSample = ncSampleFlipbook(uFlipNeg, vUv, vFlipPhase, uGridSize).rgb;
+              vec3 lit6 = ncEvalSixWayColor(
+                colSample.rgb * vColor, colSample.a, posSample, negSample,
+                vRight, vUp, vFwd, uSunDir, uSunColor, uSkyColor, uGroundColor,
+                uUnderGlowColor, uUnderGlowIntensity
+              );
+              float heat6 = smoothstep(0.45, 0.92, 1.0 - vUv.y) * smoothstep(0.12, 0.45, length(vColor));
+              lit6 += vec3(1.0, 0.46, 0.14) * heat6 * 0.10 * colSample.a;
+              gl_FragColor = vec4(lit6, colSample.a * 0.72 * softGround * lifeFade);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+              return;
+            }
             vec4 mask = texture2D(uMap, vUv);
             if (mask.a < 0.015) discard;
             vec4 nSample = texture2D(uNormalMap, vUv);
@@ -351,9 +505,9 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
             float heat = smoothstep(0.45, 0.92, 1.0 - vUv.y) * smoothstep(0.12, 0.45, length(vColor));
             vec3 lit = vColor * (ambient + uSunColor * (keyTerm * 0.78 + (phase + rim * 0.32) * 0.45));
             lit += vec3(1.0, 0.46, 0.14) * heat * (1.0 - localN.z) * 0.14;
+            float underMask = smoothstep(0.92, 0.10, vUv.y) * clamp(0.45 - worldN.y * 0.55, 0.0, 1.0);
+            lit += uUnderGlowColor * (uUnderGlowIntensity * underMask * (0.55 + 0.45 * (1.0 - localN.z)));
             // Soft depth/height contact fade near rooftops and water surfaces
-            float softGround = smoothstep(uGroundY - 0.55, uGroundY + 1.35, vWorldPos.y);
-            float lifeFade = clamp(length(vColor) * 1.45, 0.0, 1.0);
             float alpha = mask.a * 0.58 * softGround * lifeFade;
             gl_FragColor = vec4(lit, alpha);
             #include <tonemapping_fragment>
@@ -417,8 +571,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     toneMapped: false
   });
 
-  const spriteMesh = new THREE.InstancedMesh(quadGeo, spriteMat, MAX_SPRITES);
-  const smokeMesh = new THREE.InstancedMesh(quadGeo, smokeMat, MAX_SMOKE);
+  const spriteMesh = new THREE.InstancedMesh(spriteGeo, spriteMat, MAX_SPRITES);
+  const smokeMesh = new THREE.InstancedMesh(smokeGeo, smokeMat, MAX_SMOKE);
   const ringMesh = new THREE.InstancedMesh(ringGeo, ringMat, MAX_RINGS);
   const debrisMesh = new THREE.InstancedMesh(debrisGeo, debrisMat, MAX_DEBRIS);
   // Keep child indices [0]=spriteMesh, [1]=smokeMesh, [2]=ringMesh for callers/tests.
@@ -538,8 +692,208 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   wreckMesh.count = 0;
   wreckGroup.add(wreckMesh);
 
+  function createSixWayPuffMaterial(opacity, grid) {
+    if (compatibility) {
+      return new THREE.MeshBasicMaterial({
+        map: smokeTex,
+        color: '#ffffff',
+        transparent: true,
+        opacity,
+        depthWrite: false
+      });
+    }
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uMap: { value: smokeTex },
+        uOpacity: { value: opacity },
+        uSunDir: lightingUniforms.uSunDir,
+        uSunColor: lightingUniforms.uSunColor,
+        uSkyColor: lightingUniforms.uSkyColor,
+        uGroundColor: lightingUniforms.uGroundColor,
+        uUnderGlowColor: lightingUniforms.uUnderGlowColor,
+        uUnderGlowIntensity: lightingUniforms.uUnderGlowIntensity,
+        ...makeSixWayUniforms(grid)
+      },
+      vertexShader: SIX_WAY_PARTICLE_VERT,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform sampler2D uFlipCol;
+        uniform sampler2D uFlipPos;
+        uniform sampler2D uFlipNeg;
+        uniform float uUse6Way;
+        uniform float uOpacity;
+        uniform vec2 uGridSize;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform vec3 uSkyColor;
+        uniform vec3 uGroundColor;
+        uniform vec3 uUnderGlowColor;
+        uniform float uUnderGlowIntensity;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying vec3 vWorldPos;
+        varying vec3 vRight;
+        varying vec3 vUp;
+        varying vec3 vFwd;
+        varying float vFlipPhase;
+        ${SIX_WAY_GLSL_HELPERS}
+        void main() {
+          if (uUse6Way > 0.5) {
+            vec4 colSample = ncSampleFlipbook(uFlipCol, vUv, vFlipPhase, uGridSize);
+            if (colSample.a < 0.015) discard;
+            vec3 posSample = ncSampleFlipbook(uFlipPos, vUv, vFlipPhase, uGridSize).rgb;
+            vec3 negSample = ncSampleFlipbook(uFlipNeg, vUv, vFlipPhase, uGridSize).rgb;
+            vec3 lit = ncEvalSixWayColor(
+              colSample.rgb * vColor, colSample.a, posSample, negSample,
+              vRight, vUp, vFwd, uSunDir, uSunColor, uSkyColor, uGroundColor,
+              uUnderGlowColor, uUnderGlowIntensity
+            );
+            float lifeFade = (0.18 + 0.82 * smoothstep(0.0, 0.08, vFlipPhase)) * (1.0 - smoothstep(0.72, 1.0, vFlipPhase));
+            gl_FragColor = vec4(lit, colSample.a * uOpacity * lifeFade);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            return;
+          }
+          vec4 mask = texture2D(uMap, vUv);
+          if (mask.a < 0.015) discard;
+          gl_FragColor = vec4(mask.rgb * vColor, mask.a * uOpacity);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `
+    });
+  }
+
+  const downwashPuffs = [];
+  const downwashRings = [];
+  const downwashGroup = new THREE.Group();
+  downwashGroup.name = 'VFX rotor downwash';
+  scene.add(downwashGroup);
+  const downwashMat = createSixWayPuffMaterial(0.62, VFX_FLIPBOOK_SPECS.downwash.grid);
+  const downwashRingMat = new THREE.MeshBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.56,
+    blending: compatibility ? THREE.NormalBlending : THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false
+  });
+  const downwashMesh = new THREE.InstancedMesh(downwashGeo, downwashMat, MAX_DOWNWASH);
+  const downwashRingMesh = new THREE.InstancedMesh(ringGeo, downwashRingMat, MAX_DOWNWASH_RINGS);
+  for (const m of [downwashMesh, downwashRingMesh]) {
+    m.frustumCulled = false;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.count = 0;
+    downwashGroup.add(m);
+  }
+
+  const flares = [];
+  const flareTimers = new Map();
+  const flareGroup = new THREE.Group();
+  flareGroup.name = 'VFX survivor smoke flares';
+  scene.add(flareGroup);
+  const flareMat = createSixWayPuffMaterial(0.78, VFX_FLIPBOOK_SPECS.flare.grid);
+  const flareMesh = new THREE.InstancedMesh(flareGeo, flareMat, MAX_FLARES);
+  flareMesh.frustumCulled = false;
+  flareMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  flareMesh.count = 0;
+  flareGroup.add(flareMesh);
+
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
+  const lastCamQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.68, 0, 0));
+  let disposed = false;
+
+  const flipbookTargets = compatibility ? {} : {
+    smoke: { mat: smokeMat, spec: VFX_FLIPBOOK_SPECS.smoke, ready: false, textures: [] },
+    explosion: { mat: spriteMat, spec: VFX_FLIPBOOK_SPECS.explosion, ready: false, textures: [] },
+    downwash: { mat: downwashMat, spec: VFX_FLIPBOOK_SPECS.downwash, ready: false, textures: [] },
+    flare: { mat: flareMat, spec: VFX_FLIPBOOK_SPECS.flare, ready: false, textures: [] }
+  };
+  const flipbookImages = [];
+  const flipbookCancelers = [];
+
+  function syncUse6Way() {
+    const allow = !compatibility && !disposed && activeQuality !== 'low';
+    for (const entry of Object.values(flipbookTargets)) {
+      if (entry.mat?.uniforms?.uUse6Way) {
+        entry.mat.uniforms.uUse6Way.value = (allow && entry.ready) ? 1.0 : 0.0;
+      }
+    }
+  }
+
+  function setQuality(nextQuality = 'high') {
+    if (typeof nextQuality !== 'string') return;
+    activeQuality = nextQuality;
+    syncUse6Way();
+  }
+
+  function loadFlipbookSet(key, entry) {
+    return new Promise(resolve => {
+      const channels = ['col', 'pos', 'neg'];
+      const imgs = {};
+      let loaded = 0;
+      let settled = false;
+      const finish = ok => {
+        if (settled) return;
+        settled = true;
+        resolve(ok);
+      };
+      flipbookCancelers.push(() => finish(false));
+      for (const ch of channels) {
+        if (disposed || settled) return;
+        let img;
+        try {
+          img = createImage ? createImage(entry.spec[ch], key, ch) : new Image();
+        } catch {
+          finish(false);
+          return;
+        }
+        imgs[ch] = img;
+        flipbookImages.push(img);
+        img.onload = () => {
+          if (disposed || settled) return;
+          loaded++;
+          if (loaded < channels.length) return;
+          const texList = [];
+          for (const c of channels) {
+            const tex = new THREE.Texture(imgs[c]);
+            tex.name = `vfx-${key}-${c}`;
+            tex.colorSpace = c === 'col' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+            tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            tex.generateMipmaps = true;
+            tex.anisotropy = 4;
+            tex.needsUpdate = true;
+            texList.push(tex);
+            entry.textures.push(tex);
+          }
+          entry.mat.uniforms.uFlipCol.value = texList[0];
+          entry.mat.uniforms.uFlipPos.value = texList[1];
+          entry.mat.uniforms.uFlipNeg.value = texList[2];
+          entry.ready = true;
+          syncUse6Way();
+          finish(true);
+        };
+        img.onerror = () => {
+          for (const c of Object.keys(imgs)) {
+            imgs[c].onload = null;
+            imgs[c].onerror = null;
+          }
+          finish(false);
+        };
+        img.src = entry.spec[ch];
+      }
+    });
+  }
+
+  const flipbooksReady = (!compatibility && activeQuality !== 'low' && (createImage || typeof Image !== 'undefined'))
+    ? Promise.all(Object.entries(flipbookTargets).map(([k, entry]) => loadFlipbookSet(k, entry))).then(results => results.every(Boolean))
+    : Promise.resolve(false);
 
   function flashLight(x, y, z, hex, intensity = 38, distance = 48, duration = 0.28) {
     if (!lights.length) return;
@@ -582,6 +936,9 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       color: colorHex, life: duration, max: Math.max(0.5, duration),
       yaw: Math.random() * Math.PI * 2
     });
+  }
+  function spawnScorchDecal(x, y, z, radius = 4.2, colorHex = '#191412', duration = 28) {
+    spawnDecal(x, y, z, radius, colorHex, duration);
   }
   function spawnWreckage(x, y, z, scale = 1, kind = 'wreck') {
     const s = Math.max(0.5, Math.min(2.5, Number(scale) || 1));
@@ -638,6 +995,199 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
         gravity: 10
       });
     }
+  }
+  function pushDownwashPuff(p) {
+    if (downwashPuffs.length >= MAX_DOWNWASH) downwashPuffs.shift();
+    downwashPuffs.push(p);
+  }
+  function pushDownwashRing(r) {
+    if (downwashRings.length >= MAX_DOWNWASH_RINGS) downwashRings.shift();
+    downwashRings.push(r);
+  }
+  function spawnDownwash(x, y, z, surfaceKind = 'dust', intensity = 1, windX = 0, windZ = 0) {
+    if (disposed) return;
+    const inten = Math.max(0.15, Math.min(2.2, Number.isFinite(intensity) ? intensity : 1));
+    const wx = Number.isFinite(windX) ? windX : 0;
+    const wz = Number.isFinite(windZ) ? windZ : 0;
+    const kind = surfaceKind || 'dust';
+
+    if (kind === 'water') {
+      pushDownwashRing({
+        x, y: y + 0.1, z,
+        radius: 1.5,
+        maxRadius: (7.5 + Math.random() * 2.5) * Math.min(1.5, 0.75 + inten * 0.45),
+        life: 0.55,
+        max: 0.55,
+        color: '#cdf6ff'
+      });
+      const count = 4;
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + Math.random() * 0.6;
+        const spd = (5.5 + Math.random() * 4.5) * (0.7 + inten * 0.3);
+        const life = 0.42 + Math.random() * 0.2;
+        pushDownwashPuff({
+          x: x + Math.cos(a) * 1.5,
+          y: y + 0.22,
+          z: z + Math.sin(a) * 1.5,
+          vx: Math.cos(a) * spd + wx * 0.45,
+          vy: 0.9 + Math.random() * 1.3,
+          vz: Math.sin(a) * spd + wz * 0.45,
+          swirl: 0,
+          life, max: life,
+          size0: 0.95 * (0.75 + inten * 0.25),
+          size1: 2.75 * (0.75 + inten * 0.35),
+          color: i % 2 ? '#e6fbff' : '#bceeff'
+        });
+      }
+      return;
+    }
+
+    if (kind === 'snow') {
+      pushDownwashRing({
+        x, y: y + 0.12, z,
+        radius: 1.8,
+        maxRadius: 6.8 * Math.min(1.5, 0.75 + inten * 0.45),
+        life: 0.62,
+        max: 0.62,
+        color: '#dff4ff'
+      });
+      for (let i = 0; i < 4; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = (4.2 + Math.random() * 4.6) * (0.7 + inten * 0.3);
+        const life = 0.62 + Math.random() * 0.32;
+        pushDownwashPuff({
+          x: x + Math.cos(a) * 1.6,
+          y: y + 0.3,
+          z: z + Math.sin(a) * 1.6,
+          vx: Math.cos(a) * spd + wx * 0.55,
+          vy: 1.5 + Math.random() * 1.8,
+          vz: Math.sin(a) * spd + wz * 0.55,
+          swirl: (i % 2 ? 1 : -1) * 0.4,
+          life, max: life,
+          size0: 1.35 * (0.8 + inten * 0.25),
+          size1: 4.3 * (0.8 + inten * 0.35),
+          color: i % 2 ? '#eff9ff' : '#d5eefc'
+        });
+      }
+      return;
+    }
+
+    const isCanyon = kind === 'canyon';
+    const isAsh = kind === 'ash';
+    const count = isAsh || isCanyon ? 4 : 3;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.7;
+      const spd = (4.0 + Math.random() * 4.8) * (0.7 + inten * 0.3);
+      const life = 0.56 + Math.random() * 0.32;
+      const tang = isAsh ? 2.6 : 0;
+      const colHex = isCanyon
+        ? (i % 2 ? '#da955f' : '#c27b48')
+        : isAsh
+          ? (i % 2 ? '#786662' : '#c07a52')
+          : (kind === 'roof' ? '#b8b0a0' : '#c4b496');
+      pushDownwashPuff({
+        x: x + Math.cos(a) * 1.4,
+        y: y + 0.25,
+        z: z + Math.sin(a) * 1.4,
+        vx: Math.cos(a) * spd - Math.sin(a) * tang + wx * 0.5,
+        vy: 1.1 + Math.random() * 1.4,
+        vz: Math.sin(a) * spd + Math.cos(a) * tang + wz * 0.5,
+        swirl: isAsh ? 1.8 : 0.35,
+        life, max: life,
+        size0: 1.1 * (0.75 + inten * 0.25),
+        size1: 3.7 * (0.75 + inten * 0.35),
+        color: colHex
+      });
+    }
+  }
+  function syncFlareMesh(time) {
+    let fCount = 0;
+    const pulse = 0.55 + 0.45 * Math.sin((Number.isFinite(time) ? time : 0) * 6.5);
+    for (let i = 0; i < flares.length; i++) {
+      const f = flares[i];
+      if (f.life <= 0) continue;
+      flares[fCount] = f;
+      const t = 1 - f.life / f.max;
+      const size = f.size0 + (f.size1 - f.size0) * t;
+      const alphaCurve = Math.min(1, t * 5.0) * Math.max(0, 1 - t);
+      dummy.position.set(f.x, f.y, f.z);
+      dummy.quaternion.copy(lastCamQuat);
+      dummy.scale.setScalar(Math.max(0.05, size));
+      dummy.updateMatrix();
+      flareMesh.setMatrixAt(fCount, dummy.matrix);
+      flareMesh.setColorAt(
+        fCount,
+        color.set(f.color).multiplyScalar((0.35 + 0.65 * alphaCurve) * (f.locked ? (0.62 + 0.38 * pulse) : 1.0))
+      );
+      flarePhaseAttr.setX(fCount, t);
+      fCount++;
+    }
+    flares.length = fCount;
+    flareMesh.count = fCount;
+    if (fCount) {
+      flareMesh.instanceMatrix.needsUpdate = true;
+      flarePhaseAttr.needsUpdate = true;
+      if (flareMesh.instanceColor) flareMesh.instanceColor.needsUpdate = true;
+    }
+  }
+  function updateFlares(dt = 0.016, time = 0, rescues = [], finalLocked = false, windX = 0, windZ = 0, quality = 'high') {
+    if (disposed) return;
+    if (typeof quality === 'string' && quality !== activeQuality) {
+      setQuality(quality);
+    }
+    const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(0.25, dt)) : 0;
+    const tNow = Number.isFinite(time) ? time : 0;
+    const wx = Number.isFinite(windX) ? windX : 0;
+    const wz = Number.isFinite(windZ) ? windZ : 0;
+    const isLow = quality === 'low';
+    const emitInterval = isLow ? 0.34 : 0.16;
+
+    for (let i = 0; i < flares.length; i++) {
+      const f = flares[i];
+      f.life -= safeDt;
+      if (f.life <= 0) continue;
+      f.x += (f.vx + wx * 0.65) * safeDt;
+      f.y += f.vy * safeDt;
+      f.z += (f.vz + wz * 0.65) * safeDt;
+      f.vx *= Math.max(0, 1 - safeDt * 1.2);
+      f.vz *= Math.max(0, 1 - safeDt * 1.2);
+    }
+
+    if (Array.isArray(rescues)) {
+      for (let i = 0; i < rescues.length; i++) {
+        const r = rescues[i];
+        if (!r || (r.status != null && r.status !== 'waiting')) continue;
+        if (!Number.isFinite(r.x) || !Number.isFinite(r.z)) continue;
+        const ry = Number.isFinite(r.y) ? r.y : 0;
+        const locked = Boolean(r.locked || finalLocked);
+        const prevT = flareTimers.get(i);
+        const due = prevT == null || (tNow - prevT) >= emitInterval || tNow < prevT;
+        if (due) {
+          flareTimers.set(i, tNow);
+          const colHex = locked
+            ? ((i + Math.floor(tNow * 4)) % 2 ? '#ffae36' : '#ffc85c')
+            : ((i + Math.floor(tNow * 4)) % 2 ? '#2ee896' : '#58ffc4');
+          const life = isLow ? 0.95 : 1.35;
+          if (flares.length >= MAX_FLARES) flares.shift();
+          flares.push({
+            x: r.x + (Math.random() - 0.5) * 0.45,
+            y: ry + 0.75,
+            z: r.z + (Math.random() - 0.5) * 0.45,
+            vx: (Math.random() - 0.5) * 0.9 + wx * 0.35,
+            vy: 2.6 + Math.random() * 1.4,
+            vz: (Math.random() - 0.5) * 0.9 + wz * 0.35,
+            life,
+            max: life,
+            size0: 0.78,
+            size1: isLow ? 2.4 : 3.2,
+            color: colHex,
+            locked
+          });
+        }
+      }
+    }
+
+    syncFlareMesh(tNow);
   }
   function spawnChainArc(x1, y1, z1, x2, y2, z2) {
     const steps = 6;
@@ -728,7 +1278,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     const coreSize = big ? 13.5 : 7.0;
     pushSprite({
       x, y, z, vx: 0, vy: 1.5, vz: 0, life: big ? 0.44 : 0.28, max: big ? 0.44 : 0.28,
-      size0: coreSize * 0.35, size1: coreSize, color: '#fff3c4', gravity: -1
+      size0: coreSize * 0.35, size1: coreSize, color: '#fff3c4', gravity: -1, flipbook: true
     });
     pushRing({
       x, y, z, radius: big ? 2.5 : 1.2, maxRadius: big ? 23 : 11.5,
@@ -750,7 +1300,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
         x: x + (Math.random() - 0.5) * 2, y: y + (Math.random() - 0.5) * 1.5, z: z + (Math.random() - 0.5) * 2,
         vx: Math.cos(a) * spd, vy: (Math.random() - 0.2) * (big ? 11 : 6), vz: Math.sin(a) * spd,
         life, max: life, size0: big ? 4.4 : 2.6, size1: 0.4,
-        color: Math.random() > 0.35 ? '#ff9f4d' : '#ff5f3d', gravity: 3
+        color: Math.random() > 0.35 ? '#ff9f4d' : '#ff5f3d', gravity: 3, flipbook: true
       });
     }
 
@@ -1054,7 +1604,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     }
   }
 
-  function setLighting({ sunDir, sunColor, skyColor, groundColor, groundY } = {}) {
+  function setLighting({ sunDir, sunColor, skyColor, groundColor, groundY, underGlowColor, underGlowIntensity, quality: nextQuality } = {}) {
     if (sunDir) {
       if (sunDir.isVector3) lightingUniforms.uSunDir.value.copy(sunDir).normalize();
       else if (Array.isArray(sunDir)) lightingUniforms.uSunDir.value.set(sunDir[0], sunDir[1], sunDir[2]).normalize();
@@ -1063,9 +1613,14 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     if (skyColor) lightingUniforms.uSkyColor.value.set(skyColor);
     if (groundColor) lightingUniforms.uGroundColor.value.set(groundColor);
     if (Number.isFinite(groundY)) lightingUniforms.uGroundY.value = groundY;
+    if (underGlowColor) lightingUniforms.uUnderGlowColor.value.set(underGlowColor);
+    if (Number.isFinite(underGlowIntensity)) lightingUniforms.uUnderGlowIntensity.value = Math.max(0, underGlowIntensity);
+    if (typeof nextQuality === 'string') setQuality(nextQuality);
   }
 
-  function update(dt, camera) {
+  function update(dt, camera, nextQuality) {
+    if (disposed) return;
+    if (typeof nextQuality === 'string' && nextQuality !== activeQuality) setQuality(nextQuality);
     lightingUniforms.uTime.value += dt;
     for (const slot of lights) {
       if (slot.life <= 0) continue;
@@ -1075,6 +1630,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     }
 
     const camQuat = camera.quaternion;
+    lastCamQuat.copy(camQuat);
     let sCount = 0;
     for (let i = 0; i < sprites.length; i++) {
       const p = sprites[i];
@@ -1091,12 +1647,14 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       dummy.updateMatrix();
       spriteMesh.setMatrixAt(sCount, dummy.matrix);
       spriteMesh.setColorAt(sCount, color.set(p.color).multiplyScalar(Math.max(0, 1 - t * 0.85)));
+      spritePhaseAttr.setX(sCount, p.flipbook ? t : -1.0);
       sCount++;
     }
     sprites.length = sCount;
     spriteMesh.count = sCount;
     if (sCount) {
       spriteMesh.instanceMatrix.needsUpdate = true;
+      spritePhaseAttr.needsUpdate = true;
       if (spriteMesh.instanceColor) spriteMesh.instanceColor.needsUpdate = true;
     }
 
@@ -1117,12 +1675,14 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       dummy.updateMatrix();
       smokeMesh.setMatrixAt(kCount, dummy.matrix);
       smokeMesh.setColorAt(kCount, color.set(p.color).multiplyScalar(Math.max(0, 1 - t)));
+      smokePhaseAttr.setX(kCount, t);
       kCount++;
     }
     smokes.length = kCount;
     smokeMesh.count = kCount;
     if (kCount) {
       smokeMesh.instanceMatrix.needsUpdate = true;
+      smokePhaseAttr.needsUpdate = true;
       if (smokeMesh.instanceColor) smokeMesh.instanceColor.needsUpdate = true;
     }
 
@@ -1259,21 +1819,109 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
         if (heatMesh.instanceColor) heatMesh.instanceColor.needsUpdate = true;
       }
     }
+
+    let dwCount = 0;
+    for (let i = 0; i < downwashPuffs.length; i++) {
+      const p = downwashPuffs[i];
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      downwashPuffs[dwCount] = p;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (p.swirl) {
+        const sx = -p.vz * p.swirl * dt;
+        const sz = p.vx * p.swirl * dt;
+        p.vx += sx;
+        p.vz += sz;
+      }
+      p.vx *= Math.max(0, 1 - dt * 1.6);
+      p.vz *= Math.max(0, 1 - dt * 1.6);
+      const t = 1 - p.life / p.max;
+      const size = p.size0 + (p.size1 - p.size0) * t;
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.quaternion.copy(camQuat);
+      dummy.scale.setScalar(Math.max(0.05, size));
+      dummy.updateMatrix();
+      downwashMesh.setMatrixAt(dwCount, dummy.matrix);
+      downwashMesh.setColorAt(dwCount, color.set(p.color).multiplyScalar(Math.max(0, 1 - t)));
+      downwashPhaseAttr.setX(dwCount, t);
+      dwCount++;
+    }
+    downwashPuffs.length = dwCount;
+    downwashMesh.count = dwCount;
+    if (dwCount) {
+      downwashMesh.instanceMatrix.needsUpdate = true;
+      downwashPhaseAttr.needsUpdate = true;
+      if (downwashMesh.instanceColor) downwashMesh.instanceColor.needsUpdate = true;
+    }
+
+    let dwrCount = 0;
+    for (let i = 0; i < downwashRings.length; i++) {
+      const r = downwashRings[i];
+      r.life -= dt;
+      if (r.life <= 0) continue;
+      downwashRings[dwrCount] = r;
+      const t = 1 - r.life / r.max;
+      const rad = r.radius + (r.maxRadius - r.radius) * (1 - (1 - t) * (1 - t));
+      dummy.position.set(r.x, r.y, r.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(rad, 1, rad);
+      dummy.updateMatrix();
+      downwashRingMesh.setMatrixAt(dwrCount, dummy.matrix);
+      downwashRingMesh.setColorAt(dwrCount, color.set(r.color).multiplyScalar(Math.max(0, 1 - t)));
+      dwrCount++;
+    }
+    downwashRings.length = dwrCount;
+    downwashRingMesh.count = dwrCount;
+    if (dwrCount) {
+      downwashRingMesh.instanceMatrix.needsUpdate = true;
+      if (downwashRingMesh.instanceColor) downwashRingMesh.instanceColor.needsUpdate = true;
+    }
+
+    if (flares.length) {
+      syncFlareMesh(lightingUniforms.uTime.value);
+    }
   }
 
   function clear() {
-    sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = heats.length = 0;
-    spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = wreckMesh.count = 0;
+    sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = heats.length = downwashPuffs.length = downwashRings.length = flares.length = 0;
+    flareTimers.clear();
+    spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = wreckMesh.count = downwashMesh.count = downwashRingMesh.count = flareMesh.count = 0;
     if (heatMesh) heatMesh.count = 0;
     for (const slot of lights) { slot.life = 0; slot.light.intensity = 0; }
   }
 
   function dispose() {
+    if (disposed) return;
+    disposed = true;
+    for (const cancel of flipbookCancelers) cancel();
+    flipbookCancelers.length = 0;
+    for (const img of flipbookImages) {
+      img.onload = null;
+      img.onerror = null;
+    }
+    flipbookImages.length = 0;
+    for (const entry of Object.values(flipbookTargets)) {
+      if (entry.mat?.uniforms) {
+        entry.mat.uniforms.uUse6Way.value = 0.0;
+        entry.mat.uniforms.uFlipCol.value = null;
+        entry.mat.uniforms.uFlipPos.value = null;
+        entry.mat.uniforms.uFlipNeg.value = null;
+      }
+      for (const tex of entry.textures) tex.dispose();
+      entry.textures.length = 0;
+      entry.ready = false;
+    }
     clear();
     for (const slot of lights) slot.light.removeFromParent();
     lights.length = 0;
-    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh, decalMesh, wreckMesh, heatMesh]) m?.dispose();
+    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh, decalMesh, wreckMesh, heatMesh, downwashMesh, downwashRingMesh, flareMesh]) m?.dispose();
     quadGeo.dispose();
+    spriteGeo.dispose();
+    smokeGeo.dispose();
+    downwashGeo.dispose();
+    flareGeo.dispose();
     ringGeo.dispose();
     debrisGeo.dispose();
     decalGeo.dispose();
@@ -1284,6 +1932,9 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     debrisMat.dispose();
     decalMat.dispose();
     wreckMat.dispose();
+    downwashMat.dispose();
+    downwashRingMat.dispose();
+    flareMat.dispose();
     heatMat?.dispose();
     glowTex?.dispose();
     smokeTex?.dispose();
@@ -1293,6 +1944,8 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     heatGroup.removeFromParent();
     decalGroup.removeFromParent();
     wreckGroup.removeFromParent();
+    downwashGroup.removeFromParent();
+    flareGroup.removeFromParent();
   }
 
   return {
@@ -1300,7 +1953,11 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     heatGroup,
     decalGroup,
     wreckGroup,
+    downwashGroup,
+    flareGroup,
     lightingUniforms,
+    flipbooksReady,
+    setQuality,
     setLighting,
     spawnExplosion,
     spawnMuzzle,
@@ -1317,9 +1974,12 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     spawnRescueFlare,
     spawnHardpointDamage,
     spawnDecal,
+    spawnScorchDecal,
     spawnWaterSpray,
     spawnWreckage,
     spawnDownwashPuff,
+    spawnDownwash,
+    updateFlares,
     spawnChainArc,
     spawnHeatShimmer,
     flashLight,

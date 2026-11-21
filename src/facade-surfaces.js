@@ -1,6 +1,72 @@
 import * as THREE from 'three';
 import { createFacadePbrMaps } from './procedural-textures.js';
 
+const INTERIORS_ATLAS_URL = new URL('./textures/atlas/interiors-grid.webp', import.meta.url).href;
+
+const sharedInterior = {
+  status: 'idle',
+  image: null,
+  texture: null,
+  subscribers: new Set()
+};
+
+function configureInteriorTexture(tex, image) {
+  tex.image = image;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.name = 'Shared Cycles interior parallax atlas (3x2)';
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function subscribeSharedInterior(subscriber) {
+  sharedInterior.subscribers.add(subscriber);
+  if (sharedInterior.status === 'ready' && sharedInterior.texture) {
+    subscriber.onReady(sharedInterior.texture);
+  } else if (sharedInterior.status === 'fallback') {
+    subscriber.onFallback();
+  } else if (sharedInterior.status === 'idle') {
+    sharedInterior.status = 'loading';
+    try {
+      const img = new Image();
+      sharedInterior.image = img;
+      img.onload = () => {
+        if (sharedInterior.status !== 'loading' || sharedInterior.subscribers.size === 0) return;
+        const tex = configureInteriorTexture(new THREE.Texture(), img);
+        sharedInterior.texture = tex;
+        sharedInterior.status = 'ready';
+        for (const sub of [...sharedInterior.subscribers]) sub.onReady(tex);
+      };
+      img.onerror = () => {
+        if (sharedInterior.status !== 'loading') return;
+        sharedInterior.status = 'fallback';
+        for (const sub of [...sharedInterior.subscribers]) sub.onFallback();
+      };
+      img.src = INTERIORS_ATLAS_URL;
+    } catch {
+      sharedInterior.status = 'fallback';
+      for (const sub of [...sharedInterior.subscribers]) sub.onFallback();
+    }
+  }
+  return () => {
+    sharedInterior.subscribers.delete(subscriber);
+    if (sharedInterior.subscribers.size === 0) {
+      if (sharedInterior.image) {
+        sharedInterior.image.onload = null;
+        sharedInterior.image.onerror = null;
+      }
+      sharedInterior.texture?.dispose();
+      sharedInterior.texture = null;
+      sharedInterior.image = null;
+      sharedInterior.status = 'idle';
+    }
+  };
+}
+
 // The atlas describes materials, not a fixed number of features per building.
 // A tile contains 12 siding ribs, 3.5 x 8 bricks, two sheet-metal panels or five
 // standing roof seams. Opening-specific tiles retain their authored proportions.
@@ -19,11 +85,75 @@ const average = [
   [.1557,.2345,.2304], [.2014,.2450,.2239], [.2436,.2869,.2544], [.2175,.2272,.1756]
 ];
 
-function finishFacade(material, kind) {
+const ROOM_PALETTES = {
+  harbor: {
+    wallA: 'vec3(.29,.20,.13)', wallB: 'vec3(.11,.21,.27)',
+    ceilA: 'vec3(.96,.68,.36)', ceilB: 'vec3(.20,.82,.98)',
+    screenA: 'vec3(.16,.92,1.0)', screenB: 'vec3(.98,.28,.78)',
+    glassTint: 'vec3(.20,.32,.41)'
+  },
+  canal: {
+    wallA: 'vec3(.28,.19,.13)', wallB: 'vec3(.11,.20,.28)',
+    ceilA: 'vec3(.96,.66,.36)', ceilB: 'vec3(.18,.86,1.0)',
+    screenA: 'vec3(.14,.94,1.0)', screenB: 'vec3(.98,.26,.80)',
+    glassTint: 'vec3(.18,.30,.42)'
+  },
+  citadel: {
+    wallA: 'vec3(.34,.24,.15)', wallB: 'vec3(.28,.21,.16)',
+    ceilA: 'vec3(1.0,.72,.34)', ceilB: 'vec3(.95,.58,.24)',
+    screenA: 'vec3(1.0,.74,.36)', screenB: 'vec3(.94,.52,.22)',
+    glassTint: 'vec3(.38,.34,.29)'
+  },
+  snow: {
+    wallA: 'vec3(.14,.25,.31)', wallB: 'vec3(.20,.30,.36)',
+    ceilA: 'vec3(.56,.86,1.0)', ceilB: 'vec3(.74,.92,1.0)',
+    screenA: 'vec3(.36,.90,1.0)', screenB: 'vec3(1.0,.64,.18)',
+    glassTint: 'vec3(.22,.36,.46)'
+  },
+  glacier: {
+    wallA: 'vec3(.13,.24,.31)', wallB: 'vec3(.19,.29,.37)',
+    ceilA: 'vec3(.52,.88,1.0)', ceilB: 'vec3(.72,.94,1.0)',
+    screenA: 'vec3(.32,.92,1.0)', screenB: 'vec3(1.0,.66,.20)',
+    glassTint: 'vec3(.22,.37,.48)'
+  },
+  wildfire: {
+    wallA: 'vec3(.25,.15,.12)', wallB: 'vec3(.18,.16,.18)',
+    ceilA: 'vec3(1.0,.44,.16)', ceilB: 'vec3(1.0,.64,.24)',
+    screenA: 'vec3(1.0,.46,.14)', screenB: 'vec3(1.0,.70,.24)',
+    glassTint: 'vec3(.36,.23,.18)'
+  },
+  volcano: {
+    wallA: 'vec3(.24,.14,.12)', wallB: 'vec3(.17,.16,.19)',
+    ceilA: 'vec3(1.0,.40,.14)', ceilB: 'vec3(1.0,.62,.22)',
+    screenA: 'vec3(1.0,.42,.12)', screenB: 'vec3(1.0,.68,.24)',
+    glassTint: 'vec3(.36,.22,.18)'
+  },
+  rain: {
+    wallA: 'vec3(.22,.20,.16)', wallB: 'vec3(.12,.22,.26)',
+    ceilA: 'vec3(.94,.68,.38)', ceilB: 'vec3(.24,.82,.90)',
+    screenA: 'vec3(.22,.90,.96)', screenB: 'vec3(1.0,.70,.34)',
+    glassTint: 'vec3(.20,.31,.38)'
+  },
+  islands: {
+    wallA: 'vec3(.18,.24,.26)', wallB: 'vec3(.24,.23,.18)',
+    ceilA: 'vec3(.42,.92,.88)', ceilB: 'vec3(.96,.72,.38)',
+    screenA: 'vec3(.28,.95,.84)', screenB: 'vec3(1.0,.76,.36)',
+    glassTint: 'vec3(.20,.33,.42)'
+  },
+  canyon: {
+    wallA: 'vec3(.32,.22,.14)', wallB: 'vec3(.22,.24,.22)',
+    ceilA: 'vec3(.98,.68,.34)', ceilB: 'vec3(.34,.76,.78)',
+    screenA: 'vec3(.32,.84,.82)', screenB: 'vec3(1.0,.66,.28)',
+    glassTint: 'vec3(.38,.34,.29)'
+  }
+};
+
+function finishFacade(material, kind, interiorUniforms) {
   const state = material.userData.facadeSurface;
+  const pal = ROOM_PALETTES[kind] || ROOM_PALETTES.harbor;
   const required = ['map_fragment','color_fragment','roughnessmap_fragment',
     'metalnessmap_fragment','normal_fragment_begin','normal_fragment_maps','emissivemap_fragment'];
-  material.customProgramCacheKey = () => `metric-architectural-facade-2/${kind}`;
+  material.customProgramCacheKey = () => `metric-architectural-facade-3/${kind}`;
   material.onBeforeCompile = shader => {
     if (!shader.vertexShader.includes('#include <begin_vertex>') ||
       !required.every(name => shader.fragmentShader.includes(`#include <${name}>`))) {
@@ -33,6 +163,9 @@ function finishFacade(material, kind) {
     }
     state.shaderReady = true;
     state.shaderFallback = false;
+    if (!shader.uniforms) shader.uniforms = {};
+    shader.uniforms.uInteriorAtlas = interiorUniforms.uInteriorAtlas;
+    shader.uniforms.uHasInteriorAtlas = interiorUniforms.uHasInteriorAtlas;
     shader.vertexShader = `
       attribute vec4 facadeMetric;
       varying vec4 vFacadeMetric;
@@ -46,6 +179,8 @@ function finishFacade(material, kind) {
       vFacadeFaceNormal = normalize(mat3(modelMatrix) * normal);
     `);
     shader.fragmentShader = `
+      uniform sampler2D uInteriorAtlas;
+      uniform float uHasInteriorAtlas;
       varying vec4 vFacadeMetric;
       varying vec2 vFacadeSourceUv;
       varying vec3 vFacadeWorld;
@@ -103,6 +238,8 @@ function finishFacade(material, kind) {
       float facadePane=0.;
       float facadeRoomLight=1.;
       vec3 facadeInterior=vec3(.10,.13,.14);
+      vec3 facadeRoomColor=vec3(1.);
+      vec3 facadeInteriorGlow=vec3(0.);
       if(facadeId>7.5&&facadeId<9.5) {
         vec2 aa=max(fwidth(facadeLocal),vec2(.001));
         facadePane=max(facadeRect(facadeLocal,vec2(4./120.,6./120.),vec2(56./120.,116./120.),aa),
@@ -126,6 +263,7 @@ function finishFacade(material, kind) {
         float occupied=step(.28,roomHitHash);
         float roomTone=facadeHash(floor(vec2(vFacadeWorld.x*1.3-vFacadeWorld.z,vFacadeWorld.y*.7)/2.8));
         float roomFurniture=facadeHash(floor(vec2(vFacadeWorld.x*2.1+vFacadeWorld.z*1.7,vFacadeWorld.y*1.4)/2.4));
+        float roomVariant=facadeHash(floor(vec2(vFacadeWorld.x*3.1+vFacadeWorld.z*0.9,vFacadeWorld.y*2.3)/2.6));
         float backWall=1.-smoothstep(.92,.995,max(abs(roomHit.x),abs(roomHit.y)));
         float ceiling=smoothstep(.90,.995,roomHit.y);
         float floorShade=smoothstep(.90,.995,-roomHit.y);
@@ -136,16 +274,51 @@ function finishFacade(material, kind) {
         float curtain=step(.55,roomFurniture)*(1.-smoothstep(.12,.26,min(roomUv.x,1.-roomUv.x)))*.58;
         float ceilingStrips=ceiling*smoothstep(.35,.72,sin(roomHit.x*11.+roomTone*6.28)*.5+.5)*step(.15,1.-abs(roomHit.z))*(.48+.52*occupied);
         float fixture=ceiling*smoothstep(.42,.74,1.-abs(roomHit.x))*step(.15,1.-abs(roomHit.z))*(.45+.55*occupied);
-        float blinds=step(.48,roomTone)*smoothstep(.15,.85,roomUv.y)*pow(.5+.5*sin(roomUv.y*36.),3.)*.45;
-        vec3 warmWall=mix(vec3(.30,.21,.13),mix(vec3(.13,.22,.26),vec3(.26,.25,.20),step(.78,roomTone)),step(.52,roomTone));
-        vec3 roomBase=mix(vec3(.036,.050,.064),warmWall,occupied*(.48+.52*backWall));
+        // Angled Venetian window blinds descending from the top rail with subtle slat parallax
+        float blindDrop=mix(.24,.82,roomFurniture);
+        float blindTilt=(roomTone-.5)*.16;
+        float blindMask=step(.44,roomTone)*smoothstep(blindDrop-.05,blindDrop+.04,roomUv.y+roomUv.x*blindTilt);
+        float slatCoord=(roomUv.y+roomRay.y*.035+roomUv.x*blindTilt*.28)*28.;
+        float slatCell=fract(slatCoord);
+        float blindSlat=smoothstep(.16,.42,slatCell)*(1.-smoothstep(.66,.92,slatCell));
+        float blinds=blindMask*blindSlat*.62;
+        // Biome-tailored room lighting and distant back-wall console/monitor bright rects
+        vec3 wallTone=mix(${pal.wallA},${pal.wallB},step(.52,roomTone));
+        vec3 roomBase=mix(vec3(.032,.044,.058),wallTone,occupied*(.52+.48*backWall));
         roomBase*=(1.-ceiling*.24+floorShade*.12)*(1.-.32*pillar)*(1.-deskBand*.38-shelfSilhouette*.28)*(1.-curtain*.42)*(1.-blinds);
-        vec3 ceilingGlow=mix(vec3(.34,.27,.18),vec3(.22,.32,.36),step(.62,roomTone));
-        // Subtle glass Fresnel exterior sky glaze on window panes
-        float glassFresnel=pow(1.-abs(dot(faceNormal,-ray)),3.0);
-        vec3 glassTint=${kind==='canyon'||kind==='citadel'?'vec3(.38,.34,.29)':kind==='wildfire'||kind==='volcano'?'vec3(.36,.23,.18)':'vec3(.20,.31,.40)'};
-        facadeRoomLight=clamp((.35+.65*backWall-.18*ceiling+.10*floorShade+fixture*.44+ceilingStrips*.24)*(1.-blinds*.52)*(1.-curtain*.35)*mix(.42,1.18,occupied),.18,1.28);
-        facadeInterior=mix(roomBase+ceilingGlow*(fixture+ceilingStrips*.55),glassTint,glassFresnel*.44);
+        vec3 ceilingGlow=mix(${pal.ceilA},${pal.ceilB},step(.60,roomTone));
+        vec2 monitorAa=vec2(.028,.028);
+        float cx=(roomTone-.5)*.42;
+        float monA=facadeRect(roomHit.xy,vec2(cx-.34,-.20),vec2(cx-.04,.10),monitorAa);
+        float monB=facadeRect(roomHit.xy,vec2(cx+.05,-.16),vec2(cx+.37,.14),monitorAa);
+        float ledBay=facadeRect(roomHit.xy,vec2(-cx-.22,.16),vec2(-cx+.24,.34),monitorAa)
+          *step(.42,fract((roomHit.x+1.)*14.))*step(.38,fract((roomHit.y+1.)*18.));
+        float consoleActive=backWall*step(.26,roomVariant)*(1.-curtain*.7)*(1.-blinds*.82)*(.35+.65*occupied);
+        vec3 screenGlow=(monA*${pal.screenA}+monB*mix(${pal.screenA},${pal.screenB},step(.42,roomVariant))+ledBay*${pal.screenB}*1.15)*consoleActive;
+        // Sharper glass Fresnel sky sheen at grazing angles
+        float ndotv=clamp(abs(dot(faceNormal,-ray)),0.,1.);
+        float glassFresnel=.04+.96*pow(1.-ndotv,4.2);
+        vec3 reflectDir=reflect(ray,faceNormal);
+        float skyReflect=smoothstep(-.18,.72,reflectDir.y);
+        vec3 glassTint=mix(${pal.glassTint}*0.78,${pal.glassTint}*1.38,skyReflect);
+        facadeRoomColor=mix(vec3(1.),ceilingGlow*1.12,occupied*.55);
+        facadeRoomLight=clamp((.35+.65*backWall-.18*ceiling+.10*floorShade+fixture*.44+ceilingStrips*.24)*(1.-blinds*.52)*(1.-curtain*.35)*mix(.42,1.18,occupied),.18,1.32);
+        facadeInteriorGlow=screenGlow*(.55+.45*occupied)+ceilingGlow*blinds*occupied*.18;
+        vec3 litRoom=roomBase+ceilingGlow*(fixture*.58+ceilingStrips*.36)+screenGlow*.75+ceilingGlow*blinds*occupied*.14;
+        if(uHasInteriorAtlas>.5){
+          float roomCell=floor(mod(floor(roomVariant*6.0),6.0));
+          float cellCol=mod(roomCell,3.0);
+          float cellRow=floor(roomCell/3.0);
+          vec2 cellUv=clamp(roomHit.xy*0.48+0.5,0.015,0.985);
+          vec2 interiorUv=vec2((cellCol+cellUv.x)/3.0,1.0-(cellRow+1.0-cellUv.y)/2.0);
+          vec3 bakedRoom=texture2D(uInteriorAtlas,interiorUv).rgb;
+          vec3 biomeTint=mix(wallTone*1.75,ceilingGlow,0.32);
+          vec3 cyclesRoom=bakedRoom*mix(vec3(1.0),biomeTint,0.42)*(.26+.74*occupied)*(1.0-curtain*.42)*(1.0-blinds*.82);
+          cyclesRoom+=screenGlow*.45+ceilingGlow*blinds*occupied*.14;
+          litRoom=mix(litRoom,cyclesRoom,0.82);
+          facadeRoomLight=clamp(mix(facadeRoomLight,dot(cyclesRoom,vec3(.299,.587,.114))*1.85+.35,.60),.18,1.32);
+        }
+        facadeInterior=mix(litRoom,glassTint,clamp(glassFresnel*.58,0.,.72));
       }
       #ifdef USE_MAP
         vec4 facadeTexel=textureGrad(map,facadeAtlasUv,facadeDx,facadeDy);
@@ -182,7 +355,7 @@ function finishFacade(material, kind) {
           facadeId<2.5?.64:facadeId<3.5?.91:facadeId<4.5?.68:facadeId<5.5?.94:.56,facadeRough,facadeDetail);
         roughnessFactor*=facadeRough;
       #endif
-      roughnessFactor=mix(roughnessFactor,.12,facadePane);
+      roughnessFactor=mix(roughnessFactor,.10,facadePane);
       roughnessFactor=clamp(roughnessFactor+facadeCavity*.08${kind==='rain'?'-facadeGrime*.20-.08':kind==='harbor'||kind==='canal'?'-facadeContact*.08':''},.10,.98);
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', `
@@ -204,7 +377,8 @@ function finishFacade(material, kind) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
       #ifdef USE_EMISSIVEMAP
         vec3 facadeEmission=textureGrad(emissiveMap,facadeAtlasUv,facadeDx,facadeDy).rgb;
-        totalEmissiveRadiance*=facadeEmission*mix(1.,facadeRoomLight,facadePane);
+        totalEmissiveRadiance*=facadeEmission*mix(vec3(1.),facadeRoomColor*facadeRoomLight,facadePane);
+        totalEmissiveRadiance+=facadeInteriorGlow*facadePane*(step(.5,length(facadeEmission))+.14);
       #endif
     `);
   };
@@ -212,7 +386,7 @@ function finishFacade(material, kind) {
 
 /** One map-owned atlas. Final release is explicit; GPU/context disposal keeps
  * the decoded image and the same material.map available for restoration. */
-export function createFacadeSurfaceMaterial(kind='harbor', {createImage}={}) {
+export function createFacadeSurfaceMaterial(kind='harbor', {createImage,createInteriorImage}={}) {
   const maps=createFacadePbrMaps(kind);
   const night=['harbor','canal','islands'].includes(kind);
   const dusk=['snow','rain','volcano','wildfire'].includes(kind);
@@ -221,20 +395,79 @@ export function createFacadeSurfaceMaterial(kind='harbor', {createImage}={}) {
     emissiveIntensity:night?1.18:dusk?.78:.46});
   material.name='Metre-scaled architectural facades';
   material.userData.authoredPhysicalFinish=true;
-  const state=material.userData.facadeSurface={status:'fallback',shaderReady:false,
-    shaderFallback:false,samplingVersion:2,metricAttributeBytesPerVertex:16,atlasWidth:512,atlasHeight:512};
-  finishFacade(material,kind);
+  const interiorUniforms={
+    uInteriorAtlas:{value:null},
+    uHasInteriorAtlas:{value:0.0}
+  };
+  const state=material.userData.facadeSurface={status:'fallback',interiorStatus:'fallback',shaderReady:false,
+    shaderFallback:false,samplingVersion:2,metricAttributeBytesPerVertex:16,atlasWidth:512,atlasHeight:512,
+    interiorUniforms};
+  finishFacade(material,kind,interiorUniforms);
   let image=null,texture=null,released=false,settle=null;
+  let interiorImage=null,interiorTexture=null,settleInterior=null,unsubSharedInterior=null;
   material.userData.textureReady=new Promise(resolve=>{settle=resolve;});
+  material.userData.interiorReady=new Promise(resolve=>{settleInterior=resolve;});
   function resolve(value){settle?.(value);settle=null;}
+  function resolveInterior(value){settleInterior?.(value);settleInterior=null;}
   material.userData.releaseOwnedAssets=()=>{
     if(released)return;released=true;
     resolve(false);
+    resolveInterior(false);
     if(image){image.onload=null;image.onerror=null;}
     if(material.map===texture)material.map=null;
     texture?.dispose();texture=null;image=null;
+    interiorUniforms.uInteriorAtlas.value=null;
+    interiorUniforms.uHasInteriorAtlas.value=0.0;
+    if(interiorImage){interiorImage.onload=null;interiorImage.onerror=null;}
+    interiorTexture?.dispose();interiorTexture=null;interiorImage=null;
+    unsubSharedInterior?.();unsubSharedInterior=null;
     state.status='disposed';
+    state.interiorStatus='disposed';
   };
+  if(createInteriorImage){
+    try {
+      interiorImage=createInteriorImage(INTERIORS_ATLAS_URL);
+      interiorTexture=new THREE.Texture();
+      state.interiorStatus='loading';
+      interiorImage.onload=()=>{
+        if(released||state.interiorStatus!=='loading')return;
+        configureInteriorTexture(interiorTexture,interiorImage);
+        interiorUniforms.uInteriorAtlas.value=interiorTexture;
+        interiorUniforms.uHasInteriorAtlas.value=1.0;
+        state.interiorStatus='ready';
+        resolveInterior(true);
+      };
+      interiorImage.onerror=()=>{
+        if(released||state.interiorStatus!=='loading')return;
+        state.interiorStatus='fallback';
+        resolveInterior(false);
+      };
+      interiorImage.src=INTERIORS_ATLAS_URL;
+    } catch {
+      state.interiorStatus='fallback';
+      resolveInterior(false);
+    }
+  } else if(typeof Image!=='undefined'){
+    state.interiorStatus='loading';
+    unsubSharedInterior=subscribeSharedInterior({
+      onReady(tex){
+        if(released)return;
+        interiorUniforms.uInteriorAtlas.value=tex;
+        interiorUniforms.uHasInteriorAtlas.value=1.0;
+        state.interiorStatus='ready';
+        resolveInterior(true);
+      },
+      onFallback(){
+        if(released)return;
+        interiorUniforms.uInteriorAtlas.value=null;
+        interiorUniforms.uHasInteriorAtlas.value=0.0;
+        state.interiorStatus='fallback';
+        resolveInterior(false);
+      }
+    });
+  } else {
+    resolveInterior(false);
+  }
   if(!createImage&&typeof Image==='undefined'){resolve(false);return material;}
   try {
     image=createImage?createImage():new Image();

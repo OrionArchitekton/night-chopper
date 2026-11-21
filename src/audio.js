@@ -61,6 +61,7 @@ export class AudioEngine {
     this._weatherNodes = [];
     this._fxNodes = [];
     this._weatherBuffer = null;
+    this._canopyBuffer = null;
     this.reverbNode = null;
     this.reverbGain = null;
     this.musicFilter = null;
@@ -436,7 +437,45 @@ export class AudioEngine {
     gust.connect(gustDepth).connect(wind.gain.gain);
     gust.start();
     nodes.push(gust, gustDepth);
-    this._weather = { wind, detail, crackle, gust, gustDepth };
+
+    // Pre-allocated canopy rain/hail patter loop routed into weatherBus (zero per-frame nodes).
+    const canopyLen = Math.max(1, Math.floor(ctx.sampleRate * 4));
+    this._canopyBuffer = ctx.createBuffer(1, canopyLen, ctx.sampleRate);
+    const canopySamples = this._canopyBuffer.getChannelData(0);
+    const dropDecay = Math.exp(-1 / (ctx.sampleRate * 0.0045));
+    let dropEnv = 0;
+    for (let i = 0; i < canopyLen; i++) {
+      if (Math.random() < 26 / ctx.sampleRate) dropEnv = Math.min(1, dropEnv + 0.35 + Math.random() * 0.65);
+      dropEnv *= dropDecay;
+      const white = Math.random() * 2 - 1;
+      const edge = Math.min(1, i / 384, (canopyLen - 1 - i) / 384);
+      canopySamples[i] = white * (0.04 + dropEnv * 0.96) * edge;
+    }
+    const patterSource = ctx.createBufferSource();
+    patterSource.buffer = this._canopyBuffer;
+    patterSource.loop = true;
+    const patterHp = ctx.createBiquadFilter();
+    patterHp.type = 'highpass';
+    patterHp.frequency.value = 1250;
+    patterHp.Q.value = 0.65;
+    const patterBp = ctx.createBiquadFilter();
+    patterBp.type = 'bandpass';
+    patterBp.frequency.value = 3300;
+    patterBp.Q.value = 0.95;
+    const patterGain = ctx.createGain();
+    patterGain.gain.value = 0;
+    patterSource.connect(patterHp).connect(patterBp).connect(patterGain).connect(this.weatherBus);
+    patterSource.start(0, 0.25);
+    nodes.push(patterSource, patterHp, patterBp, patterGain);
+
+    this._weather = {
+      wind,
+      detail,
+      crackle,
+      gust,
+      gustDepth,
+      canopyPatter: { source: patterSource, highpass: patterHp, bandpass: patterBp, gain: patterGain }
+    };
   }
 
   /**
@@ -478,6 +517,15 @@ export class AudioEngine {
     this._target(this._weather.crackle.gain.gain, profile.crackle * (1 + front * 0.3), 0.55);
     this._target(this._weather.gust.frequency, profile.rate * (1 + front * 0.5), 0.6);
     this._target(this._weather.gustDepth.gain, profile.gust * (1 + front * 0.85), 0.55);
+    if (this._weather.canopyPatter) {
+      const rainActive = state.active && state.kind === 'rain' ? state.intensity : 0;
+      const hailScale = state.active && state.kind === 'snow' ? 0.65 : 1.0;
+      const patterTarget = audible && (rainActive > 0 || front > 0.05)
+        ? clamp(rainActive * 0.14 + front * 0.18 * hailScale, 0, 0.26)
+        : 0;
+      this._target(this._weather.canopyPatter.gain.gain, patterTarget, audible ? 0.45 : 0.035);
+      this._target(this._weather.canopyPatter.bandpass.frequency, 2850 + front * 1650 + rainActive * 650, 0.5);
+    }
   }
 
   setMuted(value) {
@@ -954,6 +1002,9 @@ export class AudioEngine {
     const power = clamp(opts.intensity ?? 1);
     const pan = clamp(opts.pan ?? 0, -1, 1);
     const doppler = clamp(opts.doppler ?? 1, 0.65, 1.45);
+    const spatial = (Number.isFinite(opts.angle) || Number.isFinite(opts.distance) || Number.isFinite(opts.x) || Number.isFinite(opts.z))
+      ? { angle: opts.angle, distance: opts.distance, x: opts.x, y: opts.y, z: opts.z }
+      : null;
     const airCutoff = Number.isFinite(opts.distance) && opts.distance > 10
       ? clamp(15000 * Math.exp(-opts.distance / 82), 520, 16000)
       : null;
@@ -966,6 +1017,7 @@ export class AudioEngine {
       this._tone({
         time,
         pan,
+        spatial,
         ...settings,
         frequency: (settings.frequency ?? 440) * doppler,
         endFrequency: settings.endFrequency != null ? settings.endFrequency * doppler : undefined,
@@ -979,6 +1031,7 @@ export class AudioEngine {
       this._noise({
         time,
         pan,
+        spatial,
         ...settings,
         frequency: airCutoff != null ? Math.min(rawFreq, airCutoff) : rawFreq,
         endFrequency: rawEnd != null ? (airCutoff != null ? Math.min(rawEnd, airCutoff) : rawEnd) : undefined,
@@ -1236,11 +1289,57 @@ export class AudioEngine {
     return true;
   }
 
-  _squelch(time, pan = 0, volume = 1) {
-    this._noise({ time, pan, duration: 0.045, frequency: 2100, gain: 0.05 * volume, filterType: 'bandpass', q: 2.2, attack: 0.002, release: 0.032 });
+  _squelch(time, pan = 0, volume = 1, spatial = null) {
+    this._noise({ time, pan, spatial, duration: 0.045, frequency: 2100, gain: 0.05 * volume, filterType: 'bandpass', q: 2.2, attack: 0.002, release: 0.032 });
   }
 
-  _makeVoice(time, duration, group, pan) {
+  _createDirectionalPanner(pan = 0, spatial = null) {
+    const ctx = this.context;
+    if (!ctx) return null;
+    const hasSpatial = Boolean(
+      spatial && (
+        Number.isFinite(spatial.angle) ||
+        Number.isFinite(spatial.distance) ||
+        Number.isFinite(spatial.x) ||
+        Number.isFinite(spatial.z)
+      )
+    );
+    const directional = pan !== 0 || hasSpatial;
+    if (directional && typeof ctx.createPanner === 'function') {
+      try {
+        const panner = ctx.createPanner();
+        panner.panningModel = 'HRTF';
+        panner.distanceModel = 'inverse';
+        panner.refDistance = 18;
+        panner.maxDistance = 240;
+        panner.rolloffFactor = 0.25;
+        const distMeters = clamp(Number.isFinite(spatial?.distance) ? spatial.distance : 14, 1, 140);
+        const az = Number.isFinite(spatial?.angle) ? spatial.angle : clamp(pan, -1, 1) * (Math.PI * 0.48);
+        const px = Number.isFinite(spatial?.x) ? spatial.x : Math.sin(az) * distMeters;
+        const py = Number.isFinite(spatial?.y) ? spatial.y : 0;
+        const pz = Number.isFinite(spatial?.z) ? spatial.z : -Math.cos(az) * distMeters;
+        const now = ctx.currentTime || 0;
+        if (panner.positionX && typeof panner.positionX.setValueAtTime === 'function') {
+          panner.positionX.setValueAtTime(px, now);
+          panner.positionY.setValueAtTime(py, now);
+          panner.positionZ.setValueAtTime(pz, now);
+        } else if (typeof panner.setPosition === 'function') {
+          panner.setPosition(px, py, pz);
+        }
+        return panner;
+      } catch {
+        // Fall back to stereo panner if 3D PannerNode is unsupported.
+      }
+    }
+    if (typeof ctx.createStereoPanner === 'function' && pan !== 0) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = clamp(pan, -1, 1);
+      return panner;
+    }
+    return null;
+  }
+
+  _makeVoice(time, duration, group, pan, spatial = null) {
     const ctx = this.context;
     // A fixed voice ceiling protects weak mobile devices during dense combat.
     const capacity = group === 'music' ? 24 : 64;
@@ -1249,9 +1348,16 @@ export class AudioEngine {
     const envelope = ctx.createGain();
     const nodes = [envelope];
     let tail = envelope;
-    if (typeof ctx.createStereoPanner === 'function' && pan !== 0) {
-      const panner = ctx.createStereoPanner();
-      panner.pan.value = clamp(pan, -1, 1);
+    let panner = null;
+    if (group === 'music') {
+      if (typeof ctx.createStereoPanner === 'function' && pan !== 0) {
+        panner = ctx.createStereoPanner();
+        panner.pan.value = clamp(pan, -1, 1);
+      }
+    } else {
+      panner = this._createDirectionalPanner(pan, spatial);
+    }
+    if (panner) {
       envelope.connect(panner);
       tail = panner;
       nodes.push(panner);
@@ -1272,10 +1378,10 @@ export class AudioEngine {
     param.exponentialRampToValueAtTime(EPSILON, time + duration);
   }
 
-  _tone({ time, duration = 0.2, frequency = 440, endFrequency, type = 'sine', gain = 0.1, attack = 0.005, release = 0.14, cutoff, pan = 0, group = 'effects', detune = 0 }) {
+  _tone({ time, duration = 0.2, frequency = 440, endFrequency, type = 'sine', gain = 0.1, attack = 0.005, release = 0.14, cutoff, pan = 0, spatial = null, group = 'effects', detune = 0 }) {
     if (!this._canPlay()) return;
     const ctx = this.context;
-    const voice = this._makeVoice(time, duration, group, pan);
+    const voice = this._makeVoice(time, duration, group, pan, spatial);
     const oscillator = ctx.createOscillator();
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(Math.max(20, frequency), time);
@@ -1297,10 +1403,10 @@ export class AudioEngine {
     oscillator.stop(time + duration + 0.015);
   }
 
-  _noise({ time, duration = 0.2, frequency = 1000, endFrequency, gain = 0.1, attack = 0.003, release = 0.16, filterType = 'lowpass', q = 0.7, pan = 0, group = 'effects' }) {
+  _noise({ time, duration = 0.2, frequency = 1000, endFrequency, gain = 0.1, attack = 0.003, release = 0.16, filterType = 'lowpass', q = 0.7, pan = 0, spatial = null, group = 'effects' }) {
     if (!this._canPlay()) return;
     const ctx = this.context;
-    const voice = this._makeVoice(time, duration, group, pan);
+    const voice = this._makeVoice(time, duration, group, pan, spatial);
     const source = ctx.createBufferSource();
     source.buffer = this._noiseBuffer;
     const filter = ctx.createBiquadFilter();
@@ -1366,6 +1472,7 @@ export class AudioEngine {
     this.unlocked = false;
     this._noiseBuffer = null;
     this._weatherBuffer = null;
+    this._canopyBuffer = null;
     this._lastSound.clear();
     this._lastImpulseTime.clear();
     this._impulses = [];

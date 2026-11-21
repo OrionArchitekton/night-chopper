@@ -28,7 +28,7 @@ export const themeBuildingColors = kind => COLORS[kind];
 export function configureWorldTheme(kind,materials){
   if(!THEMES[kind])return;
   for(const [key,color] of Object.entries(THEMES[kind])){const m=materials[key];if(!m)continue;m.color.set(color);if(m.emissive&&m.emissive.getHex()!==0)m.emissive.set(color);}
-  const make=color=>new THREE.MeshStandardMaterial({color,roughness:.9,metalness:.03,flatShading:true});
+  const make=color=>new THREE.MeshStandardMaterial({color,roughness:.9,metalness:.03,flatShading:false});
   if(kind==='canyon'){materials.strata=make('#e3b183');materials.valley=make('#92674e');}
   if(kind==='snow')materials.ice=make('#a7d5de');
   if(kind==='citadel')materials.stone=make('#cfbea0');

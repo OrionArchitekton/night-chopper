@@ -152,15 +152,31 @@ export class DepthAoPass extends Pass {
       depthWrite: false,
       uniforms: {
         tAo: { value: null },
-        uTexelStep: { value: new THREE.Vector2(1 / hw, 0) }
+        tDepth: { value: null },
+        uTexelStep: { value: new THREE.Vector2(1 / hw, 0) },
+        uCamNear: { value: camera?.near || 0.2 },
+        uCamFar: { value: camera?.far || 700.0 }
       },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `
         uniform sampler2D tAo;
+        uniform sampler2D tDepth;
         uniform vec2 uTexelStep;
+        uniform float uCamNear;
+        uniform float uCamFar;
         varying vec2 vUv;
+        float linearizeDepth(float rawD) {
+          float zNdc = rawD * 2.0 - 1.0;
+          return (2.0 * uCamNear * uCamFar) / max(0.0001, uCamFar + uCamNear - zNdc * (uCamFar - uCamNear));
+        }
         void main() {
           vec2 center = texture2D(tAo, vUv).rg;
+          float centerRaw = texture2D(tDepth, vUv).r;
+          if (centerRaw >= 0.9994) {
+            gl_FragColor = vec4(1.0, center.g, 0.0, 1.0);
+            return;
+          }
+          float centerLin = linearizeDepth(centerRaw);
           float sumAo = center.r * 0.28;
           float sumW = 0.28;
           for (int i = -2; i <= 2; i++) {
@@ -168,8 +184,10 @@ export class DepthAoPass extends Pass {
             float fi = float(i);
             vec2 sUv = clamp(vUv + uTexelStep * (fi * 1.35), 0.001, 0.999);
             vec2 s = texture2D(tAo, sUv).rg;
-            float zDiff = abs(s.g - center.g) * 300.0;
-            float edgeW = exp(-zDiff * 0.65);
+            float sRaw = texture2D(tDepth, sUv).r;
+            float sLin = sRaw >= 0.9994 ? uCamFar : linearizeDepth(sRaw);
+            float depthDiff = (sLin - centerLin) / max(1.0, centerLin);
+            float edgeW = exp(-abs(depthDiff) * 45.0);
             float weight = (abs(i) == 1 ? 0.22 : 0.14) * edgeW;
             sumAo += s.r * weight;
             sumW += weight;
@@ -223,6 +241,10 @@ export class DepthAoPass extends Pass {
     const hw = Math.max(1, this.aoTargetA.width);
     const hh = Math.max(1, this.aoTargetA.height);
 
+    this.blurMaterial.uniforms.tDepth.value = depthTex;
+    this.blurMaterial.uniforms.uCamNear.value = this.camera.near || 0.2;
+    this.blurMaterial.uniforms.uCamFar.value = this.camera.far || 700.0;
+
     this.blurMaterial.uniforms.tAo.value = this.aoTargetA.texture;
     this.blurMaterial.uniforms.uTexelStep.value.set(1 / hw, 0);
     renderer.setRenderTarget(this.aoTargetB);
@@ -245,6 +267,8 @@ export class DepthAoPass extends Pass {
   }
 
   dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
     this.aoTargetA?.dispose();
     this.aoTargetB?.dispose();
     this.aoMaterial?.dispose();
@@ -255,6 +279,238 @@ export class DepthAoPass extends Pass {
   }
 }
 
+export class ContactShadowPass extends Pass {
+  constructor(camera = null, width = 640, height = 360) {
+    super();
+    this.camera = camera;
+    this.needsSwap = false;
+    this.hasContactShadow = false;
+    this.gradePass = null;
+    this._disposed = false;
+    this._hasWorldSun = false;
+    this._sunWorldDir = new THREE.Vector3(-0.65, 0.70, 0.35).normalize();
+    this._clearColor = new THREE.Color();
+    this._fallbackDepthUniform = { value: null };
+
+    const hw = Math.max(1, Math.floor((width || 640) * 0.5));
+    const hh = Math.max(1, Math.floor((height || 360) * 0.5));
+    const opts = {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      type: THREE.UnsignedByteType,
+      depthBuffer: false,
+      stencilBuffer: false
+    };
+    this.shadowTarget = new THREE.WebGLRenderTarget(hw, hh, opts);
+    this.shadowTarget.texture.name = 'HalfResContactShadow';
+
+    this.material = new THREE.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uDepthTex: sharedDepthUniforms.uDepthTex,
+        uInvProj: { value: new THREE.Matrix4() },
+        uProj: { value: new THREE.Matrix4() },
+        uSunViewDir: { value: new THREE.Vector3(-0.4, 0.75, -0.5).normalize() },
+        uStrength: { value: 0.85 },
+        uResolution: { value: new THREE.Vector2(hw, hh) }
+      },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D uDepthTex;
+        uniform mat4 uInvProj;
+        uniform mat4 uProj;
+        uniform vec3 uSunViewDir;
+        uniform float uStrength;
+        uniform vec2 uResolution;
+        varying vec2 vUv;
+
+        vec3 getViewPos(vec2 uv, float rawD) {
+          vec4 ndc = vec4(uv * 2.0 - 1.0, rawD * 2.0 - 1.0, 1.0);
+          vec4 vp = uInvProj * ndc;
+          return vp.xyz / vp.w;
+        }
+
+        float ign(vec2 p) {
+          return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+        }
+
+        void main() {
+          float centerRaw = texture2D(uDepthTex, vUv).r;
+          if (centerRaw >= 0.9994) {
+            gl_FragColor = vec4(1.0);
+            return;
+          }
+          vec3 P = getViewPos(vUv, centerRaw);
+          float viewDist = -P.z;
+          if (viewDist > 220.0) {
+            gl_FragColor = vec4(1.0);
+            return;
+          }
+
+          vec2 px = 1.0 / max(uResolution, vec2(1.0));
+          float dR = texture2D(uDepthTex, clamp(vUv + vec2(px.x, 0.0), 0.001, 0.999)).r;
+          float dL = texture2D(uDepthTex, clamp(vUv - vec2(px.x, 0.0), 0.001, 0.999)).r;
+          float dU = texture2D(uDepthTex, clamp(vUv + vec2(0.0, px.y), 0.001, 0.999)).r;
+          float dD = texture2D(uDepthTex, clamp(vUv - vec2(0.0, px.y), 0.001, 0.999)).r;
+          vec3 pR = getViewPos(vUv + vec2(px.x, 0.0), dR);
+          vec3 pL = getViewPos(vUv - vec2(px.x, 0.0), dL);
+          vec3 pU = getViewPos(vUv + vec2(0.0, px.y), dU);
+          vec3 pD = getViewPos(vUv - vec2(0.0, px.y), dD);
+          vec3 dx = (abs(pR.z - P.z) < abs(P.z - pL.z)) ? (pR - P) : (P - pL);
+          vec3 dy = (abs(pU.z - P.z) < abs(P.z - pD.z)) ? (pU - P) : (P - pD);
+          vec3 N = normalize(cross(dx, dy));
+
+          vec3 sunDir = normalize(uSunViewDir);
+          vec3 rayOrigin = P + N * (0.025 + viewDist * 0.0012);
+          float jitter = ign(gl_FragCoord.xy);
+          float occ = 0.0;
+          const int STEPS = 8;
+          for (int i = 0; i < STEPS; i++) {
+            float frac = (float(i) + 0.25 + 0.55 * jitter) / float(STEPS);
+            float marchDist = mix(0.15, 2.2, frac);
+            vec3 Q = rayOrigin + sunDir * marchDist;
+            vec4 clip = uProj * vec4(Q, 1.0);
+            if (clip.w <= 0.0001) continue;
+            vec2 qUv = (clip.xy / clip.w) * 0.5 + 0.5;
+            if (qUv.x < 0.001 || qUv.x > 0.999 || qUv.y < 0.001 || qUv.y > 0.999) break;
+            float sceneRaw = texture2D(uDepthTex, qUv).r;
+            if (sceneRaw >= 0.9995) continue;
+            vec3 sceneP = getViewPos(qUv, sceneRaw);
+            float depthDelta = sceneP.z - Q.z;
+            float bias = 0.032 + viewDist * 0.0016;
+            float thickness = 0.92 + viewDist * 0.0038;
+            if (depthDelta > bias && depthDelta < thickness) {
+              float hit = (1.0 - smoothstep(bias, thickness, depthDelta)) * (1.0 - frac * 0.42);
+              occ = max(occ, hit);
+            }
+          }
+
+          float distFade = 1.0 - smoothstep(150.0, 220.0, viewDist);
+          float shadow = mix(1.0, 1.0 - clamp(occ, 0.0, 1.0) * clamp(uStrength, 0.0, 1.0), distFade);
+          gl_FragColor = vec4(shadow, shadow, shadow, 1.0);
+        }
+      `
+    });
+    this.quad = new FullScreenQuad(this.material);
+    if (camera) this.setSunDirection(this._sunWorldDir, camera);
+  }
+
+  get contactShadowTexture() {
+    return this.shadowTarget?.texture ?? null;
+  }
+
+  get texture() {
+    return this.shadowTarget?.texture ?? null;
+  }
+
+  get uniforms() {
+    return this.material?.uniforms;
+  }
+
+  setSize(width, height) {
+    if (this._disposed || !this.shadowTarget) return;
+    const hw = Math.max(1, Math.floor((width || 1) * 0.5));
+    const hh = Math.max(1, Math.floor((height || 1) * 0.5));
+    this.shadowTarget.setSize(hw, hh);
+    this.material.uniforms.uResolution.value.set(hw, hh);
+  }
+
+  setSunDirection(sunWorldDir, camera = this.camera) {
+    if (this._disposed) return null;
+    if (camera) this.camera = camera;
+    if (sunWorldDir) {
+      this._sunWorldDir.copy(sunWorldDir);
+      if (this._sunWorldDir.lengthSq() > 1e-8) this._sunWorldDir.normalize();
+      else this._sunWorldDir.set(0, 1, 0);
+      this._hasWorldSun = true;
+    }
+    const cam = camera || this.camera;
+    if (cam && this.material) {
+      cam.updateMatrixWorld?.();
+      this.material.uniforms.uSunViewDir.value
+        .copy(this._sunWorldDir)
+        .transformDirection(cam.matrixWorldInverse)
+        .normalize();
+    }
+    return this.material?.uniforms?.uSunViewDir?.value ?? null;
+  }
+
+  render(renderer, writeBuffer, readBuffer) {
+    if (this._disposed) return;
+    const depthTex = sharedDepthUniforms.uDepthTex.value || readBuffer?.depthTexture || null;
+
+    if (!this.enabled || !depthTex || !this.camera) {
+      this.hasContactShadow = false;
+      if (typeof renderer?.setRenderTarget === 'function' && this.shadowTarget) {
+        const prevTarget = renderer.getRenderTarget?.() ?? null;
+        const prevAutoClear = renderer.autoClear;
+        if (typeof renderer.getClearColor === 'function') renderer.getClearColor(this._clearColor);
+        const prevClearAlpha = renderer.getClearAlpha?.() ?? 1;
+        renderer.setRenderTarget(this.shadowTarget);
+        renderer.setClearColor?.(0xffffff, 1);
+        renderer.clear?.(true, false, false);
+        renderer.setClearColor?.(this._clearColor, prevClearAlpha);
+        renderer.autoClear = prevAutoClear;
+        renderer.setRenderTarget(prevTarget);
+      }
+      if (this.gradePass?.uniforms) {
+        if (this.gradePass.uniforms.uHasContactShadow) this.gradePass.uniforms.uHasContactShadow.value = 0;
+        if (this.gradePass.uniforms.uContactShadowTex) this.gradePass.uniforms.uContactShadowTex.value = this.shadowTarget?.texture ?? null;
+      }
+      return;
+    }
+
+    this.hasContactShadow = true;
+    if (sharedDepthUniforms.uDepthTex.value) {
+      this.material.uniforms.uDepthTex = sharedDepthUniforms.uDepthTex;
+    } else {
+      this._fallbackDepthUniform.value = depthTex;
+      this.material.uniforms.uDepthTex = this._fallbackDepthUniform;
+    }
+
+    this.camera.updateMatrixWorld?.();
+    this.material.uniforms.uInvProj.value.copy(this.camera.projectionMatrixInverse);
+    this.material.uniforms.uProj.value.copy(this.camera.projectionMatrix);
+    if (this._hasWorldSun) {
+      this.material.uniforms.uSunViewDir.value
+        .copy(this._sunWorldDir)
+        .transformDirection(this.camera.matrixWorldInverse)
+        .normalize();
+    }
+
+    const prevTarget = renderer.getRenderTarget?.() ?? null;
+    const prevAutoClear = renderer.autoClear;
+    if (typeof renderer.autoClear === 'boolean') renderer.autoClear = false;
+    if (typeof renderer.setRenderTarget === 'function') {
+      renderer.setRenderTarget(this.shadowTarget);
+      renderer.clear?.();
+      this.quad.render(renderer);
+      renderer.autoClear = prevAutoClear;
+      renderer.setRenderTarget(prevTarget);
+    }
+
+    if (this.gradePass?.uniforms) {
+      if (this.gradePass.uniforms.uContactShadowTex) this.gradePass.uniforms.uContactShadowTex.value = this.shadowTarget.texture;
+      if (this.gradePass.uniforms.uHasContactShadow) this.gradePass.uniforms.uHasContactShadow.value = 1;
+    }
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    this.shadowTarget?.dispose();
+    this.material?.dispose();
+    this.quad?.dispose();
+    this.shadowTarget = null;
+    this.material = null;
+    this.quad = null;
+    this.gradePass = null;
+    this.camera = null;
+  }
+}
+
 export const EnhancedFilmGradeShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -262,6 +518,11 @@ export const EnhancedFilmGradeShader = {
     tDepth: { value: null },
     uHasAo: { value: 0 },
     uHasDepth: { value: 0 },
+    uContactShadowTex: { value: null },
+    uHasContactShadow: { value: 0 },
+    uContactStrength: { value: 0.42 },
+    uAutoExposure: { value: 1.0 },
+    uVelocityBlur: { value: new THREE.Vector2(0, 0) },
     uVignette: { value: 0.24 },
     uPulse: { value: 0 },
     uTime: { value: 0 },
@@ -285,6 +546,11 @@ export const EnhancedFilmGradeShader = {
     uniform sampler2D tDepth;
     uniform float uHasAo;
     uniform float uHasDepth;
+    uniform sampler2D uContactShadowTex;
+    uniform float uHasContactShadow;
+    uniform float uContactStrength;
+    uniform float uAutoExposure;
+    uniform vec2 uVelocityBlur;
     uniform float uVignette;
     uniform float uPulse;
     uniform float uTime;
@@ -315,6 +581,12 @@ export const EnhancedFilmGradeShader = {
       }
       vec4 base = texture2D(tDiffuse, uv);
       vec3 col = base.rgb;
+      if (dot(uVelocityBlur, uVelocityBlur) > 0.000001) {
+        vec2 velStep = clamp(uVelocityBlur, vec2(-0.025), vec2(0.025)) * smoothstep(0.02, 0.36, r2 + 0.08);
+        vec3 tapA = texture2D(tDiffuse, clamp(uv - velStep * 0.5, 0.001, 0.999)).rgb;
+        vec3 tapB = texture2D(tDiffuse, clamp(uv - velStep, 0.001, 0.999)).rgb;
+        col = col * 0.55 + tapA * 0.275 + tapB * 0.175;
+      }
       float ca = max(uPulse * 0.008, uBoostStreak * 0.0038 * smoothstep(0.08, 0.45, r2));
       if (ca > 0.0008) {
         vec2 shift = centered * ca;
@@ -326,6 +598,30 @@ export const EnhancedFilmGradeShader = {
         float ao = texture2D(tAo, clamp(uv, 0.001, 0.999)).r;
         float aoMix = clamp((1.0 - ao) * uAoStrength * 2.15, 0.0, 0.58);
         col *= mix(vec3(1.0), vec3(0.68, 0.78, 0.92), aoMix);
+      }
+      // Half-res screen-space contact shadow with 4-tap depth-aware softening
+      if (uHasContactShadow > 0.5 && uContactStrength > 0.005) {
+        float cs = texture2D(uContactShadowTex, clamp(uv, 0.001, 0.999)).r;
+        if (uHasDepth > 0.5) {
+          float cd = texture2D(tDepth, clamp(uv, 0.001, 0.999)).r;
+          vec2 stepUv = uTexel * 1.5;
+          vec2 uvR = clamp(uv + vec2(stepUv.x, 0.0), 0.001, 0.999);
+          vec2 uvL = clamp(uv - vec2(stepUv.x, 0.0), 0.001, 0.999);
+          vec2 uvU = clamp(uv + vec2(0.0, stepUv.y), 0.001, 0.999);
+          vec2 uvD = clamp(uv - vec2(0.0, stepUv.y), 0.001, 0.999);
+          float wR = exp(-abs(texture2D(tDepth, uvR).r - cd) * 1600.0) * 0.15;
+          float wL = exp(-abs(texture2D(tDepth, uvL).r - cd) * 1600.0) * 0.15;
+          float wU = exp(-abs(texture2D(tDepth, uvU).r - cd) * 1600.0) * 0.15;
+          float wD = exp(-abs(texture2D(tDepth, uvD).r - cd) * 1600.0) * 0.15;
+          float csSum = cs * 0.40 +
+            texture2D(uContactShadowTex, uvR).r * wR +
+            texture2D(uContactShadowTex, uvL).r * wL +
+            texture2D(uContactShadowTex, uvU).r * wU +
+            texture2D(uContactShadowTex, uvD).r * wD;
+          cs = csSum / max(0.001, 0.40 + wR + wL + wU + wD);
+        }
+        float csMix = clamp((1.0 - cs) * uContactStrength, 0.0, 0.65);
+        col *= mix(vec3(1.0), vec3(0.58, 0.66, 0.78), csMix);
       }
       // Depth-occluded crepuscular sun shafts + subtle horizontal anamorphic glint
       if (uGodRay > 0.005 && uSunScreen.z > 0.005) {
@@ -370,6 +666,7 @@ export const EnhancedFilmGradeShader = {
         float rim = smoothstep(0.15, 0.50, r2);
         col = mix(col, vec3(0.76, 0.91, 1.0), clamp(rim * (0.20 + 0.18 * crystal) * uFrost, 0.0, 0.46));
       }
+      col *= clamp(uAutoExposure, 0.25, 3.0);
       col = mix(col, col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0)), 0.14);
       col *= mix(vec3(1.0), uBiomeTint, 0.22);
       if (uEmpPulse > 0.01) {
