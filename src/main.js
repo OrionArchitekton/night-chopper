@@ -1233,7 +1233,7 @@ function frame(now){
   if(graphicsRecovery!=='ready'||document.hidden){scheduleNextFrame(false);return;}const frameStarted=performance.now(),rawFrameMs=now-lastFrame;const dt=Math.min(rawFrameMs/1000||.016,.06);lastFrame=now;
   if(game?.state==='playing'){
     accumulator=Math.min(accumulator+dt,.12);
-    const aim=view.aimAt(input.mouse.x,input.mouse.y),controls=accumulator>=1/60?input.sample(aim):{};
+    const aim=view.aimAt(input.mouse.x,input.mouse.y),controls=accumulator>=1/60?{...input.sample(aim),closeCamera:settings.camera!=='overview'}:{};
     if(controls.wingmateDoctrine)controls.wingmateDoctrine=false;
     if(controls.gpAimActive&&!controls.aimActive&&game.player){
       controls.aimX=game.player.x+controls.gpAimX*28;

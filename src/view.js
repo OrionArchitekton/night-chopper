@@ -1267,7 +1267,9 @@ export class FlightView {
     if(target)return {id:target.id,x:target.x,y:target.y,z:target.z};
     this.aimPlane.constant=-(this.game?.player.y??18);
     const hit=ray.intersectPlane(this.aimPlane,v);
-    return hit?{x:hit.x,z:hit.z}:null;
+    if(hit&&hit.distanceToSquared(ray.origin)<=180*180)return {x:hit.x,z:hit.z};
+    ray.at(90,v);
+    return {x:v.x,z:v.z};
   }
   project(x,y,z){v.set(x,y,z).project(this.camera);return {x:(v.x*.5+.5)*this.width,y:(-.5*v.y+.5)*this.height,visible:v.z<1&&v.z>0};}
   burst({x,z,y=18,big=false},kind='explosion'){
@@ -1483,7 +1485,7 @@ export class FlightView {
       this.helicopter.position.set(p.x,p.y,p.z);
       const localForward=p.vx*Math.sin(p.angle)-p.vz*Math.cos(p.angle),localSide=p.vx*Math.cos(p.angle)+p.vz*Math.sin(p.angle);
       const plane=this.game.aircraft==='airplane';
-      const visual=this.helicopter.userData.visual;const pitch=(p.pitch??0)+(plane?-.025+((p.throttle||1)-1)*-.06:clamp(-localForward*.007,-.25,.25)),bank=plane?-(p.bank||0):clamp(-localSide*.009,-.3,.3);
+      const visual=this.helicopter.userData.visual;const pitch=(p.pitch??0)+(plane?-.025+((p.throttle||1)-1)*-.06:clamp(-localForward*.007,-.25,.25)),bank=plane?-(p.bank||0):clamp(-localSide*.009-(p.bank||0)*.75,-.34,.34);
       if(visual){this.helicopter.rotation.set(0,-p.angle,0);visual.rotation.set(pitch,0,bank,'YXZ');}else this.helicopter.rotation.set(pitch,-p.angle,bank,'YXZ');this.helicopter.scale.setScalar(1);
       this.helicopter.visible=true;
       const surface=this.game.altitudeLimits(p.x,p.z,p.y,0).surface;

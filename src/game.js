@@ -495,6 +495,7 @@ export class FlightGame {
     if(plane&&fallback)angle=p.angle;
     if(target){angle=angleTo(p,target);pitch=elevationTo(p,target);}
     if(plane)angle=p.angle+clamp(angleDelta(p.angle,angle),-PLANE_AIM_ARC,PLANE_AIM_ARC);
+    else if(input.closeCamera)p.aimAngle=angle;
     else if(input.firing||input.rocket||input.aimActive)p.angle=turn(p.angle,angle,dt*12);
     else if(Math.hypot(p.vx,p.vz)>2)p.angle=turn(p.angle,Math.atan2(p.vx,-p.vz),dt*7);
     const overdrive=this.combo>=6,isKyrie=this.pilot==='kyrie',glassScale=this.mutator==='glass_cannon'?1.65:1;
@@ -1521,12 +1522,19 @@ export class FlightGame {
       const speed=this.speed*heavySpeedScale*(boost?1.8*slipstream:1),smoothing=1-Math.exp(-9*cargoMass*dt);
       const platform=n<=.1?this.rescues.find(r=>r.status==='waiting'&&!this.isRescueLocked(r)&&r.platform&&this.inRescueAltitudeRange(r)&&dist(p,r)<this.rescueRadius):null;
       let targetX=mx*speed,targetZ=mz*speed;p.winchAssist=!!platform;
+      if(input.closeCamera){
+        const heliTurnRate=boost?2.05:2.35;
+        p.angle=angleDelta(0,p.angle+mx*heliTurnRate*dt);
+        const fwd=-mz,fwdScale=fwd<0?.78:1;
+        targetX=Math.sin(p.angle)*fwd*speed*fwdScale;
+        targetZ=-Math.cos(p.angle)*fwd*speed*fwdScale;
+      }
       if(platform){
         const dx=platform.x-p.x,dz=platform.z-p.z,length=Math.hypot(dx,dz),correction=Math.min(4,length*1.6);
         targetX=platform.vx+(length?dx/length*correction:0);targetZ=platform.vz+(length?dz/length*correction:0);
       }
       p.vx+=(targetX-p.vx)*smoothing;p.vz+=(targetZ-p.vz)*smoothing;
-      p.bank+=(mx*.18-p.bank)*smoothing;p.throttle=1;
+      p.bank+=(mx*(input.closeCamera?.34:.18)-p.bank)*smoothing;p.throttle=1;
     }
     const wind=this.windAt(p);p.windX=wind.x;p.windZ=wind.z;p.vx+=wind.x;p.vz+=wind.z;
     // 2D Spring-Damper Pendulum Winch Cable Physics
