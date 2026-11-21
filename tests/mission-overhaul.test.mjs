@@ -1,0 +1,215 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FlightGame } from '../src/game.js';
+import {
+  cabinCapacityFor,
+  stageTwistFor,
+  bossDamageMultiplier,
+  advanceRadioOrder
+} from '../src/mission-overhaul.js';
+
+const DT = 1 / 60;
+
+function step(g, seconds, input = {}) {
+  const events = [];
+  const ticks = Math.ceil(seconds / DT);
+  for (let i = 0; i < ticks; i++) {
+    g.tick(DT, input);
+    events.push(...g.drainEvents());
+  }
+  return events;
+}
+
+test('cabinCapacityFor scales with aircraft, armor upgrade, and heavy_winch mod', () => {
+  assert.equal(cabinCapacityFor('helicopter', { armor: 0 }, 'standard'), 2);
+  assert.equal(cabinCapacityFor('helicopter', { armor: 2 }, 'standard'), 3);
+  assert.equal(cabinCapacityFor('helicopter', { armor: 0 }, 'heavy_winch'), 3);
+  assert.equal(cabinCapacityFor('airplane', { armor: 0 }, 'standard'), 3);
+  assert.equal(cabinCapacityFor('airplane', { armor: 2 }, 'standard'), 4);
+});
+
+test('cabin full blocks additional pickups until RTB offload at Home Base and heals hull', () => {
+  const g = new FlightGame({ stage: 1, aircraft: 'helicopter', missionOverhaul: true });
+  g.enemies = [];
+  g.mapHazards = [];
+  g.zoneLocks = [];
+  g.spawnClock = Infinity;
+  g.player.invulnerable = Infinity;
+  g.player.hp = 60;
+  g.start();
+  g.drainEvents();
+
+  // Pick up 2 survivors (base helicopter cabin capacity = 2)
+  g.rescues[0].progress = 0.999;
+  Object.assign(g.player, { x: g.rescues[0].x, z: g.rescues[0].z, vx: 0, vz: 0, y: g.rescues[0].y + 6 });
+  g.updateRescues(0.05);
+  assert.equal(g.cargo, 1);
+  assert.equal(g.player.hp, 65, 'regular pickup heals +5 HP');
+
+  g.rescues[1].progress = 0.999;
+  g.player.windX = 0; g.player.windZ = 0;
+  Object.assign(g.player, { x: g.rescues[1].x, z: g.rescues[1].z, vx: 0, vz: 0, y: g.rescues[1].y + 6 });
+  g.updateRescues(0.05);
+  assert.equal(g.cargo, 2);
+  assert.equal(g.cabinFull, true);
+  assert.equal(g.target, g.mission.base, 'target switches to home base when cabin is full');
+
+  // Attempt pickup #3 while full -> blocked
+  Object.assign(g.player, { x: g.rescues[2].x, z: g.rescues[2].z, vx: 0, vz: 0, y: g.rescues[2].y + 6 });
+  assert.equal(g.hoverTarget, undefined);
+  g.updateRescues(0.2);
+  assert.equal(g.rescues[2].status, 'waiting');
+  assert.equal(g.cargo, 2);
+
+  // Return to Blue H base and hold to offload squad + repair
+  Object.assign(g.player, { x: g.mission.base.x, z: g.mission.base.z, vx: 0, vz: 0, y: 12 });
+  const hpBeforeOffload = g.player.hp;
+  const ev = step(g, 1.3);
+  assert.equal(g.cargo, 0);
+  assert.equal(g.cabinFull, false);
+  assert.equal(g.delivered, 2);
+  assert.ok(g.player.hp > hpBeforeOffload, 'base offload restores hull');
+  assert.ok(ev.some(e => e.type === 'delivery'));
+});
+
+test('zone locks across stages enforce destroying EW Jammer, Capacitor, and Radar or Low Cover bypass', () => {
+  // Stage 0: Harbor Lights EW Jammer locks Rescue 02
+  const g0 = new FlightGame({ stage: 0, missionOverhaul: true });
+  g0.start();
+  g0.drainEvents();
+  const r2 = g0.rescues[1];
+  assert.equal(g0.isRescueLocked(r2), true);
+  assert.equal(g0.getRescueLock(r2).kind, 'jammer');
+  const jammer = g0.enemies.find(e => e.type === 'jammer' && !e.dead);
+  assert.ok(jammer);
+  g0.hitEnemy(jammer, jammer.hp + 50);
+  const ev0 = step(g0, 0.05);
+  assert.equal(g0.isRescueLocked(r2), false);
+  assert.ok(ev0.some(e => e.type === 'zoneUnlocked' && e.siteIndex === 1));
+
+  // Every stage 0..9 initializes at least one zone lock on a non-final site
+  for (let s = 0; s < 10; s++) {
+    const gs = new FlightGame({ stage: s, missionOverhaul: true });
+    assert.ok(gs.zoneLocks.length >= 1, `stage ${s} must initialize an active zone lock`);
+  }
+
+  // Stage 5: Dawn Citadel allows Low Cover (<12 m above ground) stealth bypass of Radar Barrier on site 6
+  const g5 = new FlightGame({ stage: 5, missionOverhaul: true });
+  g5.start();
+  g5.drainEvents();
+  const site7 = g5.rescues[6];
+  g5.player.lowCover = false;
+  assert.equal(g5.isRescueLocked(site7), true);
+  g5.player.lowCover = true;
+  assert.equal(g5.isRescueLocked(site7), false, 'low cover bypasses Dawn Citadel radar lock');
+});
+
+test('jammer hardens nearby enemies, jams radar within range, and flak attacks only above 24 m', () => {
+  const g = new FlightGame({ stage: 3, missionOverhaul: true });
+  g.enemies = [];
+  g.zoneLocks = [];
+  g.mapHazards = [];
+  g.spawnClock = Infinity;
+  g.player.invulnerable = Infinity;
+  g.start();
+  g.drainEvents();
+
+  const jam = g.spawnEnemy(30, -20, 'jammer');
+  const chaser = g.spawnEnemy(40, -20, 'chaser');
+  const chaserHpBefore = chaser.hp;
+  g.hitEnemy(chaser, 20);
+  assert.equal(chaserHpBefore - chaser.hp, 15, 'jammer aura reduces incoming damage to 75%');
+
+  Object.assign(g.player, { x: 35, z: -20, y: 18 });
+  step(g, 0.1);
+  assert.equal(g.player.jammedByDrone, true);
+  assert.ok(g.radarJammed > 0);
+
+  // Destroy jammer -> clears radar interference immediately
+  g.hitEnemy(jam, jam.hp + 50);
+  step(g, 0.1);
+  assert.equal(g.player.jammedByDrone, false);
+
+  // Flak ignores aircraft <= 24 m, spawns 'flak' hazard when > 24 m
+  const flak = g.spawnEnemy(-10, -20, 'flak');
+  Object.assign(g.player, { x: 0, z: -20, y: 18 });
+  step(g, 2.5);
+  assert.equal(g.hazards.filter(h => h.kind === 'flak').length, 0, 'flak does not target low flight');
+
+  Object.assign(g.player, { x: 0, z: -20, y: 31 });
+  const flakEvents = step(g, 3.0);
+  assert.ok(g.hazards.some(h => h.kind === 'flak') || flakEvents.some(e => e.type === 'flakWarning'), 'flak fires above 24 m');
+});
+
+test('boss phase shifts at 60% and 30% HP deploy shield relay pylons and breaking them exposes boss', () => {
+  const g = new FlightGame({ stage: 0, missionOverhaul: true });
+  g.enemies = [];
+  g.mapHazards = [];
+  g.zoneLocks = [];
+  g.spawnClock = Infinity;
+  g.start();
+  g.drainEvents();
+
+  const boss = g.spawnEnemy(35, -35, 'boss');
+  assert.equal(bossDamageMultiplier(g, boss), 1);
+
+  // Knock boss below 60% HP -> Phase 2 + 2 relay pylons
+  g.hitEnemy(boss, Math.ceil(boss.maxHp * 0.45));
+  const ev = g.drainEvents();
+  const pylons = g.enemies.filter(e => !e.dead && e.type === 'pylon' && e.bossId === boss.id);
+  assert.equal(pylons.length, 2);
+  assert.equal(boss.phaseMilestone, 1);
+  assert.ok(ev.some(e => e.type === 'bossPhaseShift'));
+  assert.equal(bossDamageMultiplier(g, boss), 0.42);
+
+  // Shatter both pylons -> clears mitigation and opens boss bonus damage window
+  for (const p of pylons) g.hitEnemy(p, p.hp + 50);
+  const clearEv = g.drainEvents();
+  assert.equal(bossDamageMultiplier(g, boss), 1);
+  assert.ok(boss.exposedUntil > g.time);
+  assert.ok(clearEv.some(e => e.type === 'pylonsCleared'));
+});
+
+test('stage 4 Frostline icing accumulates above 24 m and Stage 8 whiteout squalls clear with flare', () => {
+  const g4 = new FlightGame({ stage: 4, missionOverhaul: true });
+  g4.enemies = [];
+  g4.mapHazards = [];
+  g4.zoneLocks = [];
+  g4.spawnClock = Infinity;
+  g4.player.invulnerable = Infinity;
+  g4.start();
+  g4.drainEvents();
+
+  g4.player.y = 30;
+  step(g4, 8);
+  assert.ok(g4.player.icing > 0.2, 'wing ice accumulates above 24 m on Frostline');
+
+  // Press Coolant [V] (suppress input) -> purges wing icing immediately
+  step(g4, 0.1, { suppress: true });
+  assert.equal(g4.player.icing, 0);
+
+  // Stage 8 Polar Crown whiteout pulse + Radio Bonus Order reward
+  const g8 = new FlightGame({ stage: 8, missionOverhaul: true });
+  g8.enemies = [];
+  g8.mapHazards = [];
+  g8.zoneLocks = [];
+  g8.spawnClock = Infinity;
+  g8.player.invulnerable = Infinity;
+  g8.start();
+  g8.drainEvents();
+  assert.equal(stageTwistFor(8).key, 'whiteout_pulses');
+
+  g8.time = 25;
+  step(g8, 0.1);
+  assert.equal(g8.whiteoutState.phase, 'squall');
+  step(g8, 0.1, { flare: true });
+  assert.equal(g8.whiteoutState.phase, 'clear');
+
+  g8.radioOrder = { kind: 'kill_jammer', title: 'RADIO ORDER', progress: 0, target: 1, reward: 350, status: 'active' };
+  g8.player.rockets = 1;
+  g8.player.hp = 50;
+  advanceRadioOrder(g8, 'kill_jammer');
+  assert.equal(g8.radioOrder.status, 'complete');
+  assert.equal(g8.player.rockets, 2);
+  assert.equal(g8.player.hp, 65);
+});

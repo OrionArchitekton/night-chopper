@@ -87,15 +87,17 @@ export function positionRescueLabels(view, signal, bossClearance) {
       if (intersects(cue, area)) obstacles.push(cue);
       return;
     }
-    const locked = !home && g.isRescueLocked(rescue);
+    const lock = !home ? g.getRescueLock?.(rescue) : null;
+    const locked = Boolean(lock) || (!home && g.isRescueLocked(rescue));
+    const lockLabel = lock?.label || 'LOCKED · DEFEAT BOSS';
     const direction = !home && view.rescueModels[i].vehicle?.userData.travelDirection;
-    const mode = [g.aircraft, rescue.platform?.type, direction, locked, scanning].join('/');
+    const mode = [g.aircraft, rescue.platform?.type, direction, locked, lockLabel, scanning].join('/');
     if (!home && label.dataset.mode !== mode) {
       label.dataset.mode = mode;
       label.classList.toggle('rescue-locked', locked);
       const plane = g.aircraft === 'airplane', number = String(i + 1).padStart(2, '0');
       label.innerHTML = scanning && !locked ? `<b>⌁</b> SIGNAL ${signal.number} · ${signal.height} M`
-        : locked ? '<b>▣</b> LOCKED · DEFEAT BOSS'
+        : locked ? `<b>▣</b> ${lockLabel.toUpperCase()}`
         : `<b>${plane ? '◎' : '＋'}</b> ${plane ? 'SKYHOOK' : 'RESCUE'} ${number}${rescue.platform ? ' · ' + rescue.platform.type.toUpperCase() : ''}${direction ? ' ' + direction : ''}`;
       label._measureWidth = null;
     }

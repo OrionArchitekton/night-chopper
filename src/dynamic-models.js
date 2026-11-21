@@ -296,6 +296,95 @@ export function createRoleEnemy(type,compatibility=false){
    lockCore.scale.setScalar((.85+lock*.75)*pulse);
   });
  }
+ if(type==='jammer'){
+  const k=kit('EW Jammer AWACS'),root=k.root;
+  const hull=k.paint('#2d334c',0,finishes.enamel),dark=k.paint('#181c2b',0,finishes.graphite),trim=k.paint('#8f69d8',0,finishes.alloy);
+  const violet=k.light('#c994ff',.92),auraMat=k.light('#a86eff',.32);
+  // Central fuselage + swept EW wing booms
+  k.mesh(prism([[0,-2.6],[1.05,-1.1],[1.18,1.9],[0,2.55],[-1.18,1.9],[-1.05,-1.1]],-.48,.52),hull);
+  k.box(dark,[0,.08,-.3],[1.4,.52,2.8]);
+  for(const side of [-1,1]){
+   k.mesh(prism([[side*.9,-.85],[side*3.3,.25],[side*3.15,1.25],[side*.9,.9]],-.14,.14),trim);
+   k.cyl(dark,[side*2.15,-.32,.45],[.26,1.35,.26],[Math.PI/2,0,0]);
+   k.ball(violet,[side*3.22,.02,.72],[.18,.18,.18]);
+  }
+  // Upper rotating octagonal EW radome saucer
+  const radome=new THREE.Group();radome.position.set(0,1.18,.1);root.add(radome);
+  k.cyl(dark,[0,-.44,0],[.22,.56,.22],[0,0,0],radome);
+  k.cyl(hull,[0,0,0],[2.05,.38,2.05],[0,0,0],radome);
+  k.mesh(k.geometry('ewRing',()=>new THREE.TorusGeometry(2.1,.11,6,20)),violet,[0,0,0],[1,1,1],[Math.PI/2,0,0],radome);
+  k.box(violet,[0,.24,0],[2.6,.12,.22],[0,0,0],radome);
+  // Pulsing EW interference field ring below airframe
+  const aura=k.mesh(k.geometry('jamAura',()=>new THREE.TorusGeometry(6.8,.14,6,32)),auraMat,[0,-.65,0],[1,1,1],[Math.PI/2,0,0]);
+  aura.userData.dynamic=true;
+  root.userData.enemyType='jammer';
+  root.userData.radome=radome;
+  root.userData.aura=aura;
+  return k.finish((e,time,reduced)=>{
+   radome.rotation.y=reduced?.3:time*3.2;
+   const pulse=reduced?1:.92+.14*Math.sin(time*4.5);
+   aura.scale.setScalar(pulse);
+   auraMat.opacity=reduced?.28:.22+.16*Math.sin(time*5.2);
+  });
+ }
+ if(type==='flak'){
+  const k=kit('High-Altitude Flak Battery'),root=k.root;
+  const armor=k.paint('#46423d',0,finishes.enamel),dark=k.paint('#23201d',0,finishes.graphite),brass=k.paint('#d98448',0,finishes.alloy);
+  const muzzleMat=k.light('#ff7145',.95),sensorMat=k.light('#ffd67a',.9);
+  // Heavy concrete & steel octagonal bunker base
+  k.cyl(dark,[0,-1.22,0],[2.4,.52,2.4]);
+  k.cyl(armor,[0,-.82,0],[1.95,.42,1.95]);
+  for(let i=0;i<4;i++){
+   const a=i*Math.PI/2+Math.PI/4;
+   k.box(brass,[Math.cos(a)*1.82,-1.14,Math.sin(a)*1.82],[.52,.38,.88],[0,-a,0]);
+  }
+  const gunHead=new THREE.Group();gunHead.position.set(0,-.25,0);root.add(gunHead);
+  k.cyl(armor,[0,0,0],[1.28,.62,1.28],[0,0,0],gunHead);
+  k.box(dark,[0,.44,.15],[1.55,.72,1.72],[0,0,0],gunHead);
+  // Twin elevated high-angle flak barrels pointed skyward
+  const barrels=new THREE.Group();barrels.position.set(0,.62,-.35);barrels.rotation.x=-.68;gunHead.add(barrels);
+  for(const side of [-1,1]){
+   k.box(armor,[side*.48,0,.22],[.34,.36,.95],[0,0,0],barrels);
+   k.cyl(brass,[side*.48,0,-1.05],[.14,2.15,.14],[Math.PI/2,0,0],barrels);
+   const muzzle=k.ball(muzzleMat,[side*.48,0,-2.18],[.15,.15,.15],[0,0,0],barrels);
+   muzzle.userData.dynamic=true;
+  }
+  const scanner=new THREE.Group();scanner.position.set(0,1.22,.42);gunHead.add(scanner);
+  k.box(brass,[0,0,0],[1.25,.28,.22],[0,0,0],scanner);
+  k.ball(sensorMat,[0,.24,0],[.18,.18,.18],[0,0,0],scanner);
+  root.userData.enemyType='flak';
+  return k.finish((e,time,reduced)=>{
+   scanner.rotation.y=reduced?.25:Math.sin(time*2.2)*.95;
+   const lock=clamp(e?.lockProgress??0,0,1);
+   muzzleMat.color.set(lock>.55?'#ff4036':'#ff8b4a');
+   barrels.rotation.x=-.68-(reduced?0:Math.sin(time*2.5)*.08);
+  });
+ }
+ if(type==='pylon'){
+  const k=kit('Boss Shield Relay Pylon'),root=k.root;
+  const alloy=k.paint('#2c445c',0,finishes.alloy),dark=k.paint('#172432',0,finishes.graphite);
+  const coreMat=k.light('#76f8ff',.96),ringMat=k.light('#ffb869',.88);
+  const core=k.mesh(k.geometry('pylonCrystal',()=>new THREE.OctahedronGeometry(1.18,0)),coreMat,[0,0,0]);
+  core.userData.dynamic=true;
+  for(let i=0;i<3;i++){
+   const a=i*TAU/3;
+   k.box(alloy,[Math.cos(a)*1.45,1.25,Math.sin(a)*1.45],[.26,1.15,.52],[.25,-a,0]);
+   k.box(dark,[Math.cos(a)*1.45,-1.25,Math.sin(a)*1.45],[.26,1.15,.52],[-.25,-a,0]);
+  }
+  const ringA=k.mesh(k.geometry('pylonRingA',()=>new THREE.TorusGeometry(1.95,.12,6,22)),ringMat,[0,0,0],[1,1,1],[Math.PI/2,0,0]);
+  const ringB=k.mesh(k.geometry('pylonRingB',()=>new THREE.TorusGeometry(2.35,.09,6,22)),coreMat,[0,0,0],[1,1,1],[Math.PI/3,0,0]);
+  ringA.userData.dynamic=true;ringB.userData.dynamic=true;
+  root.userData.enemyType='pylon';
+  return k.finish((e,time,reduced)=>{
+   if(!reduced){
+    core.rotation.y=time*2.8;
+    core.scale.setScalar(.94+.12*Math.sin(time*6));
+    ringA.rotation.z=time*2.1;
+    ringB.rotation.y=-time*2.6;
+    ringB.rotation.x=Math.PI/3+Math.sin(time*1.8)*.35;
+   }
+  });
+ }
  if (!['drone','chaser','shield','bomber'].includes(type)) {
   const model=createDrone(type);model.userData.enemyType=type;return model;
  }
@@ -477,8 +566,11 @@ export function createBombWarning(){
  const k=kit('Bomb impact warning'),root=k.root,outerMaterial=k.light('#ff8a61',.82),innerMaterial=k.light('#ffd2a2',.72),fillMaterial=k.light('#ff7442',.18);
  const outer=k.mesh(arcBand(1,.055,0,TAU,32),outerMaterial),inner=k.mesh(arcBand(1,.035,0,TAU,28),innerMaterial);inner.userData.dynamic=true;outer.userData.dynamic=true;
  const fillDisc=k.mesh(new THREE.CircleGeometry(1,28),fillMaterial,[0,.01,0],[1,1,1],[-Math.PI/2,0,0]);fillDisc.userData.dynamic=true;
+ const airCross=new THREE.Group();root.add(airCross);
+ k.box(outerMaterial,[0,0,0],[1.9,.035,.045],[0,0,0],airCross);
+ k.box(outerMaterial,[0,0,0],[.045,1.9,.035],[0,0,0],airCross);
  k.box(innerMaterial,[0,.02,0],[.5,.025,.06],[0,Math.PI/4,0]);k.box(innerMaterial,[0,.02,0],[.06,.025,.5],[0,Math.PI/4,0]);
- return k.finish((h,time,reduced=false)=>{root.position.set(h.x,h.y??18,h.z);root.scale.setScalar(h.r??10);const progress=clamp(h.age/Math.max(.1,h.delay),0,1);inner.scale.setScalar(reduced?.62:1-progress*.85);fillDisc.scale.setScalar(reduced?.5:Math.max(.05,progress));fillMaterial.opacity=h.hit?.06:.10+.14*progress;outerMaterial.color.set(h.kind==='bomb'?'#ff8a61':'#ff785b');outerMaterial.opacity=h.hit?.24:.82;innerMaterial.opacity=h.hit?.2:.72;});
+ return k.finish((h,time,reduced=false)=>{root.position.set(h.x,h.y??18,h.z);root.scale.setScalar(h.r??10);const progress=clamp(h.age/Math.max(.1,h.delay),0,1);inner.scale.setScalar(reduced?.62:1-progress*.85);fillDisc.scale.setScalar(reduced?.5:Math.max(.05,progress));const isFlak=h.kind==='flak';airCross.visible=isFlak;fillMaterial.color.set(isFlak?'#ff4f38':'#ff7442');fillMaterial.opacity=h.hit?.06:(isFlak?.14:.10)+.14*progress;outerMaterial.color.set(isFlak?'#ff5740':h.kind==='bomb'?'#ff8a61':'#ff785b');outerMaterial.opacity=h.hit?.24:.86;innerMaterial.opacity=h.hit?.2:.76;});
 }
 
 // Local X spans the escape lane, local Z follows the attack, and Y bounds the

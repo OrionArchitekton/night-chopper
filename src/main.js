@@ -17,6 +17,7 @@ import { createSaveStore, encodeBackup, decodeBackup } from './save-store.js';
 import { AdaptiveQuality } from './adaptive-quality.js';
 import { flightGuide } from './flight-guide.js';
 import { pickupNotice, rescueCue } from './rescue-feedback.js';
+import { stageTwistFor } from './mission-overhaul.js';
 
 const $=id=>document.getElementById(id);
 const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSave.data;
@@ -43,7 +44,7 @@ const FIELD_GUIDE={
   glacier:{label:'SNOW + BLIZZARD GUSTS',hint:'Follow the research train and leave warning rings before each blizzard gust.'},
   volcano:{label:'ASH + HEAT + LIGHTNING',hint:'Clear heat rings and storm warnings as you cross the lava field.'}
 };
-const WARNING_LABELS={cargo:'CARGO SWING',traffic:'AIR TRAFFIC',storm:'STORM WARNING',fire:'HEAT WARNING',bomb:'BOMBER WARNING',bomber:'BOMBER WARNING',sam:'SAM RADAR LOCK',weather:'WEATHER FRONT'};
+const WARNING_LABELS={cargo:'CARGO SWING',traffic:'AIR TRAFFIC',storm:'STORM WARNING',fire:'HEAT WARNING',bomb:'BOMBER WARNING',bomber:'BOMBER WARNING',flak:'HIGH-ALT FLAK',sam:'SAM RADAR LOCK',weather:'WEATHER FRONT'};
 const GUIDE_ICONS={
   repair:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>',
   boss:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 2 10 10-10 10L2 12Z M12 8v8M8 12h8"/></svg>',
@@ -272,7 +273,8 @@ function syncMenu(){
   next.title='Restart this level with saved upgrades. Completed maps stay cleared.';
   $('selected-map-title').textContent=mission.name;
   $('selected-map-detail').textContent=mission.terrain+' · '+mission.sites.length+' RESCUES · '+mission.threat+' THREAT';
-  $('selected-map-warning').textContent='WATCH FOR '+fieldGuide(mission).label;
+  const twist=stageTwistFor(selectedMission);
+  $('selected-map-warning').textContent='WATCH FOR '+fieldGuide(mission).label+(twist?` · ${twist.short.toUpperCase()}`:'');
   $('selected-map-boss').textContent='FINAL RESCUE / DEFEAT '+missionBoss(mission).toUpperCase();
   const record=saved.records[selectedMission];
   $('selected-map-record').textContent=record?'YOUR RECORD · '+'★'.repeat(record.medal)+' · '+scoreText(record.score)+(record.bestTime?' · '+formatTime(record.bestTime):''):'GOLD WINGS · UNDER 3:10 · LESS THAN 45 DAMAGE';
@@ -383,10 +385,11 @@ function enterMission(next,autoStart=false){
     </ol>
     ${relayBriefing(game)}
     ${contractOffer(game)}
+    ${game.stageTwist?`<div class="brief-intel"><b>${game.stageTwist.title}</b><span>${game.stageTwist.brief}</span></div>`:''}
     <div class="brief-intel"><b>${guide.label}</b><span>${guide.hint}</span></div>
     <div class="brief-intel"><b>Mod · ${TACTICAL_MODS[game.tacticalMod]?.name||'Standard Issue'}</b><span>${TACTICAL_MODS[game.tacticalMod]?.summary||''}</span></div>
     ${mutInfo?`<div class="brief-intel"><b>Daily Mutator · ${mutInfo.name}</b><span>${mutInfo.description}</span></div>`:''}
-    <p class="sortie-hint">${pairedHint('Space assists your aim. E fires a rocket. Q raises your shield. N toggles NVG visor. B cycles wingmate doctrine.','Hold FIRE to aim and shoot. Tap ROCKET or SHIELD.')} The blue base repairs and reloads.</p>
+    <p class="sortie-hint">${pairedHint('Space assists your aim. E fires a rocket. Q raises your shield. N toggles NVG visor. B cycles wingmate doctrine.','Hold FIRE to aim and shoot. Tap ROCKET or SHIELD.')} Cabin holds ${game.cabinCapacity} crew; hover or pass over the blue H to offload and repair.</p>
     <div class="sortie-record"><span>${record?'Personal best':'Gold wings'}</span><b>${personalBest}</b></div>`;
   bindContractChoice(game);
   action('LET’S FLY ↗',()=>{
@@ -399,12 +402,12 @@ function startMission(){
   if(patrolMode==='daily'){
     const dailyInfo=dailyMutatorForDate();
     audioUnlock();
-    enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,mutator:dailyInfo.mutatorId,dailyChallenge:true,dailyDateKey:dailyInfo.dateKey,hotExtraction:true,urgentRescues:true,stage:dailyInfo.stage,endless:false,upgrades:loadoutForStage(campaign(),dailyInfo.stage)}));
+    enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,mutator:dailyInfo.mutatorId,dailyChallenge:true,dailyDateKey:dailyInfo.dateKey,hotExtraction:true,urgentRescues:true,missionOverhaul:true,stage:dailyInfo.stage,endless:false,upgrades:loadoutForStage(campaign(),dailyInfo.stage)}));
     return;
   }
   if(selectedMission>campaign().unlocked)return;
   audioUnlock();
-  enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,hotExtraction:patrolMode==='campaign',urgentRescues:true,stage:selectedMission,endless:patrolMode==='endless',upgrades:loadoutForStage(campaign(),selectedMission)}));
+  enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,hotExtraction:patrolMode==='campaign',urgentRescues:true,missionOverhaul:patrolMode!=='endless',stage:selectedMission,endless:patrolMode==='endless',upgrades:loadoutForStage(campaign(),selectedMission)}));
 }
 function goMenu(){transition=null;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view.setVisor?.(false);view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();$('launch').focus({preventScroll:true});}
 function resume(){if(graphicsRecovery!=='ready'||!game||game.state!=='paused')return;closeDialog();screen='playing';game.resume();input.reset();input.setEnabled(true);audioUnlock();resumeAudio();audio.setWeather(game.mission.weather,true);document.body.classList.add('playing');$('game-canvas').focus({preventScroll:true});}
@@ -458,7 +461,7 @@ function showManual(paused=false){
   const touch=plane?[['LEFT / RIGHT','Bank with the left stick'],['STICK UP / DOWN','Change speed with the left stick']]:[['LEFT STICK','Fly in any direction'],['LET GO','Match a rescue and lower the winch']];
   touch.push(['▲ UP / ▼ DOWN','Hold to climb or descend. Release to level out.'],['HOLD FIRE',plane?'Assisted shots in front of your plane':'Assisted shots toward nearby drones'],['TAP ROCKET','Launch a guided rocket'],['HOLD BOOST','Speed up — recharges when released'],['TAP SHIELD','3 seconds of protection'],['Ⅱ BUTTON','Pause and open settings']);
   const rows=items=>items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('');
-  $('dialog-content').innerHTML='<div class="manual-grid keyboard-specific">'+rows(keyboard)+'</div><div class="manual-grid touch-specific">'+rows(touch)+'</div><p class="perfect-tip"><strong>✦ PERFECT RESCUE · +250</strong><span>'+(plane?'Avoid hits and fly through the center of a moving skyhook ring.':'Stay centered above a moving deck. Finish the winch without taking a hit.')+'</span></p><section class="patrol-school" aria-label="Enemy patrol guide"><h3>Know your patrols</h3><div class="patrol-guide"><article data-role="chaser"><span>KEEP MOVING</span><strong>Chaser</strong><p>Fast and close. Turn to face it as you fly.</p></article><article data-role="escort"><span>FLY AROUND IT</span><strong>Shield escort</strong><p>Blue front shield? Attack its side or its recharge gap.</p></article><article data-role="bomber"><span>LEAVE THE RING</span><strong>Bomber</strong><p>An orange ring marks the blast. Fly out before it lands.</p></article></div></section><section class="boss-school"><span>THE LAST RESCUE</span><strong>Boss first. Then bring them home.</strong><p>Every map has a named gunship. The final survivor stays locked until it is defeated. Follow the boss marker, dodge its announced volleys, and use rockets. When the ring turns green, '+(plane?'fly through it':'return and lower the winch')+' to finish.</p></section><div class="flight-record"><span>CHASE YOUR PERSONAL BEST</span><strong>Gold: under 3:10 and less than 45 damage.</strong><small>Silver: less than 160 damage. Every completed rescue mission earns wings. Your best time, score, and medal stay on the map card.</small></div><p class="manual-note"><strong>'+MISSIONS.length+' maps. '+CAMPAIGN_RESCUES+' people to save.</strong> Snow, rain, fire and ash make each route different. Leave marked hazard rings before the warning ends. Boss defeated + everyone rescued = level complete.<br><br>Choose an upgrade between levels. After level '+MISSIONS.length+', the campaign ends until you choose to replay. '+(plane?'Fly over the blue base to repair and reload.':'Hover above the blue H to repair and reload.')+'<br><br>Continue returns you to your current level with saved upgrades. It starts that mission fresh. Back up or restore progress in Settings.</p>';
+  $('dialog-content').innerHTML='<div class="manual-grid keyboard-specific">'+rows(keyboard)+'</div><div class="manual-grid touch-specific">'+rows(touch)+'</div><p class="perfect-tip"><strong>✦ PERFECT RESCUE · +250</strong><span>'+(plane?'Avoid hits and fly through the center of a moving skyhook ring.':'Stay centered above a moving deck. Finish the winch without taking a hit.')+'</span></p><section class="patrol-school" aria-label="Enemy patrol guide"><h3>Know your patrols</h3><div class="patrol-guide"><article data-role="chaser"><span>KEEP MOVING</span><strong>Chaser &amp; Jammer</strong><p>Jammers scramble radar and harden nearby foes—drop them early.</p></article><article data-role="escort"><span>FLY AROUND IT</span><strong>Shield &amp; Flak AA</strong><p>Flak shells punish altitude &gt;24 m. Fly low under cover.</p></article><article data-role="bomber"><span>LEAVE THE RING</span><strong>Bomber &amp; Pylons</strong><p>Clear orange rings before blast. Break boss Relay Pylons first!</p></article></div></section><section class="boss-school"><span>CABIN CAPACITY &amp; BOSS PHASES</span><strong>Bring squads home. Break the boss relays.</strong><p>Your cabin holds 2–4 survivors at once—offload at the blue H to repair hull. Named bosses deploy Shield Relay Pylons at 60% and 30% HP; shatter the cyan crystals, then '+(plane?'fly through the final ring':'lower the winch')+' to finish.</p></section><div class="flight-record"><span>CHASE YOUR PERSONAL BEST</span><strong>Gold: under 3:10 and less than 45 damage.</strong><small>Silver: less than 160 damage. Every completed rescue mission earns wings. Your best time, score, and medal stay on the map card.</small></div><p class="manual-note"><strong>'+MISSIONS.length+' maps. '+CAMPAIGN_RESCUES+' people to save.</strong> Snow, rain, fire and ash make each route different. Leave marked hazard rings before the warning ends. Boss defeated + everyone rescued = level complete.<br><br>Choose an upgrade between levels. After level '+MISSIONS.length+', the campaign ends until you choose to replay. '+(plane?'Fly over the blue base to repair and reload.':'Hover above the blue H to repair and reload.')+'<br><br>Continue returns you to your current level with saved upgrades. It starts that mission fresh. Back up or restore progress in Settings.</p>';
   action(paused?'BACK TO FLIGHT':'READY FOR TAKEOFF',()=>{if(paused)resume();else{screen='menu';closeDialog();$('launch').focus();}},true);focusDialog();
 }
 function showSettings(paused=false){
@@ -608,13 +611,20 @@ function showDefeat(){
   const endlessNote=game.endless?`Night-Shift Patrol reached Wave ${game.wave} · Best Wave ${progress.endless.bestWave}.${!hadAce&&progress.aceUnlocked?' Ace Gold Finish unlocked in Hangar!':''}`:`Restart ${game.mission.name} with a fresh aircraft and the upgrades you brought into this level.`;
   dialog(game.endless?`Night-Shift Endless · Wave ${game.wave}`:`Level ${game.stage+1} / ${MISSIONS.length} · Flight ended`,game.endless?'Patrol complete':'One more flight?',endlessNote);
   $('dialog-content').innerHTML=tacticalDebrief(stats,`${game.rescuedCount} / ${game.totalRescues}`)+contractResult(game.contract);
-  action(game.endless?'FLY NIGHT-SHIFT AGAIN ↗':'TRY AGAIN ↗',()=>{enterMission(new FlightGame({pilot:game.pilot,difficulty:game.difficulty,aircraft:game.aircraft,tacticalMod:game.tacticalMod,hotExtraction:game.hotExtractionEnabled,urgentRescues:game.urgentRescuesEnabled,stage:game.endless?selectedMission:game.stage,endless:!!game.endless,upgrades:game.endless?loadoutForStage(campaign(),selectedMission):{...game.upgrades},...(game.endless?{}:entrySnapshot)}));},true);action('HANGAR',goMenu);focusDialog();
+  action(game.endless?'FLY NIGHT-SHIFT AGAIN ↗':'TRY AGAIN ↗',()=>{enterMission(new FlightGame({pilot:game.pilot,difficulty:game.difficulty,aircraft:game.aircraft,tacticalMod:game.tacticalMod,hotExtraction:game.hotExtractionEnabled,urgentRescues:game.urgentRescuesEnabled,missionOverhaul:game.missionOverhaul,stage:game.endless?selectedMission:game.stage,endless:!!game.endless,upgrades:game.endless?loadoutForStage(campaign(),selectedMission):{...game.upgrades},...(game.endless?{}:entrySnapshot)}));},true);action('HANGAR',goMenu);focusDialog();
 }
 function updateWarningHUD(){
   let warning=game?.state==='playing'?game.activeWarning:null;
   if(game?.state==='playing'){
-    const bomb=game.hazards.filter(h=>h.kind==='bomb'&&!h.hit&&h.age<h.delay&&dist(game.player,h)<h.r+35).sort((a,b)=>(a.delay-a.age)-(b.delay-b.age))[0];
-    if(bomb&&(!warning||(warning.phase!=='active'&&bomb.delay-bomb.age<warning.remaining)))warning={kind:'bomb',phase:'warning',remaining:bomb.delay-bomb.age,text:'BOMBER RUN · LEAVE THE ORANGE CIRCLE'};
+    const airBomb=game.hazards.filter(h=>(h.kind==='bomb'||h.kind==='flak')&&!h.hit&&h.age<h.delay&&dist(game.player,h)<h.r+35).sort((a,b)=>(a.delay-a.age)-(b.delay-b.age))[0];
+    if(airBomb&&(!warning||(warning.phase!=='active'&&airBomb.delay-airBomb.age<warning.remaining))){
+      warning={
+        kind:airBomb.kind,
+        phase:'warning',
+        remaining:airBomb.delay-airBomb.age,
+        text:airBomb.kind==='flak'?'HIGH-ALT FLAK · DIVE BELOW 24 M OR EVADE':'BOMBER RUN · LEAVE THE ORANGE CIRCLE'
+      };
+    }
     if((game.samLock??0)>.25&&(!warning||warning.phase!=='active')){
       const rem=Math.max(.2,(1-game.samLock)*2.2);
       warning={kind:'sam',phase:game.samLock>.72?'active':'warning',remaining:rem,text:'SAM RADAR LOCK · POP FLARES [X] OR DROP LOW'};
@@ -668,7 +678,12 @@ function updateBossCue(boss, player, locked, phaseLabel) {
   let instruction = locked ? 'Final pickup locked' : 'Defeat to open the final pickup';
   let label = phaseLabel;
   let cue = '';
-  if (ring) {
+  const activePylons = boss ? (game?.enemies?.filter(e => !e.dead && e.type === 'pylon' && e.bossId === boss.id).length || 0) : 0;
+  if (activePylons > 0 && !ring && !bioCue) {
+    label = `${phaseLabel} · ${activePylons} PYLON${activePylons > 1 ? 'S' : ''}`;
+    instruction = 'Break cyan Relay Pylons to strip boss shield';
+    cue = 'tell';
+  } else if (ring) {
     ({ instruction, label, cue } = ring);
   } else if (bioCue) {
     ({ instruction, label, cue } = bioCue);
@@ -694,6 +709,9 @@ function updateBossCue(boss, player, locked, phaseLabel) {
 
 function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss=game.boss;
   const plane=game.aircraft==='airplane',finished=game.rescuedCount===game.totalRescues,remaining=game.totalRescues-game.rescuedCount,locked=!!game.finalRescueLocked,bossName=game.bossName||missionBoss(game.mission);
+  const lockSource=game.rescues.find(r=>r.status==='waiting'&&game.isRescueLocked(r));
+  const zoneLock=lockSource?game.getRescueLock?.(lockSource):null;
+  const isZoneLockTarget=Boolean(zoneLock&&target&&target!==boss&&target!==game.mission.base&&!game.rescues.includes(target)&&target.type!=='approach-gate');
   const moving=platformName(target);
   const pickupAction=plane?(moving?`Fly through the ${moving} ring`:'Fly through the rescue ring'):(moving?`Match the ${moving} and hover`:'Hover above the rescue beacon');
   const bossCountdown=Math.max(0,Math.ceil(game.bossWarning||0));
@@ -709,7 +727,9 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   }
   if(game.hotExtractionActive)missionObjective=`HOT EXTRACTION · FLY TO BLUE H (${Math.ceil(game.hotExtractionTimer)}s)`;
   else if(finished)missionObjective='Everyone secured';
+  else if(game.cabinFull&&remaining>0)missionObjective=plane?'Cabin full · Supply pass at blue H':'Cabin full · Hover over blue H';
   else if(returning)missionObjective=plane?'Supply pass at the blue H':'Hover over the blue H';
+  else if(isZoneLockTarget)missionObjective=`Zone locked · ${zoneLock.label}`;
   else if(locked)missionObjective=boss?`Intercept ${bossName}`:`Watch for ${bossName}`;
   else if(gate)missionObjective=`Gate ${game.contract.progress+1} · ${gate.label} · ${gate.y} m`;
   else if(evacuation)missionObjective=`${plane?'Skyhook':'Winch'} ${game.contract.passenger}`;
@@ -728,7 +748,7 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   setText('compact-callsign',crew.callsign);
   setText('district-label',game.endless?`NIGHT-SHIFT W${String(game.wave||1).padStart(2,'0')} · ${game.mission.name.toUpperCase()}`:`LEVEL ${String(game.stage+1).padStart(2,'0')} / ${game.mission.name.toUpperCase()}`);
   setText('objective',missionObjective);
-  $('objective').classList.toggle('rescue-locked',locked&&!returning);
+  $('objective').classList.toggle('rescue-locked',(locked&&!returning)||isZoneLockTarget||!!(game.cabinFull&&remaining>0));
   hud.classList.toggle('final-open',finalOpen);
   hud.classList.toggle('reduced-motion',settings.reduceMotion);
 
@@ -746,8 +766,16 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
     nextLabel?.setAttribute('data-waypoint','');
   }
   setText('altitude-value',Math.round(p.y)+' m');
-  setText('bearing-kind',finished||returning?'Home':locked?(boss?'Boss':'Final pickup'):gate?'Gate '+(game.contract.progress+1):(plane?'Skyhook':'Beacon'));
+  setText('bearing-kind',finished||returning||(game.cabinFull&&remaining>0)?'Home':isZoneLockTarget?'Guard':locked?(boss?'Boss':'Final pickup'):gate?'Gate '+(game.contract.progress+1):(plane?'Skyhook':'Beacon'));
   setText('bearing-value',locked&&!boss&&!returning?'LOCKED':range>0?`${bearing} · ${range} m`:'HERE');
+  const cabinWrap=$('cabin-status');
+  if(cabinWrap){
+    cabinWrap.hidden=!game.missionOverhaul||game.endless;
+    if(!cabinWrap.hidden){
+      setText('cabin-value',`${game.cargo}/${game.cabinCapacity}`);
+      cabinWrap.dataset.full=String(!!game.cabinFull);
+    }
+  }
   $('score').textContent=scoreText(game.score);$('crew-count').textContent=`${game.rescuedCount} / ${game.totalRescues}`;$('flight-timer').textContent=formatTime(game.time);$('aircraft-status').textContent=plane?`AIRPLANE · ${Math.round(Math.hypot(p.vx,p.vz)*3.6)} KM/H`:'HELICOPTER · HOVER RESCUE';$('health').textContent=String(Math.ceil(p.hp/p.maxHp*100));$('hull-fill').style.width=`${p.hp/p.maxHp*100}%`;$('hull-fill').style.background=p.hp<p.maxHp*.3?'#ff885f':'#aff0cc';$('boost-fill').style.width=`${p.energy}%`;$('lives').textContent='◆ '.repeat(game.lives).trim();$('rockets').textContent=String(p.rockets).padStart(2,'0');$('shield-status').textContent=p.shield>0?'ACTIVE':p.shieldCd>0?`${Math.ceil(p.shieldCd)}s`:'READY';$('shield-status').style.color=p.shieldCd>0&&p.shield<=0?'#88a5b8':'#aff0cc';
   $('flare-status').textContent=p.flareActive>0?'ACTIVE':p.flareCd>0?`${Math.ceil(p.flareCd)}s`:'READY';$('flare-status').style.color=p.flareCd>0&&p.flareActive<=0?'#88a5b8':'#ffd596';
   if($('coolant-status')){$('coolant-status').textContent=p.winchBoost>0?'ACTIVE':p.suppressCd>0?`${Math.ceil(p.suppressCd)}s`:'READY';$('coolant-status').style.color=p.suppressCd>0&&p.winchBoost<=0?'#88a5b8':'#8ef5ff';}
@@ -802,15 +830,17 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   }
   const subEl=$('subsystem-status');
   if(subEl){
-    let subLabel='';
-    if((p.winchStrain??0)>0)subLabel=`WINCH STRAIN ${Math.ceil(p.winchStrain)}s`;
+    let subLabel='',subKind='';
+    if((p.icing??0)>0.12){subLabel=`ICING ${Math.round(p.icing*100)}%`;subKind='icing';}
+    else if((p.winchStrain??0)>0)subLabel=`WINCH STRAIN ${Math.ceil(p.winchStrain)}s`;
     else if((p.rotorStress??0)>0)subLabel=`ROTOR TRIM ${Math.ceil(p.rotorStress)}s`;
     else if((p.avionicsGlitch??0)>0)subLabel=`HUD GLITCH ${Math.ceil(p.avionicsGlitch)}s`;
     subEl.hidden=!subLabel;
+    subEl.dataset.kind=subKind;
     if(subLabel)subEl.textContent=subLabel;
   }
   if($('spotted-status'))$('spotted-status').hidden=!((p.spotted??0)>0);
-  if($('jammed-status'))$('jammed-status').hidden=!((game.radarJammed??0)>0);
+  if($('jammed-status'))$('jammed-status').hidden=!(p.jammedByDrone||(game.radarJammed??0)>0);
   const perfect=Number.isFinite(game.perfectRescues)?game.perfectRescues:0;$('perfect-count').hidden=perfect<=0;setText('perfect-value',String(perfect));
   const contract=game.contract;
   $('contract-progress').hidden=contract.status==='skipped';
@@ -833,6 +863,15 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
       setText('contract-progress',`${contract.passenger} · ${progress}`);
     }else{
       setText('contract-progress',contract.type==='signal-sweep'?`${contract.title} · ${progress}`:`Contract · ${contract.title} · ${progress}`);
+    }
+  }
+  const radioEl=$('radio-order');
+  if(radioEl){
+    const order=game.radioOrder;
+    radioEl.hidden=!order;
+    if(order){
+      radioEl.dataset.status=order.status||'active';
+      radioEl.textContent=order.status==='complete'?`${order.title} · COMPLETE (+${order.reward})`:`${order.title} · +${order.reward} +1 RKT`;
     }
   }
   updateWarningHUD();
@@ -1088,6 +1127,12 @@ function handleEvents(){for(const e of game.drainEvents()){
     toast(e.text,2600,'neutral');
   }else if(e.type==='crit'&&e.text){
     toast(e.text,1400,'perfect');
+  }else if(['cabinFull','zoneUnlocked','jammerDown','pylonsCleared','radioOrder','radioOrderComplete','urgentCall','firebreakSaved'].includes(e.type)){
+    audio.play(e.type==='radioOrderComplete'||e.type==='zoneUnlocked'||e.type==='pylonsCleared'?'approachGate':'ui',cue);
+    if(e.text)toast(e.text,3000,e.type==='cabinFull'||e.type==='radioOrder'?'boss':'perfect');
+  }else if(['bossPhaseShift','flakWarning','icingAlert','firebreakWarn','firebreakBurned','whiteoutPulse'].includes(e.type)){
+    audio.play('warning',{...cue,volume:vol});
+    if(e.text)toast(e.text,2900,'boss');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
   if(e.type==='bossIncoming')audio.play('bossIncoming',cue);if(e.type==='bossTell')audio.play('warning',cue);if(e.type==='bossDown')audio.play('bossDown',cue);if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
@@ -1347,9 +1392,10 @@ function init(){
     if(params.has('aircraft')&&Object.hasOwn(AIRCRAFT,params.get('aircraft')))aircraft=params.get('aircraft');
     if(params.has('pilot')&&Object.hasOwn(PILOTS,params.get('pilot')))pilot=params.get('pilot');
     syncMenu();view.setMenu(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);
+    if(import.meta.env.DEV&&params.get('highEffects')==='1'){chooseQuality('high');view.setHighEffectsReviewMode?.(true);}
     $('loading').hidden=true;$('menu').hidden=false;
     if(params.get('autostart')==='1'){
-      enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,hotExtraction:params.get('hotExtraction')==='1',stage:selectedMission,upgrades:loadoutForStage(campaign(),selectedMission)}),true);
+      enterMission(new FlightGame({pilot,difficulty,aircraft,tacticalMod,hotExtraction:params.get('hotExtraction')==='1',missionOverhaul:params.get('overhaul')!=='0',stage:selectedMission,upgrades:loadoutForStage(campaign(),selectedMission)}),true);
     }
     requestAnimationFrame(frame);
   }catch(error){

@@ -15,7 +15,11 @@ export function rescueCue(game, pickup, touch, waypoint = game.target) {
   const waiting = game.rescues.filter(r => r.status === 'waiting');
   const nearby = waiting.find(r => dist(player, r) < rescueRadius + 5);
   if (nearby && game.isRescueLocked(nearby)) {
-    return { kind: 'locked', title: 'Ring locked', detail: 'Defeat ' + game.bossName };
+    const lock = game.getRescueLock?.(nearby);
+    return { kind: 'locked', title: 'Ring locked', detail: lock?.label || ('Defeat ' + game.bossName) };
+  }
+  if (nearby && game.cabinFull) {
+    return { kind: 'locked', title: `Cabin full (${game.cargo}/${game.cabinCapacity})`, detail: 'Return to the blue H to offload squad' };
   }
   if (pickup && game.time < pickup.until) {
     if (pickup.passenger) {
@@ -26,7 +30,7 @@ export function rescueCue(game, pickup, touch, waypoint = game.target) {
     return { kind: 'aboard', title, detail, readout: pickup.count + '/' + game.totalRescues };
   }
 
-  const returning = (game.hotExtractionActive || (game.contract?.type === 'critical-evacuation' && game.contract.status === 'active')) && waypoint === mission.base;
+  const returning = (game.hotExtractionActive || game.cabinFull || (game.contract?.type === 'critical-evacuation' && game.contract.status === 'active')) && waypoint === mission.base;
   const next = returning ? waypoint : nearby || waypoint;
   if (next?.status === 'waiting' && !game.isRescueLocked(next) && dist(player, next) < 36) {
     const { min, max } = game.rescueAltitudeRange(next);
@@ -64,7 +68,7 @@ export function rescueCue(game, pickup, touch, waypoint = game.target) {
   if (dist(player, mission.base) < (plane ? 12 : 9)) {
     if (!game.inBaseAltitudeRange()) return { kind: 'base', title: 'Above supply height', detail: touch ? 'Hold DOWN to reach the blue base' : 'Hold F to reach the blue base' };
     if (game.hotExtractionActive) return { kind: 'base', title: 'Extraction landing', detail: plane ? 'Pass through the blue H' : 'Touch down over the blue H', value: game.baseProgress || 0.25 };
-    if (game.cargo && !plane) return { kind: 'base', title: 'Crew disembarking', detail: returning ? 'Hold steady for ' + game.contract.passenger : 'Optional base stop', value: game.baseProgress };
+    if (game.cargo && !plane) return { kind: 'base', title: 'Crew disembarking', detail: game.cabinFull ? `Offloading ${game.cargo} survivors + hull repair` : returning ? 'Hold steady for ' + game.contract.passenger : 'Optional base stop', value: game.baseProgress };
     if (game.time > 5) return { kind: 'base', title: 'Repairing and rearming', detail: plane ? 'Supply pass' : 'Home base', value: player.hp / player.maxHp };
   }
   if (game.hotExtractionActive) {

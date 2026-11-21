@@ -9,11 +9,20 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
     if (nearBase && !game.inBaseAltitudeRange()) return { kind: 'repair', icon: '+', title: 'DESCEND TO REPAIR', text: touch ? 'Hold DOWN above the blue base.' : 'Hold F above the blue base.' };
     return { kind: 'repair', icon: '+', title: nearBase ? 'REPAIRING AT BASE' : 'HULL LOW · FIND THE BLUE H', text: nearBase ? (plane ? 'Make another supply pass if you need more hull.' : 'Hover here to repair and reload.') : (plane ? 'Fly over the blue base to repair and reload.' : 'Hover above the blue base to repair and reload.') };
   }
+  if ((p.icing ?? 0) >= 0.65) {
+    return { kind: 'repair', icon: '+', title: 'WING ICING · THAW OR COOLANT [V]', text: touch ? 'Drop below 17 m to thaw your rotors.' : 'Drop below 17 m or press V to purge ice.' };
+  }
   if (game.hotExtractionActive) {
     return { kind: 'rescue', icon: '↗', title: 'HOT EXTRACTION · ' + Math.ceil(game.hotExtractionTimer) + 's', text: plane ? 'Bank fast for the blue H before pursuers box you in!' : 'Sprint back to the blue H and descend below 24 m!' };
   }
+  if (game.cabinFull && game.totalRescues > game.rescuedCount) {
+    return { kind: 'repair', icon: '+', title: `CABIN FULL (${game.cargo}/${game.cabinCapacity}) · RETURN TO BASE`, text: plane ? 'Pass over the blue H to offload and repair.' : 'Hover at the blue H to offload squad (+150/extra).' };
+  }
   if (game.contract?.type === 'critical-evacuation' && game.contract.status === 'active' && game.contract.progress === 1) {
     return { kind: 'repair', icon: '+', title: 'RETURN TO BASE', text: plane ? 'Fly through the blue H at 22 m or lower.' : 'Hover over the blue H at 22 m or lower.' };
+  }
+  if (game.boss && game.enemies?.some(e => !e.dead && e.type === 'pylon' && e.bossId === game.boss.id)) {
+    return { kind: 'boss', icon: '◇', title: 'SHATTER RELAY PYLONS FIRST', text: 'Linked pylons halve boss hull damage. Break both cyan crystals!' };
   }
   if (game.finalRescueLocked && game.boss) {
     return { kind: 'boss', icon: '◇', title: 'BOSS FIRST · FINAL RESCUE LOCKED', text: touch ? 'Use ROCKET. Tap SHIELD when a volley closes in.' : 'E launches rockets. Q shields incoming volleys.' };

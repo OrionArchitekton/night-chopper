@@ -7,6 +7,7 @@ const MAX_RINGS = 32;
 const MAX_DEBRIS = 96;
 const MAX_DECALS = 48;
 const MAX_WRECKS = 24;
+const MAX_HEAT = 28;
 const LIGHT_POOL = 5;
 
 function radialTexture(stops, size = 64) {
@@ -427,6 +428,56 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     m.count = 0;
     group.add(m);
   }
+  const heatMat = compatibility ? null : new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    uniforms: { uTime: lightingUniforms.uTime },
+    vertexShader: `
+      varying vec2 vUv;
+      varying float vAlpha;
+      void main() {
+        vUv = uv;
+        #ifdef USE_INSTANCING_COLOR
+          vAlpha = instanceColor.r;
+        #else
+          vAlpha = 1.0;
+        #endif
+        vec4 localPos = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          localPos = instanceMatrix * localPos;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * localPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vAlpha;
+      void main() {
+        vec2 c = vUv * 2.0 - 1.0;
+        float r = length(c);
+        if (r > 1.0) discard;
+        float waveA = sin(c.y * 15.0 - uTime * 16.0 + sin(c.x * 7.0 + uTime * 9.0) * 1.4);
+        float waveB = cos(c.y * 23.0 - uTime * 21.0 - c.x * 9.0);
+        float mirage = smoothstep(0.15, 0.95, waveA * 0.55 + waveB * 0.45);
+        float envelope = pow(max(0.0, 1.0 - r), 1.9);
+        vec3 col = mix(vec3(1.0, 0.72, 0.44), vec3(1.0, 0.94, 0.82), mirage) * 0.24;
+        gl_FragColor = vec4(col, mirage * envelope * vAlpha * 0.34);
+      }
+    `
+  });
+  const heatGroup = new THREE.Group();
+  heatGroup.name = 'VFX heat shimmer';
+  scene.add(heatGroup);
+  const heatMesh = heatMat ? new THREE.InstancedMesh(quadGeo, heatMat, MAX_HEAT) : null;
+  if (heatMesh) {
+    heatMesh.frustumCulled = false;
+    heatMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    heatMesh.count = 0;
+    heatGroup.add(heatMesh);
+  }
 
   // Pooled dynamic lights for explosions, rockets, flares, and impact flashes.
   const lights = [];
@@ -443,6 +494,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   const smokes = [];
   const rings = [];
   const debris = [];
+  const heats = [];
   const decals = [];
   const decalGroup = new THREE.Group();
   decalGroup.name = 'VFX surface decals';
@@ -517,6 +569,11 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
   function pushDebris(p) {
     if (debris.length >= MAX_DEBRIS) debris.shift();
     debris.push(p);
+  }
+  function spawnHeatShimmer(x, y, z, scale = 2.6, duration = 0.48) {
+    if (!heatMesh) return;
+    if (heats.length >= MAX_HEAT) heats.shift();
+    heats.push({ x, y, z, vy: 2.8 + Math.random() * 1.6, scale, life: duration, max: Math.max(0.1, duration) });
   }
   function spawnDecal(x, y, z, radius = 4.5, colorHex = '#1c1816', duration = 12) {
     if (decals.length >= MAX_DECALS) decals.shift();
@@ -725,6 +782,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     }
 
     flashLight(x, y, z, '#ff944d', big ? 68 : 42, big ? 72 : 46, big ? 0.48 : 0.28);
+    spawnHeatShimmer(x, y + 0.5, z, big ? 4.4 : 2.5, big ? 0.65 : 0.42);
   }
 
   function spawnMuzzle(x, y, z, angle, hex = '#9fffe4', isRocket = false) {
@@ -803,6 +861,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       });
     }
     flashLight(x, y + 1, z, '#ffe69e', 56, 60, 0.34);
+    spawnHeatShimmer(x, y, z, 3.0, 0.48);
   }
 
   function spawnWingmateOrder(x, y, z) {
@@ -1174,11 +1233,38 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
       wreckMesh.instanceMatrix.needsUpdate = true;
       if (wreckMesh.instanceColor) wreckMesh.instanceColor.needsUpdate = true;
     }
+
+    if (heatMesh) {
+      let hCount = 0;
+      for (let i = 0; i < heats.length; i++) {
+        const h = heats[i];
+        h.life -= dt;
+        if (h.life <= 0) continue;
+        heats[hCount] = h;
+        h.y += h.vy * dt;
+        const t = 1 - h.life / h.max;
+        const s = h.scale * (0.75 + t * 0.7);
+        dummy.position.set(h.x, h.y, h.z);
+        dummy.quaternion.copy(camQuat);
+        dummy.scale.set(s, s * 1.25, s);
+        dummy.updateMatrix();
+        heatMesh.setMatrixAt(hCount, dummy.matrix);
+        heatMesh.setColorAt(hCount, color.setRGB(Math.sin(t * Math.PI), 0, 0));
+        hCount++;
+      }
+      heats.length = hCount;
+      heatMesh.count = hCount;
+      if (hCount) {
+        heatMesh.instanceMatrix.needsUpdate = true;
+        if (heatMesh.instanceColor) heatMesh.instanceColor.needsUpdate = true;
+      }
+    }
   }
 
   function clear() {
-    sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = 0;
+    sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = heats.length = 0;
     spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = wreckMesh.count = 0;
+    if (heatMesh) heatMesh.count = 0;
     for (const slot of lights) { slot.life = 0; slot.light.intensity = 0; }
   }
 
@@ -1186,7 +1272,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     clear();
     for (const slot of lights) slot.light.removeFromParent();
     lights.length = 0;
-    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh, decalMesh, wreckMesh]) m.dispose();
+    for (const m of [spriteMesh, smokeMesh, ringMesh, debrisMesh, decalMesh, wreckMesh, heatMesh]) m?.dispose();
     quadGeo.dispose();
     ringGeo.dispose();
     debrisGeo.dispose();
@@ -1198,17 +1284,20 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     debrisMat.dispose();
     decalMat.dispose();
     wreckMat.dispose();
+    heatMat?.dispose();
     glowTex?.dispose();
     smokeTex?.dispose();
     smokeNormTex?.dispose();
     decalTex?.dispose();
     group.removeFromParent();
+    heatGroup.removeFromParent();
     decalGroup.removeFromParent();
     wreckGroup.removeFromParent();
   }
 
   return {
     group,
+    heatGroup,
     decalGroup,
     wreckGroup,
     lightingUniforms,
@@ -1232,6 +1321,7 @@ export function createVfxManager(scene, { compatibility = false } = {}) {
     spawnWreckage,
     spawnDownwashPuff,
     spawnChainArc,
+    spawnHeatShimmer,
     flashLight,
     update,
     clear,

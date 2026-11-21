@@ -123,6 +123,11 @@ export function attachTerrainTransitionFinish(material, { kind, layout, createIm
           * smoothstep(-2.1, -.15, vTerrainTransition.x)` : '0.0'};
         // Subtle crevice/slope ambient depth and drifting cloud shadows ground the landscape.
         float terrainSlopeAo = 1.0 - smoothstep(0.18, 0.72, 1.0 - clamp(vTerrainNormal.y, 0.0, 1.0)) * 0.14;
+        float terrainSlopeMask = smoothstep(0.16, 0.54, 1.0 - clamp(vTerrainNormal.y, 0.0, 1.0));
+        ${natural ? `float strata = sin(vTerrainWorld.y * 2.8 + (terrainMineral - .26) * 14.0) * 0.5 + 0.5;
+        diffuseColor.rgb *= 1.0 + (strata - 0.5) * terrainSlopeMask * 0.14;
+        float snowSparkle = pow(max(0.0, sin(vTerrainWorld.x * 18.7 + vTerrainWorld.z * 11.3) * cos(vTerrainWorld.z * 21.1 - vTerrainWorld.x * 9.7)), 14.0);
+        diffuseColor.rgb += vec3(0.24, 0.30, 0.36) * snowSparkle * clamp(vTerrainTransition.z, 0.0, 1.0) * (1.0 - terrainSlopeMask);` : ''}
         vec2 cloudUv = vTerrainWorld.xz * 0.017 + vec2(uCloudTime * 0.018, uCloudTime * 0.011);
         float cloudWave = sin(cloudUv.x * 2.1 + sin(cloudUv.y * 1.7 + uCloudTime * 0.04)) * cos(cloudUv.y * 2.4 - cloudUv.x * 0.9);
         float cloudShade = 1.0 - smoothstep(0.12, 0.78, cloudWave * 0.5 + 0.5) * ${cloudStrength.toFixed(3)};

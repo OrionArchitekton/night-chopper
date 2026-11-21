@@ -46,11 +46,11 @@ function disposeGroup(group, owned = []) {
 }
 
 function bakeShorelineSdf(layout, kind) {
-  const size = 128;
+  const size = 384;
   const data = new Uint8Array(size * size * 4);
   const rects = [...layout.land];
   if (kind === 'harbor') rects.push({ x: 106, z: 26, w: 14, d: 54 }, { x: 38, z: 83, w: 72, d: 17 });
-  const maxDist = 24;
+  const maxDist = 26;
   for (let py = 0; py < size; py++) {
     const z = -120 + (py + 0.5) / size * 240;
     for (let px = 0; px < size; px++) {
@@ -64,9 +64,10 @@ function bakeShorelineSdf(layout, kind) {
         if (d < minD) minD = d;
         if (minD === 0) break;
       }
-      const val = Math.round(Math.max(0, Math.min(1, minD / maxDist)) * 255);
+      const sdf = Math.round(Math.max(0, Math.min(1, minD / maxDist)) * 255);
+      const bathy = Math.round(Math.max(0, Math.min(1, Math.sqrt(Math.min(1, minD / 18)))) * 255);
       const idx = (py * size + px) * 4;
-      data[idx] = val; data[idx + 1] = val; data[idx + 2] = val; data[idx + 3] = 255;
+      data[idx] = sdf; data[idx + 1] = bathy; data[idx + 2] = sdf; data[idx + 3] = 255;
     }
   }
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
@@ -270,10 +271,10 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
   const roadTimeUniform={value:0};
   const baseRoadWet=kind==='rain'?.88:(kind==='harbor'||kind==='canal')?.48:0;
   const roadWetUniform={value:baseRoadWet};
-  function attachWetSurfaceShader(material,cacheTag,puddleScale=0.095,minRough=0.05,darken=0.64){
+  function attachWetSurfaceShader(material,cacheTag,puddleScale=0.095,minRough=0.04,darken=0.62){
     material.userData.uRoadTime=roadTimeUniform;
     material.userData.uRoadWet=roadWetUniform;
-    material.customProgramCacheKey=()=>`afterlight-${cacheTag}-wet-v3-${kind}`;
+    material.customProgramCacheKey=()=>`afterlight-${cacheTag}-wet-v4-${kind}`;
     material.onBeforeCompile=shader=>{
       shader.uniforms.uRoadTime=roadTimeUniform;
       shader.uniforms.uRoadWet=roadWetUniform;
@@ -286,9 +287,8 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
       shader.fragmentShader='uniform float uRoadTime,uRoadWet;\nvarying vec3 vRoadWorld;\n'+shader.fragmentShader
         .replace('#include <color_fragment>',`#include <color_fragment>
           vec2 rp=vRoadWorld.xz*${puddleScale.toFixed(4)};
-          float puddleMask=smoothstep(0.16,0.66,sin(rp.x*1.7+sin(rp.y*1.4))*cos(rp.y*1.9-rp.x*0.7)*0.5+0.5);
+          float puddleMask=smoothstep(0.14,0.64,sin(rp.x*1.7+sin(rp.y*1.4))*cos(rp.y*1.9-rp.x*0.7)*0.5+0.5);
           float rWet=puddleMask*uRoadWet;
-          // Procedural dual-cell raindrop concentric rings inside wet puddles
           vec2 dropCellA=fract(vRoadWorld.xz*0.85)-0.5;
           vec2 dropIdA=floor(vRoadWorld.xz*0.85);
           float dropPhaseA=fract(uRoadTime*1.65+fract(sin(dot(dropIdA,vec2(12.9898,78.233)))*43758.5453));
@@ -297,15 +297,23 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
           vec2 dropIdB=floor(vRoadWorld.xz*1.15+vec2(0.37,0.61));
           float dropPhaseB=fract(uRoadTime*1.95+fract(sin(dot(dropIdB,vec2(39.346,11.135)))*28461.713));
           float dropRingB=exp(-pow((length(dropCellB)-dropPhaseB*0.44)*18.0,2.0))*(1.0-dropPhaseB);
-          float rainRipple=(dropRingA+dropRingB)*smoothstep(0.22,0.75,uRoadWet)*puddleMask;
+          float rainRipple=(dropRingA+dropRingB)*smoothstep(0.20,0.75,uRoadWet)*puddleMask;
           diffuseColor.rgb*=mix(1.0,${darken.toFixed(2)},rWet);
-          diffuseColor.rgb+=vec3(0.08,0.11,0.14)*rainRipple*0.45;
+          diffuseColor.rgb+=vec3(0.08,0.12,0.16)*rainRipple*0.42;
           vec2 rCloudUv=vRoadWorld.xz*0.017+vec2(uRoadTime*0.018,uRoadTime*0.011);
           float rCloud=sin(rCloudUv.x*2.1+sin(rCloudUv.y*1.7))*cos(rCloudUv.y*2.4-rCloudUv.x*0.9);
           diffuseColor.rgb*=1.0-smoothstep(0.15,0.8,rCloud*0.5+0.5)*0.15;`)
         .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-          roughnessFactor=mix(roughnessFactor,${minRough.toFixed(3)},clamp(rWet*1.15,0.0,1.0));
-          roughnessFactor=clamp(roughnessFactor+rainRipple*0.18,0.03,1.0);`);
+          roughnessFactor=mix(roughnessFactor,${minRough.toFixed(3)},clamp(rWet*1.18,0.0,1.0));
+          roughnessFactor=clamp(roughnessFactor+rainRipple*0.16,0.03,1.0);`)
+        .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+          if (rainRipple > 0.015) {
+            vec3 wetDx=dFdx(-vViewPosition), wetDy=dFdy(-vViewPosition);
+            vec3 wetSx=cross(wetDy,normal), wetSy=cross(normal,wetDx);
+            float wetDet=dot(wetDx,wetSx);
+            vec3 wetSlope=(wetSx*dFdx(rainRipple)+wetSy*dFdy(rainRipple))*sign(wetDet)/max(abs(wetDet),.00001);
+            normal=normalize(normal-wetSlope*0.24);
+          }`);
     };
   }
   if(texturedFacades){
@@ -464,8 +472,10 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         vec3 n=normalize(vec3(-hx*.75/e,1.,hy*.75/e));
         vec2 suv=vec2((vWorldPos.x+140.)/280.,(vWorldPos.z+120.)/240.);
         float inMap=step(0.,suv.x)*step(suv.x,1.)*step(0.,suv.y)*step(suv.y,1.);
-        float shore=mix(1.,texture2D(uShoreTex,clamp(suv,0.,1.)).r,inMap);
-        float shallow=1.-smoothstep(0.,.45,shore);
+        vec2 shoreSample=texture2D(uShoreTex,clamp(suv,0.,1.)).rg;
+        float shore=mix(1.,shoreSample.r,inMap);
+        float bathymetry=mix(1.,shoreSample.g,inMap);
+        float shallow=1.-smoothstep(0.,.52,bathymetry);
         // Raindrop impact rings on water surface during wet/storm weather
         float rainSplash=0.;
         if(uWet>0.15){
@@ -520,27 +530,32 @@ export function createWorld(scene,mission,{texturedFacades=true}={}){
         vec3 R=reflect(-V,n);
         float skyGrad=smoothstep(-0.05,.55,R.y);
         vec3 skyRef=mix(uHorizonColor,uSkyColor,skyGrad);
-        // A clipped reflected scene supplies the real quay/ship/window shapes
-        // on High. Every other tier retains the analytic sky without a pass.
-        // The reflected target is linear HDR; tone mapping happens once below.
+        // 5-tap vertical-column glossy wave-stretched planar reflection on High
         if(uReflectionStrength>.001&&vReflectionCoord.w>.001){
           vec2 reflectionUv=vReflectionCoord.xy/vReflectionCoord.w;
-          vec2 bend=n.xz*.012/max(.35,abs(V.y));
+          vec2 bend=n.xz*.014/max(.35,abs(V.y));
           vec2 sampleUv=reflectionUv+bend;
           vec2 edge=smoothstep(vec2(.015),vec2(.075),sampleUv)
                    *(1.-smoothstep(vec2(.925),vec2(.985),sampleUv));
           float valid=edge.x*edge.y*uReflectionStrength;
-          vec3 reflected=texture2D(uReflectionMap,clamp(sampleUv,.001,.999)).rgb;
-          skyRef=mix(skyRef,reflected,valid);
+          float colBlur=clamp(0.0022+length(n.xz)*0.011,0.002,0.013);
+          vec3 refC=texture2D(uReflectionMap,clamp(sampleUv,.001,.999)).rgb*0.32;
+          refC+=texture2D(uReflectionMap,clamp(sampleUv+vec2(bend.x*0.35,colBlur),.001,.999)).rgb*0.20;
+          refC+=texture2D(uReflectionMap,clamp(sampleUv-vec2(bend.x*0.35,colBlur),.001,.999)).rgb*0.20;
+          refC+=texture2D(uReflectionMap,clamp(sampleUv+vec2(0.,colBlur*2.1),.001,.999)).rgb*0.14;
+          refC+=texture2D(uReflectionMap,clamp(sampleUv-vec2(0.,colBlur*2.1),.001,.999)).rgb*0.14;
+          skyRef=mix(skyRef,refC,valid);
         }
         float wave=.5+.5*h0;
         float crest=smoothstep(.60,1.02,wave*0.75+vWaveCrest*0.35);
         float lane=sin(p.x*.019+p.y*.023)*.5+.5;
-        vec3 shelfCol=mix(uLight,vec3(.16,.58,.64),.35);
-        vec3 base=mix(uDeep,shelfCol,.26+wave*.09+lane*.04+shallow*.34);
-        // Shallow-water sunlit caustic shimmer near quays & coastlines
-        float caustic=pow(max(0.,sin(p.x*.55+t*1.7+sin(p.y*.42-t*1.2))*cos(p.y*.48-t*1.4)),3.0);
-        base+=shelfCol*caustic*shallow*.16;
+        vec3 shelfCol=mix(uLight,vec3(.18,.62,.68),.38);
+        vec3 beerScatter=exp(-bathymetry*vec3(1.65,0.62,0.34)*1.95);
+        vec3 base=mix(uDeep,shelfCol,clamp(beerScatter*vec3(0.55,0.78,0.88)+wave*0.09+lane*0.04,vec3(0.),vec3(1.)));
+        // Dual-layer seabed caustic shimmer modulated by shallow bathymetry
+        float cLayerA=pow(max(0.,sin(p.x*.55+t*1.7+sin(p.y*.42-t*1.2))*cos(p.y*.48-t*1.4)),3.0);
+        float cLayerB=pow(max(0.,sin(p.y*.68-t*1.5+cos(p.x*.51+t*1.1))*cos(p.x*.61+t*1.6)),3.0);
+        base+=shelfCol*(cLayerA*0.65+cLayerB*0.55)*shallow*.22;
         // Subsurface turquoise/emerald glow through sun-backlit wave peaks
         vec3 L=normalize(uSunDir);
         float sss=pow(max(dot(V,-L+n*0.45),0.),3.0)*crest*(0.55+shallow*0.45);

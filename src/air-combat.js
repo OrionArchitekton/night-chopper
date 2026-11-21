@@ -96,11 +96,14 @@ const flightProfiles = {
   chaser:      { station: 22, offset: -2, rate: 9,  amplitude: 3 },
   shield:      { station: 21, offset: 1,  rate: 6,  amplitude: 2 },
   bomber:      { station: 35, offset: 11, rate: 5,  amplitude: 4 },
+  jammer:      { station: 24, offset: 2,  rate: 6,  amplitude: 3 },
+  flak:        { station: 14, offset: 0,  rate: 0,  amplitude: 0 },
+  pylon:       { station: 20, offset: 0,  rate: 2,  amplitude: 1.2 },
   boss:        { station: 26, offset: 4,  rate: 6,  amplitude: 5 },
 };
 
 export function flyEnemyHeight(enemy, player, range, dt, minHeight, maxHeight, escort) {
-  const f = flightProfiles[enemy.type];
+  const f = flightProfiles[enemy.type] || flightProfiles.drone;
   const phase = enemy.age * (enemy.type === 'interceptor' ? 0.85 : 0.46) + enemy.orbit;
   const patrol = f.station + Math.sin(phase) * f.amplitude;
   const pursuit = escort ? escort.y + 1 : player.y + f.offset + Math.sin(phase) * f.amplitude;

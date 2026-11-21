@@ -102,7 +102,7 @@ export function updateBiomeBossTelegraph(game, boss, dt, engaged) {
   }
 
   // Afterlight Blackout phase 2 uses blackout-ring.js directly; sync 3D telegraph with it
-  if (game.stage === 2 && name === 'Blackout' && boss.phase === 1) {
+  if (game.stage === 2 && name === 'Blackout' && boss.phase >= 1) {
     if (boss.blackoutRing?.phase === 'charging') {
       boss.bossTelegraph = {
         kind: 'emp',

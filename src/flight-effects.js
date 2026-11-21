@@ -81,7 +81,27 @@ export function createFlightEffects(){
   const trails=new THREE.InstancedMesh(ribbonGeometry,trailsMat,2*(POINTS-1));
   const wash=new THREE.InstancedMesh(arcGeometry,washMat,12);
   const drift=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),driftMat,20);
-  const mist=new THREE.InstancedMesh(mistGeometry,makeMaterial(.14,mistTex),18);
+  const mistMat=makeMaterial(.14,mistTex);
+  mistMat.customProgramCacheKey=()=>'afterlight-volumetric-valley-mist-v1';
+  mistMat.onBeforeCompile=shader=>{
+    shader.uniforms.uTime=washUniforms.uTime;
+    shader.vertexShader='varying vec2 vMistUv;\nvarying vec3 vMistWorld;\n'+shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+      vMistUv=uv;
+      vec4 mwp=vec4(position,1.0);
+      #ifdef USE_INSTANCING
+        mwp=instanceMatrix*mwp;
+      #endif
+      vMistWorld=(modelMatrix*mwp).xyz;`);
+    shader.fragmentShader='uniform float uTime;\nvarying vec2 vMistUv;\nvarying vec3 vMistWorld;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 mp=vMistWorld.xz*0.18+vec2(uTime*0.14,-uTime*0.09);
+      float wispA=sin(mp.x*1.9+sin(mp.y*1.6+uTime*0.32))*0.5+0.5;
+      float wispB=cos(mp.y*2.7-cos(mp.x*2.3-uTime*0.24))*0.5+0.5;
+      float wisp=mix(wispA,wispB,0.45);
+      float radialSoft=smoothstep(1.0,0.18,length(vMistUv*2.0-1.0));
+      diffuseColor.rgb*=0.85+0.28*wisp;
+      diffuseColor.a*=radialSoft*(0.45+0.78*wisp);`);
+  };
+  const mist=new THREE.InstancedMesh(mistGeometry,mistMat,18);
   trails.name='wingtip-ribbons';wash.name='rotor-surface-arcs';drift.name='rotor-surface-drift';mist.name='valley-mist';
   for(const mesh of [trails,wash,drift,mist]){mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);}
   const points=new Float32Array(POINTS*6),times=new Float64Array(POINTS);

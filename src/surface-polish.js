@@ -14,7 +14,7 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
  // Compatibility keeps exact [roofs, rings] children layout.
  let tankMesh=null,tankGeo=null,tankMat=null,fanMesh=null,fanGeo=null,fanMat=null,beaconMesh=null,beaconGeo=null,beaconMat=null;
  let pentMesh=null,pentGeo=null,pentMat=null,dishMesh=null,dishGeo=null,dishMat=null,skyMesh=null,skyGeo=null,skyMat=null;
- let contactMesh=null,contactGeo=null,contactMat=null;
+ let contactMesh=null,contactGeo=null,contactMat=null,contactAlphaTex=null;
  const fanPlacements=[],beaconPlacements=[],dishPlacements=[];
  const beaconColor=new THREE.Color();
  if(!compatibility&&roofBuildings.length){
@@ -37,8 +37,24 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
   skyGeo=new THREE.BoxGeometry(1,.18,1);
   skyMat=new THREE.MeshStandardMaterial({color:wet?'#1e4254':hot?'#3a3842':'#28556c',roughness:.14,metalness:.68,emissive:hot?'#2a1812':'#0e2836',emissiveIntensity:.35});
   skyMesh=new THREE.InstancedMesh(skyGeo,skyMat,Math.min(24,roofBuildings.length));skyMesh.name='rooftop-skylights';skyMesh.receiveShadow=true;
+  const aoSize=48,aoBytes=new Uint8Array(aoSize*aoSize*4);
+  for(let y=0;y<aoSize;y++){
+   const v=Math.abs(((y+.5)/aoSize)*2-1);
+   for(let x=0;x<aoSize;x++){
+    const u=Math.abs(((x+.5)/aoSize)*2-1);
+    const edge=Math.max(u,v);
+    const fade=Math.max(0,1-Math.max(0,(edge-.48)/.52));
+    const radial=Math.max(0,1-Math.min(1,Math.hypot(u,v)*.88));
+    const alpha=Math.round(Math.pow(fade*fade*(.45+.55*radial),.9)*255);
+    const k=(y*aoSize+x)*4;
+    aoBytes[k]=255;aoBytes[k+1]=255;aoBytes[k+2]=255;aoBytes[k+3]=alpha;
+   }
+  }
+  contactAlphaTex=new THREE.DataTexture(aoBytes,aoSize,aoSize,THREE.RGBAFormat);
+  contactAlphaTex.wrapS=THREE.ClampToEdgeWrapping;contactAlphaTex.wrapT=THREE.ClampToEdgeWrapping;
+  contactAlphaTex.magFilter=THREE.LinearFilter;contactAlphaTex.minFilter=THREE.LinearFilter;contactAlphaTex.needsUpdate=true;
   contactGeo=new THREE.PlaneGeometry(1,1);contactGeo.rotateX(-Math.PI/2);
-  contactMat=new THREE.MeshBasicMaterial({color:'#050d16',transparent:true,opacity:snow?.22:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  contactMat=new THREE.MeshBasicMaterial({color:'#050d16',alphaMap:contactAlphaTex,transparent:true,opacity:snow?.15:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   contactMesh=new THREE.InstancedMesh(contactGeo,contactMat,roofBuildings.length);contactMesh.name='building-contact-ao';contactMesh.renderOrder=1;
   let tIdx=0,fIdx=0,bIdx=0,pIdx=0,dIdx=0,sIdx=0,cIdx=0;
   for(let i=0;i<roofBuildings.length;i++){
@@ -104,6 +120,6 @@ export function createSurfacePolish(world,mission,{compatibility=false}={}){
   if(skyMesh){skyMesh.visible=!low;}
  if(contactMesh){contactMesh.visible=!low;}
  rings.visible=wet&&!settings.reduceMotion&&!low;rings.count=rings.visible?roads.length:0;
- if(rings.visible){for(let i=0;i<roads.length;i++){const r=roads[i],t=(time*.65+i*.618)%1;dummy.position.set((r.x1+r.x2)/2,1.13,(r.z1+r.z2)/2);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.setScalar(.25+t*1.8);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);}rings.instanceMatrix.needsUpdate=true;}},dispose(){if(disposed)return;disposed=true;remaster?.userData.dispose();environment?.userData.dispose();for(const m of [roofs,rings,tankMesh,fanMesh,beaconMesh,pentMesh,dishMesh,skyMesh,contactMesh])m?.dispose();for(const r of [geo,mat,rings.geometry,rings.material,tankGeo,tankMat,fanGeo,fanMat,beaconGeo,beaconMat,pentGeo,pentMat,dishGeo,dishMat,skyGeo,skyMat,contactGeo,contactMat])r?.dispose();root.removeFromParent();root.clear();}};
+ if(rings.visible){for(let i=0;i<roads.length;i++){const r=roads[i],t=(time*.65+i*.618)%1;dummy.position.set((r.x1+r.x2)/2,1.13,(r.z1+r.z2)/2);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.setScalar(.25+t*1.8);dummy.updateMatrix();rings.setMatrixAt(i,dummy.matrix);}rings.instanceMatrix.needsUpdate=true;}},dispose(){if(disposed)return;disposed=true;remaster?.userData.dispose();environment?.userData.dispose();for(const m of [roofs,rings,tankMesh,fanMesh,beaconMesh,pentMesh,dishMesh,skyMesh,contactMesh])m?.dispose();for(const r of [geo,mat,rings.geometry,rings.material,tankGeo,tankMat,fanGeo,fanMat,beaconGeo,beaconMat,pentGeo,pentMat,dishGeo,dishMat,skyGeo,skyMat,contactGeo,contactMat,contactAlphaTex])r?.dispose();root.removeFromParent();root.clear();}};
  root.userData.update(0,{quality:'high'});return root;
 }
