@@ -29,8 +29,9 @@ export function configureWorldTheme(kind,materials){
   if(!THEMES[kind])return;
   for(const [key,color] of Object.entries(THEMES[kind])){const m=materials[key];if(!m)continue;m.color.set(color);if(m.emissive&&m.emissive.getHex()!==0)m.emissive.set(color);}
   const make=color=>new THREE.MeshStandardMaterial({color,roughness:.9,metalness:.03,flatShading:false});
+  const makeIce=(color,emissive,roughness=.24,emissiveIntensity=.18)=>new THREE.MeshStandardMaterial({color,roughness,metalness:.15,emissive,emissiveIntensity,flatShading:false});
   if(kind==='canyon'){materials.strata=make('#e3b183');materials.valley=make('#92674e');}
-  if(kind==='snow')materials.ice=make('#a7d5de');
+  if(kind==='snow')materials.ice=makeIce('#a7d5de','#1d566d',.26,.16);
   if(kind==='citadel')materials.stone=make('#cfbea0');
   if(kind==='rain'){
     materials.flood=make('#355b68');materials.puddle=new THREE.MeshStandardMaterial({color:'#789e9e',metalness:.45,roughness:.16});
@@ -40,7 +41,7 @@ export function configureWorldTheme(kind,materials){
     materials.strata=make('#a59a7a');materials.valley=make('#8a8171');materials.ember=new THREE.MeshBasicMaterial({color:'#ed9553'});materials.emberCore=new THREE.MeshBasicMaterial({color:'#ffd695'});
   }
   if(kind==='glacier'){
-    materials.ice=make('#a8e0ef');materials.deepIce=make('#4b92b6');materials.frozen=new THREE.MeshStandardMaterial({color:'#7ec3d8',roughness:.32,metalness:.18});
+    materials.ice=makeIce('#a8e0ef','#1e607a',.22,.2);materials.deepIce=makeIce('#4b92b6','#11415a',.28,.22);materials.frozen=new THREE.MeshStandardMaterial({color:'#7ec3d8',roughness:.28,metalness:.2,emissive:'#14445a',emissiveIntensity:.14});
   }
   if(kind==='volcano'){
     materials.strata=make('#8a665c');materials.basalt=make('#58616b');materials.basalt.side=THREE.DoubleSide;

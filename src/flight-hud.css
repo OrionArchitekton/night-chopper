@@ -22,6 +22,22 @@
   box-shadow: 0 0 18px #ff7a59bb, inset 0 0 8px #ffd07a88;
   transform: translate(-50%, -50%) scale(1.16);
 }
+.combat-callout {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  pointer-events: none;
+  white-space: nowrap;
+  font: 700 13px/1 var(--display);
+  letter-spacing: 0.9px;
+  text-shadow: 0 1px 6px #04101cf0, 0 0 2px #000;
+  will-change: transform, opacity;
+}
+.combat-callout.score { color: #ffd48a; }
+.combat-callout.crit { color: #84f6ff; font-size: 14px; }
+.combat-callout.rescue { color: #9effcc; font-size: 14px; }
+.combat-callout.boss { color: #ffad68; font-size: 16px; letter-spacing: 1.2px; }
 #hud .hud-top {
   z-index: 3;
   align-items: center;
