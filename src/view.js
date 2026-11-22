@@ -1478,7 +1478,7 @@ export class FlightView {
           const minX=obstacle.x-obstacle.w*.5-2,maxX=obstacle.x+obstacle.w*.5+2,minZ=obstacle.z-obstacle.d*.5-2,maxZ=obstacle.z+obstacle.d*.5+2;
           const midX=(p.x+dx)*.5,midZ=(p.z+dz)*.5;
           const hitCam=dx>=minX&&dx<=maxX&&dz>=minZ&&dz<=maxZ,hitMid=midX>=minX&&midX<=maxX&&midZ>=minZ&&midZ<=maxZ;
-          if((hitCam||hitMid)&&obstacle.h>p.y-1&&(obstacle.bottom??-Infinity)<dy)dy=Math.max(dy,obstacle.h+3.5);
+          if((hitCam||hitMid)&&obstacle.h>p.y-1&&(obstacle.bottom??-Infinity)<dy)dy=Math.max(dy,Math.min(obstacle.h+3.5,p.y+chaseHeight+12));
         }
         this.cameraTarget.set(dx,dy,dz);
         const lookY=winchTilt?lerp(p.y+.6,winchTarget.y+1.0,.35):p.y+.6;

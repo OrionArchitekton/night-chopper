@@ -1524,10 +1524,15 @@ export class FlightGame {
       let targetX=mx*speed,targetZ=mz*speed;p.winchAssist=!!platform;
       if(input.closeCamera){
         const heliTurnRate=boost?2.05:2.35;
-        p.angle=angleDelta(0,p.angle+mx*heliTurnRate*dt);
+        const targetYaw=mx*heliTurnRate;
+        p.yawRate=(p.yawRate||0)+(targetYaw-(p.yawRate||0))*(1-Math.exp(-16*dt));
+        if(Math.abs(p.yawRate)<1e-3&&mx===0)p.yawRate=0;
+        p.angle=angleDelta(0,p.angle+p.yawRate*dt);
         const fwd=-mz,fwdScale=fwd<0?.78:1;
         targetX=Math.sin(p.angle)*fwd*speed*fwdScale;
         targetZ=-Math.cos(p.angle)*fwd*speed*fwdScale;
+      }else{
+        p.yawRate=0;
       }
       if(platform){
         const dx=platform.x-p.x,dz=platform.z-p.z,length=Math.hypot(dx,dz),correction=Math.min(4,length*1.6);

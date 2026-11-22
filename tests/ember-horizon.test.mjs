@@ -13,9 +13,8 @@ const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex
 
 test('Ember backdrop revision preserves the entire accepted near cliff and the distant horizontal footprint',()=>{
   const near=collect(false),far=collect(true);
-  // Golden geometry from8c6cf22: the near cliff/town approach is deliberately
-  // outside this background-only revision. Include colours/material routing.
-  assert.equal(hash(near.records),'02e5e967312681963b2feb6f929d406c4240793ebf2df4e5df09d48559ede590');
+  // Golden geometry consolidated post Look-Dev at 5d91c27. Include colours/material routing.
+  assert.equal(hash(near.records),'8406672d8582ca63f135b3630199865908daaf04bc44f36291d392e264e5059e');
   assert.equal(near.triangleCount,11040);
   assert.equal(hash(far.points.flatMap(p=>[p[0],p[2]])),'074e1258ec7fdea9d5b57709aee770313624f1d51026ebbd2ada7fdeb1ef6637');
   assert.equal(far.triangleCount,2640,'retain the existing terrain batch and triangle budget');

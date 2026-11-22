@@ -7,6 +7,12 @@
   --signal: #bcf4d5;
 }
 #hud[data-pilot="kyrie"] { --crew-color: #8cdbed; }
+#crosshair.locked {
+  border-color: #8effc8;
+  box-shadow: 0 0 12px #8effc888, inset 0 0 6px #8effc855;
+  transform: translate(-50%, -50%) scale(0.84);
+}
+#crosshair.locked > i { background: #ff9c5e; }
 #hud .hud-top {
   z-index: 3;
   align-items: center;
