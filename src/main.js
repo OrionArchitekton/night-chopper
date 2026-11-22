@@ -28,6 +28,7 @@ let graphicsRecovery='ready',recoveryAudioHold=false,transition=null,entrySnapsh
 let recentPickup = null;
 let blackoutMarker = null;
 const damageArcTimers = { top: 0, right: 0, bottom: 0, left: 0 };
+let hitConfirmTimer = 0, killConfirmTimer = 0;
 const handledResults=new WeakSet();
 const CAMPAIGN_RESCUES=MISSIONS.reduce((total,mission)=>total+mission.sites.length,0);
 const PLATFORM_NAMES={boat:'boat',train:'train',convoy:'convoy',gondola:'gondola'};
@@ -363,6 +364,7 @@ function enterMission(next,autoStart=false){
   if(!next.endless&&!next.dailyChallenge){markMissionStarted(progress,next.aircraft,next.difficulty,next.stage);persist();}
   entrySnapshot={score:next.score,totalRescued:next.totalRescued,totalKills:next.totalKills,perfectRescues:next.perfectRescues||0};
   damageArcTimers.top=damageArcTimers.right=damageArcTimers.bottom=damageArcTimers.left=0;
+  hitConfirmTimer=0;killConfirmTimer=0;
   screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setVisor?.(false);view.setGame(game);view.setUpgrades?.(next.upgrades,progress.livery);audio.setAircraft(game.aircraft);audio.setBiome?.(game.mission.mapKind);audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false});
   $('hud').dataset.mapKind=game.mission.mapKind;
   document.body.classList.toggle('airplane-mode',game.aircraft==='airplane');syncControlHints();
@@ -1154,11 +1156,17 @@ function handleEvents(){for(const e of game.drainEvents()){
   else if(e.type==='fire')audio.play('fire',{...cue,overdrive:!!e.overdrive});
   else if(e.type==='enemyFire')audio.play('enemyFire',{...cue,volume:vol*0.82});
   else if(e.type==='samLock')audio.play('samLock',{...cue,urgency:game.samLock??0.5});
+  else if(e.type==='enemyHit'){
+    audio.play('enemyHit',{...cue,volume:vol*0.85});
+    hitConfirmTimer=Math.max(hitConfirmTimer,0.11);
+  }
   else if(['rocket','dryFire','explosion','chainBlast','hit','scrape','evade','flare','suppress','samLaunch','hardpointBreak','wingmateOrder','crit','missileIntercept','ambushKill','approachGate','delivery','shield','pickup','spotted','radarJam','endlessWave','hotExfil','hotExfilComplete','rookieGuard'].includes(e.type)){
     const hitSource=e.type==='hit'&&Number.isFinite(e.sourceX)?spatialCue({x:e.sourceX,z:e.sourceZ,y:game?.player?.y??18}):cue;
     audio.play(e.type,{...hitSource,volume:vol,intensity:e.big?1:.8});
     if(e.type==='hit'){flashDamageArc(e);input?.rumble?.(0.55,0.35,160);}
-    else if((e.type==='explosion'&&e.big)||e.type==='chainBlast'){input?.rumble?.(0.65,0.4,180);}
+    else if(e.type==='crit'){hitConfirmTimer=Math.max(hitConfirmTimer,0.14);}
+    else if(e.type==='explosion'||e.type==='chainBlast'||e.type==='hardpointBreak'){killConfirmTimer=Math.max(killConfirmTimer,0.2);}
+    if((e.type==='explosion'&&e.big)||e.type==='chainBlast'){input?.rumble?.(0.65,0.4,180);}
   }
   const hazardWarning=e.type==='mapWarning'||e.type==='bombWarning';
   if(hazardWarning)audio.play('hazardWarning',{...cue,volume:vol});
@@ -1171,6 +1179,7 @@ function handleEvents(){for(const e of game.drainEvents()){
     if (!game.boss?.encounter) toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} HAS ARRIVED · FOLLOW THE BOSS MARKER`,3500,'boss');
     else $('toast').classList.remove('visible');
   }else if(e.type==='bossDown'){
+    killConfirmTimer=Math.max(killConfirmTimer,0.28);
     input?.rumble?.(0.75,0.5,240);
     toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect');
   }else if(e.type==='hotExfil'){
@@ -1318,6 +1327,8 @@ function frame(now){
     const el=$('damage-arcs')?.querySelector(`[data-arc="${side}"]`);
     if(el?.dataset)el.dataset.active=String(damageArcTimers[side]>0);
   }
+  hitConfirmTimer=Math.max(0,hitConfirmTimer-dt);
+  killConfirmTimer=Math.max(0,killConfirmTimer-dt);
   if(input.mouse.active&&!input.coarse){
     const ch=$('crosshair');
     ch.style.left=`${input.mouse.x}px`;ch.style.top=`${input.mouse.y}px`;
@@ -1329,6 +1340,8 @@ function frame(now){
     }
     ch.classList.toggle('out-of-arc',outside);
     ch.classList.toggle('locked',Boolean(game?.state==='playing'&&aim?.id!=null&&!outside));
+    ch.classList.toggle('hit-confirm',hitConfirmTimer>0);
+    ch.classList.toggle('kill-confirm',killConfirmTimer>0);
   }
   scheduleNextFrame(true);
 }

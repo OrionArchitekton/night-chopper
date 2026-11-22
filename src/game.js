@@ -677,6 +677,7 @@ export class FlightGame {
       }
     }
     e.hp-=damage;e.flash=.12;
+    if(e.hp>0&&source&&!source.enemy&&!source.wingmate)this.emit('enemyHit',{x:e.x,y:e.y,z:e.z,crit:Boolean(source?.crit||rearFlank)});
     if(e.type==='boss'&&e.hp>0)handleBossPhaseShift(this,e);
     if(this.perks?.has('chain_cannons')&&source&&!source.enemy&&!source.rocket&&!source.wingmate&&!source.chainArc){
       const alt=this.enemies.filter(other=>!other.dead&&other!==e&&airDistance(e,other)<22)
@@ -1529,8 +1530,9 @@ export class FlightGame {
         if(Math.abs(p.yawRate)<1e-3&&mx===0)p.yawRate=0;
         p.angle=angleDelta(0,p.angle+p.yawRate*dt);
         const fwd=-mz,fwdScale=fwd<0?.78:1;
-        targetX=Math.sin(p.angle)*fwd*speed*fwdScale;
-        targetZ=-Math.cos(p.angle)*fwd*speed*fwdScale;
+        const carve=(p.bank||0)*speed*.16*Math.abs(fwd);
+        targetX=Math.sin(p.angle)*fwd*speed*fwdScale+Math.cos(p.angle)*carve;
+        targetZ=-Math.cos(p.angle)*fwd*speed*fwdScale+Math.sin(p.angle)*carve;
       }else{
         p.yawRate=0;
       }
