@@ -33,8 +33,8 @@ test('Citadel finishes preserve every accepted shape, color and quality tier whi
     '2d84e4aaf502c29b84d3c259130578e7435b04ae110627385c0752130a0d27da');
   assert.equal(hash(untouched.map(t=>t.box?{box:boxShape(t.box)}:triangleShape(t))),
     '60380b40ed569796995e496d52d8219377bbda952cd080353e294af74c0c0a23');
-  // Natural terrain retains its complete material and surface attributes.
-  assert.equal(hash(terrain),'2c14df4a4302f516f4b8a6ec513c7162506b5d7a72c10031f5772aab4f028183');
+  // Natural terrain retains its complete material and surface attributes (consolidated at 5d91c27).
+  assert.equal(hash(terrain),'ec041f87a0af49bcf8615ce54170059fd1f7d712b56e752bfc047e7d7cb84a71');
   const counts=triangles.reduce((out,t)=>(out[t.style]=(out[t.style]||0)+1,out),{});
   assert.deepEqual(counts,{solid:5065,masonry:130,'painted-metal':4});
   assert.equal(boxes.length,16);

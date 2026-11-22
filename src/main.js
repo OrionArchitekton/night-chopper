@@ -1231,9 +1231,11 @@ function scheduleNextFrame(drawn){
 }
 function frame(now){
   if(graphicsRecovery!=='ready'||document.hidden){scheduleNextFrame(false);return;}const frameStarted=performance.now(),rawFrameMs=now-lastFrame;const dt=Math.min(rawFrameMs/1000||.016,.06);lastFrame=now;
+  let frameAim=null;
   if(game?.state==='playing'){
     accumulator=Math.min(accumulator+dt,.12);
-    const aim=view.aimAt(input.mouse.x,input.mouse.y),controls=accumulator>=1/60?{...input.sample(aim),closeCamera:settings.camera!=='overview'}:{};
+    frameAim=view.aimAt(input.mouse.x,input.mouse.y);
+    const controls=accumulator>=1/60?{...input.sample(frameAim),closeCamera:settings.camera!=='overview'}:{};
     if(controls.wingmateDoctrine)controls.wingmateDoctrine=false;
     if(controls.gpAimActive&&!controls.aimActive&&game.player){
       controls.aimX=game.player.x+controls.gpAimX*28;
@@ -1317,9 +1319,16 @@ function frame(now){
     if(el?.dataset)el.dataset.active=String(damageArcTimers[side]>0);
   }
   if(input.mouse.active&&!input.coarse){
-    $('crosshair').style.left=`${input.mouse.x}px`;$('crosshair').style.top=`${input.mouse.y}px`;
-    let outside=false;if(game?.aircraft==='airplane'){const aim=view.aimAt(input.mouse.x,input.mouse.y);if(aim){const angle=Math.atan2(aim.x-game.player.x,-(aim.z-game.player.z))-game.player.angle;outside=Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))>.55;}}
-    $('crosshair').classList.toggle('out-of-arc',outside);
+    const ch=$('crosshair');
+    ch.style.left=`${input.mouse.x}px`;ch.style.top=`${input.mouse.y}px`;
+    const aim=frameAim??view.aimAt(input.mouse.x,input.mouse.y);
+    let outside=false;
+    if(game?.aircraft==='airplane'&&aim){
+      const angle=Math.atan2(aim.x-game.player.x,-(aim.z-game.player.z))-game.player.angle;
+      outside=Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))>.55;
+    }
+    ch.classList.toggle('out-of-arc',outside);
+    ch.classList.toggle('locked',Boolean(game?.state==='playing'&&aim?.id!=null&&!outside));
   }
   scheduleNextFrame(true);
 }
