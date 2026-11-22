@@ -1184,6 +1184,9 @@ export class AudioEngine {
         melody([79, 86, 91], 0.045, 0.14, 0.09, 'triangle');
         noise({ frequency: 1200, endFrequency: 2800, duration: 0.26, gain: 0.08, filterType: 'bandpass', q: 0.85, attack: 0.015, release: 0.18 });
         break;
+      case 'enemyHit':
+        tone({ frequency: 640 * jitter, endFrequency: 420 * jitter, duration: 0.042, gain: 0.065, type: 'triangle', attack: 0.001, release: 0.034 });
+        break;
       case 'crit':
         tone({ frequency: 880, endFrequency: 1320, duration: 0.12, gain: 0.11, type: 'triangle', attack: 0.002, release: 0.09 });
         tone({ time: time + 0.03, frequency: 1560, endFrequency: 1180, duration: 0.1, gain: 0.07, type: 'sine', attack: 0.002, release: 0.08 });
@@ -1209,6 +1212,7 @@ export class AudioEngine {
         break;
       case 'bossDown':
         this._squelch(time, pan, volume);
+        tone({ frequency: 78, endFrequency: 26, duration: 0.38, gain: 0.24, type: 'sine', attack: 0.003, release: 0.32, group: 'punch' });
         melody([74, 81, 86], 0.07, 0.24, 0.1, 'triangle');
         break;
       case 'hotExfil':

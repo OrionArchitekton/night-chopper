@@ -13,6 +13,15 @@
   transform: translate(-50%, -50%) scale(0.84);
 }
 #crosshair.locked > i { background: #ff9c5e; }
+#crosshair.hit-confirm {
+  border-color: #ffd07a;
+  box-shadow: 0 0 14px #ffd07a99;
+}
+#crosshair.kill-confirm {
+  border-color: #ff7a59;
+  box-shadow: 0 0 18px #ff7a59bb, inset 0 0 8px #ffd07a88;
+  transform: translate(-50%, -50%) scale(1.16);
+}
 #hud .hud-top {
   z-index: 3;
   align-items: center;

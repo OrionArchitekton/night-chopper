@@ -1319,7 +1319,11 @@ export class FlightView {
       }
       const waterU=this.world?.group?.getObjectByName('Animated open water')?.material?.uniforms?.uImpactPos;
       if(waterU)waterU.value.set(e.x,e.z,this.world?.mapKind==='islands'?this.time*1.7:this.time,e.big?1.0:.7);
-      if(!reduce)this.camRecoil=Math.max(this.camRecoil,e.big?1.1:.45);
+      if(!reduce){
+        const waveCol=e.kind==='cryo'?'#8cf4ff':(e.big||e.type==='chainBlast')?'#ff9b52':'#ffbe70';
+        this.vfx?.spawnShockwave?.(e.x,e.y??18,e.z,waveCol,(e.big||e.type==='chainBlast')?28:14);
+        this.camRecoil=Math.max(this.camRecoil,e.big?1.1:.45);
+      }
     }else if(e.type==='chainArc'){
       this.vfx?.spawnChainArc?.(e.x1,e.y1??18,e.z1,e.x2,e.y2??18,e.z2);
     }else if(e.type==='hit'){
@@ -1327,10 +1331,12 @@ export class FlightView {
       this.vfx?.spawnExplosion(e.x,e.y??18,e.z,false,'hit',this.qualityLevel,reduce);
     }else if(e.type==='fire'){
       const muzzleCol=e.overdrive?'#fff08a':e.rail?'#7ef4ff':'#9fffe4';
-      this.vfx?.spawnMuzzle(e.x,e.y??18,e.z,this.game?.player.angle??0,muzzleCol,false);
+      const fireAngle=(this.game?.aircraft!=='airplane'&&Number.isFinite(this.game?.player?.aimAngle))?this.game.player.aimAngle:(this.game?.player?.angle??0);
+      const mx=e.x+Math.sin(fireAngle)*1.4,mz=e.z-Math.cos(fireAngle)*1.4;
+      this.vfx?.spawnMuzzle(mx,e.y??18,mz,fireAngle,muzzleCol,false);
       if(this._transientLights){
         if(this._transientLights.length>=16)this._transientLights.shift();
-        this._transientLights.push({x:e.x,y:e.y??18,z:e.z,color:muzzleCol,intensity:e.rail?7.5:5.5,radius:18,life:.065,maxLife:.065});
+        this._transientLights.push({x:mx,y:e.y??18,z:mz,color:muzzleCol,intensity:e.rail?7.5:5.5,radius:18,life:.065,maxLife:.065});
       }
     }else if(e.type==='rocket'){
       this.vfx?.spawnMuzzle(e.x,e.y??18,e.z,this.game?.player.angle??0,'#ffae60',true);
@@ -1356,13 +1362,13 @@ export class FlightView {
     }else if(e.type==='hardpointBreak'){
       this.burst({...e,big:true},'explosion');
       this.vfx?.spawnHardpointBreak(e.x??0,e.y??18,e.z??0);
-      if(!reduce){this.camRecoil=Math.max(this.camRecoil,.85);this.hitStopTimer=.055;}
+      if(!reduce){this.vfx?.spawnShockwave?.(e.x??0,e.y??18,e.z??0,'#ffae5c',22);this.camRecoil=Math.max(this.camRecoil,.85);this.hitStopTimer=.055;}
     }else if(e.type==='bossDown'){
       const surf=this.game?.altitudeLimits(e.x??0,e.z??0,18,0).surface??0.5;
       if(Number.isFinite(e.x)&&Number.isFinite(e.z)&&surf>=1.05){
         this.vfx?.spawnWreckage?.(e.x,surf,e.z,1.5,'boss');
       }
-      if(!reduce)this.hitStopTimer=.085;
+      if(!reduce){this.vfx?.spawnShockwave?.(e.x??0,e.y??18,e.z??0,'#ffcf7a',44);this.hitStopTimer=.085;}
     }else if(e.type==='bossSignature'||e.type==='radarJam'){
       const col=e.kind==='cryo'?'#8ef5ff':(e.kind==='emp'||e.type==='radarJam')?'#b38cff':e.kind==='fire'?'#ff8b4a':'#ffe094';
       this.vfx?.spawnShockwave(e.x??0,e.y??18,e.z??0,col,e.type==='radarJam'?38:30);
