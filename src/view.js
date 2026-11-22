@@ -1165,6 +1165,8 @@ export class FlightView {
     for(const [i,d] of (mission.mapHazards??[]).entries()){const id=d.id??`map-${mission.index}-${i}`,model=createMapHazard(d);model.userData.descriptor=d;model.userData.update(initialHazard(d),0,this.settings.reduceMotion);this.mapHazardModels.set(id,model);this.dynamic.add(model);}
     this.labelLayer.innerHTML=mission.sites.map((_,i)=>`<div class="world-label" data-label="${i}"><b>＋</b> RESCUE ${String(i+1).padStart(2,'0')}</div>`).join('')+'<div class="world-label home" data-label="home"><b>H</b> HOME BASE</div>'+(mission.mapHazards??[]).map((d,i)=>`<div class="world-label" data-map-hazard="${d.id??`map-${mission.index}-${i}`}" style="color:#ffcc8d;border-color:#ffbd7560" hidden></div>`).join('');
     this.interceptorLabels = createInterceptorLabels(this.labelLayer);
+    this._callouts = [];
+    this._calloutPool = [];
     this.labels=[...this.labelLayer.querySelectorAll('[data-label]')];this.hazardLabels=new Map([...this.labelLayer.querySelectorAll('[data-map-hazard]')].map(label=>[label.dataset.mapHazard,label]));this.particles=[];
     this.sun.target?.position?.set(0,0,0);
     applyMissionLighting(this, mission.mapKind);
@@ -1259,6 +1261,10 @@ export class FlightView {
       this.interceptorLabels.warning.hidden = true;
       this.interceptorLabels.nearMiss.hidden = true;
     }
+    if (this._callouts?.length) {
+      for (const c of this._callouts) { if (c.el) c.el.hidden = true; }
+      this._callouts.length = 0;
+    }
     disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;if(this.samLaser)this.samLaser.visible=false;if(this.hazardGlowLight)this.hazardGlowLight.intensity=0;for(const sl of this.enemySearchlights??[])sl.visible=false;const threatPtr=document.querySelector('#threat-pointer');if(threatPtr)threatPtr.hidden=true;this.flightEffects?.userData.reset();this.vfx?.clear();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.destructibleModels?.forEach(m=>m.visible=false);this.sensorBeaconModels?.forEach(m=>m.visible=false);this.supplyCrateModels?.forEach(m=>m.visible=false);if(this.farpModel)this.farpModel.visible=false;if(this.pdDomeMesh)this.pdDomeMesh.visible=false;if(this.spotterGroup)this.spotterGroup.visible=false;this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;if(this.winchBasket)this.winchBasket.visible=false;this.winchCable?.update(0,0,null);this.winchArc.visible=false;if(this.searchlightSpot)this.searchlightSpot.visible=false;this.projectiles.clear();this.particles=[];this.shadow.visible=true;}
   aimAt(x,y){
     this.screenPoint.set(x/this.width*2-1,-y/this.height*2+1);
@@ -1279,6 +1285,48 @@ export class FlightView {
     if(hit&&hit.distanceToSquared(ray.origin)<=180*180)return {x:hit.x,z:hit.z};
     ray.at(90,v);
     return {x:v.x,z:v.z};
+  }
+  spawnCallout(x,y,z,text,kind='score'){
+    if(!this.labelLayer||!text||!Number.isFinite(x)||!Number.isFinite(z))return;
+    this._callouts??=[];this._calloutPool??=[];
+    if(this._callouts.length>=14){
+      const oldest=this._callouts.shift();
+      if(oldest?.el){oldest.el.hidden=true;this._calloutPool.push(oldest.el);}
+    }
+    let el=this._calloutPool.pop();
+    if(!el&&typeof document!=='undefined'){
+      el=document.createElement('div');
+      this.labelLayer.appendChild(el);
+    }
+    if(!el)return;
+    el.className=`combat-callout ${kind}`;
+    el.textContent=text;
+    el.hidden=false;
+    this._callouts.push({x,y:Number.isFinite(y)?y:18,z,life:.78,maxLife:.78,el});
+  }
+  updateCallouts(dt){
+    if(!this._callouts?.length)return;
+    const rise=this.settings?.reduceMotion?0:7.5;
+    for(let i=this._callouts.length-1;i>=0;i--){
+      const c=this._callouts[i];
+      c.life-=dt;
+      if(c.life<=0){
+        c.el.hidden=true;
+        this._calloutPool.push(c.el);
+        this._callouts.splice(i,1);
+        continue;
+      }
+      c.y+=rise*dt;
+      const p=this.project(c.x,c.y,c.z);
+      if(!p.visible||p.x<-40||p.x>this.width+40||p.y<-40||p.y>this.height+40){
+        c.el.hidden=true;
+        continue;
+      }
+      c.el.hidden=false;
+      const alpha=clamp(c.life/(c.maxLife*.45),0,1);
+      c.el.style.opacity=alpha.toFixed(2);
+      c.el.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`;
+    }
   }
   project(x,y,z){v.set(x,y,z).project(this.camera);return {x:(v.x*.5+.5)*this.width,y:(-.5*v.y+.5)*this.height,visible:v.z<1&&v.z>0};}
   burst({x,z,y=18,big=false},kind='explosion'){
@@ -1324,6 +1372,7 @@ export class FlightView {
         this.vfx?.spawnShockwave?.(e.x,e.y??18,e.z,waveCol,(e.big||e.type==='chainBlast')?28:14);
         this.camRecoil=Math.max(this.camRecoil,e.big?1.1:.45);
       }
+      if(e.points>0)this.spawnCallout?.(e.x,(e.y??18)+2.4,e.z,`+${e.points}`,e.big?'boss':'score');
     }else if(e.type==='chainArc'){
       this.vfx?.spawnChainArc?.(e.x1,e.y1??18,e.z1,e.x2,e.y2??18,e.z2);
     }else if(e.type==='hit'){
@@ -1349,6 +1398,7 @@ export class FlightView {
       this.vfx?.spawnScrape(e.x,e.y??18,e.z,'#ffcf78');
     }else if(e.type==='evade'){
       this.vfx?.spawnEvade(e.x,e.y??18,e.z);
+      this.spawnCallout?.(e.x,(e.y??18)+2.6,e.z,'EVADE +100','rescue');
     }else if(e.type==='flare'){
       this.vfx?.spawnFlare(e.x??this.game?.player.x??0,e.y??this.game?.player.y??18,e.z??this.game?.player.z??0,this.game?.player.angle??0);
       if(e.emp){
@@ -1362,12 +1412,14 @@ export class FlightView {
     }else if(e.type==='hardpointBreak'){
       this.burst({...e,big:true},'explosion');
       this.vfx?.spawnHardpointBreak(e.x??0,e.y??18,e.z??0);
+      this.spawnCallout?.(e.x??0,(e.y??18)+2.8,e.z??0,'+400 BREAK','boss');
       if(!reduce){this.vfx?.spawnShockwave?.(e.x??0,e.y??18,e.z??0,'#ffae5c',22);this.camRecoil=Math.max(this.camRecoil,.85);this.hitStopTimer=.055;}
     }else if(e.type==='bossDown'){
       const surf=this.game?.altitudeLimits(e.x??0,e.z??0,18,0).surface??0.5;
       if(Number.isFinite(e.x)&&Number.isFinite(e.z)&&surf>=1.05){
         this.vfx?.spawnWreckage?.(e.x,surf,e.z,1.5,'boss');
       }
+      this.spawnCallout?.(e.x??0,(e.y??18)+3.4,e.z??0,'BOSS DOWN!','boss');
       if(!reduce){this.vfx?.spawnShockwave?.(e.x??0,e.y??18,e.z??0,'#ffcf7a',44);this.hitStopTimer=.085;}
     }else if(e.type==='bossSignature'||e.type==='radarJam'){
       const col=e.kind==='cryo'?'#8ef5ff':(e.kind==='emp'||e.type==='radarJam')?'#b38cff':e.kind==='fire'?'#ff8b4a':'#ffe094';
@@ -1380,7 +1432,10 @@ export class FlightView {
       this.vfx?.spawnWingmateOrder(e.x??this.game?.player.x??0,e.y??this.game?.player.y??18,e.z??this.game?.player.z??0);
     }else if(e.type==='crit'){
       this.vfx?.spawnRicochet(e.x,e.y??18,e.z,'#7ef8ff');
+      this.spawnCallout?.(e.x,(e.y??18)+2.2,e.z,e.text||'CRIT!','crit');
       if(!reduce)this.camRecoil=Math.max(this.camRecoil,.16);
+    }else if(e.type==='rescue'){
+      this.spawnCallout?.(e.x,(e.y??18)+2.8,e.z,'RESCUED!','rescue');
     }else if(e.type==='missileIntercept'){
       this.burst({...e,y:e.y??18,big:false},'explosion');
       this.vfx?.spawnExplosion(e.x,e.y??18,e.z,false,'explosion',this.qualityLevel,reduce);
@@ -1715,7 +1770,14 @@ export class FlightView {
       this.updateEntities(simDt,time);
       if(simDt>0&&this.vfx){
         this.vfx.updateFlares?.(simDt,time,this.game.rescues??[],this.game.finalRescueLocked,wf?.windX??0,wf?.windZ??0,this.qualityLevel);
-        for(const s of this.game.shots)if((s.rocket||s.sam)&&!s.dead)this.vfx.spawnRocketTrail(s.x,s.y,s.z,this.qualityLevel,Boolean(s.sam));
+        for(const s of this.game.shots){
+          if((s.rocket||s.sam)&&!s.dead){
+            this.vfx.spawnRocketTrail(s.x,s.y,s.z,this.qualityLevel,Boolean(s.sam));
+            if(this._transientLights&&this._transientLights.length<16){
+              this._transientLights.push({x:s.x,y:s.y,z:s.z,color:s.sam?'#ff4d3d':'#ff9c4a',intensity:s.sam?5.5:6.5,radius:22,life:.05,maxLife:.05});
+            }
+          }
+        }
         this.flareSpawnTimer=(this.flareSpawnTimer??0)-simDt;
         if(this.flareSpawnTimer<=0){
           this.flareSpawnTimer=.36;
@@ -1894,7 +1956,7 @@ export class FlightView {
         this.gradePass.uniforms.uSunScreen.value.set(.5,.78,0);
       }
     }
-    if(!this.menu&&p){this.sizeDeckCrew();this.projectiles.update(this.game.shots, this.camera, this.height);this.updateLabels();this.drawRadar();}
+    if(!this.menu&&p){this.sizeDeckCrew();this.projectiles.update(this.game.shots, this.camera, this.height);this.updateLabels();this.updateCallouts(simDt);this.drawRadar();}
     if(this.vfx?.setLighting){
       const surfY=(!this.menu&&p&&this.game)?this.game.altitudeLimits(p.x,p.z,p.y,0).surface:1.0;
       const isHotBiome=this.mission?.mapKind==='volcano'||this.mission?.mapKind==='wildfire';
@@ -2181,6 +2243,17 @@ export class FlightView {
       const hoverBob=(this.settings.reduceMotion||staticGround)?0:Math.sin(time*2+e.id)*.16;
       mesh.visible=true;mesh.position.set(e.x,e.y+hoverBob,e.z);mesh.rotation.y=-e.angle;
       mesh.rotation.z=this.settings.reduceMotion||e.type==='shield'||staticGround?0:Math.sin(time+e.id)*.04;mesh.scale.setScalar(mesh.userData.baseScale*(e.flash>0&&e.type!=='shield'?1.05:1));
+      if(dt>0&&this.vfx&&e.maxHp>0&&e.type!=='pylon'){
+        const hpRatio=e.hp/Math.max(1,e.maxHp);
+        if(hpRatio<0.48){
+          e._smokeCd=(e._smokeCd??0)-dt;
+          if(e._smokeCd<=0){
+            e._smokeCd=hpRatio<0.25?.16:.28;
+            this.vfx.spawnDamageSmoke?.(e.x,e.y+.4,e.z,clamp(1-hpRatio*1.6,.4,1.2));
+            if(hpRatio<0.25&&!this.settings.reduceMotion)this.vfx.spawnScrape?.(e.x,e.y+.2,e.z,'#ffbe6b');
+          }
+        }
+      }
       if (e.type === 'interceptor') poseInterceptor(mesh, e, this.settings.reduceMotion);
       if (e.type === 'boss') {
         applyBossDamageStage(mesh, e.hp / Math.max(1, e.maxHp || 1));
