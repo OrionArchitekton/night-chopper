@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-21T23:21:30Z",
+  "generatedAt": "2026-11-22T03:50:41Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -68,6 +68,15 @@
       ],
       "durationSeconds": 8.22,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/p4b_rooftops.log"
+    },
+    "p8_special_enemies": {
+      "slice": "p8_special_enemies",
+      "status": "ok",
+      "scripts": [
+        "bake_special_enemies_pbr.py"
+      ],
+      "durationSeconds": 7.49,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/p8_special_enemies.log"
     }
   },
   "gp01Summary": {
@@ -548,6 +557,12 @@
       "tris": 1180
     },
     {
+      "path": "public/atlas/enemies/enemy-dropship.glb",
+      "bytes": 50552,
+      "sha256": "00dda03fded6350dbd147566c965a6a60e3efd4a47501d1283e30191983e89e9",
+      "tris": 1048
+    },
+    {
       "path": "public/atlas/enemies/enemy-flak.glb",
       "bytes": 47684,
       "sha256": "da7c628d8773494e5118d90ac13309ec3dae50abff02c640e1ea94c0468fe3c9",
@@ -564,6 +579,18 @@
       "bytes": 50436,
       "sha256": "ef6d1f8c18d863341d260515c65c74420802e3521ac4a45a0af492cbbea853c3",
       "tris": 1108
+    },
+    {
+      "path": "public/atlas/enemies/enemy-jammer.glb",
+      "bytes": 61984,
+      "sha256": "94fe096f2134b2f811d968fc6a564c4ca24a6f3e6839ab7ece99f187fb167e20",
+      "tris": 1438
+    },
+    {
+      "path": "public/atlas/enemies/enemy-pylon.glb",
+      "bytes": 44236,
+      "sha256": "75f4c9cb19f91e2c229d2461b2224003584421e9a1f7da9e7d2152c81eee4025",
+      "tris": 864
     },
     {
       "path": "public/atlas/fleet/fleet-cutter.glb",
@@ -774,6 +801,26 @@
       "sha256": "a748651683dbb3a626b8403690c2d89f51e5d39fd79b8e4af0532a24b0cd9aab"
     },
     {
+      "path": "public/atlas/tex/enemy-dropship-albedo.webp",
+      "bytes": 10070,
+      "sha256": "83b4721ee53a3482220d8a7c92fa549aa30c5af6157a18d736dc52476c2ff83a"
+    },
+    {
+      "path": "public/atlas/tex/enemy-dropship-emissive.webp",
+      "bytes": 3460,
+      "sha256": "2d1a156126d3f594cbdc75e8400f7f5949569b4c67110e92313cd05ac7670dc7"
+    },
+    {
+      "path": "public/atlas/tex/enemy-dropship-normal.webp",
+      "bytes": 7606,
+      "sha256": "946796243a5aac53211cd9868a0a4125773685f29fa469380014ab30a0b76322"
+    },
+    {
+      "path": "public/atlas/tex/enemy-dropship-orm.webp",
+      "bytes": 17184,
+      "sha256": "7478a819b635eef2d75da94f222e116678491e7c650266d71f3fecc49e62fbc8"
+    },
+    {
       "path": "public/atlas/tex/enemy-flak-albedo.webp",
       "bytes": 38374,
       "sha256": "ad4a94fd5af83dec044126e163cb1a72dc40b991720abaed7d1015996d9a8fbd"
@@ -832,6 +879,46 @@
       "path": "public/atlas/tex/enemy-interceptor-orm.webp",
       "bytes": 48120,
       "sha256": "6579bbb9c7a7c2462f2d3c05957785151df431bfd2049bee95553fd09f7cebab"
+    },
+    {
+      "path": "public/atlas/tex/enemy-jammer-albedo.webp",
+      "bytes": 12100,
+      "sha256": "f1a3314514dd42688e8830027c4fc2f7647b5ac8d65e9d30473cd5ba4b0532fe"
+    },
+    {
+      "path": "public/atlas/tex/enemy-jammer-emissive.webp",
+      "bytes": 5368,
+      "sha256": "b176bf54e56f548bd9ad6aec9c3f1923446d163299660be2f75f8de84c66758b"
+    },
+    {
+      "path": "public/atlas/tex/enemy-jammer-normal.webp",
+      "bytes": 7960,
+      "sha256": "c18450ec00810b35f43f15ec19b06b72f16e8f236fdbd7e5ef8324a136f16677"
+    },
+    {
+      "path": "public/atlas/tex/enemy-jammer-orm.webp",
+      "bytes": 18384,
+      "sha256": "6c590d171961f7be512c19c2a31ba9f304947a76d024e02ea92a1305840e18c8"
+    },
+    {
+      "path": "public/atlas/tex/enemy-pylon-albedo.webp",
+      "bytes": 12468,
+      "sha256": "231ed2eea17bb6a442760996ef51a23b808cb17428ca4ccca181c51634a62349"
+    },
+    {
+      "path": "public/atlas/tex/enemy-pylon-emissive.webp",
+      "bytes": 6306,
+      "sha256": "946924bd259ded9fd1eb9e247e15f7d525b32cb7e4b5d1d8f72a7f4abfdbbacc"
+    },
+    {
+      "path": "public/atlas/tex/enemy-pylon-normal.webp",
+      "bytes": 8282,
+      "sha256": "3f2b3d527e817108291e584ed70c2281191ae645b2b1d6a396d1bc09590298f2"
+    },
+    {
+      "path": "public/atlas/tex/enemy-pylon-orm.webp",
+      "bytes": 19538,
+      "sha256": "14a70e8beb4b4c8780064bed13bfe50d15f6dc462ab19b1e8904ee13b0fd4146"
     },
     {
       "path": "public/atlas/tex/fleet-cutter-albedo.webp",
