@@ -77,6 +77,11 @@ SLICE_SPECS = {
         "sync": True,
         "description": "Cycles-baked modular rooftop architecture GLBs (out/atlas/props/)",
     },
+    "p8_special_enemies": {
+        "steps": [("bake_special_enemies_pbr.py", [])],
+        "sync": True,
+        "description": "Cycles-baked jammer, dropship, and pylon enemy GLBs (out/atlas/enemies/)",
+    },
 }
 
 SYNC_MAP = [

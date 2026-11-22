@@ -10,7 +10,7 @@ const TAU=Math.PI*2,UP=new THREE.Vector3(0,1,0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 const ATLAS_FLEET_KEYS = new Set(['fleet-cutter', 'fleet-train', 'fleet-tender', 'fleet-telar']);
-const ATLAS_ENEMY_KEYS = new Set(['enemy-interceptor', 'enemy-gunship', 'enemy-drone', 'enemy-flak']);
+const ATLAS_ENEMY_KEYS = new Set(['enemy-interceptor', 'enemy-gunship', 'enemy-drone', 'enemy-flak', 'enemy-jammer', 'enemy-dropship', 'enemy-pylon']);
 const DEFAULT_FLEET_CACHE = new Map();
 const CUSTOM_FLEET_CACHES = new WeakMap();
 
@@ -686,7 +686,7 @@ export function createRoleEnemy(type,compatibility=false,options={}){
   root.userData.rotors=rotors;
   root.userData.aura=aura;
   root.userData.dome=dome;
-  return k.finish((e,time,reduced)=>{
+  const finished=k.finish((e,time,reduced)=>{
    radome.rotation.y=reduced?.3:time*3.2;
    ventralRadome.rotation.y=reduced?-.3:-time*4.1;
    if(reduced)rotors.forEach((r,i)=>{r.rotation.y=i*.4;});
@@ -696,6 +696,10 @@ export function createRoleEnemy(type,compatibility=false,options={}){
    dome.scale.setScalar(reduced?1:.96+.06*Math.sin(time*3.6));
    domeMat.opacity=reduced?.07:.05+.05*Math.sin(time*4.2);
   });
+  if(!compatibility){
+   attachAtlasEnemyModel(finished,'enemy-jammer',{loader:options.loader,quality:options.quality??'high',preserve:[aura,dome]});
+  }
+  return finished;
  }
  if(type==='flak'){
   const k=kit('High-Altitude Flak Battery'),root=k.root;
@@ -759,7 +763,7 @@ export function createRoleEnemy(type,compatibility=false,options={}){
   const ringB=k.mesh(k.geometry('pylonRingB',()=>new THREE.TorusGeometry(2.35,.09,6,22)),coreMat,[0,0,0],[1,1,1],[Math.PI/3,0,0]);
   ringA.userData.dynamic=true;ringB.userData.dynamic=true;
   root.userData.enemyType='pylon';
-  return k.finish((e,time,reduced)=>{
+  const finished=k.finish((e,time,reduced)=>{
    if(!reduced){
     core.rotation.y=time*2.8;
     core.scale.setScalar(.94+.12*Math.sin(time*6));
@@ -768,6 +772,10 @@ export function createRoleEnemy(type,compatibility=false,options={}){
     ringB.rotation.x=Math.PI/3+Math.sin(time*1.8)*.35;
    }
   });
+  if(!compatibility){
+   attachAtlasEnemyModel(finished,'enemy-pylon',{loader:options.loader,quality:options.quality??'high',preserve:[ringA,ringB]});
+  }
+  return finished;
  }
  if(type==='dropship'){
   const k=kit('Armored Assault Dropship'),root=k.root;
@@ -801,13 +809,17 @@ export function createRoleEnemy(type,compatibility=false,options={}){
   root.userData.enemyType='dropship';
   root.userData.rotors=rotors;
   root.userData.rampHatch=rampHatch;
-  return k.finish((e,time,reduced)=>{
+  const finished=k.finish((e,time,reduced)=>{
    if(reduced){
     rotors.forEach((r,i)=>{r.rotation.y=i*.5;});
    }
    bayGlow.color.set(!reduced&&Math.sin(time*8)>0?'#ff7c5b':'#ff4638');
    rampHatch.rotation.x=reduced?.32:.30+.05*Math.sin(time*3.2);
   });
+  if(!compatibility){
+   attachAtlasEnemyModel(finished,'enemy-dropship',{loader:options.loader,quality:options.quality??'high',preserve:rotors});
+  }
+  return finished;
  }
  if (!['drone','chaser','shield','bomber'].includes(type)) {
   const model=createDrone(type);model.userData.enemyType=type;return model;
