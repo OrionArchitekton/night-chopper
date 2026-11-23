@@ -3,6 +3,35 @@ export const SALVO_PAINT_INTERVAL = 0.16;
 export const SALVO_LAUNCH_STAGGER = 0.065;
 export const SALVO_RANGE = 94;
 
+/**
+ * Distinct secondary ordnance envelopes separating helicopter hover-support
+ * Hydra pods from high-velocity fixed-wing Sidewinder interceptors.
+ */
+export const ORDNANCE_PROFILES = {
+  helicopter: {
+    name: 'HYDRA',
+    speed: 62,
+    damage: 95,
+    maxRange: 92,
+    turnRate: 7.4,
+    curveScale: 2.2,
+    pitchKick: 0.36,
+  },
+  airplane: {
+    name: 'SIDEWINDER',
+    speed: 84,
+    damage: 95,
+    maxRange: 118,
+    turnRate: 6.2,
+    curveScale: 1.35,
+    pitchKick: 0.18,
+  },
+};
+
+export function getOrdnanceProfile(plane = false) {
+  return plane ? ORDNANCE_PROFILES.airplane : ORDNANCE_PROFILES.helicopter;
+}
+
 const CURVE_PATTERN = [-1.0, 1.0, -0.75];
 
 const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -69,6 +98,8 @@ export function stepSalvoSystem(
   game.salvoHold ??= false;
   game.salvoHoldTime ??= 0;
 
+  const ord = getOrdnanceProfile(plane);
+
   // 1. Drain any queued curving salvo rockets
   for (let i = game.salvoQueue.length - 1; i >= 0; i--) {
     const queued = game.salvoQueue[i];
@@ -82,14 +113,18 @@ export function stepSalvoSystem(
     const shot = game.shoot(p, launchAngle, {
       pitch: launchPitch,
       rocket: true,
-      damage: 95 * glassScale,
-      speed: 64,
-      homing: liveTarget?.id ?? queued.lock?.id,
+      damage: ord.damage * glassScale,
+      speed: ord.speed,
+      homing: validTarget?.id ?? queued.lock?.id,
     });
     shot.salvoCurve = queued.curve;
     shot.salvoArcTime = 0.24;
+    shot.ordnance = ord.name;
+    shot.turnRate = ord.turnRate;
+    shot.curveScale = ord.curveScale;
+    shot.pitchKick = ord.pitchKick;
     game.shotsFired++;
-    game.emit('rocket', { x: p.x, y: p.y, z: p.z, salvo: true });
+    game.emit('rocket', { x: p.x, y: p.y, z: p.z, salvo: true, ordnance: ord.name });
   }
 
   // 2. Refresh active lock coordinates and drop destroyed targets
@@ -125,21 +160,23 @@ export function stepSalvoSystem(
     if (p.rocketCd > 0) return;
     p.rockets--;
     p.rocketCd = rocketCdDuration;
-    const aimTarget = chosenTarget || target || game.nearestEnemy(85, plane, angle, 0.62);
-    game.shoot(p, angle, {
+    const aimTarget = chosenTarget || target || game.nearestEnemy(ord.maxRange, plane, angle, 0.62);
+    const shot = game.shoot(p, angle, {
       pitch: aimTarget ? elevationTo(p, aimTarget) : pitch,
       rocket: true,
-      damage: 95 * glassScale,
-      speed: 60,
+      damage: ord.damage * glassScale,
+      speed: ord.speed,
       homing: aimTarget?.id,
     });
+    shot.ordnance = ord.name;
+    shot.turnRate = ord.turnRate;
     game.shotsFired++;
-    game.emit('rocket', { x: p.x, y: p.y, z: p.z });
+    game.emit('rocket', { x: p.x, y: p.y, z: p.z, ordnance: ord.name });
   };
 
   const tryAcquireLock = () => {
     if (game.salvoLocks.length >= maxLocks) return false;
-    const candidates = findSalvoCandidates(game, { angle, plane, cursor });
+    const candidates = findSalvoCandidates(game, { angle, maxRange: ord.maxRange, plane, cursor });
     if (!candidates.length) return false;
     const lockedIds = new Set(game.salvoLocks.map((l) => `${l.kind}:${l.id}`));
     let picked = candidates.find((c) => !lockedIds.has(`${c.kind}:${c.id}`));
