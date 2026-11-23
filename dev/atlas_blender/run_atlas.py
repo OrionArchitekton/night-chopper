@@ -96,6 +96,11 @@ SLICE_SPECS = {
         "sync": True,
         "description": "Cycles 3D sculpted 1024x1024 architectural relief facade atlas (building-facades.webp)",
     },
+    "b8_living_world": {
+        "steps": [("bake_living_world_pbr.py", ["--samples", "36"])],
+        "sync": True,
+        "description": "Cycles-baked 9 living-world 3D props: traffic vehicles, destructible silos, harbor tug, shipping container (out/atlas/props/)",
+    },
     "p4_enemies": {
         "steps": [("bake_enemies_pbr.py", [])],
         "sync": True,

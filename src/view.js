@@ -33,6 +33,7 @@ import { DepthAoPass, ContactShadowPass, EnhancedFilmGradeShader, syncSharedDept
 import { createCsmRig } from './csm-shadows.js';
 import { createMultiLightRig, attachMultiLightShader } from './multi-light.js';
 import { createCloudDeck } from './cloud-deck.js';
+import { upgradeDestructibleMesh } from './living-world-props.js';
 import { createWinchCable } from './winch-cable.js';
 import { createWindsocks } from './windsocks.js';
 import { computeSearchlightClip, rayAabbDistance } from './los-occlusion.js';
@@ -284,7 +285,7 @@ function disposePostProcessing(view) {
   view.composer?.dispose();
   view.renderPass = view.depthAoPass = view.contactShadowPass = view.mainDepthTexture = view.bloomPass = view.smaaPass = view.gradePass = view.outputPass = view.composer = null;
 }
-function createDestructibleMesh(kind='fuel'){
+export function createDestructibleMesh(kind='fuel',opts={}){
   const group=new THREE.Group();
   const isCapacitor=kind==='capacitor',isCryo=kind==='cryo',isRadar=kind==='radar';
   const bodyMat=new THREE.MeshStandardMaterial({color:isRadar?'#2f3747':isCryo?'#287c96':isCapacitor?'#2b5d7a':'#c94b35',roughness:.32,metalness:.58});
@@ -292,13 +293,14 @@ function createDestructibleMesh(kind='fuel'){
   const trimMat=new THREE.MeshStandardMaterial({color:isRadar?'#8fa4bf':isCryo?'#8fd8e6':isCapacitor?'#6cb8d4':'#d99546',roughness:.38,metalness:.52});
   const glowMat=new THREE.MeshBasicMaterial({color:isRadar?'#ff66d9':isCryo?'#aefaff':isCapacitor?'#79f6ff':'#ffba6b',toneMapped:false});
   const tetherMat=new THREE.MeshStandardMaterial({color:isRadar?'#566378':isCryo?'#5a8d9e':isCapacitor?'#4e7f98':'#5c6d78',roughness:.45,metalness:.55});
-  // Pressurized industrial silo tank with domed ends
-  const body=new THREE.Mesh(new THREE.CylinderGeometry(1.14,1.14,2.45,14),bodyMat);
-  const topDome=new THREE.Mesh(new THREE.SphereGeometry(1.13,14,8,0,Math.PI*2,0,Math.PI/2),capMat);topDome.position.y=1.22;topDome.scale.y=.52;
-  const botDome=new THREE.Mesh(new THREE.SphereGeometry(1.13,14,8,0,Math.PI*2,Math.PI/2,Math.PI/2),capMat);botDome.position.y=-1.22;botDome.scale.y=.48;
-  const band=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.36,14),glowMat);band.position.y=.42;
-  const ribA=new THREE.Mesh(new THREE.TorusGeometry(1.2,.09,6,16),trimMat);ribA.rotation.x=Math.PI/2;ribA.position.y=-.35;
-  const ribB=new THREE.Mesh(new THREE.TorusGeometry(1.2,.09,6,16),trimMat);ribB.rotation.x=Math.PI/2;ribB.position.y=1.05;
+  const markPrim=m=>{m.userData.primitiveSilo=true;return m;};
+  // Pressurized industrial silo tank with domed ends (upgraded async to Cycles PBR GLB)
+  const body=markPrim(new THREE.Mesh(new THREE.CylinderGeometry(1.14,1.14,2.45,14),bodyMat));
+  const topDome=markPrim(new THREE.Mesh(new THREE.SphereGeometry(1.13,14,8,0,Math.PI*2,0,Math.PI/2),capMat));topDome.position.y=1.22;topDome.scale.y=.52;
+  const botDome=markPrim(new THREE.Mesh(new THREE.SphereGeometry(1.13,14,8,0,Math.PI*2,Math.PI/2,Math.PI/2),capMat));botDome.position.y=-1.22;botDome.scale.y=.48;
+  const band=markPrim(new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.36,14),glowMat));band.position.y=.42;
+  const ribA=markPrim(new THREE.Mesh(new THREE.TorusGeometry(1.2,.09,6,16),trimMat));ribA.rotation.x=Math.PI/2;ribA.position.y=-.35;
+  const ribB=markPrim(new THREE.Mesh(new THREE.TorusGeometry(1.2,.09,6,16),trimMat));ribB.rotation.x=Math.PI/2;ribB.position.y=1.05;
   // Kind-specific industrial fins / Tesla coils / pressure manifolds / radar dish
   if(isRadar){
     const dishGroup=new THREE.Group();
@@ -313,18 +315,18 @@ function createDestructibleMesh(kind='fuel'){
     group.userData.dish=dishGroup;
   }else if(isCapacitor){
     for(const y of [-.78,.02,.82]){
-      const coil=new THREE.Mesh(new THREE.TorusGeometry(1.38,.08,6,16),glowMat);
+      const coil=markPrim(new THREE.Mesh(new THREE.TorusGeometry(1.38,.08,6,16),glowMat));
       coil.rotation.x=Math.PI/2;coil.position.y=y;group.add(coil);
     }
   }else if(isCryo){
     for(let i=0;i<4;i++){
       const a=i*Math.PI/2;
-      const fin=new THREE.Mesh(new THREE.BoxGeometry(.16,2.1,.42),trimMat);
+      const fin=markPrim(new THREE.Mesh(new THREE.BoxGeometry(.16,2.1,.42),trimMat));
       fin.position.set(Math.cos(a)*1.24,0,Math.sin(a)*1.24);fin.rotation.y=-a;group.add(fin);
     }
   }else{
     for(const side of [-1,1]){
-      const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,2.5,8),trimMat);
+      const pipe=markPrim(new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,2.5,8),trimMat));
       pipe.position.set(side*1.26,0,0);group.add(pipe);
     }
   }
@@ -346,10 +348,26 @@ function createDestructibleMesh(kind='fuel'){
   const pylon=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.45,.9,8),capMat);pylon.position.y=-16.05;
   const footing=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.75,.38,8),capMat);footing.position.y=-16.65;
   group.add(body,topDome,botDome,band,ribA,ribB,beacon,cage,collar,pylon,footing);
+  let disposed=false;
+  const cleanups=[];
   group.userData.beacon=beacon;
   group.userData.band=band;
   group.userData.glowMat=glowMat;
   group.userData.baseGlow=glowMat.color.clone();
+  group.userData.atlasReady=upgradeDestructibleMesh(group,kind,{
+    loader:opts.loader,
+    isDisposed:()=>disposed,
+    onCleanup:fn=>cleanups.push(fn),
+  });
+  group.userData.dispose=()=>{
+    if(disposed)return;
+    disposed=true;
+    for(const fn of cleanups.splice(0)){try{fn();}catch{}}
+    const geometries=new Set(),materials=new Set(),textures=new Set();
+    group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});
+    textures.forEach(t=>t.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
+    group.removeFromParent();
+  };
   return group;
 }
 const disposeModel = group => {
@@ -822,7 +840,7 @@ export class FlightView {
     this.skyAssetStatus='loading';
     this.skyReady=new Promise(resolve=>{
       let requested;
-      requested=loader.load(new URL('./textures/harbor-coastal-sky.webp',import.meta.url).href,texture=>{
+      requested=loader.load(new URL('./textures/skies/harbor-low.webp',import.meta.url).href,texture=>{
         if(this.disposed){texture.dispose();resolve(false);return;}
         texture.name='Harbor coastal blue-hour sky (LDR)';
         texture.colorSpace=THREE.SRGBColorSpace;
