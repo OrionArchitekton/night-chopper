@@ -1,0 +1,1024 @@
+{
+  "schemaVersion": 1,
+  "phase": "phase-0-baseline",
+  "revision": "7888eb61a77068c2a54c932ab8377a852d2f757c",
+  "capturedAt": "2026-11-23T23:14:06.013Z",
+  "build": {
+    "viteVersion": "7.3.7",
+    "modulesTransformed": 143,
+    "viteDurationSeconds": 3.97,
+    "wallTimeSeconds": 4.74,
+    "distTotalBytes": 16445973,
+    "distFileCount": 340,
+    "assets": {
+      "index-C0DjVO8O.js": {
+        "rawBytes": 1893051,
+        "gzipZlibDefaultBytes": 626268,
+        "gzipCliBytes": 623826,
+        "gzipLevel9Bytes": 624909,
+        "viteReportedRawKb": 1893.05,
+        "viteReportedGzipKb": 626.27
+      },
+      "index-CReRoSrt.css": {
+        "rawBytes": 110367,
+        "gzipZlibDefaultBytes": 23582,
+        "gzipCliBytes": 23651,
+        "gzipLevel9Bytes": 23402,
+        "viteReportedRawKb": 110.37,
+        "viteReportedGzipKb": 23.58
+      },
+      "index.html": {
+        "rawBytes": 19583,
+        "viteReportedRawKb": 19.58,
+        "viteReportedGzipKb": 6.05
+      }
+    },
+    "chunkWarningTriggered": true
+  },
+  "tests": {
+    "node22": {
+      "nodeVersion": "v22.22.0",
+      "command": "npm test",
+      "total": 494,
+      "passed": 494,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": 11523.49
+    },
+    "node24": {
+      "nodeVersion": "v24.22.1",
+      "command": "/home/orion/.nvm/versions/node/v24.22.1/bin/node --test tests/*.test.mjs",
+      "total": 494,
+      "passed": 492,
+      "failed": 2,
+      "skipped": 0,
+      "durationMs": 11407.04,
+      "failures": [
+        {
+          "file": "tests/citadel-landscape.test.mjs",
+          "line": 21,
+          "title": "Citadel finishes preserve every accepted shape, color and quality tier while classifying only the shelter",
+          "expectedSha256": "ec041f87a0af49bcf8615ce54170059fd1f7d712b56e752bfc047e7d7cb84a71",
+          "actualSha256": "2c14df4a4302f516f4b8a6ec513c7162506b5d7a72c10031f5772aab4f028183"
+        },
+        {
+          "file": "tests/ember-horizon.test.mjs",
+          "line": 14,
+          "title": "Ember backdrop revision preserves the entire accepted near cliff and the distant horizontal footprint",
+          "expectedSha256": "8406672d8582ca63f135b3630199865908daaf04bc44f36291d392e264e5059e",
+          "actualSha256": "02e5e967312681963b2feb6f929d406c4240793ebf2df4e5df09d48559ede590"
+        }
+      ]
+    },
+    "campaignSmoke": {
+      "nodeVersion": "v22.22.0",
+      "command": "node tests/campaign-smoke.mjs",
+      "exitCode": 0,
+      "aircraftTested": [
+        "helicopter",
+        "airplane"
+      ],
+      "stagesPerAircraft": 10,
+      "totalRuns": 20,
+      "passedRuns": 20,
+      "rescuesPerAircraft": 75,
+      "bossKillsPerRun": 1
+    }
+  },
+  "gpuAndBrowser": {
+    "primaryHardwareBrowser": {
+      "binary": "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe",
+      "version": "Chrome/157.0.8103.80",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+      "viewport": {
+        "width": 1280,
+        "height": 720,
+        "deviceScaleFactor": 1
+      },
+      "compatibilityMode": false,
+      "unmaskedVendor": "Google Inc. (NVIDIA)",
+      "unmaskedRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "webglVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "disjointTimerQueryWebgl2": true
+    },
+    "linuxBrowserProbe": {
+      "binary": "/usr/bin/google-chrome",
+      "flags": [
+        "--enable-webgl",
+        "--use-gl=angle",
+        "--use-angle=vulkan",
+        "--enable-features=Vulkan",
+        "--ignore-gpu-blocklist"
+      ],
+      "unmaskedVendor": "Google Inc. (Mesa)",
+      "unmaskedRenderer": "ANGLE (Mesa, Vulkan 1.4.318 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+      "disjointTimerQueryWebgl2": true,
+      "hardwareGpuReachable": false
+    }
+  },
+  "loadTiming": {
+    "menuHidden": false,
+    "menuVisibleMs": 20760.6,
+    "nav": {
+      "responseEnd": 29,
+      "domInteractive": 31.8,
+      "domContentLoaded": 899.1,
+      "loadEventEnd": 20887
+    },
+    "slowestResources": [
+      {
+        "name": "/assets/index-C0DjVO8O.js",
+        "dur": 145.6,
+        "size": 626568
+      },
+      {
+        "name": "/assets/harbor-DJ2Dkfhc.webp",
+        "dur": 58,
+        "size": 22456
+      },
+      {
+        "name": "/gp01/boss-interceptor.glb",
+        "dur": 55.7,
+        "size": 131248
+      },
+      {
+        "name": "/assets/foliage-normal-C2q7pCeU.webp",
+        "dur": 55.4,
+        "size": 157780
+      },
+      {
+        "name": "/assets/foliage-albedo-CsD1LTLn.webp",
+        "dur": 54,
+        "size": 135596
+      },
+      {
+        "name": "/assets/foliage-orm-LPm-7pqi.webp",
+        "dur": 53.7,
+        "size": 125020
+      },
+      {
+        "name": "/assets/biome-asphalt-orm-x0Js59xZ.webp",
+        "dur": 51,
+        "size": 17410
+      },
+      {
+        "name": "/gp01/boss-gunship.glb",
+        "dur": 50.8,
+        "size": 176932
+      },
+      {
+        "name": "/assets/biome-asphalt-normal-C7aKi5Tz.webp",
+        "dur": 50.8,
+        "size": 90134
+      },
+      {
+        "name": "/gp01/boss-storm.glb",
+        "dur": 50.6,
+        "size": 132400
+      }
+    ],
+    "resourceCount": 59
+  },
+  "hangarBaseline": {
+    "screenshot": "hangar.png",
+    "viewport": [
+      1280,
+      720
+    ],
+    "renderPassBreakdownNote": "mainScene* counts the perspective scene RenderPass (including shadows); totalPass* sums all passes in the EffectComposer frame.",
+    "mainCalls": 484,
+    "mainTriangles": 729246,
+    "totalCalls": 503,
+    "totalTriangles": 729265,
+    "passes": 21,
+    "renderCpuMs": 3448.899999976158,
+    "programs": 158,
+    "geometries": 149,
+    "textures": 123
+  },
+  "stageCapturesLiveMission": [
+    {
+      "stage": 0,
+      "file": "stage-1-harbor.png",
+      "name": "Harbor Lights",
+      "hudDistrict": "LEVEL 01 / HARBOR LIGHTS",
+      "objective": "Hover above the rescue beacon",
+      "flightTimer": "00:02",
+      "compat": false,
+      "frameRender": {
+        "mainCalls": 920,
+        "mainTriangles": 802381,
+        "totalCalls": 939,
+        "totalTriangles": 802400,
+        "passes": 21,
+        "programs": 223,
+        "memory": {
+          "geometries": 307,
+          "textures": 154
+        }
+      }
+    },
+    {
+      "stage": 2,
+      "file": "stage-3-afterlight.png",
+      "name": "Afterlight",
+      "hudDistrict": "LEVEL 03 / AFTERLIGHT",
+      "objective": "Hover above the rescue beacon",
+      "flightTimer": "00:03",
+      "compat": false,
+      "frameRender": {
+        "mainCalls": 239,
+        "mainTriangles": 199745,
+        "totalCalls": 258,
+        "totalTriangles": 199764,
+        "passes": 20,
+        "programs": 130,
+        "memory": {
+          "geometries": 264,
+          "textures": 133
+        }
+      }
+    },
+    {
+      "stage": 3,
+      "file": "stage-4-ember.png",
+      "name": "Ember Ridge",
+      "hudDistrict": "LEVEL 04 / EMBER RIDGE",
+      "objective": "Hover above the rescue beacon",
+      "flightTimer": "00:03",
+      "compat": false,
+      "frameRender": {
+        "mainCalls": 197,
+        "mainTriangles": 205564,
+        "totalCalls": 216,
+        "totalTriangles": 205583,
+        "passes": 20,
+        "programs": 127,
+        "memory": {
+          "geometries": 242,
+          "textures": 139
+        }
+      }
+    },
+    {
+      "stage": 4,
+      "file": "stage-5-frostline.png",
+      "name": "Frostline",
+      "hudDistrict": "LEVEL 05 / FROSTLINE",
+      "objective": "Match the train and hover",
+      "flightTimer": "00:03",
+      "compat": false,
+      "frameRender": {
+        "mainCalls": 605,
+        "mainTriangles": 755003,
+        "totalCalls": 624,
+        "totalTriangles": 755022,
+        "passes": 21,
+        "programs": 133,
+        "memory": {
+          "geometries": 273,
+          "textures": 154
+        }
+      }
+    },
+    {
+      "stage": 6,
+      "file": "stage-7-rain.png",
+      "name": "Rainfall Basin",
+      "hudDistrict": "LEVEL 07 / RAINFALL BASIN",
+      "objective": "Match the boat and hover",
+      "flightTimer": "00:03",
+      "compat": false,
+      "frameRender": {
+        "mainCalls": 660,
+        "mainTriangles": 701977,
+        "totalCalls": 679,
+        "totalTriangles": 701996,
+        "passes": 21,
+        "programs": 137,
+        "memory": {
+          "geometries": 315,
+          "textures": 154
+        }
+      }
+    },
+    {
+      "stage": 7,
+      "file": "stage-8-wildfire.png",
+      "name": "Wildfire Reach",
+      "hudDistrict": "LEVEL 08 / WILDFIRE REACH",
+      "objective": "Hover above the rescue beacon",
+      "flightTimer": "00:03",
+      "compat": false,
+      "frameRender": {
+        "mainCalls": 222,
+        "mainTriangles": 217202,
+        "totalCalls": 241,
+        "totalTriangles": 217221,
+        "passes": 20,
+        "programs": 131,
+        "memory": {
+          "geometries": 294,
+          "textures": 143
+        }
+      }
+    },
+    {
+      "stage": 9,
+      "file": "stage-10-caldera.png",
+      "name": "Stormbreak Caldera",
+      "hudDistrict": "LEVEL 10 / STORMBREAK CALDERA",
+      "objective": "Hover above the rescue beacon",
+      "flightTimer": "00:03",
+      "compat": false,
+      "frameRender": {
+        "mainCalls": 227,
+        "mainTriangles": 195005,
+        "totalCalls": 246,
+        "totalTriangles": 195024,
+        "passes": 20,
+        "programs": 134,
+        "memory": {
+          "geometries": 325,
+          "textures": 143
+        }
+      }
+    }
+  ],
+  "stageCapturesFixtureSnapshot": [
+    {
+      "stage": 1,
+      "name": "Harbor Lights",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "assetStatus": "ready",
+      "bossAssets": [
+        {
+          "bossAsset": "boss-stage-0-harbor-warden",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "frameRender": {
+        "mainCalls": 409,
+        "mainTriangles": 701210,
+        "totalCalls": 428,
+        "totalTriangles": 701229,
+        "passes": 21,
+        "programs": 99,
+        "memory": {
+          "geometries": 200,
+          "textures": 80
+        }
+      }
+    },
+    {
+      "stage": 3,
+      "name": "Afterlight",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "assetStatus": "ready",
+      "bossAssets": [
+        {
+          "bossAsset": "boss-stage-2-blackout",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "frameRender": {
+        "mainCalls": 282,
+        "mainTriangles": 495289,
+        "totalCalls": 301,
+        "totalTriangles": 495308,
+        "passes": 21,
+        "programs": 114,
+        "memory": {
+          "geometries": 175,
+          "textures": 85
+        }
+      }
+    },
+    {
+      "stage": 4,
+      "name": "Ember Ridge",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "assetStatus": "ready",
+      "bossAssets": [
+        {
+          "bossAsset": "boss-stage-3-ridgekeeper",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "frameRender": {
+        "mainCalls": 130,
+        "mainTriangles": 193272,
+        "totalCalls": 149,
+        "totalTriangles": 193291,
+        "passes": 20,
+        "programs": 127,
+        "memory": {
+          "geometries": 219,
+          "textures": 120
+        }
+      }
+    },
+    {
+      "stage": 5,
+      "name": "Frostline",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "assetStatus": "ready",
+      "bossAssets": [
+        {
+          "bossAsset": "boss-stage-4-whiteout",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "frameRender": {
+        "mainCalls": 341,
+        "mainTriangles": 694158,
+        "totalCalls": 360,
+        "totalTriangles": 694177,
+        "passes": 21,
+        "programs": 130,
+        "memory": {
+          "geometries": 246,
+          "textures": 132
+        }
+      }
+    },
+    {
+      "stage": 7,
+      "name": "Rainfall Basin",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "assetStatus": "ready",
+      "bossAssets": [
+        {
+          "bossAsset": "boss-stage-6-downpour",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "frameRender": {
+        "mainCalls": 360,
+        "mainTriangles": 644854,
+        "totalCalls": 379,
+        "totalTriangles": 644873,
+        "passes": 21,
+        "programs": 127,
+        "memory": {
+          "geometries": 306,
+          "textures": 141
+        }
+      }
+    },
+    {
+      "stage": 8,
+      "name": "Wildfire Reach",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "assetStatus": "ready",
+      "bossAssets": [
+        {
+          "bossAsset": "boss-stage-7-firebrand",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "frameRender": {
+        "mainCalls": 116,
+        "mainTriangles": 196050,
+        "totalCalls": 135,
+        "totalTriangles": 196069,
+        "passes": 20,
+        "programs": 126,
+        "memory": {
+          "geometries": 321,
+          "textures": 120
+        }
+      }
+    },
+    {
+      "stage": 10,
+      "name": "Stormbreak Caldera",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "assetStatus": "ready",
+      "bossAssets": [
+        {
+          "bossAsset": "boss-stage-9-tempest",
+          "status": "ready"
+        }
+      ],
+      "failures": [],
+      "frameRender": {
+        "mainCalls": 110,
+        "mainTriangles": 178988,
+        "totalCalls": 129,
+        "totalTriangles": 179007,
+        "passes": 20,
+        "programs": 121,
+        "memory": {
+          "geometries": 328,
+          "textures": 125
+        }
+      }
+    }
+  ],
+  "scenarios": {
+    "quietFlightProductionStage1": {
+      "elapsedMs": 8006,
+      "fps": 59.71,
+      "frameTimeMs": {
+        "count": 478,
+        "mean": 16.692,
+        "min": 10.2,
+        "p50": 17.2,
+        "p95": 21.2,
+        "p99": 22.2,
+        "max": 33.2
+      },
+      "renderCpuMs": {
+        "count": 479,
+        "mean": 7.404,
+        "min": 3,
+        "p50": 8,
+        "p95": 12.2,
+        "p99": 13.5,
+        "max": 15.5
+      },
+      "gpuMs": {
+        "count": 31,
+        "mean": 2.893,
+        "min": 1.532,
+        "p50": 2.71,
+        "p95": 4.705,
+        "p99": 5.639,
+        "max": 5.639
+      },
+      "disjointQueries": 0,
+      "mainSceneCalls": {
+        "count": 479,
+        "mean": 444.401,
+        "min": 210,
+        "p50": 573,
+        "p95": 576,
+        "p99": 576,
+        "max": 576
+      },
+      "mainSceneTriangles": {
+        "count": 479,
+        "mean": 561769.785,
+        "min": 252755,
+        "p50": 733243,
+        "p95": 733357,
+        "p99": 734177,
+        "max": 734213
+      },
+      "totalPassCalls": {
+        "count": 479,
+        "mean": 463.401,
+        "min": 229,
+        "p50": 592,
+        "p95": 595,
+        "p99": 595,
+        "max": 595
+      },
+      "totalPassTriangles": {
+        "count": 479,
+        "mean": 561788.785,
+        "min": 252774,
+        "p50": 733262,
+        "p95": 733376,
+        "p99": 734196,
+        "max": 734232
+      },
+      "programs": 177,
+      "memory": {
+        "geometries": 266,
+        "textures": 134
+      }
+    },
+    "combatProductionStage1": {
+      "elapsedMs": 8746.2,
+      "fps": 48.36,
+      "frameTimeMs": {
+        "count": 423,
+        "mean": 20.624,
+        "min": 6.8,
+        "p50": 17.1,
+        "p95": 21.5,
+        "p99": 46.2,
+        "max": 685
+      },
+      "renderCpuMs": {
+        "count": 424,
+        "mean": 15.021,
+        "min": 2.5,
+        "p50": 6.8,
+        "p95": 15.1,
+        "p99": 63.7,
+        "max": 1349.7
+      },
+      "gpuMs": {
+        "count": 29,
+        "mean": 3.517,
+        "min": 0.964,
+        "p50": 3.186,
+        "p95": 5.429,
+        "p99": 6.229,
+        "max": 6.229
+      },
+      "disjointQueries": 0,
+      "mainSceneCalls": {
+        "count": 424,
+        "mean": 469.906,
+        "min": 121,
+        "p50": 404,
+        "p95": 922,
+        "p99": 961,
+        "max": 967
+      },
+      "mainSceneTriangles": {
+        "count": 424,
+        "mean": 580849.649,
+        "min": 225479,
+        "p50": 705454,
+        "p95": 800522,
+        "p99": 806756,
+        "max": 809003
+      },
+      "totalPassCalls": {
+        "count": 424,
+        "mean": 488.906,
+        "min": 140,
+        "p50": 423,
+        "p95": 941,
+        "p99": 980,
+        "max": 986
+      },
+      "totalPassTriangles": {
+        "count": 424,
+        "mean": 580868.649,
+        "min": 225498,
+        "p50": 705473,
+        "p95": 800541,
+        "p99": 806775,
+        "max": 809022
+      },
+      "programs": 187,
+      "memory": {
+        "geometries": 277,
+        "textures": 154
+      }
+    },
+    "bossFixtureStress": [
+      {
+        "label": "fixture_boss_stage1_harbor",
+        "stage": 1,
+        "map": "Harbor Lights",
+        "elapsedMs": 10079.1,
+        "fps": 0.1,
+        "frameTimeMs": {
+          "count": 1,
+          "p50": 16.60000000000582,
+          "p95": 16.60000000000582,
+          "p99": 16.60000000000582,
+          "max": 16.60000000000582,
+          "over33ms": 0,
+          "over50ms": 0
+        },
+        "cpuMs": {
+          "count": 1,
+          "p50": 9019.199999988079,
+          "p95": 9019.199999988079,
+          "p99": 9019.199999988079,
+          "max": 9019.199999988079
+        },
+        "gpuMs": {
+          "count": 0,
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "max": null,
+          "disjoint": 0
+        },
+        "mainSceneCalls": {
+          "count": 1,
+          "mean": 566,
+          "min": 566,
+          "p50": 566,
+          "p95": 566,
+          "p99": 566,
+          "max": 566
+        },
+        "mainSceneTriangles": {
+          "count": 1,
+          "mean": 746077,
+          "min": 746077,
+          "p50": 746077,
+          "p95": 746077,
+          "p99": 746077,
+          "max": 746077
+        },
+        "totalPassCalls": {
+          "count": 1,
+          "mean": 585,
+          "min": 585,
+          "p50": 585,
+          "p95": 585,
+          "p99": 585,
+          "max": 585
+        },
+        "totalPassTriangles": {
+          "count": 1,
+          "mean": 746096,
+          "min": 746096,
+          "p50": 746096,
+          "p95": 746096,
+          "p99": 746096,
+          "max": 746096
+        },
+        "programs": 152,
+        "memory": {
+          "geometries": 358,
+          "textures": 185
+        }
+      },
+      {
+        "label": "fixture_boss_stage8_wildfire",
+        "stage": 8,
+        "map": "Wildfire Reach",
+        "elapsedMs": 10024.6,
+        "fps": 50.97,
+        "frameTimeMs": {
+          "count": 511,
+          "p50": 16.699999999982538,
+          "p95": 16.79999999998836,
+          "p99": 16.800000000017462,
+          "max": 10483.199999999983,
+          "over33ms": 3,
+          "over50ms": 3
+        },
+        "cpuMs": {
+          "count": 511,
+          "p50": 8.800000011920929,
+          "p95": 10.5,
+          "p99": 12.399999976158142,
+          "max": 899.6000000238419
+        },
+        "gpuMs": {
+          "count": 17,
+          "p50": 6.788384,
+          "p95": 601.05264,
+          "p99": 601.05264,
+          "max": 601.05264,
+          "disjoint": 0
+        },
+        "mainSceneCalls": {
+          "count": 512,
+          "mean": 231.318,
+          "min": 0,
+          "p50": 233,
+          "p95": 259,
+          "p99": 261,
+          "max": 270
+        },
+        "mainSceneTriangles": {
+          "count": 512,
+          "mean": 214106.195,
+          "min": 0,
+          "p50": 213984,
+          "p95": 217536,
+          "p99": 217648,
+          "max": 217670
+        },
+        "totalPassCalls": {
+          "count": 512,
+          "mean": 250.314,
+          "min": 17,
+          "p50": 252,
+          "p95": 278,
+          "p99": 280,
+          "max": 289
+        },
+        "totalPassTriangles": {
+          "count": 512,
+          "mean": 214125.557,
+          "min": 204,
+          "p50": 214003,
+          "p95": 217555,
+          "p99": 217667,
+          "max": 217689
+        },
+        "programs": 176,
+        "memory": {
+          "geometries": 415,
+          "textures": 198
+        }
+      },
+      {
+        "label": "fixture_boss_stage10_caldera",
+        "stage": 10,
+        "map": "Stormbreak Caldera",
+        "elapsedMs": 10014.9,
+        "fps": 55.62,
+        "frameTimeMs": {
+          "count": 557,
+          "p50": 16.699999999982538,
+          "p95": 16.79999999998836,
+          "p99": 16.800000000017462,
+          "max": 2799.9000000000233,
+          "over33ms": 4,
+          "over50ms": 4
+        },
+        "cpuMs": {
+          "count": 557,
+          "p50": 8.300000011920929,
+          "p95": 10.5,
+          "p99": 20,
+          "max": 566.5
+        },
+        "gpuMs": {
+          "count": 18,
+          "p50": 5.94416,
+          "p95": 8.314752,
+          "p99": 8.314752,
+          "max": 8.314752,
+          "disjoint": 0
+        },
+        "mainSceneCalls": {
+          "count": 558,
+          "mean": 234.186,
+          "min": 0,
+          "p50": 229,
+          "p95": 274,
+          "p99": 369,
+          "max": 404
+        },
+        "mainSceneTriangles": {
+          "count": 558,
+          "mean": 198810.659,
+          "min": 0,
+          "p50": 197468,
+          "p95": 206996,
+          "p99": 220075,
+          "max": 226687
+        },
+        "totalPassCalls": {
+          "count": 558,
+          "mean": 253.183,
+          "min": 17,
+          "p50": 248,
+          "p95": 293,
+          "p99": 388,
+          "max": 423
+        },
+        "totalPassTriangles": {
+          "count": 558,
+          "mean": 198829.991,
+          "min": 204,
+          "p50": 197487,
+          "p95": 207015,
+          "p99": 220094,
+          "max": 226706
+        },
+        "programs": 179,
+        "memory": {
+          "geometries": 521,
+          "textures": 234
+        }
+      }
+    ]
+  },
+  "fixtureDefectsObserved": {
+    "gpuReviewHtmlMissingFlightAlerts": {
+      "symptom": "TypeError: Cannot read properties of null (reading 'getBoundingClientRect') at src/interceptor-visual.js:54 during dev/gpu-review.html Stage 1 boss stress once an interceptor enters tell/commit phase",
+      "exceptionCount": 154,
+      "stage1MeasuredFps": 0.1
+    }
+  },
+  "webglContextRecovery": {
+    "isolatedCleanRun": {
+      "lostClean": {
+        "fatalHidden": false,
+        "title": "Graphics paused.",
+        "msg": "Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved."
+      },
+      "restoredClean": {
+        "fatalHidden": true,
+        "fatalTitle": "Graphics paused.",
+        "fatalMsg": "Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved.",
+        "overlayHidden": false,
+        "dialogTitle": "Harbor Lights"
+      },
+      "logCount": 0,
+      "sampleLogs": [],
+      "consoleMessages": [
+        {
+          "type": "log",
+          "text": "THREE.WebGLRenderer: Context Lost."
+        },
+        {
+          "type": "log",
+          "text": "THREE.WebGLRenderer: Context Restored."
+        },
+        {
+          "type": "warning",
+          "text": "RGBELoader has been deprecated. Please use HDRLoader instead."
+        }
+      ]
+    },
+    "noteOnExternalQueryProbe": "When an external probe leaves pre-loss EXT_disjoint_timer_query_webgl2 handles active across context loss, restoreGraphics() reports WebGL error 0x502; clean production recovery with no external GL handle leaks completes with 0 log/console errors."
+  },
+  "localStoragePersistence": {
+    "primaryKey": "night-chopper-afterlight-3d-v1",
+    "backupKey": "night-chopper-afterlight-3d-v1-backup",
+    "liveReloadCheck": {
+      "primaryBytes": 1063,
+      "backupBytes": 1065,
+      "keys": [
+        "best",
+        "aceUnlocked",
+        "livery",
+        "endless",
+        "presets",
+        "daily",
+        "ribbons",
+        "campaigns",
+        "pilot",
+        "difficulty",
+        "aircraft",
+        "tacticalMod",
+        "riskMod",
+        "settings"
+      ],
+      "pilot": "kyrie",
+      "aircraft": "airplane",
+      "difficulty": "rookie",
+      "settings": {
+        "muted": false,
+        "music": true,
+        "quality": "auto",
+        "reduceMotion": false,
+        "camera": "mission",
+        "coach": true
+      },
+      "backupMatchesPrimary": false
+    },
+    "reloadVerify": {
+      "kyriePressed": "true",
+      "airplanePressed": "true",
+      "storageNoteHidden": true
+    },
+    "corruptPrimaryBackupRecovery": {
+      "kyriePressed": "true",
+      "airplanePressed": "false",
+      "storageNoteHidden": false,
+      "storageNoteState": "recovered",
+      "storageNoteText": "Your last good save was recovered. Back up progress in Settings."
+    }
+  },
+  "audioInspection": {
+    "beforeGesture": {
+      "contexts": 0,
+      "analysers": 0,
+      "states": [],
+      "sampleRate": null,
+      "maxRms": 0
+    },
+    "playing": {
+      "contexts": 1,
+      "analysers": 1,
+      "states": [
+        "running"
+      ],
+      "sampleRate": 48000,
+      "maxRms": 0.092275
+    },
+    "muted": {
+      "contexts": 1,
+      "analysers": 1,
+      "states": [
+        "running"
+      ],
+      "sampleRate": 48000,
+      "maxRms": 0
+    },
+    "unmuted": {
+      "contexts": 1,
+      "analysers": 1,
+      "states": [
+        "running"
+      ],
+      "sampleRate": 48000,
+      "maxRms": 0.094447
+    },
+    "paused": {
+      "contexts": 1,
+      "analysers": 1,
+      "states": [
+        "running"
+      ],
+      "sampleRate": 48000,
+      "maxRms": 0
+    }
+  }
+}
