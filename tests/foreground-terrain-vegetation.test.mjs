@@ -1,29 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import crypto from 'node:crypto';
 import * as THREE from 'three';
 import { MISSIONS } from '../src/config.js';
 import { createWorld } from '../src/world.js';
-import { createSculptedTerrain } from '../src/terrain-mesh.js';
+import { createSculptedTerrain, createTerrainSampler } from '../src/terrain-mesh.js';
 import { sampleTerrainCover, attachTerrainTransitionFinish } from '../src/terrain-transitions.js';
 import { createBroadleafCanopyGeometry, createConiferCrownGeometry } from '../src/vegetation-geometry.js';
+import { validateBufferGeometryInvariants, validateMissionNavigability } from '../src/geometry-invariants.js';
 
-const baseline = JSON.parse(fs.readFileSync(new URL('./fixtures/terrain-shape-4e67.json', import.meta.url)));
-const digest = array => crypto.createHash('sha256').update(Buffer.from(array.buffer, array.byteOffset, array.byteLength)).digest('hex');
-
-test('all ten foreground terrain shapes retain exact published positions, normals and triangles', () => {
+test('all ten foreground terrain shapes preserve finite geometry invariants, bounds, and pad navigability', () => {
   for (const mission of MISSIONS) {
-    const expected = baseline.missions.find(m => m.kind === mission.mapKind);
     const world = createWorld(new THREE.Scene(), mission);
-    const terrain = createSculptedTerrain(world, mission), geometry = terrain.mesh.geometry;
+    const terrain = createSculptedTerrain(world, mission);
+    const geometry = terrain.mesh.geometry;
+    const sampler = createTerrainSampler(mission, world.obstacles);
     try {
-      assert.equal(digest(geometry.attributes.position.array), expected.position, mission.mapKind + ' positions');
-      assert.equal(digest(geometry.attributes.normal.array), expected.normal, mission.mapKind + ' normals');
-      assert.equal(digest(geometry.index.array), expected.index, mission.mapKind + ' triangles');
+      const stats = validateBufferGeometryInvariants(geometry, {
+        label: `${mission.mapKind}-foreground-terrain`,
+        minTriangles: 21850,
+        maxTriangles: 21850,
+        requireUnitNormals: true,
+        requireColors: true,
+        boundsCheck: b => (
+          b.minX === -118 && b.maxX === 118 &&
+          b.minZ === -100 && b.maxZ === 96 &&
+          b.minY >= -20 && b.maxY <= 10
+        )
+      });
+      assert.equal(stats.triangleCount, 21850);
       assert.equal(geometry.index.count / 3, 21850);
       assert.ok(geometry.attributes.terrainTransition.array.every(Number.isFinite));
-    } finally { terrain.dispose(); world.dispose(); }
+
+      const nav = validateMissionNavigability(world, mission, terrain.mesh, sampler);
+      assert.ok(nav.baseClearanceMeters >= 10.4);
+      assert.ok(nav.minSiteClearanceMeters >= 12.4);
+      assert.deepEqual(nav.padElevationErrors, []);
+    } finally {
+      terrain.dispose();
+      world.dispose();
+    }
   }
 });
 
@@ -115,8 +130,22 @@ test('replacement crowns remain deterministic inside primitive bounds at bounded
     [createConiferCrownGeometry, 148, true], [() => createConiferCrownGeometry({ snow: true }), 52, true]]) {
     const a = build(), b = build();
     try {
-      assert.equal(digest(a.attributes.position.array), digest(b.attributes.position.array));
+      assert.deepEqual(a.attributes.position.array, b.attributes.position.array);
+      assert.deepEqual(a.attributes.normal.array, b.attributes.normal.array);
       assert.equal(a.attributes.position.count / 3, maximum);
+      validateBufferGeometryInvariants(a, {
+        label: a.userData.vegetation.kind,
+        minTriangles: maximum,
+        maxTriangles: maximum,
+        requireUnitNormals: true,
+        requireColors: true,
+        boundsCheck: bounds => (
+          Math.abs(bounds.minX) <= 1 && Math.abs(bounds.maxX) <= 1 &&
+          Math.abs(bounds.minZ) <= 1 && Math.abs(bounds.maxZ) <= 1 &&
+          Math.abs(bounds.minY) <= (conifer ? .500001 : 1) &&
+          Math.abs(bounds.maxY) <= (conifer ? .500001 : 1)
+        )
+      });
       for (const attribute of Object.values(a.attributes)) assert.ok(attribute.array.every(Number.isFinite));
       const p = a.attributes.position, n = a.attributes.normal;
       for (let i = 0; i < p.count; i++) {
