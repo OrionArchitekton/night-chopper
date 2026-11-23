@@ -193,3 +193,60 @@ test('altitude, steering and fire have independent owners and stop cleanly acros
   touch(climb, 'pointerdown', 6); event(win, 'blur');
   assert.equal(input.sample().vertical, 0); assert.equal(climb.captures.size, 0);
 });
+
+test('mouse wheel altitude trim prevents scroll when enabled, generates impulse, decays cleanly, and disposes all listeners', () => {
+  const wheelOptions = [];
+  const { input, win, canvas, event } = setup();
+  const spyCanvas = new Element();
+  const origAdd = spyCanvas.addEventListener.bind(spyCanvas);
+  spyCanvas.addEventListener = (type, fn, opts) => {
+    if (type === 'wheel') wheelOptions.push(opts);
+    return origAdd(type, fn, opts);
+  };
+  let keyCalls = 0;
+  const trimInput = new FlightInput(spyCanvas, { onPause: () => { keyCalls++; } });
+  assert.deepEqual(wheelOptions, [{ passive: false }]);
+
+  // Disabled (menu/paused): wheel does not preventDefault or generate altitude trim
+  const disabledWheel = event(spyCanvas, 'wheel', { deltaY: -120 });
+  assert.equal(disabledWheel.defaultPrevented, false);
+  assert.equal(trimInput.wheelTrimOffset, 0);
+
+  // Enabled: wheel up generates positive altitude impulse and prevents page scroll
+  trimInput.setEnabled(true);
+  const upWheel = event(spyCanvas, 'wheel', { deltaY: -100 });
+  assert.equal(upWheel.defaultPrevented, true);
+  const s1 = trimInput.sample();
+  assert.ok(s1.altitude > 0.5 && s1.vertical === s1.altitude);
+  assert.ok(s1.wheelTrimDelta > 0.5);
+  assert.ok(s1.wheelTrimOffset > 0.5);
+
+  // readInput() matches sample() contract
+  const downWheel = event(spyCanvas, 'wheel', { deltaY: 120 });
+  assert.equal(downWheel.defaultPrevented, true);
+  const s2 = trimInput.readInput();
+  assert.ok(s2.wheelTrimDelta < -0.5);
+  assert.ok(s2.altitude < 0);
+
+  // Decay over subsequent frames clears wheelTrimDelta immediately and decays wheelTrimOffset to 0
+  let decayed = s2;
+  for (let i = 0; i < 60; i++) {
+    decayed = trimInput.sample(undefined, 1 / 60);
+    assert.equal(decayed.wheelTrimDelta, 0);
+  }
+  assert.equal(decayed.wheelTrimOffset, 0);
+  assert.equal(decayed.altitude, 0);
+
+  // dispose() detaches all listeners cleanly and is idempotent
+  trimInput.dispose();
+  trimInput.dispose();
+  trimInput.setEnabled(true);
+  const postDisposeWheel = event(spyCanvas, 'wheel', { deltaY: -120 });
+  assert.equal(postDisposeWheel.defaultPrevented, false);
+  assert.equal(trimInput.wheelTrimOffset, 0);
+  const beforeKeyCalls = keyCalls;
+  event(win, 'keydown', { code: 'KeyP' });
+  // Only the setup() instance's onPause could remain; trimInput's listener must be removed
+  assert.equal(keyCalls, beforeKeyCalls);
+  input.dispose();
+});

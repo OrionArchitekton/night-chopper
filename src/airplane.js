@@ -148,6 +148,8 @@ export function createAirplane(color = '#ff8754') {
   const wingY = x => .62 + (Math.abs(x) - .62) * .066;
   const wingPlan = [[.62, -.95], [4.62, -.48], [5.14, -.1], [4.95, .7], [.62, 1.14]];
   const navigationLights = [];
+  const aileronGeometry = prism([[-.90, 0, .01], [.90, 0, .01], [.88, 0, .14], [-.88, 0, .14]], [0, .085, 0], 'Closed articulated aileron', 0, 1, 0);
+  const ailerons = {};
   for (const side of [-1, 1]) {
     const outline = wingPlan.map(([x, z]) => [side * x, wingY(x), z]);
     add(side < 0 ? 'Port rescue wing' : 'Starboard rescue wing', prism(outline, [0, .17, 0], 'Closed tapered wing', 0, 1, 0), [paint, cream]);
@@ -156,6 +158,14 @@ export function createAirplane(color = '#ff8754') {
     add('Rescue wing marking', box, cream, [side * 2.55, wingY(2.55) + .095, .06], [.76, .02, .2], [0, 0, bank]);
     add('Rescue wing marking', box, cream, [side * 2.55, wingY(2.55) + .107, .06], [.2, .02, .76], [0, 0, bank]);
     rod('Aileron hinge', [side * 2.72, wingY(2.72) + .092, .78], [side * 4.62, wingY(4.62) + .092, .59], .012, teal);
+    const aileronPivot = new THREE.Group();
+    aileronPivot.name = side < 0 ? 'Port aileron pivot' : 'Starboard aileron pivot';
+    aileronPivot.position.set(side * 3.67, wingY(3.67), .685);
+    aileronPivot.rotation.set(0, side * Math.atan2(.19, 1.9), bank);
+    aircraft.add(aileronPivot);
+    add(side < 0 ? 'Port aileron' : 'Starboard aileron', aileronGeometry, [cream, teal], [0, 0, 0], [1, 1, 1], [0, 0, 0], aileronPivot);
+    if (side < 0) ailerons.port = aileronPivot;
+    else ailerons.starboard = aileronPivot;
     rod('Lift strut', [side * .57, -.32, .26], [side * 2.85, wingY(2.85) - .085, .24], .038, metal);
     rod('Lift strut brace', [side * .58, -.24, -.47], [side * 2.48, wingY(2.48) - .085, -.32], .028, teal);
     add('Wingtip light housing', sphere, dark, [side * 5.04, wingY(5.04), .1], [.18, .105, .22]);
@@ -167,12 +177,23 @@ export function createAirplane(color = '#ff8754') {
 
   const tailplane = [[-2.02, .37, 3.18], [-1.83, .37, 3.73], [0, .37, 4.06], [1.83, .37, 3.73], [2.02, .37, 3.18], [0, .37, 2.57]];
   add('Tapered horizontal stabilizer', prism(tailplane, [0, .105, 0], 'Closed tailplane', 0, 1, 0), [paint, cream]);
+  const elevator = new THREE.Group();
+  elevator.name = 'Articulated elevator pivot';
+  elevator.position.set(0, .37, 3.72);
+  aircraft.add(elevator);
   for (const side of [-1, 1]) {
     add('Tailplane recognition stripe', box, cream, [side * 1.57, .431, 3.45], [.18, .015, .46]);
     rod('Elevator hinge', [side * .35, .427, 3.82], [side * 1.72, .427, 3.59], .011, teal);
+    const elevatorOutline = [[side * .36, 0, .09], [side * 1.70, 0, -.12], [side * 1.66, 0, -.01], [side * .36, 0, .22]];
+    add(side < 0 ? 'Port elevator' : 'Starboard elevator', prism(elevatorOutline, [0, .065, 0], 'Closed articulated elevator', 0, 1, 0), [cream, teal], [0, 0, 0], [1, 1, 1], [0, 0, 0], elevator);
   }
   const fin = [[0, .24, 2.55], [0, 1.67, 3.16], [0, 1.9, 3.5], [0, 1.86, 3.88], [0, .25, 4.13]];
   add('Swept vertical tail', prism(fin, [.17, 0, 0], 'Closed vertical fin'), paint);
+  const rudder = new THREE.Group();
+  rudder.name = 'Articulated rudder pivot';
+  rudder.position.set(0, .37, 3.80);
+  aircraft.add(rudder);
+  add('Articulated rudder', prism([[0, .06, .08], [0, 1.24, -.07], [0, 1.20, .09], [0, .06, .24]], [.085, 0, 0], 'Closed articulated rudder'), cream, [0, 0, 0], [1, 1, 1], [0, 0, 0], rudder);
   for (const side of [-1, 1]) {
     add('Tail flash', panel([[side * .087, .87, 3.02], [side * .087, 1.19, 3.16], [side * .087, 1.18, 3.96], [side * .087, .86, 4.01]], [side, 0, 0], 'Tail flash'), cream);
     rod('Rudder hinge', [side * .088, .42, 3.88], [side * .088, 1.64, 3.72], .012, teal);
@@ -237,9 +258,23 @@ export function createAirplane(color = '#ff8754') {
   const propellerDisc = add('Propeller motion disc', new THREE.CircleGeometry(1.32, 36), propBlurMat, [0, .1, -3.69]);
   propellerDisc.castShadow = false;
 
+  const controlSurfaces = { ailerons, elevator, rudder };
+  function setControlSurfaces({ bank = 0, pitch = 0, yaw = 0, reduced = false } = {}) {
+    const scale = reduced ? 0.35 : 1;
+    const clampDeflect = (val, limit) => Math.max(-limit, Math.min(limit, val));
+    const aileronDeflect = clampDeflect((Number(bank) || 0) * 0.72 * scale, 0.42);
+    const elevatorDeflect = clampDeflect(-(Number(pitch) || 0) * 0.9 * scale, 0.36);
+    const rudderDeflect = clampDeflect((Number(yaw) || 0) * 0.55 * scale, 0.34);
+    ailerons.port.rotation.x = aileronDeflect;
+    ailerons.starboard.rotation.x = -aileronDeflect;
+    elevator.rotation.x = elevatorDeflect;
+    rudder.rotation.y = rudderDeflect;
+  }
+
   let disposed = false;
   aircraft.userData = {
     aircraft: 'airplane', forward: '-Z', propeller, propellerDisc, bladeMaterials: [propBladeDark, propBladeCream], skyhook, navigationLights,
+    ailerons, elevator, rudder, controlSurfaces, setControlSurfaces,
     winchOrigin: new THREE.Vector3(0, -1.1, .5),
     dispose() {
       if (disposed) return;

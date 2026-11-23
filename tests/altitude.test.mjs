@@ -145,3 +145,55 @@ test('a fatal side impact returns the aircraft to its own base and clears vertic
   assert.equal(game.lives, lives - 1);
   assert.deepEqual([p.x, p.y, p.z, p.vy], [game.mission.base.x, 18, game.mission.base.z, 0]);
 });
+
+test('helicopter ground-effect cushion near pads and water softens sink without violating HULL_CLEARANCE', () => {
+  const padGame = new FlightGame({ stage: 0, aircraft: 'helicopter' });
+  padGame.start();
+  padGame.enemies = [];
+  const highGame = new FlightGame({ stage: 0, aircraft: 'helicopter' });
+  highGame.start();
+  highGame.enemies = [];
+
+  // Gentle descent near Home Base pad vs open air at 36m
+  Object.assign(padGame.player, { x: padGame.mission.base.x, z: padGame.mission.base.z, y: padGame.mission.base.y + HULL_CLEARANCE + 2.4, vx: 0, vz: 0, vy: -4 });
+  Object.assign(highGame.player, { x: padGame.mission.base.x, z: padGame.mission.base.z, y: 36, vx: 0, vz: 0, vy: -4 });
+
+  flight(padGame, 0.25, { vertical: -0.2 });
+  flight(highGame, 0.25, { vertical: -0.2 });
+  assert.ok(padGame.player.groundEffectFactor > 0.35, `expected pad groundEffectFactor > 0.35, got ${padGame.player.groundEffectFactor}`);
+  assert.ok(Math.abs(padGame.player.vy) < Math.abs(highGame.player.vy), 'ground-effect cushion must soften descent near pad');
+
+  // Over water also triggers gentle ground-effect cushion above water floor
+  const waterGame = new FlightGame({ stage: 0, aircraft: 'helicopter' });
+  waterGame.start();
+  waterGame.enemies = [];
+  Object.assign(waterGame.player, { x: 85, z: 45, y: 2.8, vx: 0, vz: 0, vy: -3.5 });
+  flight(waterGame, 0.2, { vertical: 0 });
+  assert.ok(waterGame.player.groundEffectFactor > 0.2, `expected water groundEffectFactor > 0.2, got ${waterGame.player.groundEffectFactor}`);
+  assert.ok(waterGame.player.y >= waterGame.altitudeLimits(85, 45, waterGame.player.y).min);
+});
+
+test('airplane aerodynamic bank/turn lift coupling scales loadFactor and climb authority', () => {
+  const level = new FlightGame({ stage: 0, aircraft: 'airplane' });
+  level.start();
+  level.enemies = [];
+  const banked = new FlightGame({ stage: 0, aircraft: 'airplane' });
+  banked.start();
+  banked.enemies = [];
+
+  for (let i = 0; i < 60; i++) {
+    level.updateFlight(dt, { vertical: 1, moveX: 0 });
+    banked.player.bank = 0.55;
+    banked.updateFlight(dt, { vertical: 1, moveX: 0 });
+  }
+  assert.ok((banked.player.loadFactor ?? 1) > 1.12, `expected banked loadFactor > 1.12, got ${banked.player.loadFactor}`);
+  assert.equal(level.player.loadFactor, 1);
+  assert.ok(level.player.y > banked.player.y + 0.5, 'wings-level climb should outclimb a steeply banked turn');
+
+  // Slow banked airplane exhibits slight induced turn sink, while wings-level cruise holds exact altitude
+  const slowBank = new FlightGame({ stage: 0, aircraft: 'airplane' });
+  slowBank.start();
+  Object.assign(slowBank.player, { vx: 0, vz: -17, bank: 0.55, y: 22, vy: 0 });
+  slowBank.updateFlight(0.25, { vertical: 0 });
+  assert.ok(slowBank.player.vy < 0, 'slow steep bank should induce subtle aerodynamic turn sink');
+});
