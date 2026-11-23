@@ -1,0 +1,319 @@
+[
+  {
+    "id": "WP-00",
+    "sourceAuditRefs": ["Section 0", "Section 4 (Phase 0 Mandate)"],
+    "problemStatement": "Baseline revision 7888eb6 lacks persisted orchestration state, live RTX 5060 Ti browser metrics, and verified Node 22/24 baseline captures.",
+    "implementationObjective": "Persist verbatim source-audit.md, reconstruct full transformation plan/backlog/contracts, claim orion-pm, and collect reproducible Phase 0 build/test/GPU/gameplay baseline evidence.",
+    "assignedOwner": "coordinator + lane-j-qa",
+    "ownedFiles": ["docs/game-transformation/*", "specs/afterlight-transformation-spec.md"],
+    "dependencies": [],
+    "acceptanceCriteria": [
+      "source-audit.md matches uploaded audit byte-for-byte",
+      "All 11 docs/game-transformation artifacts exist and pass zero-long-dash lint",
+      "Baseline metrics, Node 22/24 test logs, and screenshots captured on disk"
+    ],
+    "testRequirements": ["npm run build", "npm test (Node 22 & 24)", "node tests/campaign-smoke.mjs", "Browser/GPU probe"],
+    "performanceImplications": "Establishes reference FPS, P99 frame time, draw calls, VRAM, and bundle gzip metrics.",
+    "saveCompatibilityImplications": "Read-only; isolated browser profile only.",
+    "rollbackApproach": "git revert PR",
+    "status": "done",
+    "commitAndPrRefs": ["codex/nc-wp00-persistence-baseline"],
+    "verificationEvidence": ["docs/game-transformation/evidence/baseline/BASELINE-SUMMARY.md", "docs/game-transformation/evidence/baseline/baseline-metrics.json"]
+  },
+  {
+    "id": "WP-01",
+    "sourceAuditRefs": ["Section 0", "Deliverable 6", "WP-01"],
+    "problemStatement": "Raw SHA-256 vertex-hash tests fail under Node 24 vs Node 22 and block intentional terrain and diorama geometry improvements.",
+    "implementationObjective": "Replace raw SHA-256 geometry assertions with finite-geometry, normal, clearance, and navigability invariant tests proving negative-control regression detection.",
+    "assignedOwner": "lane-h-perf",
+    "ownedFiles": [".nvmrc", "package.json", "src/geometry-invariants.js", "tests/geometry-invariants.test.mjs", "tests/ember-horizon.test.mjs", "tests/citadel-landscape.test.mjs", "tests/foreground-terrain-vegetation.test.mjs"],
+    "dependencies": ["WP-00"],
+    "acceptanceCriteria": [
+      "100% pass rate on both Node v22.22.0 and Node v24.22.1",
+      "Negative controls prove detection of NaN vertices, bad normals, sunken pads, and blocked pickups"
+    ],
+    "testRequirements": ["node --test tests/*.test.mjs on Node 22.22.0 and 24.22.1"],
+    "performanceImplications": "None at runtime; enables safe downstream geometry changes.",
+    "saveCompatibilityImplications": "None.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-02",
+    "sourceAuditRefs": ["Deliverable 9 (Technical Architecture)", "WP-02"],
+    "problemStatement": "Mission configs, biome art loaders, and SAR rescue state are scattered across hardcoded branches and lack shared extraction/shelter contracts.",
+    "implementationObjective": "Establish declarative MISSION_REGISTRY, deterministic SAR shelter/cabin/relay state contracts (gameplay-state.js), and tier perf-budget constants.",
+    "assignedOwner": "lane-a-core",
+    "ownedFiles": ["src/missions/registry.js", "src/gameplay-state.js", "src/perf-budget.js", "tests/mission-registry.test.mjs", "tests/gameplay-state.test.mjs"],
+    "dependencies": ["WP-00"],
+    "acceptanceCriteria": [
+      "MISSION_REGISTRY covers all 10 stages summing to 75 campaign evacuees",
+      "gameplay-state handles partial shelter boarding at cabin capacity without overflow or loss",
+      "All exported interfaces documented in architecture-contracts.md"
+    ],
+    "testRequirements": ["tests/mission-registry.test.mjs", "tests/gameplay-state.test.mjs"],
+    "performanceImplications": "Prepares lazy biome preloading hooks.",
+    "saveCompatibilityImplications": "Preserves 0..9 stage indexing and 75-survivor campaign total.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-03",
+    "sourceAuditRefs": ["Top 20 #1, #6, #9", "Deliverable 3.2.B/C"],
+    "problemStatement": "Instant beacon collection lacks SAR extraction tension, airplane lacks distinct rescue identity, late stages grind 10-12 single stops, and destructibles rarely interlock with threats.",
+    "implementationObjective": "Wire 4-6 seat cabin extraction, sequential shelter boarding, airplane Skyhook + all-10 Wingmate Rescue Relay, grouped 75-evacuee shelters, and live radar/capacitor/flak/barricade tactical links.",
+    "assignedOwner": "lane-a-core",
+    "ownedFiles": ["src/game.js", "src/config.js", "src/mission-overhaul.js", "src/mission-expansion.js", "src/wingmate-relay.js", "tests/game.test.mjs", "tests/mission-overhaul.test.mjs", "tests/campaign-smoke.mjs", "tests/sar-extraction.test.mjs"],
+    "dependencies": ["WP-01", "WP-02"],
+    "acceptanceCriteria": [
+      "Campaign totals exactly 75 evacuees across [3,4,5,6,7,8,9,10,11,12] while Stages 4-10 drop to 5-7 crisis shelters",
+      "Both Helicopter and Airplane complete all 10 stages in campaign-smoke.mjs with real extraction offloads",
+      "Partial boarding, Rookie accessibility, and tactical destructible links pass unit tests"
+    ],
+    "testRequirements": ["tests/sar-extraction.test.mjs", "tests/game.test.mjs", "tests/campaign-smoke.mjs"],
+    "performanceImplications": "Fewer repetitive stops reduce total stage bloat; zero new per-frame allocations.",
+    "saveCompatibilityImplications": "Maintains 0..9 mission indices and 75-survivor totals.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-04",
+    "sourceAuditRefs": ["Top 20 #2", "Deliverable 3.2.A"],
+    "problemStatement": "Manual R/F vertical elevator control distracts players during combat/winching, mouse wheel does nothing, and soft boundary steering feels abrupt.",
+    "implementationObjective": "Implement Smart Collective Altitude Assist (respecting manual override), Mouse Wheel trim, helicopter ground-effect/pendulum tuning, airplane banking momentum, and organic boundary pressure.",
+    "assignedOwner": "lane-b-flight",
+    "ownedFiles": ["src/smart-flight.js", "src/altitude.js", "src/input.js", "src/airplane.js", "tests/smart-flight.test.mjs", "tests/altitude.test.mjs", "tests/altitude-controls.test.mjs", "tests/input.test.mjs"],
+    "dependencies": ["WP-01", "WP-02"],
+    "acceptanceCriteria": [
+      "Smart assist glides smoothly into winch/skyhook/LZ height when enabled and yields immediately to R/F, wheel, or touch altitude",
+      "Mouse wheel trim alters target climb/descend cleanly without page scroll",
+      "Terrain/obstacle collision floor limits remain strictly enforced"
+    ],
+    "testRequirements": ["tests/smart-flight.test.mjs", "tests/altitude.test.mjs", "tests/input.test.mjs"],
+    "performanceImplications": "Negligible (< 0.02 ms/tick).",
+    "saveCompatibilityImplications": "Adds boolean settings.smartAltitude (default true).",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-05",
+    "sourceAuditRefs": ["Top 20 #8, #16", "Deliverable 3.2.B"],
+    "problemStatement": "Harbor Warden, Daybreak, and Tempest lack distinct signature telegraphs, and shot-down aircraft vanish instantaneously without crash drama or armor-break hitstop.",
+    "implementationObjective": "Give all 10 campaign bosses interactive telegraphed mechanics with tactical counterplay, add 1.35s spinning/smoking enemy crash spirals, and add 42 ms boss hardpoint hitstop.",
+    "assignedOwner": "lane-c-combat",
+    "ownedFiles": ["src/boss-signatures.js", "src/nc27-boss-encounters.js", "src/blackout-ring.js", "src/enemy-crash.js", "tests/boss-encounters-all10.test.mjs", "tests/boss.test.mjs"],
+    "dependencies": ["WP-01", "WP-02"],
+    "acceptanceCriteria": [
+      "All 10 named bosses have unique signatures in boss-signatures.js + blackout-ring.js",
+      "Enemy crash pool simulates finite 1.35s spirals with clean reset/disposal",
+      "Hitstop respects reduceMotion toggle"
+    ],
+    "testRequirements": ["tests/boss-encounters-all10.test.mjs", "tests/boss.test.mjs"],
+    "performanceImplications": "Pooled crash entities capped at <= 16 concurrent wrecks.",
+    "saveCompatibilityImplications": "None.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-06",
+    "sourceAuditRefs": ["Top 20 #4, #14, #15", "Deliverable 4 (G-01, G-02, G-04, G-05)"],
+    "problemStatement": "Buildings look pasted onto flat ground, 512px ground tiles repeat visibly, outer arena borders show a bowl seam, and water lacks surf foam and vessel wakes.",
+    "implementationObjective": "Add InstancedMesh foundation plinths + multiply contact AO skirts, continuous terrain & horizon relief, stochastic hex-tiling, animated shoreline foam + wakes, and foliage wind sway.",
+    "assignedOwner": "lane-d-env",
+    "ownedFiles": ["src/foundation-plinths.js", "src/terrain-mesh.js", "src/terrain-transitions.js", "src/environment-surfaces.js", "src/horizon-landscape.js", "src/horizon-perimeter.js", "src/district-water.js", "src/foliage-cards.js", "src/world.js", "src/world-remaster.js", "src/ember-basin.js", "tests/foundation-plinths.test.mjs"],
+    "dependencies": ["WP-01", "WP-02"],
+    "acceptanceCriteria": [
+      "All 10 worlds pass geometry-invariants and world.test.mjs (land support, tall clearance, single-dispose)",
+      "Zero unskirted building intersections at flight height",
+      "Shoreline foam and boat wakes visible in waterfront stages"
+    ],
+    "testRequirements": ["tests/foundation-plinths.test.mjs", "tests/world.test.mjs", "tests/terrain-mesh.test.mjs", "tests/horizon-terrain.test.mjs"],
+    "performanceImplications": "Instanced plinth/AO draw overhead <= 2 draws per world; stochastic tiling bypassed on low tier.",
+    "saveCompatibilityImplications": "None.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-07",
+    "sourceAuditRefs": ["Top 20 #3", "Deliverable 5"],
+    "problemStatement": "100% pure oscillator audio causes midrange listening fatigue, synthetic rotor/explosion timbre, and lacks independent bus sliders and sidechain warning clarity.",
+    "implementationObjective": "Synthesize offline CC0/1st-party Opus acoustic bank via numpy/sox/ffmpeg, implement lazy post-gesture AudioSampleBank, 4-bus mixer, sidechain ducking, spatial LPF, and midrange de-masking.",
+    "assignedOwner": "lane-f-audio",
+    "ownedFiles": ["dev/audio_bake/build_acoustic_bank.py", "public/audio/*", "public/licenses/AUDIO-PROVENANCE.md", "src/audio-samples.js", "src/audio.js", "tests/hybrid-audio.test.mjs"],
+    "dependencies": ["WP-00"],
+    "acceptanceCriteria": [
+      "Total public/audio/ Opus payload <= 1.6 MiB with zero clipping (peak < -0.8 dBFS)",
+      "Full provenance & SHA-256 manifest in public/licenses/AUDIO-PROVENANCE.md",
+      "Existing MockAudioContext tests + new 4-bus/ducking tests pass with zero network calls in Node"
+    ],
+    "testRequirements": ["tests/hybrid-audio.test.mjs", "tests/phase2-audio-synesthesia.test.mjs", "tests/audio-cleanup-pass3.test.mjs", "ffprobe/ffmpeg astats validation"],
+    "performanceImplications": "Decodes async post-gesture without blocking frame loop.",
+    "saveCompatibilityImplications": "Adds settings.volumes ({ master, music, sfx, ambience }).",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-08",
+    "sourceAuditRefs": ["Top 20 #5", "Deliverable 4 (G-03)"],
+    "problemStatement": "Competing light layers muddy metallic aircraft against dark terrain, and view.js needs wiring for multi-survivor shelter hoists, cabin pips, crash spirals, and Stage 3 blackout.",
+    "implementationObjective": "Implement 3-tier Tactical Diorama luminance & Fresnel rim lighting, integrate cabin/skyhook occupancy, sequential boarding, crash spirals, hitstop, grid blackout shader dimming, and VFX/FOV declutter in view.js.",
+    "assignedOwner": "lane-e-lighting",
+    "ownedFiles": ["src/tactical-diorama-lighting.js", "src/mission-lighting.js", "src/airframe-finishes.js", "src/boss-finishes.js", "src/facade-surfaces.js", "src/bloom-tuning.js", "src/vfx.js", "src/view.js", "tests/tactical-lighting.test.mjs"],
+    "dependencies": ["WP-03", "WP-04", "WP-05", "WP-06"],
+    "acceptanceCriteria": [
+      "Aircraft/boss/survivor silhouette contrast >= 3.5:1 against terrain in night/rain/fire scenes",
+      "Sequential multi-survivor rendering, cabin pips, crash spirals, and blackout dimming verified",
+      "All view-state, bloom, and disposal tests pass"
+    ],
+    "testRequirements": ["tests/tactical-lighting.test.mjs", "tests/view-state.test.mjs", "tests/wave15-bloom-ordnance-finale.test.mjs"],
+    "performanceImplications": "Zero added passes; prunes redundant VFX shockwaves.",
+    "saveCompatibilityImplications": "None.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-09",
+    "sourceAuditRefs": ["Top 20 #7", "Phase 3 Vertical Slice"],
+    "problemStatement": "Mission 3 Afterlight does not exploit a real Grid Blackout contrast, and the flight HUD suffers from badge/callout bloat and 7-button mobile clutter.",
+    "implementationObjective": "Implement Stage 3 Grid Blackout event & Lifeboat tactical choice, declutter HUD into 4 calm instruments + shape-coded icons + 4-zone touch layout + Settings sliders & smart-assist toggle.",
+    "assignedOwner": "lane-i-missions-slice",
+    "ownedFiles": ["src/missions/afterlight-slice.js", "index.html", "src/flight-hud.css", "src/mobile-polish.css", "src/main.js", "tests/afterlight-slice.test.mjs"],
+    "dependencies": ["WP-03", "WP-04", "WP-07", "WP-08"],
+    "acceptanceCriteria": [
+      "Stage 3 transitions Power On -> Grid Blackout -> Capacitor Restore OR Stealth Lifeboat Exfil -> Blackout Boss",
+      "HUD decluttered with colorblind shapes, 4-zone touch controls, and working audio bus sliders",
+      "Gate G3 RTX 5060 Ti Chrome playthrough of Stage 3 passes for both Helicopter and Airplane"
+    ],
+    "testRequirements": ["tests/afterlight-slice.test.mjs", "Gate G3 GPU browser playthrough & screenshot review"],
+    "performanceImplications": "Fewer active DOM mutations per frame inside updateHUD().",
+    "saveCompatibilityImplications": "Settings defaults cleanly preserve legacy settings JSON.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-10",
+    "sourceAuditRefs": ["Top 20 #17, #18", "Deliverable 7 (Stages 1, 2, 4, 5)"],
+    "problemStatement": "Early stages play identically: M1 dumps briefing text instead of teaching via flight, M2 lacks rail barricade drama, M4 ember modules are fragmented, and M5 lacks live gondola & whiteout fronts.",
+    "implementationObjective": "Build distinctive set-pieces for M1 (Hot Launch + cutter drop + spotlight boss), M2 (Runaway Express rail barricade), M4 (Canyon SAM >22m ceiling lock + seam cleanup), and M5 (Swinging Gondola + directional whiteout).",
+    "assignedOwner": "lane-i-missions-early",
+    "ownedFiles": ["src/missions/missions-early.js", "src/nc03-waterfront.js", "src/nc17-neon-crossing.js", "src/ember-basin.js", "src/ember-escarpment.js", "src/ember-cliff-town.js", "src/ember-settlement.js", "src/ember-shoulder.js", "src/nc14-frostline.js", "src/frostline-cable.js", "tests/missions-early.test.mjs"],
+    "dependencies": ["WP-09"],
+    "acceptanceCriteria": [
+      "M1 Hot Launch enters playable hover in < 2s with 3 progressive flight prompts",
+      "M2/M4/M5 set-pieces active and verified for both Helicopter and Airplane",
+      "All world/clearance tests remain 100% green"
+    ],
+    "testRequirements": ["tests/missions-early.test.mjs", "tests/world.test.mjs", "tests/harbor-district.test.mjs", "tests/frostline-cable.test.mjs"],
+    "performanceImplications": "Neutral.",
+    "saveCompatibilityImplications": "None.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-11",
+    "sourceAuditRefs": ["Top 20 #18", "Deliverable 7 (Stages 6, 7, 8, 9, 10)"],
+    "problemStatement": "Late stages drag through repetitive single pickups, Frostline and Polar Crown overlap, and Stage 10 lacks a multi-phase volcanic climax.",
+    "implementationObjective": "Build distinctive set-pieces for M6 (Citadel Siege Perimeter), M7 (Spillway Flood Surge), M8 (Moving Fireline & Tender Escort), M9 (Icebreaker Convoy & Borealis EMP), and M10 (3-Phase Caldera Evacuation Finale).",
+    "assignedOwner": "lane-i-missions-late",
+    "ownedFiles": ["src/missions/missions-late.js", "src/nc26-dawn-citadel.js", "src/rainfall-spillway.js", "src/wildfire-canyon.js", "src/wildfire-tender-crossing.js", "src/nc14-polar.js", "src/nc32-glacier-cut.js", "src/nc18-stormbreak.js", "src/stormbreak-works.js", "tests/missions-late.test.mjs"],
+    "dependencies": ["WP-09"],
+    "acceptanceCriteria": [
+      "All 5 late stages deliver distinct mid-sortie events and grouped crisis shelters",
+      "M10 transitions cleanly through 3 volcanic acts to mass extraction victory",
+      "Both aircraft complete Stages 6-10 cleanly across Rookie/Pilot/Ace"
+    ],
+    "testRequirements": ["tests/missions-late.test.mjs", "tests/campaign-smoke.mjs", "tests/wildfire-tender-crossing.test.mjs", "tests/polar-rail-cut.test.mjs"],
+    "performanceImplications": "Neutral.",
+    "saveCompatibilityImplications": "None.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-12",
+    "sourceAuditRefs": ["Top 20 #10, #20", "Deliverable 3.2.D"],
+    "problemStatement": "Upgrades cap at Stage 8 leaving Stages 9-10 unrewarded, builds lack specialization, and post-campaign replay lacks Storm Surge depth.",
+    "implementationObjective": "Extend upgrades to Rank 3 with swappable Branching Specialist Keystones, integrate Wings progression, preserve backward-compatible v3/v4/v6 save migration, add Storm Surge mode, and elevate Stage 10 Victory UI.",
+    "assignedOwner": "lane-g-progression",
+    "ownedFiles": ["src/progression-tree.js", "src/progress.js", "src/save-store.js", "src/flight-guide.js", "src/hangar.css", "src/sortie-dialog.css", "src/main.js", "src/missions/registry.js", "tests/progression-tree.test.mjs", "tests/progress.test.mjs", "tests/save-integration.test.mjs"],
+    "dependencies": ["WP-09"],
+    "acceptanceCriteria": [
+      "Upgrades continue meaningfully through Stage 10 (12 total ranks + Rank-3 branching Keystones)",
+      "All v3, v4, and v6 save fixtures migrate cleanly with zero record loss",
+      "Storm Surge post-campaign mode unlocks cleanly on victory (or toggle) and wires missions-early/late"
+    ],
+    "testRequirements": ["tests/progression-tree.test.mjs", "tests/progress.test.mjs", "tests/save-integration.test.mjs"],
+    "performanceImplications": "None.",
+    "saveCompatibilityImplications": "Backward compatible with v3/v4/v6 saves; adds validated specializations & stormSurge.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-13",
+    "sourceAuditRefs": ["Top 20 #11, #12, #13, #19", "Deliverable 6"],
+    "problemStatement": "Initial JS payload is 626.27 kB gzipped, runtime shader compiles cause frame hitches, WebP atlases consume excess RGBA8 VRAM, and static props emit fragmented draw calls.",
+    "implementationObjective": "Split Hangar vs Flight Runtime & per-biome chunks (<= 350 kB gz initial boot), add briefing renderer.compileAsync() prewarming, encode & wire KTX2 GPU textures for VFX/facade/foliage atlases, and batch static props.",
+    "assignedOwner": "lane-h-perf",
+    "ownedFiles": ["package.json", "vite.config.js", "dev/encode-ktx2.mjs", "public/basis/*", "public/licenses/Basis-Universal.txt", "public/ktx2/*", "src/ktx2-loader.js", "src/flight-runtime.js", "src/vfx.js", "src/atlas-pbr.js", "src/facade-surfaces.js", "src/foliage-cards.js", "src/environment-art.js", "src/rooftop-kitbash.js", "src/main.js", "src/view.js", "tests/performance-architecture.test.mjs"],
+    "dependencies": ["WP-10", "WP-11", "WP-12"],
+    "acceptanceCriteria": [
+      "Initial Hangar boot JS <= 350 kB gzipped",
+      "Briefing compileAsync prewarms mission/boss/VFX shaders before takeoff",
+      "KTX2 assets decode via Basis transcoder on WebGL2 and fall back cleanly to WebP/procedural in Node",
+      "All tests pass on Node 22 & 24 with zero memory/resource disposal leaks"
+    ],
+    "testRequirements": ["tests/performance-architecture.test.mjs", "npm run build bundle budget verification", "10-map soak & VRAM audit"],
+    "performanceImplications": "Target <= 350 kB gz boot, -50 MiB High-tier VRAM, -40% static prop draw calls, zero first-use shader stutters.",
+    "saveCompatibilityImplications": "None.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  },
+  {
+    "id": "WP-14",
+    "sourceAuditRefs": ["Section 19", "Section 20", "Section 21", "Section 22"],
+    "problemStatement": "Full integrated candidate requires independent end-to-end verification across all 10 missions, both aircraft, physical GPU, audio, saves, mobile layouts, documentation, and release merge.",
+    "implementationObjective": "Run full QA & benchmarking suite vs Phase 0 baseline, capture all-10 before/after screenshots, fix any remaining issues, update README.md and docs/game-transformation/*, merge PR, and build clean canonical main.",
+    "assignedOwner": "lane-j-qa + coordinator",
+    "ownedFiles": ["README.md", "docs/game-transformation/*"],
+    "dependencies": ["WP-13"],
+    "acceptanceCriteria": [
+      "100% Node tests pass on Node 22.22.0 and 24.22.1",
+      "All 10 stages x both aircraft x 3 difficulties verified",
+      "Physical RTX 5060 Ti WebGL2 before/after captures, performance benchmarks, audio stats, save migration, and context-loss recovery recorded",
+      "All Top 20 and secondary audit items have verified dispositions",
+      "Authoritative main clean, merged, and built ready to play"
+    ],
+    "testRequirements": ["Full automated suite", "campaign-smoke.mjs", "RTX 5060 Ti browser QA & soak", "ffprobe/ffmpeg audio validation"],
+    "performanceImplications": "Verified end-to-end against Phase 0 baseline.",
+    "saveCompatibilityImplications": "v3/v4/v6/v7 saves verified in live browser + unit tests.",
+    "rollbackApproach": "git revert PR",
+    "status": "pending",
+    "commitAndPrRefs": [],
+    "verificationEvidence": []
+  }
+]
