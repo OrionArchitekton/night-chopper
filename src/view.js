@@ -392,9 +392,13 @@ function createUpgradeRig() {
   const armorMat = new THREE.MeshStandardMaterial({ color: '#465d70', roughness: .36, metalness: .68 });
   const gunMat = new THREE.MeshStandardMaterial({ color: '#293744', roughness: .32, metalness: .78 });
   const muzzleMat = new THREE.MeshBasicMaterial({ color: '#9fffe4', toneMapped: false });
-  const exhaustMat = new THREE.MeshBasicMaterial({ color: '#ffae5a', transparent: true, opacity: .82, toneMapped: false });
+  const exhaustMat = new THREE.MeshBasicMaterial({ color: '#ffae5a', transparent: true, opacity: .82, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const podMat = new THREE.MeshStandardMaterial({ color: '#69493b', roughness: .42, metalness: .52 });
   const aceMat = new THREE.MeshStandardMaterial({ color: '#ffd36b', emissive: '#a87216', emissiveIntensity: .38, roughness: .28, metalness: .74 });
+  const navRedMat = new THREE.MeshBasicMaterial({ color: '#ff4a3d', transparent: true, opacity: .92, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const navGreenMat = new THREE.MeshBasicMaterial({ color: '#4af7a0', transparent: true, opacity: .92, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const navStrobeMat = new THREE.MeshBasicMaterial({ color: '#eefaff', transparent: true, opacity: .0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const navBeaconMat = new THREE.MeshBasicMaterial({ color: '#ff5244', transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const cylGeo = new THREE.CylinderGeometry(.085, .095, 1.35, 8);
@@ -403,6 +407,7 @@ function createUpgradeRig() {
   coneGeo.rotateX(Math.PI / 2);
   const podGeo = new THREE.CylinderGeometry(.22, .22, 1.25, 8);
   podGeo.rotateX(Math.PI / 2);
+  const navGeo = new THREE.SphereGeometry(.14, 8, 6);
 
   const armorGroup = new THREE.Group();
   const cheekL = new THREE.Mesh(boxGeo, armorMat); cheekL.position.set(-.86, -.08, -.35); cheekL.scale.set(.18, .44, 1.85);
@@ -441,13 +446,23 @@ function createUpgradeRig() {
   const turretTip = new THREE.Mesh(boxGeo, muzzleMat); turretTip.position.set(0, -.03, -1.16); turretTip.scale.set(.10, .10, .12);
   chinTurret.add(turretPod, turretBarrel, turretTip);
 
+  const navGroup = new THREE.Group();
+  navGroup.name = 'Aviation navigation lights';
+  const navPort = new THREE.Mesh(navGeo, navRedMat); navPort.position.set(-1.28, -.10, .18);
+  const navStbd = new THREE.Mesh(navGeo, navGreenMat); navStbd.position.set(1.28, -.10, .18);
+  const navStrobe = new THREE.Mesh(navGeo, navStrobeMat); navStrobe.position.set(0, 1.08, 4.35); navStrobe.scale.setScalar(1.35);
+  const navBeacon = new THREE.Mesh(navGeo, navBeaconMat); navBeacon.position.set(0, -.58, 1.65); navBeacon.scale.setScalar(1.1);
+  navGroup.add(navPort, navStbd, navStrobe, navBeacon);
+
   armorGroup.visible = gunsGroup.visible = rotorGroup.visible = rocketsGroup.visible = aceGroup.visible = false;
-  group.add(armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, chinTurret);
+  group.add(armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, chinTurret, navGroup);
   group.userData = {
-    armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, chinTurret, flameL, flameR, podL, podR, gunL, gunR, tipL, tipR, stripeL, stripeR,
+    armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, chinTurret, navGroup, navPort, navStbd, navStrobe, navBeacon,
+    navRedMat, navGreenMat, navStrobeMat, navBeaconMat, exhaustMat,
+    flameL, flameR, podL, podR, gunL, gunR, tipL, tipR, stripeL, stripeR,
     dispose() {
-      for (const g of [boxGeo, cylGeo, coneGeo, podGeo]) g.dispose();
-      for (const m of [armorMat, gunMat, muzzleMat, exhaustMat, podMat, aceMat]) m.dispose();
+      for (const g of [boxGeo, cylGeo, coneGeo, podGeo, navGeo]) g.dispose();
+      for (const m of [armorMat, gunMat, muzzleMat, exhaustMat, podMat, aceMat, navRedMat, navGreenMat, navStrobeMat, navBeaconMat]) m.dispose();
       group.removeFromParent();
     }
   };
@@ -1248,6 +1263,12 @@ export class FlightView {
     d.podR.scale.setScalar(u.rockets>=2?1.25:1);
     d.aceGroup.visible=this.activeLivery==='ace';
     if(d.chinTurret)d.chinTurret.visible=!plane;
+    if(d.navPort&&d.navStbd&&d.navStrobe&&d.navBeacon){
+      d.navPort.position.set(plane?-3.82:-1.28,plane?-.04:-.10,plane?.24:.18);
+      d.navStbd.position.set(plane?3.82:1.28,plane?-.04:-.10,plane?.24:.18);
+      d.navStrobe.position.set(0,plane?.92:1.08,plane?2.75:4.35);
+      d.navBeacon.position.set(0,plane?-.42:-.58,plane?.82:1.65);
+    }
     d.stripeL.position.x=plane?-2.1:-.76;
     d.stripeR.position.x=plane?2.1:.76;
   }
@@ -1500,6 +1521,44 @@ export class FlightView {
     const p=this.game?.player;
     this.helicopter.userData.animate?.(time,this.settings.reduceMotion,p?.hitFlash||0,Boolean(p?.boosting));
     for(const bm of this.helicopter.userData.bladeMaterials||[])bm.opacity=this.settings.reduceMotion?1:(p?.boosting?.42:.74);
+    const rigData=this.upgradeRig?.userData;
+    if(rigData?.navStrobeMat&&rigData?.navBeaconMat){
+      const reduce=Boolean(this.settings.reduceMotion);
+      const navGain=this.mission&&['harbor','canal','islands','rain','volcano','wildfire'].includes(this.mission.mapKind)?1:.78;
+      if(rigData.navRedMat)rigData.navRedMat.opacity=.88*navGain;
+      if(rigData.navGreenMat)rigData.navGreenMat.opacity=.88*navGain;
+      if(reduce){
+        rigData.navStrobeMat.opacity=.32*navGain;
+        rigData.navBeaconMat.opacity=.48*navGain;
+        rigData.navStrobe.scale.setScalar(1.1);
+      }else{
+        const cycle=((time%1.4)+1.4)%1.4;
+        const doublePulse=(cycle<.065||cycle>.145&&cycle<.21)?1:0;
+        const beaconWave=.22+.78*Math.pow(.5+.5*Math.sin(time*4.2),2.6);
+        rigData.navStrobeMat.opacity=doublePulse*navGain;
+        rigData.navStrobe.scale.setScalar(doublePulse?1.65:.8);
+        rigData.navBeaconMat.opacity=beaconWave*.9*navGain;
+        rigData.navBeacon.scale.setScalar(.85+beaconWave*.45);
+      }
+    }
+    if(rigData?.rotorGroup&&rigData?.exhaustMat){
+      const rotorTier=this.activeUpgrades?.rotor||0;
+      const boosting=Boolean(p?.boosting);
+      const speed=p?Math.hypot(p.vx||0,p.vz||0):0;
+      const thrustDrive=p?clamp((boosting?1:0)+Math.max(0,(p.throttle||1)-1)*1.4+Math.max(0,(speed-16)/26)*.65,0,1.4):0;
+      const showPlume=rotorTier>0||thrustDrive>.12;
+      rigData.rotorGroup.visible=showPlume;
+      if(showPlume){
+        const flicker=this.settings.reduceMotion?1:.88+.24*Math.sin(time*42);
+        const baseScale=rotorTier>=2?1.24:(rotorTier>0?1.0:.72);
+        const zStretch=(baseScale*(.75+thrustDrive*.85))*flicker;
+        const xyScale=baseScale*(.82+thrustDrive*.26);
+        rigData.flameL.scale.set(xyScale,xyScale,zStretch);
+        rigData.flameR.scale.set(xyScale,xyScale,zStretch);
+        rigData.exhaustMat.color.set(boosting?'#8ef4ff':(thrustDrive>.55?'#ffd27a':'#ff9d4a'));
+        rigData.exhaustMat.opacity=clamp((.42+thrustDrive*.46)*flicker,.28,.95);
+      }
+    }
     const close=!this.menu&&p&&this.settings.camera!=='overview';
     if(this.menu){
       const wide=this.width/this.height>1.2;

@@ -648,9 +648,9 @@ def _init_optix(scene, samples):
     scene.cycles.transparent_max_bounces = 8
     scene.cycles.volume_bounces = 2
     if hasattr(scene.cycles, "volume_step_rate"):
-        scene.cycles.volume_step_rate = 0.85
+        scene.cycles.volume_step_rate = 0.45
     if hasattr(scene.cycles, "volume_max_steps"):
-        scene.cycles.volume_max_steps = 128
+        scene.cycles.volume_max_steps = 192
 
 
 def _set_seed(seed):
@@ -910,9 +910,10 @@ def _build_biome_world(kind, profile, sky_calib):
     links.new(h_glow_scaled.outputs["Value"], _in(h_glow_vec, "Scale"))
 
     # Combine crisp directional atmospheric opening + tight HDR peak for IBL probe.
-    broad_s = _world_math_node(nt, "MULTIPLY", v1=0.14 + 0.12 * profile["glow_strength"])
+    broad_s = _world_math_node(nt, "MULTIPLY", v1=0.14 + 0.14 * profile["glow_strength"])
     links.new(pow_broad.outputs["Value"], broad_s.inputs[0])
     peak_s = _world_math_node(nt, "MULTIPLY", v1=float(profile["hdr_peak"]))
+    peak_s.name = "HdrSunPeakScale"
     links.new(pow_peak.outputs["Value"], peak_s.inputs[0])
     sun_sum = _world_math_node(nt, "ADD")
     links.new(broad_s.outputs["Value"], sun_sum.inputs[0])
@@ -1058,10 +1059,10 @@ def _build_biome_world(kind, profile, sky_calib):
         links.new(aur_m3.outputs["Value"], aur_m4.inputs[0])
         links.new(aur_hi.outputs["Result"], aur_m4.inputs[1])
 
-        aur_peak = _world_math_node(nt, "MULTIPLY", v1=0.22 if kind == "glacier" else 0.10)
+        aur_peak = _world_math_node(nt, "MULTIPLY", v1=0.38 if kind == "glacier" else 0.19)
         links.new(aur_m4.outputs["Value"], aur_peak.inputs[0])
 
-        aur_vec = _world_vec_node(nt, "SCALE", v0=(0.14, 0.85, 0.62))
+        aur_vec = _world_vec_node(nt, "SCALE", v0=(0.14, 0.92, 0.68))
         links.new(aur_peak.outputs["Value"], _in(aur_vec, "Scale"))
 
         upper_with_aur = _world_vec_node(nt, "ADD")
@@ -1189,11 +1190,11 @@ def _build_cloud_dome(kind, profile, seed, sun_dir):
     cloud_shade = _hex_to_linear(profile["cloud_shade"])
     glow_lin = _hex_to_linear(profile["glow"])
 
-    pv.inputs["Anisotropy"].default_value = 0.58
+    pv.inputs["Anisotropy"].default_value = 0.74
     pv.inputs["Absorption Color"].default_value = (
-        cloud_shade[0] * 0.65 + 0.25,
-        cloud_shade[1] * 0.65 + 0.25,
-        cloud_shade[2] * 0.65 + 0.25,
+        cloud_shade[0] * 0.52 + 0.16,
+        cloud_shade[1] * 0.52 + 0.16,
+        cloud_shade[2] * 0.52 + 0.16,
         1.0,
     )
 
@@ -1313,40 +1314,60 @@ def _build_cloud_dome(kind, profile, seed, sun_dir):
     noise_main = nt.nodes.new("ShaderNodeTexNoise")
     noise_main.location = (-520, 260)
     noise_main.noise_dimensions = "3D"
-    noise_main.inputs["Scale"].default_value = 1.35
-    noise_main.inputs["Detail"].default_value = 10.0
-    noise_main.inputs["Roughness"].default_value = 0.62
-    noise_main.inputs["Distortion"].default_value = 0.42
+    noise_main.inputs["Scale"].default_value = 1.65
+    noise_main.inputs["Detail"].default_value = 12.0
+    noise_main.inputs["Roughness"].default_value = 0.66
+    noise_main.inputs["Distortion"].default_value = 0.52
     links.new(map_main.outputs["Vector"], noise_main.inputs["Vector"])
+
+    # Sculpted Worley/Voronoi cellular cumulus billows carved from main cloud deck
+    vor_billow = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor_billow.location = (-520, 60)
+    vor_billow.feature = "F1"
+    vor_billow.inputs["Scale"].default_value = 3.6
+    vor_billow.inputs["Randomness"].default_value = 0.88
+    links.new(map_main.outputs["Vector"], vor_billow.inputs["Vector"])
+
+    billow_carve = nt.nodes.new("ShaderNodeMapRange")
+    billow_carve.clamp = True
+    billow_carve.inputs["From Min"].default_value = 0.12
+    billow_carve.inputs["From Max"].default_value = 0.88
+    billow_carve.inputs["To Min"].default_value = 0.16
+    billow_carve.inputs["To Max"].default_value = -0.14
+    links.new(vor_billow.outputs["Distance"], billow_carve.inputs["Value"])
+
+    cloud_sculpted = _world_math_node(nt, "ADD")
+    links.new(noise_main.outputs["Fac"], cloud_sculpted.inputs[0])
+    links.new(billow_carve.outputs["Result"], cloud_sculpted.inputs[1])
 
     map_cirrus = nt.nodes.new("ShaderNodeMapping")
     map_cirrus.location = (-740, 480)
     map_cirrus.inputs["Location"].default_value = off2
-    map_cirrus.inputs["Scale"].default_value = (sx_c * 0.90, sy_c * 2.8, sz_c * 1.6)
+    map_cirrus.inputs["Scale"].default_value = (sx_c * 0.90, sy_c * 3.2, sz_c * 1.8)
     map_cirrus.inputs["Rotation"].default_value = (0.0, 0.0, float(rng.uniform(0.0, math.pi)))
     links.new(geom.outputs["Position"], map_cirrus.inputs["Vector"])
 
     noise_cirrus = nt.nodes.new("ShaderNodeTexNoise")
     noise_cirrus.location = (-520, 480)
     noise_cirrus.noise_dimensions = "3D"
-    noise_cirrus.inputs["Scale"].default_value = 2.1
-    noise_cirrus.inputs["Detail"].default_value = 8.0
-    noise_cirrus.inputs["Roughness"].default_value = 0.58
-    noise_cirrus.inputs["Distortion"].default_value = 0.85
+    noise_cirrus.inputs["Scale"].default_value = 2.4
+    noise_cirrus.inputs["Detail"].default_value = 10.0
+    noise_cirrus.inputs["Roughness"].default_value = 0.62
+    noise_cirrus.inputs["Distortion"].default_value = 1.05
     links.new(map_cirrus.outputs["Vector"], noise_cirrus.inputs["Vector"])
 
     mix_noise = _world_math_node(nt, "MULTIPLY_ADD")
     links.new(noise_cirrus.outputs["Fac"], mix_noise.inputs[0])
-    mix_noise.inputs[1].default_value = float(profile["cirrus_weight"]) * 0.44
-    links.new(noise_main.outputs["Fac"], mix_noise.inputs[2])
+    mix_noise.inputs[1].default_value = float(profile["cirrus_weight"]) * 0.42
+    links.new(cloud_sculpted.outputs["Value"], mix_noise.inputs[2])
 
     cover = float(profile["cloud_cover"])
-    threshold = 0.70 - 0.34 * cover
+    threshold = 0.68 - 0.32 * cover
     cloud_ramp = nt.nodes.new("ShaderNodeMapRange")
     cloud_ramp.clamp = True
     cloud_ramp.interpolation_type = "SMOOTHSTEP"
     cloud_ramp.inputs["From Min"].default_value = threshold
-    cloud_ramp.inputs["From Max"].default_value = min(0.95, threshold + 0.16)
+    cloud_ramp.inputs["From Max"].default_value = min(0.94, threshold + 0.12)
     links.new(mix_noise.outputs["Value"], cloud_ramp.inputs["Value"])
 
     # Combine cloud field * vertical height envelope * horizon gradient * zenith taper.
@@ -1385,17 +1406,19 @@ def _build_cloud_dome(kind, profile, seed, sun_dir):
     links.new(d3.outputs["Value"], d4.inputs[0])
     links.new(break_fac.outputs["Result"], d4.inputs[1])
 
-    density_gain = (0.045 + 0.085 * cover) * float(profile["cloud_opacity"])
+    density_gain = (0.058 + 0.105 * cover) * float(profile["cloud_opacity"])
     d_final = _world_math_node(nt, "MULTIPLY", v1=density_gain)
     links.new(d4.outputs["Value"], d_final.inputs[0])
     links.new(d_final.outputs["Value"], pv.inputs["Density"])
 
-    # Albedo tint transitions from cooler cloud shade at bottom to sunlit cloud light at top.
-    col_mix = _mix_rgb_node(nt, 0.0, cloud_shade, cloud_light)
+    # Albedo tint transitions from deeper cool cloud shade at bottom to crisp sunlit cloud light at top.
+    shade_deep = tuple(c * 0.74 for c in cloud_shade)
+    light_bright = tuple(min(1.0, c * 1.24) for c in cloud_light)
+    col_mix = _mix_rgb_node(nt, 0.0, shade_deep, light_bright)
     links.new(h_frac.outputs["Value"], _in(col_mix, "Factor"))
     links.new(_out(col_mix, "Result"), pv.inputs["Color"])
 
-    # Subtle under-cloud warm glow for wildfire / volcanic caldera / city night glow.
+    # Rich under-cloud warm glow for wildfire / volcanic caldera / city night glow.
     under_glow = float(profile["under_glow"])
     if under_glow > 0.0:
         under_ramp = nt.nodes.new("ShaderNodeMapRange")
@@ -1407,7 +1430,7 @@ def _build_cloud_dome(kind, profile, seed, sun_dir):
         under_ramp.inputs["To Max"].default_value = 0.0
         links.new(h_frac.outputs["Value"], under_ramp.inputs["Value"])
 
-        e_mul = _world_math_node(nt, "MULTIPLY", v1=under_glow * 0.45)
+        e_mul = _world_math_node(nt, "MULTIPLY", v1=under_glow * 0.78)
         links.new(under_ramp.outputs["Result"], e_mul.inputs[0])
         e_dens = _world_math_node(nt, "MULTIPLY")
         links.new(e_mul.outputs["Value"], e_dens.inputs[0])
@@ -1495,6 +1518,11 @@ def bake_biome_sky(kind, out_dir, sky_calib, *, samples=48, hdr_samples=32, seed
         raise RuntimeError(f"HDR probe {hdr_path} failed dynamic-range check (max={hdr_max:.3f})")
 
     # Pass 2: Full-sphere 2048x2048 equirectangular render rotated to sun azimuth (u=0.5).
+    # Temper the tight HDR sun specular spike on the LDR backdrop so there is no artificial oval hotspot,
+    # while keeping rich volumetric Mie scatter and silver-lined cloud rims.
+    peak_node = scene.world.node_tree.nodes.get("HdrSunPeakScale") if scene.world and scene.world.node_tree else None
+    if peak_node is not None:
+        peak_node.inputs[1].default_value = float(profile["hdr_peak"]) * 0.14
     fx, _, fz = profile["from"]
     theta_sun = math.atan2(fz, fx)
     cam_obj.rotation_euler = (math.pi * 0.5, 0.0, -math.pi * 0.5 - theta_sun)
@@ -1520,13 +1548,13 @@ def bake_biome_sky(kind, out_dir, sky_calib, *, samples=48, hdr_samples=32, seed
     high_srgb = remap_upper_hemisphere(full_srgb, _hex_to_srgb(profile["haze"]), SKY_HIGH_WIDTH, SKY_HIGH_HEIGHT)
     high_u8, delta_high = enforce_u8_wrap_delta(high_srgb)
     high_path = skies_dir / f"{kind}.webp"
-    _save_rgb_webp(high_path, high_u8, quality=86)
+    _save_rgb_webp(high_path, high_u8, quality=84)
 
     low_srgb = area_downsample(high_u8.astype(np.float32) / 255.0, SKY_LOW_HEIGHT, SKY_LOW_WIDTH)
     low_srgb = _feather_equirect_seam(low_srgb, feather_px=4)
     low_u8, delta_low = enforce_u8_wrap_delta(low_srgb)
     low_path = skies_dir / f"{kind}-low.webp"
-    _save_rgb_webp(low_path, low_u8, quality=82)
+    _save_rgb_webp(low_path, low_u8, quality=80)
 
     _purge_scene_and_worlds()
 

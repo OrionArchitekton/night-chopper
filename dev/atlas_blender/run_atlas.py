@@ -37,6 +37,13 @@ SLICE_SPECS = {
         "sync": True,
         "description": "Cycles-baked 4 player aircraft + 13 bosses (LOD0 + LOD1)",
     },
+    "b1_aircraft": {
+        "steps": [
+            ("bake_aircraft_bosses.py", ["--mode", "aircraft", "--samples", "48"]),
+        ],
+        "sync": True,
+        "description": "Cycles-baked 4 weathered hero player aircraft (LOD0 + LOD1)",
+    },
     "b1b": {
         "steps": [("bake_aircraft_bosses.py", ["--mode", "fleet"])],
         "sync": True,
@@ -56,6 +63,11 @@ SLICE_SPECS = {
         "steps": [("bake_interiors_foliage.py", [])],
         "sync": True,
         "description": "Ray-traced room interior atlas and Geometry Nodes foliage cards",
+    },
+    "b4_interiors": {
+        "steps": [("bake_interiors_foliage.py", ["--only", "interiors", "--samples", "48"])],
+        "sync": True,
+        "description": "Ray-traced 3x2 room interior parallax atlas only",
     },
     "b5": {
         "steps": [("bake_landmarks_crew.py", [])],

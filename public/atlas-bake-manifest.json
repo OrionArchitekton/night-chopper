@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-22T03:50:41Z",
+  "generatedAt": "2026-11-23T00:34:29Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -48,7 +48,7 @@
       "scripts": [
         "bake_skies_hdr.py"
       ],
-      "durationSeconds": 148.72,
+      "durationSeconds": 210.07,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b2.log"
     },
     "p4_enemies": {
@@ -77,24 +77,42 @@
       ],
       "durationSeconds": 7.49,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/p8_special_enemies.log"
+    },
+    "b1_aircraft": {
+      "slice": "b1_aircraft",
+      "status": "ok",
+      "scripts": [
+        "bake_aircraft_bosses.py"
+      ],
+      "durationSeconds": 20.82,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b1_aircraft.log"
+    },
+    "b4_interiors": {
+      "slice": "b4_interiors",
+      "status": "ok",
+      "scripts": [
+        "bake_interiors_foliage.py"
+      ],
+      "durationSeconds": 3.66,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b4_interiors.log"
     }
   },
   "gp01Summary": {
     "lod0Count": 17,
     "lod1Count": 17,
-    "totalBytes": 6029842
+    "totalBytes": 5963140
   },
   "assets": [
     {
       "path": "public/gp01/airplane-kyrie.glb",
       "bytes": 163008,
-      "sha256": "c2c7a18788f153b14e867dbabfa0862eebb9ded7ea7bf6716f5480ab321ca93d",
+      "sha256": "0b0b0f825d98141f9b690eced8e8c7503679e89dee3fe2e355669932e4cf47c4",
       "tris": 4146
     },
     {
       "path": "public/gp01/airplane-niko.glb",
       "bytes": 153200,
-      "sha256": "8d6da40513c1201f2cca849b9d713f0e2be8de6193b0fbf15054f6969877e635",
+      "sha256": "ee882f95554914fca1a1d0ed5eeabb0bf3eb5650fde07fffc6222686574c2fec",
       "tris": 3924
     },
     {
@@ -177,26 +195,26 @@
     },
     {
       "path": "public/gp01/helicopter-kyrie.glb",
-      "bytes": 179824,
-      "sha256": "9828318a7c159e0c66f15e4e0d8d2de32ecd245fc7107c4297de625c26ab95b4",
+      "bytes": 179820,
+      "sha256": "d1a91931ab85a522f4b7ec8198d892241ef7667c05dd534e8860f1514a5e6637",
       "tris": 3744
     },
     {
       "path": "public/gp01/helicopter-niko.glb",
       "bytes": 180716,
-      "sha256": "5082d5229a259cc5d94eb5205c9d067ec8b3b8e1ab6b7800cbeb20de330779fd",
+      "sha256": "5a019e4762ffbeaf07e4463a99fdd61146cde23fe3433b801d706227a8348e5b",
       "tris": 3904
     },
     {
       "path": "public/gp01/lod1/airplane-kyrie-lod1.glb",
-      "bytes": 99824,
-      "sha256": "06ffa35d8d8fa79098c1e85d81cb23ad50bd6c24deda222b8e39445a1448feb3",
+      "bytes": 99828,
+      "sha256": "90d35e9b5c13a65b5122a9acf4fd61df2286103cae45907931798cd28b55ead8",
       "tris": 1840
     },
     {
       "path": "public/gp01/lod1/airplane-niko-lod1.glb",
       "bytes": 88196,
-      "sha256": "179f56e79b8ca4da278bf71541922839309149a0ede20870d362316efcf17dc4",
+      "sha256": "5b3ad0c8618d2b4835189e3ff04b4063dbce121ff967858dea966f0a371ac755",
       "tris": 1734
     },
     {
@@ -279,45 +297,45 @@
     },
     {
       "path": "public/gp01/lod1/helicopter-kyrie-lod1.glb",
-      "bytes": 110592,
-      "sha256": "59023b311faff3de4cf1a731cd7bc2213747c2efd964d21e9a37e90c7df8619a",
+      "bytes": 110588,
+      "sha256": "e5e216ef62a9b8381c48218ef10e84f94961b4dea0acb922bede6f869010c5db",
       "tris": 1730
     },
     {
       "path": "public/gp01/lod1/helicopter-niko-lod1.glb",
       "bytes": 111608,
-      "sha256": "2dbe6c1deb73749e2cfee1e238496c95e6a46cc414f37d5d6a9062635453862e",
+      "sha256": "6bc5766b34155ba7bc18cf31e5c14c77636ceca063846c4ad58f16eb85087f7b",
       "tris": 1809
     },
     {
       "path": "public/gp01/tex/airplane-kyrie-albedo.webp",
-      "bytes": 58142,
-      "sha256": "1f00e76c0d9380796e739a36dbe892d2447de13ace2c57c228e7e82a9bda6505"
+      "bytes": 54408,
+      "sha256": "0729cd7e6dd6b1b0aabd5e3792feb8089f7182ad41ebed849b477846e3bbd9cc"
     },
     {
       "path": "public/gp01/tex/airplane-kyrie-normal.webp",
-      "bytes": 57504,
-      "sha256": "ec78a1a5b6f7609b3d12b1d409becec92ac96488dac17123bd9b24b60a128851"
+      "bytes": 48452,
+      "sha256": "e1472ff65486f1edc2ae39c565e0f021142c6f86779ea9199d27e0a473b90bbc"
     },
     {
       "path": "public/gp01/tex/airplane-kyrie-orm.webp",
-      "bytes": 64148,
-      "sha256": "2c1d436fe92bc66e75f0db8ebc7b9c604374c84b37c5fe6ae8dbd10e3d932aa0"
+      "bytes": 63224,
+      "sha256": "8b4dbc1506d3f67992e93c230f9cb275c7613fa9edd70effabfdf01f5b9d8f5b"
     },
     {
       "path": "public/gp01/tex/airplane-niko-albedo.webp",
-      "bytes": 60082,
-      "sha256": "eba8728b5cd9c4d09042bf7b9493c874894f736fcf5d870be925c80c37704c33"
+      "bytes": 56158,
+      "sha256": "bf2d8369de1905414cb705038986796db9d14c4b9c15ccb294bd3785c0bf0a11"
     },
     {
       "path": "public/gp01/tex/airplane-niko-normal.webp",
-      "bytes": 51976,
-      "sha256": "c50e92c2ec7aa4e8186feb8d7bd433e1ff255971130fa70a11ccf07b811d3138"
+      "bytes": 44550,
+      "sha256": "801f958e065ae089a257d924d64c380c23f9cd3316017dafe375731034224e56"
     },
     {
       "path": "public/gp01/tex/airplane-niko-orm.webp",
-      "bytes": 57654,
-      "sha256": "7ae46d83f52c4f43fd40093e0de15b837afac0aee6435ba3b04150c48d517760"
+      "bytes": 57764,
+      "sha256": "68d65cf4c58cadbdfd9bb5d4502a8fd0cf366568d84b1df3bb1613bbf53f5ed2"
     },
     {
       "path": "public/gp01/tex/boss-gunship-albedo.webp",
@@ -516,33 +534,33 @@
     },
     {
       "path": "public/gp01/tex/helicopter-kyrie-albedo.webp",
-      "bytes": 72592,
-      "sha256": "c8c8575b4227f3d711e4b5ade808573caa182d73fd62b63c4c8952ab41fff872"
+      "bytes": 64014,
+      "sha256": "582d5dffe5c1f8cd129e361c3b2fc09353a9fc76c2f50a97eb5e966b85a856bf"
     },
     {
       "path": "public/gp01/tex/helicopter-kyrie-normal.webp",
-      "bytes": 68052,
-      "sha256": "b25d6c2c2edf71338260fe8f310a2e99a839af408356bbb613c9c9e343763fce"
+      "bytes": 58334,
+      "sha256": "4675d9511a3aa32df4aeac6a26e0ead9b58f02b1064693e8d4b31b9891169dad"
     },
     {
       "path": "public/gp01/tex/helicopter-kyrie-orm.webp",
-      "bytes": 86164,
-      "sha256": "759b0ae7e1e824c836f9070a2e8de5886f01b6655c4013515bf67c47b7f59691"
+      "bytes": 82206,
+      "sha256": "1149040a308b88887ee500eccaa3f596caa60e46095b828efbd07faf29201684"
     },
     {
       "path": "public/gp01/tex/helicopter-niko-albedo.webp",
-      "bytes": 77002,
-      "sha256": "ac545010e64d15248b3fa2e464bf62063b7ad4ec4653c023574ec8344da4d691"
+      "bytes": 69322,
+      "sha256": "3b22b245a99722a617df752441c45935c918092864b48949e5ac851cb71d460a"
     },
     {
       "path": "public/gp01/tex/helicopter-niko-normal.webp",
-      "bytes": 65564,
-      "sha256": "051464e9987e69668d30739017a17d9570fd7790cfa13a08ef509c1c4305952d"
+      "bytes": 56590,
+      "sha256": "e80a9b320afd82b70d2263bb7825ee58f23a1a417f9646a742b431399df11524"
     },
     {
       "path": "public/gp01/tex/helicopter-niko-orm.webp",
-      "bytes": 80750,
-      "sha256": "fa4d521738b7494d5ffc2bc67296279a63b0ce0991e12e5935c0539f5ee286a3"
+      "bytes": 77910,
+      "sha256": "e3ecdded0f7aa99f64f2dc5e4bbac80d1ade8b790fb58cddca7082f652989a44"
     },
     {
       "path": "public/atlas/crew-survivor.glb",
@@ -1197,153 +1215,153 @@
     },
     {
       "path": "src/textures/skies/canal-ibl.hdr",
-      "bytes": 50309,
-      "sha256": "f566692b4ffc40cb6f98690bf2bcea822fcf7bb5f037b600fdf72fb829c488fb"
+      "bytes": 52943,
+      "sha256": "7971f73a41b5b11a549fc38b929bbcb8f48e14477578d649bce8d6ccc93e121a"
     },
     {
       "path": "src/textures/skies/canal-low.webp",
-      "bytes": 6436,
-      "sha256": "28f8689e9f34f3ef1479f77f277d246efc622834e8484f82cf02e0609fa81dbc"
+      "bytes": 7224,
+      "sha256": "0ab05d99c5361a44854f73cef42221259adabe3ab1e2251aacbbd15ba246b88c"
     },
     {
       "path": "src/textures/skies/canal.webp",
-      "bytes": 15230,
-      "sha256": "23ce1b5f7d35c5c9b2e86b34a70fc1eabcd1e44f7142b51d2c27d905ff25651d"
+      "bytes": 17070,
+      "sha256": "afa714c41fc3ce653788bc6f9ad5b07c4ebab0457903c4bd2d9c19ba85e99963"
     },
     {
       "path": "src/textures/skies/canyon-ibl.hdr",
-      "bytes": 54900,
-      "sha256": "a48705702d424aa767c9cf8e7b184d7754043df20b3bb096c65797e853f66494"
+      "bytes": 56343,
+      "sha256": "e162f97438c6a6afffe4e0e5c5be04f02d398eaec9d2de3b03444404fce5d7a5"
     },
     {
       "path": "src/textures/skies/canyon-low.webp",
-      "bytes": 8654,
-      "sha256": "0c1dd26ed90bc166b762428bcb24b598ba357f9f788a358c8fcdedf9b9d0d981"
+      "bytes": 9586,
+      "sha256": "799a9112b67b61233a096f61b60d980cd9e62566fcf411c31d732b45855a61fd"
     },
     {
       "path": "src/textures/skies/canyon.webp",
-      "bytes": 28614,
-      "sha256": "46e179ee4b9dda018d4457c6bf5c429c12020f8e4192da15796fb8e9f15a83a8"
+      "bytes": 24948,
+      "sha256": "3378a4e3b1e346499b09e5e90e9eeaaa6586960dc71729cb34358f014a78dfb0"
     },
     {
       "path": "src/textures/skies/citadel-ibl.hdr",
-      "bytes": 55357,
-      "sha256": "1b6c28deec40bf811fe75b62cdb59cfa98e3750918b3a5527300ff85be1fa0c5"
+      "bytes": 57087,
+      "sha256": "4d4d39ebc9711e716d9e2d7c49b777567c5d65a7a82a5e233387eba4d7b1f9c3"
     },
     {
       "path": "src/textures/skies/citadel-low.webp",
-      "bytes": 9460,
-      "sha256": "c9cb522f2ebdfe343ea6dcfd24fd3ee15baf8d139de59b7a75d5197c421ddfda"
+      "bytes": 9998,
+      "sha256": "143558371e787da8f9a7f6fcd0a46e5148309353e5608057a344a1d9acd52358"
     },
     {
       "path": "src/textures/skies/citadel.webp",
-      "bytes": 27246,
-      "sha256": "92292bf58e2965db38674e49c3c425eb6bd9e6ba019f96916b903221fef036c6"
+      "bytes": 24096,
+      "sha256": "2e3eed20c2bacbae4b6a160cc67f0d7db5f8da3f895c0cebcece246f83253d17"
     },
     {
       "path": "src/textures/skies/glacier-ibl.hdr",
-      "bytes": 53196,
-      "sha256": "5b9b2ab2a650c1885fe7387668b04628e636fff940d8024d3ade736fb8111a6e"
+      "bytes": 54077,
+      "sha256": "61ce545cfd95582bdde3fd3654b8243234adde0abd7b4443290531bfb08bb5bb"
     },
     {
       "path": "src/textures/skies/glacier-low.webp",
-      "bytes": 7022,
-      "sha256": "62e59749aaa6a8b21b1b4f8b6de85f7a104bc87be9fcf7dbbeb97eee3044917e"
+      "bytes": 7768,
+      "sha256": "ec59997d0ac8c3c7e75e797d62ca9264b6015e4649da73911465cee840271739"
     },
     {
       "path": "src/textures/skies/glacier.webp",
-      "bytes": 21098,
-      "sha256": "46c0a25b9bc34e111f0c22fdcaa3c3435ea0d98613af3da76db95cd7f5e90313"
+      "bytes": 19982,
+      "sha256": "2bd1abc5edf050bcaf46e7e19d7f870b2919e252b891435e694db89e22dddcf1"
     },
     {
       "path": "src/textures/skies/harbor-ibl.hdr",
-      "bytes": 53462,
-      "sha256": "0aba28453c1e0bb41ed5690405ad0f5c2a2f47e21635acd381d3068fab2a8769"
+      "bytes": 55731,
+      "sha256": "9f6d6ad0bc4bac9df5e72c6ee54fc2f4bfe1f580d42bac5d9204109dfdf96a4b"
     },
     {
       "path": "src/textures/skies/harbor-low.webp",
-      "bytes": 7760,
-      "sha256": "ab899447098f2929595451364e970f230035a7d04dc32120e2ab1667a5f4c376"
+      "bytes": 9514,
+      "sha256": "869d30ff91b75cac5f9cbb058ea61a1331e77ec9c26ffea7446919aad50f537a"
     },
     {
       "path": "src/textures/skies/harbor.webp",
-      "bytes": 19020,
-      "sha256": "e7423a089d15914d7b105d94b3cab6bad82e128c87c74fb469e734afdaf08a5c"
+      "bytes": 22156,
+      "sha256": "ec83c995bb1c07aa09f43576c4c5200c510f308bdab43a7c2ecf31dff4e8d4f3"
     },
     {
       "path": "src/textures/skies/islands-ibl.hdr",
-      "bytes": 49712,
-      "sha256": "058df97b51918dc0b237606aedc5cd812397158b1719c5abc562476586af1dd4"
+      "bytes": 53840,
+      "sha256": "2afdc276e482ee9e46caed614bfcd3056e15734dd872687ebe32cfb196eb95e8"
     },
     {
       "path": "src/textures/skies/islands-low.webp",
-      "bytes": 5864,
-      "sha256": "e2237853504e323740c2e8dd8aca136c8940f8bf8ccd6707e5c917a72b765e18"
+      "bytes": 6120,
+      "sha256": "cbb341dd410a6118724659ab03500e106e8e7ff4e3271913eac1c6f83983a6c1"
     },
     {
       "path": "src/textures/skies/islands.webp",
-      "bytes": 15680,
-      "sha256": "43aeec49fffc9ec3927a400de12c9214031a6bd8d5f82a5e29f28877f8960d00"
+      "bytes": 14482,
+      "sha256": "15fccbc947b271324cbbf7e87adbaedd85fe703377cf0b3010f603df755972e6"
     },
     {
       "path": "src/textures/skies/rain-ibl.hdr",
-      "bytes": 54918,
-      "sha256": "92107f2115157a37c545cbe073ef91bb7f05d92182d906eeabe1a4ba44955ff5"
+      "bytes": 56825,
+      "sha256": "d368ed375fb73051b4c776d1d852917d9d7ebff2ac6aec96adbab2cbb46f418c"
     },
     {
       "path": "src/textures/skies/rain-low.webp",
-      "bytes": 6112,
-      "sha256": "f3aea7b0d029780d0a2682e5dfd3ac9f61a7a15a8d71ec9ca28f5f6b1523ee95"
+      "bytes": 5566,
+      "sha256": "044bd19b01c0fca3876315d57d904df3f8d3ba476b5316c6a5a45a4ba0b1f53c"
     },
     {
       "path": "src/textures/skies/rain.webp",
-      "bytes": 15636,
-      "sha256": "4c9876b86cea3bca3876884763e3621b679fc9e11c311dac3b5d73f55e5b04a0"
+      "bytes": 13498,
+      "sha256": "42674f91e8f43f98533b14511e038942afc38ff3b5dfac6393630d498fd9e363"
     },
     {
       "path": "src/textures/skies/snow-ibl.hdr",
-      "bytes": 49284,
-      "sha256": "650a63de192b0bb50b0167642087614914e0ac5b7c7805d683ad4ddec0be2c58"
+      "bytes": 52707,
+      "sha256": "e1cb812ca218aae2ebef1db2dabc70ba2757dcf64e267eb5d3cce34d0d4b999d"
     },
     {
       "path": "src/textures/skies/snow-low.webp",
-      "bytes": 6768,
-      "sha256": "90db55b0e54069d6b895a7a1b30a0677935de4ae02f7a170cb5075aa895f344f"
+      "bytes": 6748,
+      "sha256": "63f3df2e0005973ffed58a456a136bb3d09390d7fc3d9ae0922852bb32fcb745"
     },
     {
       "path": "src/textures/skies/snow.webp",
-      "bytes": 17548,
-      "sha256": "5f70bd86b55c36355c5693abae6a8eaa54b8d97313d5d85d4f79c0ffa584792d"
+      "bytes": 15186,
+      "sha256": "d3221c9386af05550c5b70cb5f238514ea3881d3203055d1f1342a4bf852a812"
     },
     {
       "path": "src/textures/skies/volcano-ibl.hdr",
-      "bytes": 55804,
-      "sha256": "7eb21f86761f36202d4b723e0e9ea49fb08dcbd25ded35bd9c955de036192a53"
+      "bytes": 57071,
+      "sha256": "a4eafdd432e3f94d2d6387067c630277bbc4ad2774aa2bf02905ffe079122773"
     },
     {
       "path": "src/textures/skies/volcano-low.webp",
-      "bytes": 10216,
-      "sha256": "800840d1dc681dc77a76ce7987cd1771358f2b2511a0ecb1701094d9bf2abfae"
+      "bytes": 10162,
+      "sha256": "e71f25acd96c8762adeb4194ac5786723233a597ac7e1fd624da1b93f1bc8797"
     },
     {
       "path": "src/textures/skies/volcano.webp",
-      "bytes": 37770,
-      "sha256": "bde37664b1e5f25f739a4402e8f7c07a989f89b4e79af90eb72c29f16eea3a71"
+      "bytes": 28304,
+      "sha256": "91b2a43c75afca2cd5d4bd28bc44c3255fbc004e294f814c86304c03645c58ea"
     },
     {
       "path": "src/textures/skies/wildfire-ibl.hdr",
-      "bytes": 54035,
-      "sha256": "aac22c1aa3b38bbf58e05f8a33409fc09d457365f9d0ebd79f805d1f7fdc3bca"
+      "bytes": 55575,
+      "sha256": "47e1bc3e0187fcfc00a4f2fe4e93be6f2947b3ae0a5db82fc943ec7151f3f7e4"
     },
     {
       "path": "src/textures/skies/wildfire-low.webp",
-      "bytes": 10208,
-      "sha256": "689cd82d0b7f55db0de1309681e80f29f0bc2b48964f5408f0680cabbd2431c3"
+      "bytes": 10386,
+      "sha256": "f7fa6e9dbb66ecd961bf38173f0104a1b3802f8a6dcd0220ab88fa85ecff6103"
     },
     {
       "path": "src/textures/skies/wildfire.webp",
-      "bytes": 27184,
-      "sha256": "f0da7b5155ae6c65c3fe543e5d2cbcde895cbeddd4d05932eab4fdc7bf74a755"
+      "bytes": 29320,
+      "sha256": "c29a871bdc182331ae1c9ef8878b59b1436f349d8fd8e3a4249bf40c4d8b5492"
     },
     {
       "path": "src/textures/atlas/biome-asphalt-albedo.webp",
@@ -1452,8 +1470,8 @@
     },
     {
       "path": "src/textures/atlas/interiors-grid.webp",
-      "bytes": 44512,
-      "sha256": "b4d06f83a450afe909ac361cc39544e40522f5531d2397ec85d062ee0807d233"
+      "bytes": 52188,
+      "sha256": "d61a2a6701ae8234ffceac4220fcfedc4c8c5fa6fa676bcc95e3157a88a3fa04"
     },
     {
       "path": "src/textures/atlas/vfx-downwash-col.webp",

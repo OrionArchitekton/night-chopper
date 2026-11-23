@@ -1609,6 +1609,243 @@ def _build_fleet_telar_radar(hull_obj):
 
 
 # ---------------------------------------------------------------------------
+# Cycles Procedural Aerospace Weathering Shader (Hero Player Craft v2)
+# ---------------------------------------------------------------------------
+
+def _mix_in(node, name):
+    for sock in node.inputs:
+        if sock.enabled and sock.name == name:
+            return sock
+    return node.inputs[name]
+
+
+def _mix_out(node, name="Result"):
+    for sock in node.outputs:
+        if sock.enabled and sock.name == name:
+            return sock
+    return node.outputs[name]
+
+
+def _apply_aerospace_weathering(mat, *, seed_offset=0.0, exhaust_soot=True):
+    """Inject 3D panel seams, rivet micro-bump, AO crevice grime, brushed edge wear, and exhaust soot."""
+    if mat is None or not mat.use_nodes:
+        return
+    if mat.get("previewSurfaceKind", 0) == 5:
+        return
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    if bsdf is None:
+        return
+    emit_strength = bsdf.inputs.get("Emission Strength")
+    if emit_strength is not None and float(emit_strength.default_value) > 0.05:
+        return
+
+    base_col = tuple(bsdf.inputs["Base Color"].default_value[:3])
+    base_rough = float(bsdf.inputs["Roughness"].default_value)
+    base_metal = float(bsdf.inputs["Metallic"].default_value)
+    links = nt.links
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+
+    # 3D object-space coordinates offset slightly per material slot
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Location"].default_value = (seed_offset, seed_offset * 0.7, -seed_offset * 0.4)
+    mapping.inputs["Scale"].default_value = (1.65, 1.35, 1.65)
+    links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+
+    # Brushed fuselage skin + subtle paint tonal modulation
+    noise_macro = nt.nodes.new("ShaderNodeTexNoise")
+    noise_macro.noise_dimensions = "3D"
+    noise_macro.inputs["Scale"].default_value = 3.2
+    noise_macro.inputs["Detail"].default_value = 8.0
+    noise_macro.inputs["Roughness"].default_value = 0.58
+    links.new(mapping.outputs["Vector"], noise_macro.inputs["Vector"])
+
+    # Anisotropic micro-brush streaks along fuselage fore-aft axis (Blender Y)
+    brush_map = nt.nodes.new("ShaderNodeMapping")
+    brush_map.inputs["Scale"].default_value = (18.0, 2.8, 18.0)
+    links.new(tc.outputs["Object"], brush_map.inputs["Vector"])
+    noise_brush = nt.nodes.new("ShaderNodeTexNoise")
+    noise_brush.noise_dimensions = "3D"
+    noise_brush.inputs["Scale"].default_value = 6.5
+    noise_brush.inputs["Detail"].default_value = 10.0
+    noise_brush.inputs["Roughness"].default_value = 0.65
+    links.new(brush_map.outputs["Vector"], noise_brush.inputs["Vector"])
+
+    # Sleek aligned aerospace fuselage skin panels (large rectangular bulkhead plates, not staggered masonry)
+    brick = nt.nodes.new("ShaderNodeTexBrick")
+    brick.offset = 0.0
+    brick.inputs["Scale"].default_value = 0.65
+    brick.inputs["Brick Width"].default_value = 0.95
+    brick.inputs["Row Height"].default_value = 0.72
+    brick.inputs["Mortar Size"].default_value = 0.008
+    brick.inputs["Mortar Smooth"].default_value = 0.25
+    brick.inputs["Color1"].default_value = (1.0, 1.0, 1.0, 1.0)
+    brick.inputs["Color2"].default_value = (0.95, 0.96, 0.97, 1.0)
+    brick.inputs["Mortar"].default_value = (0.0, 0.0, 0.0, 1.0)
+    links.new(mapping.outputs["Vector"], brick.inputs["Vector"])
+
+    # Subtle micro-rivet dimples via Voronoi
+    vor_rivet = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor_rivet.feature = "F1"
+    vor_rivet.inputs["Scale"].default_value = 18.0
+    vor_rivet.inputs["Randomness"].default_value = 0.02
+    links.new(mapping.outputs["Vector"], vor_rivet.inputs["Vector"])
+    rivet_bump = nt.nodes.new("ShaderNodeMapRange")
+    rivet_bump.clamp = True
+    rivet_bump.inputs["From Min"].default_value = 0.0
+    rivet_bump.inputs["From Max"].default_value = 0.10
+    rivet_bump.inputs["To Min"].default_value = 1.0
+    rivet_bump.inputs["To Max"].default_value = 0.0
+    links.new(vor_rivet.outputs["Distance"], rivet_bump.inputs["Value"])
+
+    # Cycles Ambient Occlusion crevice darkening
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 16
+    ao.inputs["Distance"].default_value = 0.36
+    ao_ramp = nt.nodes.new("ShaderNodeMapRange")
+    ao_ramp.clamp = True
+    ao_ramp.inputs["From Min"].default_value = 0.22
+    ao_ramp.inputs["From Max"].default_value = 0.96
+    ao_ramp.inputs["To Min"].default_value = 0.64
+    ao_ramp.inputs["To Max"].default_value = 1.0
+    links.new(ao.outputs["AO"], ao_ramp.inputs["Value"])
+
+    # Crisp metallic edge highlight strictly on sharp convex bevels (preserves saturated livery paint)
+    edge_ramp = nt.nodes.new("ShaderNodeMapRange")
+    edge_ramp.clamp = True
+    edge_ramp.interpolation_type = "SMOOTHSTEP"
+    edge_ramp.inputs["From Min"].default_value = 0.548
+    edge_ramp.inputs["From Max"].default_value = 0.625
+    edge_ramp.inputs["To Min"].default_value = 0.0
+    edge_ramp.inputs["To Max"].default_value = 0.18
+    links.new(geom.outputs["Pointiness"], edge_ramp.inputs["Value"])
+
+    # Subtle aerospace tonal panel modulation preserving vibrant Sunbird/Bluejay enamel
+    panel_dark = tuple(max(0.0, c * 0.90) for c in base_col)
+    panel_light = tuple(min(1.0, c * 1.06) for c in base_col)
+    mix_var = nt.nodes.new("ShaderNodeMix")
+    mix_var.data_type = "RGBA"
+    mix_var.clamp_factor = True
+    _mix_in(mix_var, "A").default_value = (*panel_dark, 1.0)
+    _mix_in(mix_var, "B").default_value = (*panel_light, 1.0)
+    links.new(noise_macro.outputs["Fac"], _mix_in(mix_var, "Factor"))
+
+    # Crisp dark hairline panel grooves
+    seam_col = tuple(max(0.0, c * 0.62) for c in base_col)
+    mix_seam = nt.nodes.new("ShaderNodeMix")
+    mix_seam.data_type = "RGBA"
+    mix_seam.clamp_factor = True
+    _mix_in(mix_seam, "A").default_value = (*seam_col, 1.0)
+    links.new(brick.outputs["Color"], _mix_in(mix_seam, "Factor"))
+    links.new(_mix_out(mix_var), _mix_in(mix_seam, "B"))
+
+    # Multiply by AO crevice shading
+    mix_ao = nt.nodes.new("ShaderNodeMix")
+    mix_ao.data_type = "RGBA"
+    mix_ao.blend_type = "MULTIPLY"
+    _mix_in(mix_ao, "Factor").default_value = 0.72
+    links.new(_mix_out(mix_seam), _mix_in(mix_ao, "A"))
+    links.new(ao_ramp.outputs["Result"], _mix_in(mix_ao, "B"))
+
+    # Blend subtle metallic titanium edge wear along sharp ribs/leading edges
+    mix_edge = nt.nodes.new("ShaderNodeMix")
+    mix_edge.data_type = "RGBA"
+    mix_edge.clamp_factor = True
+    _mix_in(mix_edge, "B").default_value = (0.64, 0.70, 0.74, 1.0)
+    links.new(edge_ramp.outputs["Result"], _mix_in(mix_edge, "Factor"))
+    links.new(_mix_out(mix_ao), _mix_in(mix_edge, "A"))
+    final_col_out = _mix_out(mix_edge)
+
+    # Aft engine exhaust thermal soot streak (Blender -Y is aft because glTF +Z -> Blender -Y)
+    if exhaust_soot:
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        links.new(tc.outputs["Object"], sep.inputs["Vector"])
+        aft_mask = nt.nodes.new("ShaderNodeMapRange")
+        aft_mask.clamp = True
+        aft_mask.interpolation_type = "SMOOTHSTEP"
+        aft_mask.inputs["From Min"].default_value = -0.55
+        aft_mask.inputs["From Max"].default_value = -1.85
+        aft_mask.inputs["To Min"].default_value = 0.0
+        aft_mask.inputs["To Max"].default_value = 0.28
+        links.new(sep.outputs["Y"], aft_mask.inputs["Value"])
+
+        soot_noise_mul = nt.nodes.new("ShaderNodeMath")
+        soot_noise_mul.operation = "MULTIPLY"
+        links.new(aft_mask.outputs["Result"], soot_noise_mul.inputs[0])
+        links.new(noise_brush.outputs["Fac"], soot_noise_mul.inputs[1])
+
+        mix_soot = nt.nodes.new("ShaderNodeMix")
+        mix_soot.data_type = "RGBA"
+        mix_soot.clamp_factor = True
+        _mix_in(mix_soot, "B").default_value = (0.045, 0.040, 0.038, 1.0)
+        links.new(soot_noise_mul.outputs["Value"], _mix_in(mix_soot, "Factor"))
+        links.new(final_col_out, _mix_in(mix_soot, "A"))
+        final_col_out = _mix_out(mix_soot)
+
+    links.new(final_col_out, bsdf.inputs["Base Color"])
+
+    # Roughness variation: crisp clearcoat plates + slightly rougher brushed grain & soiled seams
+    rough_var = nt.nodes.new("ShaderNodeMapRange")
+    rough_var.clamp = True
+    rough_var.inputs["From Min"].default_value = 0.25
+    rough_var.inputs["From Max"].default_value = 0.78
+    rough_var.inputs["To Min"].default_value = max(0.12, base_rough - 0.09)
+    rough_var.inputs["To Max"].default_value = min(0.84, base_rough + 0.12)
+    links.new(noise_brush.outputs["Fac"], rough_var.inputs["Value"])
+
+    seam_rough = nt.nodes.new("ShaderNodeMix")
+    seam_rough.data_type = "FLOAT"
+    seam_rough.clamp_factor = True
+    _mix_in(seam_rough, "A").default_value = min(0.88, base_rough + 0.22)
+    links.new(brick.outputs["Fac"], _mix_in(seam_rough, "Factor"))
+    links.new(rough_var.outputs["Result"], _mix_in(seam_rough, "B"))
+    links.new(_mix_out(seam_rough), bsdf.inputs["Roughness"])
+
+    # Boost metallic along exposed edge wear
+    metal_edge = nt.nodes.new("ShaderNodeMix")
+    metal_edge.data_type = "FLOAT"
+    metal_edge.clamp_factor = True
+    _mix_in(metal_edge, "A").default_value = base_metal
+    _mix_in(metal_edge, "B").default_value = min(0.92, max(base_metal, 0.78))
+    links.new(edge_ramp.outputs["Result"], _mix_in(metal_edge, "Factor"))
+    links.new(_mix_out(metal_edge), bsdf.inputs["Metallic"])
+
+    # Micro-normal height: crisp hairline panel seams + subtle rivets + fine brushed sheen
+    h_seam = nt.nodes.new("ShaderNodeMath")
+    h_seam.operation = "MULTIPLY"
+    h_seam.inputs[1].default_value = 0.42
+    links.new(brick.outputs["Color"], h_seam.inputs[0])
+
+    h_rivet = nt.nodes.new("ShaderNodeMath")
+    h_rivet.operation = "MULTIPLY"
+    h_rivet.inputs[1].default_value = 0.10
+    links.new(rivet_bump.outputs["Result"], h_rivet.inputs[0])
+
+    h_grain = nt.nodes.new("ShaderNodeMath")
+    h_grain.operation = "MULTIPLY"
+    h_grain.inputs[1].default_value = 0.06
+    links.new(noise_brush.outputs["Fac"], h_grain.inputs[0])
+
+    h_sum1 = nt.nodes.new("ShaderNodeMath")
+    h_sum1.operation = "ADD"
+    links.new(h_seam.outputs["Value"], h_sum1.inputs[0])
+    links.new(h_rivet.outputs["Value"], h_sum1.inputs[1])
+
+    h_total = nt.nodes.new("ShaderNodeMath")
+    h_total.operation = "ADD"
+    links.new(h_sum1.outputs["Value"], h_total.inputs[0])
+    links.new(h_grain.outputs["Value"], h_total.inputs[1])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.16
+    bump.inputs["Distance"].default_value = 0.012
+    links.new(h_total.outputs["Value"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+# ---------------------------------------------------------------------------
 # Unified High-to-Low Bake & LOD0/LOD1 Export Driver
 # ---------------------------------------------------------------------------
 
@@ -1634,6 +1871,7 @@ def _bake_and_export_craft(
     write_lod1=True,
     rng=None,
     target_glb_dir=None,
+    aerospace_weathering=False,
 ):
     clean_scene()
     set_seed(42)
@@ -1649,8 +1887,10 @@ def _bake_and_export_craft(
     gp01_dir.mkdir(parents=True, exist_ok=True)
 
     hi_mats = mats_fn()
-    for m in hi_mats:
+    for idx, m in enumerate(hi_mats):
         m.name = f"{m.name}__hi"
+        if aerospace_weathering:
+            _apply_aerospace_weathering(m, seed_offset=float(idx) * 1.37 + 0.5, exhaust_soot=True)
     lo_mats = mats_fn()
 
     hi_mb = MeshBuilder()
@@ -1796,6 +2036,7 @@ def _bake_player_aircraft(out_dir, samples=32, quality=78):
             seam_mat_idx=1,
             bevel_lo=False,
             rng=rng,
+            aerospace_weathering=True,
         )
         results.append(res)
 
@@ -1831,6 +2072,7 @@ def _bake_player_aircraft(out_dir, samples=32, quality=78):
             seam_mat_idx=1,
             bevel_lo=False,
             rng=rng,
+            aerospace_weathering=True,
         )
         results.append(res)
 
@@ -1999,7 +2241,7 @@ def main(argv=None):
 
     all_results = []
     if args.mode in ("all", "aircraft"):
-        all_results.extend(_bake_player_aircraft(out_dir, samples=args.samples, quality=78))
+        all_results.extend(_bake_player_aircraft(out_dir, samples=args.samples, quality=70))
     if args.mode in ("all", "bosses"):
         all_results.extend(_bake_bosses(out_dir, samples=args.samples, quality=76))
     if args.mode in ("all", "fleet"):
