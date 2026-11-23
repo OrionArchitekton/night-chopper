@@ -144,4 +144,23 @@ export function buildEmberBasin(art,world) {
     if(prev)for(let j=0;j<3;j++)art.quad(['#a7987b','#958c75','#b1a082'][j],prev[j],prev[j+1],section[j+1],section[j],'sandstone');
     prev=section;
   }
+
+  // Subtle perimeter talus aprons outside playable canyon bounds tie the flat
+  // dry floor smoothly toward the surrounding canyon foothills.
+  for (let i = 0; i < 16; i++) {
+    const t0 = i / 16;
+    const t1 = (i + 1) / 16;
+    const x0 = -108 + t0 * 216;
+    const x1 = -108 + t1 * 216;
+    const y0 = -14.85 + Math.sin(x0 * 0.045) * 0.25;
+    const y1 = -14.85 + Math.sin(x1 * 0.045) * 0.25;
+    art.quad(
+      i % 2 === 0 ? '#9c7859' : '#ad8968',
+      [x0, y0, 92],
+      [x1, y1, 92],
+      [x1, -12.6 + Math.cos(x1 * 0.05) * 0.4, 134],
+      [x0, -12.6 + Math.cos(x0 * 0.05) * 0.4, 134],
+      'sandstone'
+    );
+  }
 }

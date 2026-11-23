@@ -10,6 +10,7 @@ import { createFoliageCardCanopy } from './foliage-cards.js';
 import { createRooftopKitbash } from './rooftop-kitbash.js';
 import { getRenderQuality } from './render-quality.js';
 import { bindAtlasSidecarPbr } from './atlas-pbr.js';
+import { createVesselWakeQuads } from './district-water.js';
 
 const TAU = Math.PI * 2;
 
@@ -1320,6 +1321,11 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     shoreRockMat, snowMat, foamMat, trussMat, curbMat
   }, world, mission);
 
+  const remasterBoatWakes = (!['dry', 'lava'].includes(layout.terrain) && animatedBoats.length)
+    ? createVesselWakeQuads(animatedBoats, { waterY: waterLevel + 0.04, opacity: 0.42, tier: 'high' })
+    : null;
+  if (remasterBoatWakes?.group) root.add(remasterBoatWakes.group);
+
   // 9. Living Biome Hero Details: Rotating Lighthouse Beam, Glacier Crevasse Glow, Magma/Wildfire Ember Vents
   if (kind === 'harbor' || kind === 'islands') {
     const beamGroup = new THREE.Group();
@@ -1507,6 +1513,13 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
       if (sculptedTerrain.mesh.material?.userData?.uCloudTime) {
         sculptedTerrain.mesh.material.userData.uCloudTime.value = reduced ? 0 : time;
       }
+      if (sculptedTerrain.mesh.material?.userData?.uDetailQuality) {
+        sculptedTerrain.mesh.material.userData.uDetailQuality.value = low ? 0 : 1;
+      }
+      if (world?.group?.userData?.surfaceDetailUniform) {
+        world.group.userData.surfaceDetailUniform.value = low ? 0 : 1;
+      }
+      remasterBoatWakes?.update(reduced ? 0 : time, { reduceMotion: reduced, quality });
 
       if (!reduced) {
         surfUniforms.uTime.value = time;
@@ -1576,6 +1589,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
       foliageCanopy?.dispose();
       rooftopKitbash?.dispose();
       atlasLandmarks?.userData?.dispose?.();
+      remasterBoatWakes?.dispose();
       for (const im of ownedInstanced) im.dispose();
       for (const g of ownedGeometries) g.dispose();
       for (const t of ownedTextures) t.dispose();

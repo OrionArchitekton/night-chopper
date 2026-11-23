@@ -82,10 +82,95 @@ const finishes = {
   `
 };
 
-export function applyEnvironmentSurfaces(world, kind) {
+export const HEX_TILING_GLSL = `
+vec2 orionRot2(vec2 v, float ca, float sa) {
+  return vec2(v.x * ca - v.y * sa, v.x * sa + v.y * ca);
+}
+
+vec2 orionInvRot2(vec2 v, float ca, float sa) {
+  return vec2(v.x * ca + v.y * sa, -v.x * sa + v.y * ca);
+}
+
+vec4 orionSampleGrad(sampler2D tex, vec2 uv, vec2 dx, vec2 dy) {
+  #if __VERSION__ >= 300
+    return textureGrad(tex, uv, dx, dy);
+  #else
+    return texture2D(tex, uv);
+  #endif
+}
+
+void orionHexGrid(vec2 uv, out vec2 u1, out vec2 u2, out vec2 u3, out vec2 cs1, out vec2 cs2, out vec2 cs3, out vec3 w) {
+  vec2 skew = vec2(uv.x + uv.y * 0.57735027, uv.y * 1.15470054);
+  vec2 i = floor(skew);
+  vec2 f = fract(skew);
+  vec2 i1 = (f.x > f.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec2 v1 = i;
+  vec2 v2 = i + i1;
+  vec2 v3 = i + vec2(1.0, 1.0);
+  vec3 b = (f.x > f.y)
+    ? vec3(1.0 - f.x, f.x - f.y, f.y)
+    : vec3(1.0 - f.y, f.y - f.x, f.x);
+  w = pow(max(b, vec3(0.0001)), vec3(4.0));
+  w /= max(dot(w, vec3(1.0)), 0.0001);
+
+  vec3 h1 = fract(sin(vec3(dot(v1, vec2(127.1, 311.7)), dot(v1, vec2(269.5, 183.3)), dot(v1, vec2(419.2, 371.9)))) * 43758.5453);
+  vec3 h2 = fract(sin(vec3(dot(v2, vec2(127.1, 311.7)), dot(v2, vec2(269.5, 183.3)), dot(v2, vec2(419.2, 371.9)))) * 43758.5453);
+  vec3 h3 = fract(sin(vec3(dot(v3, vec2(127.1, 311.7)), dot(v3, vec2(269.5, 183.3)), dot(v3, vec2(419.2, 371.9)))) * 43758.5453);
+
+  float a1 = h1.z * 6.2831853;
+  float a2 = h2.z * 6.2831853;
+  float a3 = h3.z * 6.2831853;
+  cs1 = vec2(cos(a1), sin(a1));
+  cs2 = vec2(cos(a2), sin(a2));
+  cs3 = vec2(cos(a3), sin(a3));
+  u1 = orionRot2(uv, cs1.x, cs1.y) + h1.xy;
+  u2 = orionRot2(uv, cs2.x, cs2.y) + h2.xy;
+  u3 = orionRot2(uv, cs3.x, cs3.y) + h3.xy;
+}
+
+vec4 orionHexSample(sampler2D tex, vec2 uv) {
+  vec2 dx = dFdx(uv);
+  vec2 dy = dFdy(uv);
+  vec2 u1, u2, u3, cs1, cs2, cs3;
+  vec3 w;
+  orionHexGrid(uv, u1, u2, u3, cs1, cs2, cs3, w);
+  return orionSampleGrad(tex, u1, orionRot2(dx, cs1.x, cs1.y), orionRot2(dy, cs1.x, cs1.y)) * w.x
+       + orionSampleGrad(tex, u2, orionRot2(dx, cs2.x, cs2.y), orionRot2(dy, cs2.x, cs2.y)) * w.y
+       + orionSampleGrad(tex, u3, orionRot2(dx, cs3.x, cs3.y), orionRot2(dy, cs3.x, cs3.y)) * w.z;
+}
+
+vec3 orionHexNormal(sampler2D tex, vec2 uv, vec2 nScale) {
+  vec2 dx = dFdx(uv);
+  vec2 dy = dFdy(uv);
+  vec2 u1, u2, u3, cs1, cs2, cs3;
+  vec3 w;
+  orionHexGrid(uv, u1, u2, u3, cs1, cs2, cs3, w);
+  vec3 n1 = orionSampleGrad(tex, u1, orionRot2(dx, cs1.x, cs1.y), orionRot2(dy, cs1.x, cs1.y)).xyz * 2.0 - 1.0;
+  vec3 n2 = orionSampleGrad(tex, u2, orionRot2(dx, cs2.x, cs2.y), orionRot2(dy, cs2.x, cs2.y)).xyz * 2.0 - 1.0;
+  vec3 n3 = orionSampleGrad(tex, u3, orionRot2(dx, cs3.x, cs3.y), orionRot2(dy, cs3.x, cs3.y)).xyz * 2.0 - 1.0;
+  n1.xy = orionInvRot2(n1.xy, cs1.x, cs1.y);
+  n2.xy = orionInvRot2(n2.xy, cs2.x, cs2.y);
+  n3.xy = orionInvRot2(n3.xy, cs3.x, cs3.y);
+  vec3 n = n1 * w.x + n2 * w.y + n3 * w.z;
+  n.xy *= nScale;
+  return normalize(n);
+}
+
+float orionMacroSplat(vec2 worldXZ) {
+  float w1 = sin(worldXZ.x * 0.047 + sin(worldXZ.y * 0.033) * 1.4) * cos(worldXZ.y * 0.041 - worldXZ.x * 0.029);
+  float w2 = sin(worldXZ.x * 0.13 + worldXZ.y * 0.11) * cos(worldXZ.y * 0.09 - worldXZ.x * 0.07);
+  return clamp((w1 * 0.65 + w2 * 0.35) * 0.5 + 0.5, 0.0, 1.0);
+}
+`;
+
+export function applyEnvironmentSurfaces(world, kind, options = {}) {
   const finishKind = { canal: 'harbor', islands: 'harbor', glacier: 'snow', citadel: 'harbor' }[kind] ?? kind;
   const finish = finishes[finishKind];
   if (!finish) return;
+  const detailUniform = { value: options?.quality === 'low' ? 0 : 1 };
+  if (world?.group?.userData) {
+    world.group.userData.surfaceDetailUniform = detailUniform;
+  }
   // One owned albedo shared by the hardstanding and its kerbs. Loading happens
   // only in a browser; offline factory tests retain their established path.
   let concrete = null;
@@ -139,16 +224,19 @@ export function applyEnvironmentSurfaces(world, kind) {
     material.roughness = 1;
     if (name !== 'roof') material.metalness = 0;
     material.userData.authoredPhysicalFinish = true;
+    material.userData.uDetailQuality = detailUniform;
     // The world owns these unique materials. Its existing disposal and WebGL
     // recompile paths also own the finish and attached maps; no global GPU cache.
-    material.customProgramCacheKey = () => 'nc03-surface-lifelike-v2-' + kind + '-' + name;
+    material.customProgramCacheKey = () => 'nc03-surface-lifelike-v3-' + kind + '-' + name;
     material.onBeforeCompile = shader => {
       const begin = '#include <begin_vertex>';
       const color = '#include <color_fragment>';
       const roughness = '#include <roughnessmap_fragment>';
       if (!shader.vertexShader.includes(begin) || !shader.fragmentShader.includes(color) ||
           !shader.fragmentShader.includes(roughness)) return;
-      shader.vertexShader = 'varying vec3 ncSurface;\n' + shader.vertexShader.replace(begin, begin + `
+      if (!shader.uniforms) shader.uniforms = {};
+      shader.uniforms.uDetailQuality = detailUniform;
+      shader.vertexShader = 'varying vec3 ncSurface;\nvarying vec2 ncHexUv;\n' + shader.vertexShader.replace(begin, begin + `
         vec4 surfacePosition = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
           surfacePosition = instanceMatrix * surfacePosition;
@@ -172,14 +260,33 @@ export function applyEnvironmentSurfaces(world, kind) {
         #ifdef USE_MAP
           vMapUv = ncPlanarUv;
         #endif
+        ncHexUv = ncPlanarUv;
         ncSurface = vec3(ncWorld.xz, max(ncWorldNormal.y, 0.0));
       `);
-      shader.fragmentShader = 'varying vec3 ncSurface;\n' + shader.fragmentShader
+      let frag = 'uniform float uDetailQuality;\nvarying vec3 ncSurface;\nvarying vec2 ncHexUv;\n' + HEX_TILING_GLSL + '\n' + shader.fragmentShader;
+      if (horizontal && frag.includes('#include <map_fragment>')) {
+        frag = frag.replace('#include <map_fragment>', `
+          #ifdef USE_MAP
+            vec4 ncSampledAlbedo = (uDetailQuality > 0.5)
+              ? orionHexSample(map, ncHexUv)
+              : texture2D(map, vMapUv);
+            #ifdef DECODE_VIDEO_TEXTURE
+              ncSampledAlbedo = sRGBTransferEOTF(ncSampledAlbedo);
+            #endif
+            diffuseColor *= ncSampledAlbedo;
+          #endif
+        `);
+      }
+      frag = frag
         .replace(color, color + `
           vec3 surfaceTint = vec3(1.0);
           float polished = 0.0;
           ` + (horizontal ? finish : '') + `
           diffuseColor.rgb *= mix(vec3(1.0),surfaceTint,ncSurface.z);
+          if (uDetailQuality > 0.5 && ncSurface.z > 0.25) {
+            float ncMacroAlbedo = orionMacroSplat(ncSurface.xy);
+            diffuseColor.rgb *= mix(0.91, 1.09, ncMacroAlbedo);
+          }
           ${concreteFinish ? `
           // Normalize the neutral texture around its measured mean so adding
           // physical variation does not multiply the existing palette darker.
@@ -187,10 +294,38 @@ export function applyEnvironmentSurfaces(world, kind) {
             diffuseColor.rgb *= 2.75;
           #endif` : ''}
         `)
-        .replace(roughness, roughness + `
+        .replace(roughness, `
+          float roughnessFactor = roughness;
+          #ifdef USE_ROUGHNESSMAP
+            vec4 texelRoughness = (uDetailQuality > 0.5 && ncSurface.z > 0.25)
+              ? orionHexSample(roughnessMap, ncHexUv)
+              : texture2D(roughnessMap, vRoughnessMapUv);
+            roughnessFactor *= texelRoughness.g;
+          #endif
+          if (uDetailQuality > 0.5 && ncSurface.z > 0.25) {
+            float ncMacroRough = orionMacroSplat(ncSurface.xy * 1.13 + vec2(9.4, 3.7));
+            roughnessFactor += (ncMacroRough - 0.5) * 0.14;
+          }
           roughnessFactor = clamp(roughnessFactor, ${name === 'road' || concreteFinish ? '.72' : '.28'}, .98);
           roughnessFactor = mix(roughnessFactor,.20,clamp(polished,0.0,1.0)*ncSurface.z);
         `);
+      if (horizontal && frag.includes('#include <normal_fragment_maps>')) {
+        frag = frag.replace('#include <normal_fragment_maps>', `
+          #ifdef USE_NORMALMAP_TANGENTSPACE
+            if (uDetailQuality > 0.5) {
+              vec3 mapN = orionHexNormal(normalMap, ncHexUv, normalScale);
+              normal = normalize(tbn * mapN);
+            } else {
+              vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0;
+              mapN.xy *= normalScale;
+              normal = normalize(tbn * mapN);
+            }
+          #elif defined(USE_NORMALMAP_OBJECTSPACE) || defined(USE_BUMPMAP)
+            #include <normal_fragment_maps>
+          #endif
+        `);
+      }
+      shader.fragmentShader = frag;
     };
     material.needsUpdate = true;
   }

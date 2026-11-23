@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HEX_TILING_GLSL } from './environment-surfaces.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = (a, b, value) => { const t = clamp((value - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -63,20 +64,22 @@ export function applyTerrainTransitions(geometry, kind, masks, seed = 47) {
   geometry.setAttribute('terrainTransition', new THREE.BufferAttribute(masks, 4));
 }
 
-export function attachTerrainTransitionFinish(material, { kind, layout, createImage, mineralSource } = {}) {
+export function attachTerrainTransitionFinish(material, { kind, layout, createImage, mineralSource, quality } = {}) {
   const natural = !!PALETTES[kind];
   const water = !['dry', 'lava'].includes(layout.terrain);
   const waterY = layout.waterY ?? -.75;
   const cloudUniform = { value: 0 };
+  const detailUniform = { value: quality === 'low' ? 0 : 1 };
   const state = { kind, mineralTileMetres: 3.6, broadTileMetres: 23, waterY: water ? waterY : null,
-    natural, sharedMineral: false, status: natural ? 'fallback' : 'concrete', shaderReady: false, cloudUniform };
+    natural, sharedMineral: false, status: natural ? 'fallback' : 'concrete', shaderReady: false, cloudUniform, detailUniform };
   material.userData.terrainTransitions = state;
   material.userData.uCloudTime = cloudUniform;
+  material.userData.uDetailQuality = detailUniform;
   material.userData.authoredPhysicalFinish = true;
   const previousHook = material.onBeforeCompile;
   const previousKey = material.customProgramCacheKey();
   const cloudStrength = kind === 'rain' ? 0.14 : kind === 'canyon' || kind === 'citadel' ? 0.22 : kind === 'snow' || kind === 'glacier' ? 0.18 : 0.16;
-  material.customProgramCacheKey = () => previousKey + '/terrain-transitions-v2-' + kind;
+  material.customProgramCacheKey = () => previousKey + '/terrain-transitions-v3-' + kind;
   material.onBeforeCompile = function(shader, renderer) {
     previousHook.call(this, shader, renderer);
     const begin = '#include <begin_vertex>', map = '#include <map_fragment>';
@@ -88,31 +91,54 @@ export function attachTerrainTransitionFinish(material, { kind, layout, createIm
     }
     if (!shader.uniforms) shader.uniforms = {};
     shader.uniforms.uCloudTime = cloudUniform;
+    shader.uniforms.uDetailQuality = detailUniform;
     const varyings = 'varying vec3 vTerrainWorld, vTerrainNormal;\nvarying vec4 vTerrainTransition;\n';
     shader.vertexShader = 'attribute vec4 terrainTransition;\n' + varyings + shader.vertexShader.replace(begin, begin + `
       vTerrainWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
       vTerrainNormal = normalize(mat3(modelMatrix) * normal);
       vTerrainTransition = terrainTransition;
     `);
-    shader.fragmentShader = 'uniform float uCloudTime;\n' + varyings + shader.fragmentShader;
+    shader.fragmentShader = 'uniform float uCloudTime;\nuniform float uDetailQuality;\n' + varyings + HEX_TILING_GLSL + '\n' + shader.fragmentShader;
     if (natural) shader.fragmentShader = shader.fragmentShader.replace(map, `
       float terrainMineral = .2603;
       float terrainRelief = 0.0;
       #ifdef USE_MAP
-        vec3 terrainWeights = pow(abs(normalize(vTerrainNormal)), vec3(4.0));
-        terrainWeights /= max(dot(terrainWeights, vec3(1.0)), .0001);
-        vec3 terrainP = vTerrainWorld / 3.6;
-        vec3 terrainPhoto = texture2D(map, terrainP.zy).rgb * terrainWeights.x
-          + texture2D(map, terrainP.xz + vec2(.31,.17)).rgb * terrainWeights.y
-          + texture2D(map, terrainP.xy + vec2(.53,.39)).rgb * terrainWeights.z;
-        terrainMineral = dot(terrainPhoto, vec3(.2126,.7152,.0722));
-        float terrainBroad = dot(texture2D(map, vTerrainWorld.xz / 23.0 + vec2(.37,.61)).rgb,
-          vec3(.2126,.7152,.0722));
-        float terrainSnow = clamp(vTerrainTransition.z, 0.0, 1.0);
-        float terrainDetail = mix(.74, .07, terrainSnow);
-        float terrainContrast = clamp(1.0 + (terrainMineral-.2603)*2.7 + (terrainBroad-.2603)*.55, .48, 1.65);
-        diffuseColor.rgb *= mix(1.0, terrainContrast, terrainDetail);
-        terrainRelief = (terrainMineral-.2603) * mix(.075,.006,terrainSnow);
+        if (uDetailQuality > 0.5) {
+          vec3 terrainWeights = pow(abs(normalize(vTerrainNormal)), vec3(4.0));
+          terrainWeights /= max(dot(terrainWeights, vec3(1.0)), .0001);
+          vec3 terrainP = vTerrainWorld / 3.6;
+          vec3 topHex = orionHexSample(map, terrainP.xz).rgb;
+          vec3 terrainPhoto = texture2D(map, terrainP.zy).rgb * terrainWeights.x
+            + topHex * terrainWeights.y
+            + texture2D(map, terrainP.xy + vec2(.53,.39)).rgb * terrainWeights.z;
+          terrainMineral = dot(terrainPhoto, vec3(.2126,.7152,.0722));
+          float terrainBroad = dot(orionHexSample(map, vTerrainWorld.xz / 23.0).rgb,
+            vec3(.2126,.7152,.0722));
+          float terrainMacro = orionMacroSplat(vTerrainWorld.xz);
+          float terrainSnow = clamp(vTerrainTransition.z, 0.0, 1.0);
+          float terrainDetail = mix(.74, .07, terrainSnow);
+          float terrainContrast = clamp(1.0 + (terrainMineral-.2603)*2.7 + (terrainBroad-.2603)*.55 + (terrainMacro-.5)*.16, .48, 1.65);
+          diffuseColor.rgb *= mix(1.0, terrainContrast, terrainDetail);
+          terrainRelief = (terrainMineral-.2603) * mix(.075,.006,terrainSnow);
+        } else {
+          vec3 singleTap = texture2D(map, vTerrainWorld.xz / 3.6 + vec2(.31,.17)).rgb;
+          terrainMineral = dot(singleTap, vec3(.2126,.7152,.0722));
+          float terrainSnow = clamp(vTerrainTransition.z, 0.0, 1.0);
+          float terrainDetail = mix(.65, .06, terrainSnow);
+          diffuseColor.rgb *= mix(1.0, clamp(1.0 + (terrainMineral-.2603)*2.2, .55, 1.5), terrainDetail);
+        }
+      #endif
+    `);
+    else shader.fragmentShader = shader.fragmentShader.replace(map, `
+      #ifdef USE_MAP
+        vec4 terrainUrban = (uDetailQuality > 0.5)
+          ? orionHexSample(map, vTerrainWorld.xz / 4.0)
+          : texture2D(map, vMapUv);
+        #ifdef DECODE_VIDEO_TEXTURE
+          terrainUrban = sRGBTransferEOTF(terrainUrban);
+        #endif
+        diffuseColor.rgb *= terrainUrban.rgb;
+        diffuseColor.a *= terrainUrban.a;
       #endif
     `);
     shader.fragmentShader = shader.fragmentShader
@@ -124,6 +150,10 @@ export function attachTerrainTransitionFinish(material, { kind, layout, createIm
         // Subtle crevice/slope ambient depth and drifting cloud shadows ground the landscape.
         float terrainSlopeAo = 1.0 - smoothstep(0.18, 0.72, 1.0 - clamp(vTerrainNormal.y, 0.0, 1.0)) * 0.14;
         float terrainSlopeMask = smoothstep(0.16, 0.54, 1.0 - clamp(vTerrainNormal.y, 0.0, 1.0));
+        if (uDetailQuality > 0.5) {
+          float macroVar = orionMacroSplat(vTerrainWorld.xz);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(mix(0.92, 1.08, macroVar)), 1.0 - terrainSlopeMask * 0.7);
+        }
         ${natural ? `float strata = sin(vTerrainWorld.y * 2.8 + (terrainMineral - .26) * 14.0) * 0.5 + 0.5;
         diffuseColor.rgb *= 1.0 + (strata - 0.5) * terrainSlopeMask * 0.14;
         float snowSparkle = pow(max(0.0, sin(vTerrainWorld.x * 18.7 + vTerrainWorld.z * 11.3) * cos(vTerrainWorld.z * 21.1 - vTerrainWorld.x * 9.7)), 14.0);
@@ -138,6 +168,9 @@ export function attachTerrainTransitionFinish(material, { kind, layout, createIm
         ${natural ? '' : 'diffuseColor.rgb *= mix(vec3(1.0), vec3(.88,.85,.77), terrainSoil * .42);'}
       `)
       .replace(roughness, roughness + `
+        if (uDetailQuality > 0.5) {
+          roughnessFactor += (orionMacroSplat(vTerrainWorld.xz * 1.19 + vec2(4.1, 7.3)) - 0.5) * 0.12;
+        }
         roughnessFactor = mix(clamp(roughnessFactor, .76, .98), .22, terrainWet);
       `);
     if (natural) shader.fragmentShader = shader.fragmentShader.replace(normals, normals + `

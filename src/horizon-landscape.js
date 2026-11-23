@@ -182,14 +182,11 @@ function edgeEnvelope(radius, layer, kind, seed, x, z) {
   // Overlap is deliberate: the far field rises before the near mesh's rear
   // skirt descends. Independent zero-height ring edges would leave a moat.
   if (layer === 1) return smooth(220, 226, radius) * (1 - smooth(329, 350, radius));
-  let toe = 150, shoulder = 168;
-  if (['canal', 'citadel', 'canyon', 'volcano'].includes(kind)) {
-    // The first preview exposed a uniform steep skirt at the inner radius.
-    // Keep the same finite footprint but let valleys penetrate the toe and
-    // widen the foothills. World-space fields keep the angular seam welded.
-    toe = 151 + noise(x * .012, z * .012, seed + 503) * 13;
-    shoulder = toe + 31 + noise(x * .017, z * .017, seed + 547) * 14;
-  }
+  // Widen the foothill transition organically across every biome so no abrupt
+  // circular bowl cliff rings the outer perimeter while keeping finite bounds.
+  const toe = 151 + noise(x * .012, z * .012, seed + 503) * 13;
+  const shoulderSpan = ['islands', 'harbor'].includes(kind) ? 34 : 31;
+  const shoulder = toe + shoulderSpan + noise(x * .017, z * .017, seed + 547) * 14;
   return smooth(toe, shoulder, radius) * (1 - smooth(225, 232, radius));
 }
 

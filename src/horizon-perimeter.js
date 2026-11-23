@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { WORLD } from './config.js';
 import { HORIZON_PROFILES, sampleHorizonSurfaceHeight } from './horizon-landscape.js';
 import { createConiferCrownGeometry } from './vegetation-geometry.js';
+import { createTerrainSampler } from './terrain-mesh.js';
 
 const TAU = Math.PI * 2;
 
@@ -976,6 +977,120 @@ export function buildHorizonPerimeter(ctx, world, mission) {
       addInstanced('remaster-perimeter-snags', snagGeo, pSnagMat, snagItems, 'high', false);
     }
   }
+
+  // Welded terrain-to-horizon apron bridging the foreground rectangular bounds into r=178
+  // so every biome transitions seamlessly without an exposed circular cliff moat.
+  const fgSampler = createTerrainSampler(mission, world?.obstacles ?? []);
+  const collarAngSegs = 144;
+  const collarRadSegs = 12;
+  const collarCols = collarAngSegs + 1;
+  const collarCount = collarCols * collarRadSegs;
+  const collarPos = new Float32Array(collarCount * 3);
+  const collarCol = new Float32Array(collarCount * 3);
+  const collarUv = new Float32Array(collarCount * 2);
+  const collarIdx = [];
+  const shoreCol = new THREE.Color(profile.shore ?? '#6b6f69');
+  const soilCol = new THREE.Color(profile.soil ?? '#747260');
+  const rockCol = new THREE.Color(profile.rock ?? '#82827a');
+  const snowCol = new THREE.Color(profile.snow ?? '#e4eeec');
+  const tmpCol = new THREE.Color();
+
+  for (let c = 0; c < collarCols; c++) {
+    const a = (c % collarAngSegs) / collarAngSegs * TAU;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const rx = Math.abs(ca) > 1e-4 ? 114 / Math.abs(ca) : 1e6;
+    const rz = Math.abs(sa) > 1e-4 ? (sa >= 0 ? 92 : 96) / Math.abs(sa) : 1e6;
+    const rInner = Math.min(rx, rz);
+    const rOuter = Math.max(rInner + 24, 178);
+    const yInner = fgSampler.sample(ca * rInner, sa * rInner).y;
+    const yOuter = sampleHorizonSurfaceHeight(kind, seed, ca * rOuter, sa * rOuter, 0);
+
+    for (let r = 0; r < collarRadSegs; r++) {
+      const u = r / (collarRadSegs - 1);
+      const radius = rInner + (rOuter - rInner) * u;
+      const x = ca * radius;
+      const z = sa * radius;
+      const s = u * u * (3 - 2 * u);
+      let y = yInner * (1 - s) + yOuter * s;
+      if (radius > 148) {
+        const hSurf = sampleHorizonSurfaceHeight(kind, seed, x, z, 0);
+        const th = Math.min(1, (radius - 148) / 30);
+        const sh = th * th * (3 - 2 * th);
+        y = y * (1 - sh) + hSurf * sh;
+      }
+      if (y > seaLevel + 0.35 || ['canyon', 'wildfire', 'volcano', 'citadel', 'snow', 'glacier'].includes(kind)) {
+        y += Math.sin(x * 0.065 + z * 0.045 + seed * 0.13) * 0.72 * Math.sin(Math.PI * u);
+      }
+      if (r === 0) y -= 0.22;
+      else if (r === collarRadSegs - 1) y -= 0.18;
+
+      const idx = r * collarCols + c;
+      collarPos[idx * 3] = x;
+      collarPos[idx * 3 + 1] = y;
+      collarPos[idx * 3 + 2] = z;
+      collarUv[idx * 2] = x / (profile.tile ?? 18);
+      collarUv[idx * 2 + 1] = z / (profile.tile ?? 18);
+
+      const elevT = Math.max(0, Math.min(1, (y - floorY) / 18));
+      tmpCol.copy(shoreCol).lerp(soilCol, Math.min(1, u * 0.85)).lerp(rockCol, elevT * 0.55);
+      if ((kind === 'snow' || kind === 'glacier') && y > seaLevel + 2.2) {
+        tmpCol.lerp(snowCol, Math.min(0.85, (y - (seaLevel + 2.2)) / 10));
+      }
+      collarCol[idx * 3] = tmpCol.r;
+      collarCol[idx * 3 + 1] = tmpCol.g;
+      collarCol[idx * 3 + 2] = tmpCol.b;
+
+      if (r < collarRadSegs - 1 && c < collarCols - 1) {
+        const b = idx + 1;
+        const d = idx + collarCols;
+        const e = d + 1;
+        collarIdx.push(idx, b, d, b, e, d);
+      }
+    }
+  }
+
+  const collarGeo = registerGeo(new THREE.BufferGeometry());
+  collarGeo.setAttribute('position', new THREE.BufferAttribute(collarPos, 3));
+  collarGeo.setAttribute('color', new THREE.BufferAttribute(collarCol, 3));
+  collarGeo.setAttribute('uv', new THREE.BufferAttribute(collarUv, 2));
+  collarGeo.setIndex(collarIdx);
+  collarGeo.computeVertexNormals();
+  const collarNormal = collarGeo.getAttribute('normal');
+  const collarSeam = new THREE.Vector3();
+  for (let r = 0; r < collarRadSegs; r++) {
+    const a = r * collarCols;
+    const b = a + collarAngSegs;
+    collarSeam.set(
+      collarNormal.getX(a) + collarNormal.getX(b),
+      collarNormal.getY(a) + collarNormal.getY(b),
+      collarNormal.getZ(a) + collarNormal.getZ(b)
+    );
+    if (collarSeam.lengthSq() > 1e-8) collarSeam.normalize();
+    else collarSeam.set(0, 1, 0);
+    collarNormal.setXYZ(a, collarSeam.x, collarSeam.y, collarSeam.z);
+    collarNormal.setXYZ(b, collarSeam.x, collarSeam.y, collarSeam.z);
+  }
+  collarGeo.computeBoundingBox();
+  collarGeo.computeBoundingSphere();
+
+  const surfaceRef = (kind === 'snow' || kind === 'glacier') ? snowMat : shoreRockMat;
+  const collarMat = registerMat(new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    vertexColors: true,
+    roughness: profile.roughness ?? 0.92,
+    metalness: kind === 'glacier' ? 0.1 : 0.03,
+    normalMap: surfaceRef.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: surfaceRef.roughnessMap
+  }));
+  collarMat.name = `remaster-collar-mat-${kind}`;
+  const collarMesh = new THREE.Mesh(collarGeo, collarMat);
+  collarMesh.name = 'remaster-perimeter-terrain-collar';
+  collarMesh.userData.tier = 'all';
+  collarMesh.castShadow = false;
+  collarMesh.receiveShadow = true;
+  root.add(collarMesh);
 
   return {
     update(time, settings) {
