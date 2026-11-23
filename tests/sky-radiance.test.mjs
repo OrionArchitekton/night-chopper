@@ -61,7 +61,7 @@ test('the sky asset keeps the analytic fallback until ready and loads only once 
   const view = { compatibility: false, skyMaterial: createMissionSkyMaterial(), renderer: { capabilities: { getMaxAnisotropy: () => 8 } } };
   const texture = new THREE.Texture();
   let loaded, requests = 0;
-  const loader = { load(url, onLoad) { assert.match(url, /harbor-coastal-sky\.webp$/); requests++; loaded = onLoad; return texture; } };
+  const loader = { load(url, onLoad) { assert.match(url, /harbor-low\.webp$/); requests++; loaded = onLoad; return texture; } };
   const ready = FlightView.prototype.initSkyAsset.call(view, loader);
   assert.equal(FlightView.prototype.initSkyAsset.call(view, loader), ready);
   assert.equal(requests, 1); assert.equal(view.skyAssetStatus, 'loading');

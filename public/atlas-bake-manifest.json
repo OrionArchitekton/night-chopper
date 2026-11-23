@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-23T02:37:42Z",
+  "generatedAt": "2026-11-23T03:25:28Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -131,6 +131,15 @@
       ],
       "durationSeconds": 7.55,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b7_facades.log"
+    },
+    "b8_living_world": {
+      "slice": "b8_living_world",
+      "status": "ok",
+      "scripts": [
+        "bake_living_world_pbr.py"
+      ],
+      "durationSeconds": 16.81,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b8_living_world.log"
     }
   },
   "gp01Summary": {
@@ -731,6 +740,60 @@
       "tris": 1258
     },
     {
+      "path": "public/atlas/props/prop-destructible-capacitor.glb",
+      "bytes": 64524,
+      "sha256": "7c9cad26768d20d939921ae12f0621fde56d109cb24bb9826e68012ce0bc20a3",
+      "tris": 960
+    },
+    {
+      "path": "public/atlas/props/prop-destructible-cryo.glb",
+      "bytes": 41448,
+      "sha256": "f864d1bf83d764ddc068d34e403466f1249dd628febb2092e31586a1ab7a17c7",
+      "tris": 936
+    },
+    {
+      "path": "public/atlas/props/prop-destructible-fuel.glb",
+      "bytes": 49656,
+      "sha256": "0e5d3ad0ebaa4b96ec851b9ee438c896025dbf680935e9f0e027939ccfbce7ef",
+      "tris": 960
+    },
+    {
+      "path": "public/atlas/props/prop-destructible-radar.glb",
+      "bytes": 34232,
+      "sha256": "0d59d70c92845ad64e7a2d3be9f2ba43a94089cb9427de640696c91afc81a313",
+      "tris": 728
+    },
+    {
+      "path": "public/atlas/props/prop-harbor-tug.glb",
+      "bytes": 69820,
+      "sha256": "d334dca70d2c2960333b1816965eecb1cc97f2259669b524a61c5555e0a9f31c",
+      "tris": 1260
+    },
+    {
+      "path": "public/atlas/props/prop-shipping-container.glb",
+      "bytes": 48068,
+      "sha256": "6ef33f9bba866653588bc3ac2a28efe2bef6f7204b53ddbbd2f12e60df52a11f",
+      "tris": 608
+    },
+    {
+      "path": "public/atlas/props/prop-vehicle-sedan.glb",
+      "bytes": 38532,
+      "sha256": "3a74a37f9bcb6deb7b5ecf692d7162c3d24fda37c096853371e0da0e5e92d92c",
+      "tris": 628
+    },
+    {
+      "path": "public/atlas/props/prop-vehicle-truck.glb",
+      "bytes": 42980,
+      "sha256": "e6c5a72968b4c37dc6b17919029990146aefd2c5dbc60c4feeae10ff67522361",
+      "tris": 668
+    },
+    {
+      "path": "public/atlas/props/prop-vehicle-van.glb",
+      "bytes": 39772,
+      "sha256": "cbf30fa95fcfa0628e8f99f0e5fb656f5c4b2c07b8b541acd7cdd826a2e29a66",
+      "tris": 628
+    },
+    {
       "path": "public/atlas/props/roof-dish.glb",
       "bytes": 28416,
       "sha256": "542f56c133ba0b72fbcff53d9f12206f6c1601e7e07979b0e1d270ac7ada2fcf",
@@ -1093,6 +1156,181 @@
       "path": "public/atlas/tex/islands-hero-orm.webp",
       "bytes": 63504,
       "sha256": "ece2c5d2975e9f00e6a13edf4cb5cc942eb2205075458b035e0778645f5c9134"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-capacitor-albedo.webp",
+      "bytes": 12284,
+      "sha256": "69d97db4f192af81bfb7cc22cb6f9ea4baba7615904d4fa47dfa5f9d142812b3"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-capacitor-emissive.webp",
+      "bytes": 4000,
+      "sha256": "26457ea1e2ef8900749a73073caa42a4cc43c085fe987f832559665b4ceb313d"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-capacitor-normal.webp",
+      "bytes": 3484,
+      "sha256": "6d9379f2afda8400bb578efe24f0cb57605990fc42159f004205e272cbf4b6f9"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-capacitor-orm.webp",
+      "bytes": 5502,
+      "sha256": "a9a0a82488723afa82556e785c90bbd83f6542d852dc23ac287a11cafc7e11c2"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-cryo-albedo.webp",
+      "bytes": 6924,
+      "sha256": "d87af2fc9cdc76902bd8a0e561f417e649c1c114eda35eca10dd19d21ca6567d"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-cryo-emissive.webp",
+      "bytes": 954,
+      "sha256": "a025eee052d3e2c721506075fa741cfbd6fd7831e1c48ef9b1b92b99245ce314"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-cryo-normal.webp",
+      "bytes": 1674,
+      "sha256": "d12a85fecc49ccd20f780ea6a8274f55164e2b88a8d206e28874075a5b0f0c38"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-cryo-orm.webp",
+      "bytes": 4094,
+      "sha256": "0e9d2a2a4830d0d8ca24cf8e8b8bac30b9f98e896b7f4be4cbb2a19993c4f3f8"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-fuel-albedo.webp",
+      "bytes": 9292,
+      "sha256": "a3e6aeacbdb02d88980d3e6617ce2ff9b33bb94aa15d7b8375bc7c5ca0f94832"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-fuel-emissive.webp",
+      "bytes": 714,
+      "sha256": "0f7afa22d623dabde4a735a50faae2c2ae7c0467160d32163b1991dfa00f5f07"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-fuel-normal.webp",
+      "bytes": 2142,
+      "sha256": "b3e15bd88dfa891d8ca7485d6ad32e5e8ec173be62ec92dc02c072fdb21b38df"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-fuel-orm.webp",
+      "bytes": 4632,
+      "sha256": "fe9956c295b2d20cbe2eb160a6321d5ba1adb2c072d688f109547e423985a4be"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-radar-albedo.webp",
+      "bytes": 8430,
+      "sha256": "b156dcb7d1bd85295de379d46b14c1d4b78dba0e09b944067a750da56c24e0a2"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-radar-emissive.webp",
+      "bytes": 1254,
+      "sha256": "82a05049342e46569b7be3414e07c181fabf738b23983b9f21c9d8869471fa22"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-radar-normal.webp",
+      "bytes": 2416,
+      "sha256": "d15757336b72cf66b50e14dc6b96fa66e97f14d3c0c1198679e50509d3375812"
+    },
+    {
+      "path": "public/atlas/tex/prop-destructible-radar-orm.webp",
+      "bytes": 4092,
+      "sha256": "694f1c498155a754309ae87d4b2fa050a12787058a5cd2be3aa978b4ae368884"
+    },
+    {
+      "path": "public/atlas/tex/prop-harbor-tug-albedo.webp",
+      "bytes": 9294,
+      "sha256": "5c213451289071d0cde964987e90c9de7bc32fe217b42e8666924037aad9bb41"
+    },
+    {
+      "path": "public/atlas/tex/prop-harbor-tug-emissive.webp",
+      "bytes": 676,
+      "sha256": "293fa93fdae156bd11f49904c1c3bd805e7d0441850ab253ad2d1eaccec0e4d2"
+    },
+    {
+      "path": "public/atlas/tex/prop-harbor-tug-normal.webp",
+      "bytes": 2120,
+      "sha256": "e9a0e370d0ef61ae314db0fb77d6429e14ec57ef1dd09547bb62f47648a49a48"
+    },
+    {
+      "path": "public/atlas/tex/prop-harbor-tug-orm.webp",
+      "bytes": 5046,
+      "sha256": "799e1e50ff7a117bd9c69a5fd975f7b3040c781f2cc80f4316f4b0451dedabb0"
+    },
+    {
+      "path": "public/atlas/tex/prop-shipping-container-albedo.webp",
+      "bytes": 5214,
+      "sha256": "5d5d762df20312986ff574bb7b0c81fe803d64fcd570e0e1e726609b6e4199c2"
+    },
+    {
+      "path": "public/atlas/tex/prop-shipping-container-normal.webp",
+      "bytes": 4302,
+      "sha256": "28ecdf6eda0261e311c3b39251c65d9057b019b09d2be2dd4534eb41fcf47d75"
+    },
+    {
+      "path": "public/atlas/tex/prop-shipping-container-orm.webp",
+      "bytes": 3684,
+      "sha256": "11cad2c6d412d2984ce000b7bf11f7714514d62b09c98fcb179bc3321193d8b4"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-sedan-albedo.webp",
+      "bytes": 5082,
+      "sha256": "840ccefffcdd3d1a1e9e238cd179a2897b2ca06be4e6303e96e31b1262be3708"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-sedan-emissive.webp",
+      "bytes": 854,
+      "sha256": "398a927b319ad7f92c8d5bc2fcaa4187be190ff1e4e94509978a704c14401cc9"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-sedan-normal.webp",
+      "bytes": 2558,
+      "sha256": "8681aaa852fabe42f54b92486939bebc5edd75edb6936c860fe7a7205ec08cf4"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-sedan-orm.webp",
+      "bytes": 4102,
+      "sha256": "c2c6b02c2717aa5cf79391ddd3fd4a36832ba88da5ca6bb7fda3ab9d6dbe1057"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-truck-albedo.webp",
+      "bytes": 5202,
+      "sha256": "3a0caba750f1901e746490b5d44e53b4dab839d707571c76770966b17f0353ea"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-truck-emissive.webp",
+      "bytes": 910,
+      "sha256": "f0a0dc75d52d37360b65481ee5eeba0d7582c5a97e5f67bb8b36b0d0d9c59a30"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-truck-normal.webp",
+      "bytes": 1996,
+      "sha256": "1def288f015f19582c28477fa9dbdb578c311ce41a6fe13f002a9d45889f3168"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-truck-orm.webp",
+      "bytes": 4326,
+      "sha256": "c055a8db67624d96c0375df026bdeedffc41c2faf8a8351527c6ed3c87fcf811"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-van-albedo.webp",
+      "bytes": 4754,
+      "sha256": "f5d09f52b9b3250107e0f300a0dda6c166c48805904d52487e6ccf43f7c0b21b"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-van-emissive.webp",
+      "bytes": 1122,
+      "sha256": "839a7e75c795aa09d791a23f41e0f801e3706ffe80612a04e3a12158f9dbd6f0"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-van-normal.webp",
+      "bytes": 2242,
+      "sha256": "40c860a5b9f00e4eab8634b92ffc472a2b0d7f5c49b090d011027e79fe51a179"
+    },
+    {
+      "path": "public/atlas/tex/prop-vehicle-van-orm.webp",
+      "bytes": 4172,
+      "sha256": "5043ce2614a51e70c74d8f4ab30c06bd941e980ee532546494ad6d5777a5fc0f"
     },
     {
       "path": "public/atlas/tex/rain-hero-albedo.webp",
