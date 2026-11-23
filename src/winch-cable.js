@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { upgradeRescueBasket } from './living-world-props.js';
 
 const SEGMENT_COUNT = 10;
 const POINT_COUNT = SEGMENT_COUNT + 1;
@@ -7,7 +8,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 
-export function createWinchCable() {
+export function createWinchCable(opts = {}) {
   const group = new THREE.Group();
   group.name = 'Winch cable and rescue basket';
 
@@ -397,9 +398,19 @@ export function createWinchCable() {
     beaconMat.color.setRGB(0.18 * pulse + 0.08, 0.82 * pulse + 0.28, 0.48 * pulse + 0.18);
   }
 
+  const basketCleanups = [];
+  const basketReady = upgradeRescueBasket(basketGroup, {
+    loader: opts.loader,
+    isDisposed: () => disposed,
+    onCleanup: (fn) => basketCleanups.push(fn),
+  });
+
   function dispose() {
     if (disposed) return;
     disposed = true;
+    for (const fn of basketCleanups.splice(0)) {
+      try { fn(); } catch { /* ignore cleanup errors */ }
+    }
     for (let i = 0; i < geometries.length; i++) geometries[i].dispose();
     for (let i = 0; i < materials.length; i++) materials[i].dispose();
     geometries.length = 0;
@@ -413,6 +424,7 @@ export function createWinchCable() {
     segments,
     snatchSegments,
     basket: basketGroup,
+    basketReady,
     skyhook: skyhookGroup,
     update,
     dispose

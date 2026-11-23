@@ -16,6 +16,7 @@ import { createBossEncounter, moveEncounterHeight, updateBossEncounter } from '.
 import { updateBiomeBossTelegraph, openBossCoreWindow } from './boss-signatures.js';
 import { cabinCapacityFor, initStageOverhaul, lzLockInfo, clearExpiredZoneLocks, updateStageOverhaul, handleBossPhaseShift, bossDamageMultiplier, advanceRadioOrder, spawnSeekerPod, chooseRadioOrder, onRescueCompletedOverhaul } from './mission-overhaul.js';
 import { initStageExpansion, closestServicePad, isAtFarpServiceZone, addAlert, handleDropshipBehavior, handleEscortRaiderBehavior, onEnemyKilledExpansion, updateExpansion, bossEnvDamageMult, applyCoolantExpansion, triggerWingmateActive, onRescueExpansion, onCleanOffloadExpansion, onDamageExpansion } from './mission-expansion.js';
+import { stepSalvoSystem } from './salvo-lock.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
 const angleDelta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -511,9 +512,11 @@ export class FlightGame {
       if(this.upgrades.guns){shot.x+=Math.cos(angle)*.65;shot.z+=Math.sin(angle)*.65;const other=this.shoot(p,angle,{pitch,damage:8*(overdrive?1.2:1)*(precisionDirect?1.25:1)*glassScale,speed,overdrive,rail:isKyrie});other.x-=Math.cos(angle)*.65;other.z-=Math.sin(angle)*.65;this.shotsFired++;}
       this.emit('fire',{x:p.x,y:p.y,z:p.z,overdrive,rail:isKyrie});
     }
-    if(input.rocket&&p.rocketCd<=0){
+    const rocketCdDuration=Math.max(.32,(.8-this.upgrades.rockets*.14)*(this.perks?.has('cryo_rockets')?.75:1));
+    const salvoHandled=stepSalvoSystem(this,dt,input,{angle,pitch,cursor,target,plane,glassScale,rocketCdDuration});
+    if(!salvoHandled&&input.rocket&&p.rocketCd<=0){
       if(p.rockets>0){
-        p.rockets--;p.rocketCd=Math.max(.32,(.8-this.upgrades.rockets*.14)*(this.perks?.has('cryo_rockets')?.75:1));
+        p.rockets--;p.rocketCd=rocketCdDuration;
         const rocketTarget=cursor||fallback?target:this.nearestEnemy(85,plane,angle,.62);
         this.shoot(p,angle,{pitch:rocketTarget?elevationTo(p,rocketTarget):pitch,rocket:true,damage:95*glassScale,speed:60,homing:rocketTarget?.id});
         this.shotsFired++;
@@ -1010,9 +1013,15 @@ export class FlightGame {
       const step=Math.min(dt,s.life);
       s.life-=dt;
       if(s.rocket&&s.homing){
-        const target=this.enemies.find(e=>e.id===s.homing&&!e.dead);
-        if(target){
-          const turnRate=p.jammedByDrone&&target.type!=='jammer'?2.1:5;
+        const target=this.enemies.find(e=>e.id===s.homing&&!e.dead)
+          ?? (this.destructibles??[]).find(d=>d.id===s.homing&&!d.dead);
+        if((s.salvoArcTime??0)>0){
+          s.salvoArcTime=Math.max(0,s.salvoArcTime-step);
+          s.angle+=(s.salvoCurve||0)*step*2.2;
+          s.pitch+=0.36*step;
+          setShotVelocity(s);
+        }else if(target){
+          const turnRate=p.jammedByDrone&&target.type!=='jammer'?2.1:(s.salvoCurve?7.2:5);
           s.angle=turn(s.angle,angleTo(s,target),step*turnRate);
           s.pitch=turn(s.pitch,elevationTo(s,target),step*turnRate);
           setShotVelocity(s);
@@ -1582,6 +1591,16 @@ export class FlightGame {
         if((p.scrapeCd??0)<=0){p.scrapeCd=.35;this.emit('scrape',{x:p.x,y:p.y,z:p.z});}
       }else this.damage(clamp(hitSpeed*.48,8,this.difficulty==='rookie'?12:18));
     }
+    // Predictive GPWS Terrain Proximity Warning ("PULL UP") on rapid low-clearance descent
+    if((p.vy??0)<-2.2&&!this.hoverTarget&&dist(p,this.mission.base)>16){
+      const lim=this.altitudeLimits(p.x,p.z,p.y,0);
+      const clearance=p.y-(lim?.surface??0);
+      if(clearance<5.2&&(p.gpwsCd??0)<=0){
+        p.gpwsCd=1.9;
+        p.gpwsAlert=0.95;
+        this.emit('gpwsPullUp',{x:p.x,y:p.y,z:p.z,clearance});
+      }
+    }
   }
   updateWingmateSupport(dt){
     const relay=this.relay;
@@ -1640,7 +1659,7 @@ export class FlightGame {
   }
   tick(dt,input={}){
     if(this.state!=='playing'||!Number.isFinite(dt)||dt<=0)return;dt=Math.min(dt,.05);this.time+=dt;const p=this.player;
-    for(const key of ['fireCd','rocketCd','dryFireCd','shieldCd','shield','flareCd','flareActive','suppressCd','winchBoost','wingmateCmdCd','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd','spotted','rotorStress','avionicsGlitch','winchStrain'])p[key]=Math.max(0,(p[key]??0)-dt);
+    for(const key of ['fireCd','rocketCd','dryFireCd','shieldCd','shield','flareCd','flareActive','suppressCd','winchBoost','wingmateCmdCd','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd','gpwsCd','gpwsAlert','spotted','rotorStress','avionicsGlitch','winchStrain'])p[key]=Math.max(0,(p[key]??0)-dt);
     this.radarJammed=Math.max(0,(this.radarJammed??0)-dt);
     this.radarSuppressedTimer=Math.max(0,(this.radarSuppressedTimer??0)-dt);
     if(this.perks?.has('wingman_escort')){

@@ -92,6 +92,8 @@ def _living_world_palette():
         _make_source_material('TugWhite', (0.78, 0.82, 0.85), roughness=0.40, metallic=0.16, ao_distance=0.60, ao_only_local=True),
         # 17: Industrial hazard ochre / copper trim
         _make_source_material('HazardOchre', (0.76, 0.50, 0.16), roughness=0.40, metallic=0.44, ao_distance=0.40, ao_only_local=True),
+        # 18: SAR emerald rescue strobe (emissive)
+        _make_source_material('RescueGreen', (0.24, 1.0, 0.58), roughness=0.14, emission=(0.20, 1.0, 0.55), emission_strength=2.6, ao_distance=0.15, ao_only_local=True),
     ]
 
 
@@ -375,6 +377,30 @@ def _build_shipping_container(b: DualBuilder):
         b.box((lx, -0.455, 0.0), (0.06, 0.045, 0.80), mat=0, bevel=0.006)
 
 
+def _build_rescue_basket(b: DualBuilder):
+    """SAR aviation steel hoist rescue basket (Z in [-0.42, +0.94], matches src/winch-cable.js)."""
+    # Heavy non-slip dark drainage floor pan
+    b.cyl((0.0, 0.0, -0.42), (0.0, 0.0, -0.26), 0.66, 0.74, segs=12, high_segs=20, mat=4, bevel=0.02)
+    # Lower and upper welded stainless steel cage rings
+    b.torus_ring((0.0, 0.0, -0.24), 0.75, 0.048, mat=3)
+    b.torus_ring((0.0, 0.0, 0.22), 0.84, 0.052, mat=3)
+    # High-visibility rescue-orange wrap-around flotation collar
+    b.torus_ring((0.0, 0.0, 0.04), 0.88, 0.115, mat=15)
+    # 6 vertical cage ribs + diagonal side retention struts
+    for i in range(6):
+        ang = i * (math.tau / 6.0)
+        rx, ry = math.cos(ang), math.sin(ang)
+        b.cyl((rx * 0.74, ry * 0.74, -0.26), (rx * 0.82, ry * 0.82, 0.24), 0.036, 0.036, segs=6, high_segs=10, mat=3)
+    # 3-point suspension hoist bridle cables converging to forged swivel shackle at Z=+0.84
+    top_shackle = (0.0, 0.0, 0.82)
+    for i in range(3):
+        ang = i * (math.tau / 3.0) + math.pi / 6.0
+        b.beam((math.cos(ang) * 0.82, math.sin(ang) * 0.82, 0.22), top_shackle, 0.032, mat=3)
+    # Forged top hoist hook housing + high-vis emerald SAR strobe beacon
+    b.cyl((0.0, 0.0, 0.76), (0.0, 0.0, 0.92), 0.095, 0.075, segs=8, high_segs=14, mat=4)
+    b.sphere((0.0, -0.18, 0.86), (0.10, 0.10, 0.10), mat=18)
+
+
 # (slug, builder, target_tris, min_tris, max_tris, tex_size, uniform_scale)
 LIVING_WORLD_SPECS = [
     ('prop-vehicle-sedan', _build_vehicle_sedan, 860, 620, 1080, 256, 1.0),
@@ -386,6 +412,7 @@ LIVING_WORLD_SPECS = [
     ('prop-destructible-capacitor', _build_destructible_capacitor, 960, 720, 1220, 256, 1.0),
     ('prop-harbor-tug', _build_harbor_tug, 1280, 960, 1600, 256, 0.5),
     ('prop-shipping-container', _build_shipping_container, 820, 580, 1040, 256, 1.0),
+    ('prop-rescue-basket', _build_rescue_basket, 520, 380, 660, 192, 1.0),
 ]
 
 

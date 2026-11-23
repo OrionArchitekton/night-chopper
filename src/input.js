@@ -126,6 +126,7 @@ export class FlightInput {
     const edge=i=>{const p=pressed(i),was=this._gpPrevButtons.has(i);return p&&!was;};
     out.firing=pressed(7)||pressed(5)||pressed(0);
     out.rocket=edge(6)||edge(4)||edge(2);
+    out.rocketHold=pressed(6)||pressed(4)||pressed(2);
     out.shield=edge(1);
     out.flare=edge(3);
     out.boost=pressed(10)||pressed(11);
@@ -150,6 +151,7 @@ export class FlightInput {
       vertical:Number(k.has('KeyR')||this.touch.climb||gp.climb)-Number(k.has('KeyF')||this.touch.descend||gp.descend),
       firing:q.fire||this.mouse.fire||k.has('Space')||this.touch.fire||gp.firing,
       rocket:q.rocket||this.mouse.rocket||k.has('KeyE')||this.touch.rocket||gp.rocket,
+      rocketHold:Boolean(this.mouse.rocket||k.has('KeyE')||this.touch.rocket||gp.rocketHold),
       shield:q.shield||k.has('KeyQ')||this.touch.shield||gp.shield,
       flare:q.flare||k.has('KeyX')||this.touch.flare||gp.flare,
       suppress:q.suppress||k.has('KeyV')||this.touch.suppress||gp.suppress,

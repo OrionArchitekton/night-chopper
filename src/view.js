@@ -1392,6 +1392,33 @@ export class FlightView {
     if(tag)tag.textContent=isCore?'CORE OPEN':(isBoss?'BOSS LOCK':'LOCK');
     return {id:enemy.id,isBoss,isCore,x:p.x,y:p.y};
   }
+  updateSalvoLocks(){
+    if(typeof document==='undefined')return 0;
+    const host=this._salvoLocksEl??document.getElementById('salvo-locks');
+    if(!host)return 0;
+    this._salvoLocksEl=host;
+    const pips=host.children;
+    const g=this.game;
+    const locks=!this.menu&&g?.state==='playing'?(g.salvoLocks??[]):[];
+    let shown=0;
+    for(let i=0;i<pips.length;i++){
+      const pip=pips[i];
+      const lock=locks[i];
+      if(!lock){pip.hidden=true;continue;}
+      const p=this.project(lock.x,lock.y??18,lock.z);
+      if(!p.visible||p.x<-40||p.x>this.width+40||p.y<-40||p.y>this.height+40){pip.hidden=true;continue;}
+      // Offset stacked boss locks cleanly so multiple pips on one boss stay readable
+      const stackShift=locks.slice(0,i).filter(o=>o.id===lock.id&&o.kind===lock.kind).length;
+      const ox=stackShift?(stackShift===1?-16:16):0;
+      const oy=stackShift?-12:0;
+      pip.hidden=false;
+      pip.style.transform=`translate(${(p.x+ox).toFixed(1)}px,${(p.y+oy).toFixed(1)}px) translate(-50%,-50%) rotate(45deg)`;
+      const lbl=pip.firstElementChild;
+      if(lbl)lbl.textContent=`L${lock.slot||i+1}`;
+      shown++;
+    }
+    return shown;
+  }
   burst({x,z,y=18,big=false},kind='explosion'){
     const budget=getRenderQuality(this.qualityLevel),baseCount=this.settings.reduceMotion?(kind==='rescue'?10:12):kind==='rescue'?30:big?65:28,count=Math.max(4,Math.round(baseCount*budget.burstScale));for(let i=0;i<count;i++){
       const a=Math.random()*Math.PI*2,speed=(big?18:10)*(.3+Math.random());const lifetime=.3+Math.random()*(big?1.3:.7);
