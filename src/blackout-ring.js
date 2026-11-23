@@ -1,19 +1,38 @@
 import { clamp } from './config.js';
+import { HITSTOP_BOSS_MS } from './boss-signatures.js';
 
 const CHARGE = .75;
 const RESULT_HOLD = 1.1;
 
 function finishRing(game, boss, phase) {
+  const cooldownMult = (boss.phase || 0) >= 2 ? 4.5 : 5.2;
   boss.abilityTell = false;
-  boss.abilityCd = 5.2 * game.rules.enemyFire;
-  boss.blackoutRing = { phase, endedAt: game.time };
+  boss.abilityCd = cooldownMult * game.rules.enemyFire;
+  boss.blackoutRing = phase === 'interrupted'
+    ? { phase, endedAt: game.time, openWindow: true, _coreOpened: false }
+    : { phase, endedAt: game.time };
   game.emit('blackoutRing', { bossId: boss.id, phase });
+}
+
+export function getBlackoutRingProfile({ reduceMotion = false, phase = 1 } = {}) {
+  return {
+    chargeSeconds: CHARGE,
+    resultHoldSeconds: RESULT_HOLD,
+    ringCount: 8,
+    interruptibleBy: 'player_rocket',
+    cooldownMultiplier: phase >= 2 ? 4.5 : 5.2,
+    hitstopMs: reduceMotion ? 0 : HITSTOP_BOSS_MS,
+  };
 }
 
 // Called only for Afterlight's Blackout. The existing range gate pauses the
 // signature clock, including a partial charge, until the pilot comes back.
 export function advanceBlackoutRing(game, boss, dt, engaged) {
   const ring = boss.blackoutRing;
+  if (ring?.phase === 'interrupted' && !ring._coreOpened && game.time > ring.endedAt) {
+    ring._coreOpened = true;
+    boss.exposedUntil = Math.max(boss.exposedUntil ?? 0, game.time + 1.8);
+  }
   if (ring?.endedAt != null && game.time - ring.endedAt >= RESULT_HOLD) boss.blackoutRing = null;
   if (!engaged) {
     if (ring?.phase === 'charging') boss.blackoutRing = null;
@@ -43,7 +62,7 @@ export function blackoutBossCue(boss, player) {
   switch (boss?.blackoutRing?.phase) {
     case 'charging':
       return { cue: 'tell', label: `Ring charge · ${boss.abilityCd.toFixed(2)}s`,
-        instruction: player.rockets ? 'Rocket the boss or fly the gap' : 'Fly the gap' };
+        instruction: player?.rockets ? 'Rocket the boss or fly the gap' : 'Fly the gap' };
     case 'released':
       return { cue: 'strike', label: 'Ring away', instruction: 'Fly between the shots' };
     case 'interrupted':
