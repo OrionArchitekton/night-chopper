@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-23T00:34:29Z",
+  "generatedAt": "2026-11-23T01:33:52Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -95,12 +95,30 @@
       ],
       "durationSeconds": 3.66,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b4_interiors.log"
+    },
+    "b1_bosses": {
+      "slice": "b1_bosses",
+      "status": "ok",
+      "scripts": [
+        "bake_aircraft_bosses.py"
+      ],
+      "durationSeconds": 58.09,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b1_bosses.log"
+    },
+    "b1b": {
+      "slice": "b1b",
+      "status": "ok",
+      "scripts": [
+        "bake_aircraft_bosses.py"
+      ],
+      "durationSeconds": 19.42,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b1b.log"
     }
   },
   "gp01Summary": {
     "lod0Count": 17,
     "lod1Count": 17,
-    "totalBytes": 5963140
+    "totalBytes": 5966690
   },
   "assets": [
     {
@@ -117,80 +135,80 @@
     },
     {
       "path": "public/gp01/boss-gunship.glb",
-      "bytes": 176636,
-      "sha256": "38b2b424a4549dbeabc05b2ad5da0b1846a1b07482acf9e7aeba6a39c6d05e55",
+      "bytes": 176632,
+      "sha256": "d5ef6b46342678761c23f65c3225f6ad535423a4802574e9d28977a97b4e5784",
       "tris": 4164
     },
     {
       "path": "public/gp01/boss-interceptor.glb",
       "bytes": 130948,
-      "sha256": "c13b5c9e85d360f42e424a53195a5f97e4c906d27a7ba528da906716ca195469",
+      "sha256": "859d3fb1b58d307922f73f6e278c4529dc499339ee436c1a899112affdfaf916",
       "tris": 3064
     },
     {
       "path": "public/gp01/boss-stage-0-harbor-warden.glb",
-      "bytes": 181824,
-      "sha256": "ba9e4af33746808581e3df921c33dccce3b8aa0f487c415fec0f931b59590fdf",
+      "bytes": 181828,
+      "sha256": "4bde95a768bd33c12e5ca8906a140a1c04de2950b149551491bba23c289a8108",
       "tris": 4240
     },
     {
       "path": "public/gp01/boss-stage-1-crosswind.glb",
       "bytes": 130792,
-      "sha256": "d4fc2de001c7466cbd46aee41f4ca60203bc49cfb216d31b834f94eabd82a188",
+      "sha256": "49f4e2482c798b3f68f7bc90e09eb6d7318d8463e6504dd6ca8d5323b21241b9",
       "tris": 3092
     },
     {
       "path": "public/gp01/boss-stage-2-blackout.glb",
       "bytes": 177356,
-      "sha256": "c81efeb8b7c624cab77402d2d4a9c67ebeafa9f1d2c15b2c4d5c3e5cd6c0b0fa",
+      "sha256": "19a864b8e677f88b560430298da701b129a9950706013dd2e90db85833b27bc7",
       "tris": 4260
     },
     {
       "path": "public/gp01/boss-stage-3-ridgekeeper.glb",
       "bytes": 158220,
-      "sha256": "aead5f1d757d5ab0daf448e017d421108361357198c16e10443bbc59211a5ec9",
+      "sha256": "0338efaa508f3375e147834692280fadb19afb6d5695ce3b2c753d7c9645fe26",
       "tris": 3740
     },
     {
       "path": "public/gp01/boss-stage-4-whiteout.glb",
       "bytes": 183592,
-      "sha256": "9de137152e49d77d0235473804c0cf3065bca0c1fc4a04e15031c4ef5a37d047",
+      "sha256": "a97963112c539d3c0bbf7379bee3118671e7aa00052dab62218cd35c2db30264",
       "tris": 4388
     },
     {
       "path": "public/gp01/boss-stage-5-daybreak.glb",
       "bytes": 132676,
-      "sha256": "9c0f49ea0afe28b354a51e2cdedae9b2018633f02057e303142171610855acfb",
+      "sha256": "1de68ae2e2930651ed132ad1ac8f7a5d7c3e3f165e7ad679660df6f23ae40734",
       "tris": 3048
     },
     {
       "path": "public/gp01/boss-stage-6-downpour.glb",
       "bytes": 141508,
-      "sha256": "a9f1f718478a48a6caa8537633d8c0e309c1ed8f753609f0da51ceaaf80e2122",
+      "sha256": "ec846950f4975f6b14071f6cc8e10daf08b2e150207c6a15a6aacbace2ac03d7",
       "tris": 3264
     },
     {
       "path": "public/gp01/boss-stage-7-firebrand.glb",
       "bytes": 146320,
-      "sha256": "4ca1c13517c9380d219d490930a935ce947802467e1577fa45df0281f1630199",
+      "sha256": "bd6ee8aa0fe3a5305502bf21bf9cdd4160420ce24adc71f4785da15d4a4e0355",
       "tris": 3452
     },
     {
       "path": "public/gp01/boss-stage-8-borealis.glb",
       "bytes": 149652,
-      "sha256": "d8743ace2e36b6751fbc2bc4aeabc6e208a0f21cc423ba50d42f94ff1edfa7f5",
+      "sha256": "180e40c0c8f065d2582590e1c09769250993b0d457e73bf1ecc7e893daee645d",
       "tris": 3508
     },
     {
       "path": "public/gp01/boss-stage-9-tempest.glb",
       "bytes": 184656,
-      "sha256": "c6945d418bd893a2adb7f8d64e37887b35eede91958505bae558dfed1d541247",
+      "sha256": "f356a757923d7bf7d11dbdb793cb3a0363ff2180b711b74ac08e1a25b3015211",
       "tris": 4468
     },
     {
       "path": "public/gp01/boss-storm.glb",
       "bytes": 132100,
-      "sha256": "4ae582c4458d0a553a52d57d45cc720599ed14aed052313e65c8d9a1b68121bd",
+      "sha256": "3fd0a8b7cb205192b5b001474b9431513df4edab1ba8b6f0de0edfdc1d6aa2e6",
       "tris": 3084
     },
     {
@@ -220,79 +238,79 @@
     {
       "path": "public/gp01/lod1/boss-gunship-lod1.glb",
       "bytes": 105948,
-      "sha256": "90f8785cc08bec1a502482b5a4e10ca42275d9c4023bbe4d4005f81a7388d0af",
+      "sha256": "4f63cf3c5cd98e79c0b7156ec71f598051af19282621b16d81bce59a28471590",
       "tris": 1914
     },
     {
       "path": "public/gp01/lod1/boss-interceptor-lod1.glb",
       "bytes": 77580,
-      "sha256": "9016d7ed625f740e5661cb874d9d0a5a65eacea48be01e128c18a86ad9a5e550",
+      "sha256": "bd176643d4988dbaee08a182991f8cc56265dc6ace347aed481673098c148c87",
       "tris": 1382
     },
     {
       "path": "public/gp01/lod1/boss-stage-0-harbor-warden-lod1.glb",
       "bytes": 108932,
-      "sha256": "0867420d79b2fe15250788018c1f47ae7ec61f86e95ee4bb34c8375152d2badc",
+      "sha256": "31189e905947af91280eb10afa460227ac434ff8f2869bdbd96fdc8467d445f3",
       "tris": 1946
     },
     {
       "path": "public/gp01/lod1/boss-stage-1-crosswind-lod1.glb",
       "bytes": 83008,
-      "sha256": "e1570062e423df531926f3034767e76a58c646d8eb984cc6949958df3e4b08f0",
+      "sha256": "89fa91c1f6bfd9fcf56cf3e3d4c4cabc318903a25e5447a839285aedb830f52a",
       "tris": 1492
     },
     {
       "path": "public/gp01/lod1/boss-stage-2-blackout-lod1.glb",
       "bytes": 102552,
-      "sha256": "085a0c0e1f41f0e99135d7acb9758196980e7ecb8313858ca0ea8110f543cfb5",
+      "sha256": "11e72e884949a7c744498f61e4695698a5fd9871cf44be2b601fb290a4db0ee6",
       "tris": 1934
     },
     {
       "path": "public/gp01/lod1/boss-stage-3-ridgekeeper-lod1.glb",
       "bytes": 96452,
-      "sha256": "0d1df061cb4cd247d98b39e6c88258db3f56addb8b54492229dac08d82546e66",
+      "sha256": "fe6f1b9b3f22ae34228436726b1356cd8dd8f47d54d78c7348f8fd94ea49eac3",
       "tris": 1736
     },
     {
       "path": "public/gp01/lod1/boss-stage-4-whiteout-lod1.glb",
-      "bytes": 113720,
-      "sha256": "31679d469a8138fb68e2bdc2e0d6a3be07940e2f8047da09adf681218eb06e2e",
+      "bytes": 113724,
+      "sha256": "eb0db1bbc6fd0d5985c376857fff87353e9bb669a9b6fa47ca3e359651ab5274",
       "tris": 2008
     },
     {
       "path": "public/gp01/lod1/boss-stage-5-daybreak-lod1.glb",
       "bytes": 82864,
-      "sha256": "d8eb5404d92a641d973042c6331142c9583b3d0028cc7e5fb5d849dbc9a76b95",
+      "sha256": "110f5703d904cb553e0e01b6021038534427450554973c69e90a6d290ad3cab8",
       "tris": 1460
     },
     {
       "path": "public/gp01/lod1/boss-stage-6-downpour-lod1.glb",
       "bytes": 88312,
-      "sha256": "3376e624be369666eab25a9b3047837cc78989a57eb8b672b865a936d908208d",
+      "sha256": "bc028267930b9a0103ab23a4259d4547b3f06856d2f67a0cc09cb3c6dac04ccb",
       "tris": 1536
     },
     {
       "path": "public/gp01/lod1/boss-stage-7-firebrand-lod1.glb",
       "bytes": 91520,
-      "sha256": "e0a74f3d81d027e4b813056e797da45ed6790441366cfb7b26e4c98cd226f602",
+      "sha256": "a899accbea408fe850286c815be0f531248c15d50720607252a40d205944813d",
       "tris": 1670
     },
     {
       "path": "public/gp01/lod1/boss-stage-8-borealis-lod1.glb",
       "bytes": 94044,
-      "sha256": "96e677540f211d084d72e0e603dff16ec3d3a346cbae096f211139591851a7c0",
+      "sha256": "7e513e32960c68abbc90d924ddd8066336af0527f76de7981c16f16d8d89bb9b",
       "tris": 1694
     },
     {
       "path": "public/gp01/lod1/boss-stage-9-tempest-lod1.glb",
       "bytes": 111484,
-      "sha256": "5380f12fd04c1d29c1f4067c003bd600b955c62e14d65c8beaab490385a0c693",
+      "sha256": "7e7156b4c356b302a8dd02f1b739a2701c3e2fa6dd01cae881ba2d60ad17737c",
       "tris": 2056
     },
     {
       "path": "public/gp01/lod1/boss-storm-lod1.glb",
       "bytes": 77940,
-      "sha256": "69d0d80bc7df524926175033226c30ecf6105ae6085af5397a4c576b40a2368f",
+      "sha256": "a8cca2da3b6d2bebf77900467389419f702d8fb627b27e041c7e2aeb62330db0",
       "tris": 1390
     },
     {
@@ -339,198 +357,198 @@
     },
     {
       "path": "public/gp01/tex/boss-gunship-albedo.webp",
-      "bytes": 25380,
-      "sha256": "3e67f7e656b3b23ec9e556a671374f57e68e3c61f9d006c45b5a2b6438e66b86"
+      "bytes": 25306,
+      "sha256": "1f31fb536f67b086d83695282b48b2519da33f50de9d63f849de2d6c6e2b37d2"
     },
     {
       "path": "public/gp01/tex/boss-gunship-normal.webp",
-      "bytes": 12688,
-      "sha256": "af919d416fc4ea61feeb6e54a8395522af225d45eae264880f159037859b2664"
+      "bytes": 11306,
+      "sha256": "77ce3ff74d9b03ea124cc2bcd33c263669f48f3d7543950a3f99e21ae9093d52"
     },
     {
       "path": "public/gp01/tex/boss-gunship-orm.webp",
-      "bytes": 36758,
-      "sha256": "15fc63d8c7baf9a24b9e82e9fc1219c925091f8fb98a8b178b457b17d9956a2f"
+      "bytes": 38520,
+      "sha256": "5c5e8d527cb32e26ab38e1020a18dd18e3cf3f3cbc13a121a750b3c6b3da84b1"
     },
     {
       "path": "public/gp01/tex/boss-interceptor-albedo.webp",
-      "bytes": 24056,
-      "sha256": "41305664adbb0c54d9f52eaea1cfbea04a0a9fa4ca5481472cbc0bad5c547283"
+      "bytes": 22740,
+      "sha256": "bd244937dbda36f6a736b6e0095b99e594d7a393cf6c31d1a0423fe6e4e06ef9"
     },
     {
       "path": "public/gp01/tex/boss-interceptor-normal.webp",
-      "bytes": 14170,
-      "sha256": "9ae3ea20e7cc07db710d12b8989557019ab0e7d8938d6168eafc9a64bf94c553"
+      "bytes": 12900,
+      "sha256": "c7f0132a074f43c974f317e4322df94f2f187392c1c2adff2a95e2c47180c92a"
     },
     {
       "path": "public/gp01/tex/boss-interceptor-orm.webp",
-      "bytes": 33424,
-      "sha256": "8098db88dcc95d196d61cca562d274225946bba9c320e2d578690bf9adc7e585"
+      "bytes": 35406,
+      "sha256": "55903f494823699de221b13b074865a7a3b8e1f448e550804f33e29dd613fae9"
     },
     {
       "path": "public/gp01/tex/boss-stage-0-harbor-warden-albedo.webp",
-      "bytes": 28262,
-      "sha256": "1c5db859fabf443057b271c431985f78a938cb6b7ba2bcf26949291471cda95f"
+      "bytes": 27528,
+      "sha256": "8654728ba8eccab4ab3b8fd9c3a0ec9ec830194f1294f0a5588f10e4f331de82"
     },
     {
       "path": "public/gp01/tex/boss-stage-0-harbor-warden-normal.webp",
-      "bytes": 11388,
-      "sha256": "eec66c3a8d2f4034914a4d9c287b1c86f77a9be87da398f3671f043fdd4ae423"
+      "bytes": 10316,
+      "sha256": "fb19a939161928d737bc3f5c6eb45dcbc0dc77936690665cd46bf9ecf798328e"
     },
     {
       "path": "public/gp01/tex/boss-stage-0-harbor-warden-orm.webp",
-      "bytes": 39474,
-      "sha256": "8ddb59f07ef0f5c7aad6999a8768323684b612307784d5174ac07887690a966b"
+      "bytes": 41486,
+      "sha256": "016b2453cbb2545b6de2d0fcba891d657db30ca6b58814d3121e01d0581df996"
     },
     {
       "path": "public/gp01/tex/boss-stage-1-crosswind-albedo.webp",
-      "bytes": 20506,
-      "sha256": "afe5c842a291ba7e1ee9de43075ea416c92a090b3502f22d236b6690c792dc7c"
+      "bytes": 19914,
+      "sha256": "8389992a1055a552281305de8d1404bf42c2e31a494042e5035056ba0d7d447e"
     },
     {
       "path": "public/gp01/tex/boss-stage-1-crosswind-normal.webp",
-      "bytes": 12188,
-      "sha256": "d5278899ec5241aa58a39cae59ffb07b6f6720c55c6ceee0736d964413e2e16b"
+      "bytes": 11036,
+      "sha256": "6a96813511123d3d6fb2f83fa174a8c32d16671ac78651180b86d9f0c8c0c12a"
     },
     {
       "path": "public/gp01/tex/boss-stage-1-crosswind-orm.webp",
-      "bytes": 30658,
-      "sha256": "49691831dff034b00ab5c0b0d59f1f857f5438d86febe631c7e6f131e801a85f"
+      "bytes": 32210,
+      "sha256": "0dbcdf8fa1535148b17d374800260adf56947be1f525223458b32a2d900a3a54"
     },
     {
       "path": "public/gp01/tex/boss-stage-2-blackout-albedo.webp",
-      "bytes": 19604,
-      "sha256": "36dc254be881990942c38286de71fec2a75ab8e8511814a54ba87230e19bb802"
+      "bytes": 18282,
+      "sha256": "9b03a1ce489a79ce29b2444d6d0d364871ae87984a7936961b093f473a1bbed5"
     },
     {
       "path": "public/gp01/tex/boss-stage-2-blackout-normal.webp",
-      "bytes": 8758,
-      "sha256": "3bd89b8892f5e733e263c8bc4d03782983420f1fc4d85af145e0c246d282d520"
+      "bytes": 7680,
+      "sha256": "d55263a6e6f20ac80c5060236826708d0504fe9171813f0ef6e39317b41b680a"
     },
     {
       "path": "public/gp01/tex/boss-stage-2-blackout-orm.webp",
-      "bytes": 25972,
-      "sha256": "4bfff6fe3e445235f994d124402dbe9ab4a045eec816a3b4ba78134f0505fc81"
+      "bytes": 27336,
+      "sha256": "4e793e3c29fa312ba565383a5176af514efff09d3388e5051003af0bd50d5557"
     },
     {
       "path": "public/gp01/tex/boss-stage-3-ridgekeeper-albedo.webp",
-      "bytes": 26024,
-      "sha256": "ebeca284d48c67b11063b9cc7a0365d39a18249ccdafb4ab8a1c97a3a12ba079"
+      "bytes": 25066,
+      "sha256": "360eb1f9b6b664086e1ac76fdb2d78ca85fdced76445b6689d2eaabc7263affe"
     },
     {
       "path": "public/gp01/tex/boss-stage-3-ridgekeeper-normal.webp",
-      "bytes": 10634,
-      "sha256": "28ac01e95520efe7c74a410e38c2f76332c59ef9d4e7ff61beca6810ef35eaec"
+      "bytes": 9434,
+      "sha256": "56a1b47af7ad1175de2b8c3fab46f1844edc0e7ab27150a4c939549bdab7bf4f"
     },
     {
       "path": "public/gp01/tex/boss-stage-3-ridgekeeper-orm.webp",
-      "bytes": 31350,
-      "sha256": "f31f1d044b72b33bdfbbb52bd74785624d5ea914c92a86a9ca60d26510e8ca93"
+      "bytes": 33388,
+      "sha256": "2d08e146b26607d0086f33f0c75e6859ac407eccdf4b82cd457df2a0f686a567"
     },
     {
       "path": "public/gp01/tex/boss-stage-4-whiteout-albedo.webp",
-      "bytes": 27774,
-      "sha256": "8690d3bfe3de797e26b7c0d230a539950b3b41695f0b1f15a9bb69d40231d8a4"
+      "bytes": 27366,
+      "sha256": "2a6d05064ccbebbb6770718beb23594d6766445f16747ab33a62fc91524bfaf7"
     },
     {
       "path": "public/gp01/tex/boss-stage-4-whiteout-normal.webp",
-      "bytes": 12258,
-      "sha256": "1f2da6173dfc39489106398e999d3e5bd03b79008b7d240e8c7338b30e4864c0"
+      "bytes": 10962,
+      "sha256": "b35d967cc52d6571bb5abe8f8a8ca82fcc6c07d619ec4223dc1626200eba022b"
     },
     {
       "path": "public/gp01/tex/boss-stage-4-whiteout-orm.webp",
-      "bytes": 34376,
-      "sha256": "128468ec344cb558d2f2ae9456326d6d635b716a868e933144238526b0b38029"
+      "bytes": 36748,
+      "sha256": "58ec873cfbd6f40381f41a13170b2df9e9b30ecc49846d2393b4f491dac193dc"
     },
     {
       "path": "public/gp01/tex/boss-stage-5-daybreak-albedo.webp",
-      "bytes": 27056,
-      "sha256": "8ae3a7387fb43bb2af8d0b84b282d4acc4f272cc4672fffff3683caec83a9d6f"
+      "bytes": 25890,
+      "sha256": "117ff25dae642b177b31d34ce00dfefb01481ba56f2c44139435e8004401b53e"
     },
     {
       "path": "public/gp01/tex/boss-stage-5-daybreak-normal.webp",
-      "bytes": 11206,
-      "sha256": "a4821b6de62894c6a6046e19391a31ff44e1c63b09f2f3595e264d6f87750221"
+      "bytes": 10096,
+      "sha256": "bae331fd10301eedfe266daa7d5a5a2326a58bb29905b35b9eafa09cec5b1446"
     },
     {
       "path": "public/gp01/tex/boss-stage-5-daybreak-orm.webp",
-      "bytes": 31340,
-      "sha256": "cec4752a2b0dfce74ca5e990bb34de5fd9a90c9f8e6b650efbb28076f1efb386"
+      "bytes": 33344,
+      "sha256": "c90d09d91d9997bd84c0f867b36385156243b54b1aa3a0e6d74340c69465a272"
     },
     {
       "path": "public/gp01/tex/boss-stage-6-downpour-albedo.webp",
-      "bytes": 28678,
-      "sha256": "380f5a5f21f1ad95d0fbabb0cb31b9566d80a0e876efc0b4b2628aebb0db0b4d"
+      "bytes": 27696,
+      "sha256": "ef933605f45f4f2a34ddaf97abdfe42dfe22c4f974573c64e496fc3f5f0f1215"
     },
     {
       "path": "public/gp01/tex/boss-stage-6-downpour-normal.webp",
-      "bytes": 14028,
-      "sha256": "429d46e82fe17c70f28d1d6c8e24af4f30213b8724f4bd03a84f180dff5e97ee"
+      "bytes": 12790,
+      "sha256": "69b0139a0fdf84498bc755433f67c2163a34a7797b51680e24dc66658a74002a"
     },
     {
       "path": "public/gp01/tex/boss-stage-6-downpour-orm.webp",
-      "bytes": 25818,
-      "sha256": "4e570b86afc5a205986dbe57539210b377f40b5a3d2b5222934954cdb762041e"
+      "bytes": 28564,
+      "sha256": "4e23c273e47f7b04edde60431de326345a961f9d5e419e9560cb8070257e3fa4"
     },
     {
       "path": "public/gp01/tex/boss-stage-7-firebrand-albedo.webp",
-      "bytes": 19632,
-      "sha256": "6ef024ef7011cc6212a418ddfe77b2fc83f449ced9ad2964a30fe48c7db8b540"
+      "bytes": 18796,
+      "sha256": "90bff3ccef2356c24bbe5db3f6b14dfcd758d449f2331404cd845a21d243465e"
     },
     {
       "path": "public/gp01/tex/boss-stage-7-firebrand-normal.webp",
-      "bytes": 11704,
-      "sha256": "9bfff6fdfd9d20323a8c8661673758ca167cdd17918beeddbc56e2602eb3407f"
+      "bytes": 10618,
+      "sha256": "d77d7bdb7210bf69056c31af83cbdae5663f7e434e84a2ecb60c245b79000a9b"
     },
     {
       "path": "public/gp01/tex/boss-stage-7-firebrand-orm.webp",
-      "bytes": 29798,
-      "sha256": "9d611844ee3b9a08535d88be8563cd34f06a309c2af5f79a6d87b47fc7c55a78"
+      "bytes": 32800,
+      "sha256": "9dae434fc851f612bb7a3214553772ce823cbd9338bf91670650903b852d4aa3"
     },
     {
       "path": "public/gp01/tex/boss-stage-8-borealis-albedo.webp",
-      "bytes": 23696,
-      "sha256": "473e5ce9e85ae2d3c07b51dca1f538ff4fa831fb676a3fb50d10c8a6ffb8e79b"
+      "bytes": 23262,
+      "sha256": "bdb05ca8567291703f2ffcb0c2f230967fc9a0824d91f78dfcf8fe0a4be1ef2b"
     },
     {
       "path": "public/gp01/tex/boss-stage-8-borealis-normal.webp",
-      "bytes": 14062,
-      "sha256": "4fcd0448802257ea8b4a644306102deaba4d5ccce0bbeaf08f604e144a32b06c"
+      "bytes": 12778,
+      "sha256": "fbb0c97b3e0bbbe8be62e81f1bd250d5b7fe47232ee4b1c73a118b09128f3ada"
     },
     {
       "path": "public/gp01/tex/boss-stage-8-borealis-orm.webp",
-      "bytes": 30938,
-      "sha256": "cc48d514863fca8a0cc1be0418493c04f02f85d7b4eaca1cefe8250792f536da"
+      "bytes": 34358,
+      "sha256": "f75dfae6118102200bb9da4983b45c8b1e4e9fc06d04a05b48211eb36df8d84d"
     },
     {
       "path": "public/gp01/tex/boss-stage-9-tempest-albedo.webp",
-      "bytes": 25894,
-      "sha256": "b1f38fda986e102eb3525e5268aabee3a07824243d9740d7fab693968d420977"
+      "bytes": 24846,
+      "sha256": "e079693ae619f48e04ab0a8ef6ffcba0cb9a1b2672f319a1c07fa291ed44fb72"
     },
     {
       "path": "public/gp01/tex/boss-stage-9-tempest-normal.webp",
-      "bytes": 11512,
-      "sha256": "1ff0ade20a671e5ce9abbc904288858277a4fa2ca04d67d7b4199747fb583989"
+      "bytes": 10212,
+      "sha256": "cb48e065429ef7ae98aa2a0d6fea30b869e35869f13f648773a56c41c229ba7b"
     },
     {
       "path": "public/gp01/tex/boss-stage-9-tempest-orm.webp",
-      "bytes": 36412,
-      "sha256": "0271f28731bc53ae1319e1718a2d3a72add889dd4b87e6b6209f78ae9e0abfe1"
+      "bytes": 38256,
+      "sha256": "a97da2db39f3a82352d14f8db8c1b630bb1af1222eb8bd4d6a9f8c7cd822660c"
     },
     {
       "path": "public/gp01/tex/boss-storm-albedo.webp",
-      "bytes": 20986,
-      "sha256": "09352de90bcb63309511652059981f49ab02eead84892511017ffabe9ca2e867"
+      "bytes": 20196,
+      "sha256": "8a1415f282ce40ee21e38a65fd8677a4502d30834d1b4789e91ebf47e798d015"
     },
     {
       "path": "public/gp01/tex/boss-storm-normal.webp",
-      "bytes": 6244,
-      "sha256": "2486485c6bfa3091ee77f9b3ee195d115d9a88dfc31bbc9907fd0e3ae2ef5986"
+      "bytes": 5460,
+      "sha256": "89584940cde0fe4f8ed6db027ed6e4ad4bf5f7a771f0b0e8a41099fa17ee6850"
     },
     {
       "path": "public/gp01/tex/boss-storm-orm.webp",
-      "bytes": 26358,
-      "sha256": "03f4ce094a10d40d1fff7acb851ec81b5071bbea3553a8d6b44c5c637a74618f"
+      "bytes": 29718,
+      "sha256": "fe2ffb66300f97b73172d41e9e36dd2435d6244a281b28f63480764e38295966"
     },
     {
       "path": "public/gp01/tex/helicopter-kyrie-albedo.webp",
@@ -613,25 +631,25 @@
     {
       "path": "public/atlas/fleet/fleet-cutter.glb",
       "bytes": 93648,
-      "sha256": "31b4b83cdd88e4eac46004be4ce2bb37be24f53a185ac7574f2f44748f9ed3ee",
+      "sha256": "1e9373d4cd9d7f6329ef7ef9de5ee395d85026a1de115659df5c2924b1314bd4",
       "tris": 2124
     },
     {
       "path": "public/atlas/fleet/fleet-telar.glb",
       "bytes": 110776,
-      "sha256": "7f40bf3e6339f00f3f6ea091a211fa42e9beb77c8e2d54dc8fc36cfbeb659307",
+      "sha256": "e94611334a359810096759d4cd3d062c814f771da0a0c09ed5d79229cba959e7",
       "tris": 2612
     },
     {
       "path": "public/atlas/fleet/fleet-tender.glb",
-      "bytes": 98508,
-      "sha256": "281b0462357f11b6e6793c032aca94e580edcd76a9c1b826df9c3c0d50d543f8",
+      "bytes": 98512,
+      "sha256": "74f676cffbd57769f49be8172722dce87871f258544b27fec81789283ca17137",
       "tris": 2400
     },
     {
       "path": "public/atlas/fleet/fleet-train.glb",
-      "bytes": 144536,
-      "sha256": "0f117ab02301702df0070f976bcbf84accacc1a25f8a8f41ac45458b69131fa2",
+      "bytes": 144588,
+      "sha256": "a3f11e8fa4084c55638dc0454b027db9cd291f0e6fde2a92b42649c0df1b58e6",
       "tris": 3432
     },
     {
@@ -940,63 +958,63 @@
     },
     {
       "path": "public/atlas/tex/fleet-cutter-albedo.webp",
-      "bytes": 28016,
-      "sha256": "7a8c08d252f498af5315117b09c5aab912438838b28aea0be98557f28af40de2"
+      "bytes": 17558,
+      "sha256": "18375d7ee55c9aeef590e01899fd7014e0e02b27f1f4df416d37555ceede47cf"
     },
     {
       "path": "public/atlas/tex/fleet-cutter-normal.webp",
-      "bytes": 20060,
-      "sha256": "6e80c44eaf5356d595f468925f60a6d6a9d3885bb9fe2eef714ab0fa84b8c72e"
+      "bytes": 11120,
+      "sha256": "74945bb81fbe70eafe30fdf2d1fbe73d955344ab9900c1612abd471f41a7ea76"
     },
     {
       "path": "public/atlas/tex/fleet-cutter-orm.webp",
-      "bytes": 30622,
-      "sha256": "1b8ddf2dff0c54726535a8baec19788f1237d1e240660c497e948f16b8414862"
+      "bytes": 26342,
+      "sha256": "cbc2eae131eae6e17918ae0e5244abc3bda5f85a48bab4307cfa2ae8f7ceaeed"
     },
     {
       "path": "public/atlas/tex/fleet-telar-albedo.webp",
-      "bytes": 30916,
-      "sha256": "369b5a66dbb75a5c9281a0683bb7475c153ccbb1ac9ef3c66d7d2c6e6b098150"
+      "bytes": 25798,
+      "sha256": "918c352212f431b9e607abedecd87ce8adb0d2391438d5920cc22fdfc8b02695"
     },
     {
       "path": "public/atlas/tex/fleet-telar-normal.webp",
-      "bytes": 19600,
-      "sha256": "34c6dc4fab0ddd0bae73095394b46dba7acbc1aef3229addf808b288435777f6"
+      "bytes": 16184,
+      "sha256": "a8bca9bbeb8917af2ba85643363e7e2cb3b82889b1317b7fc417956650423805"
     },
     {
       "path": "public/atlas/tex/fleet-telar-orm.webp",
-      "bytes": 42346,
-      "sha256": "6b492b04377d27b98d873ff2a4d690d2cadfae507d605db59f3022c2d60851fd"
+      "bytes": 39504,
+      "sha256": "11ea50ce991a55f883b4095f4dfaa9b5f80304990a23b449902353fbcac5e026"
     },
     {
       "path": "public/atlas/tex/fleet-tender-albedo.webp",
-      "bytes": 40740,
-      "sha256": "d961ce98a20b5e28455b983319b93154f644e5183a9dcec2f3ebec0632824ff3"
+      "bytes": 36972,
+      "sha256": "b2c0e0b889a7070b09013f59876f1364a0feb7ec18d0947cdc325475682dc8bb"
     },
     {
       "path": "public/atlas/tex/fleet-tender-normal.webp",
-      "bytes": 23706,
-      "sha256": "bf4884f23c7437495938661778eb5c118c2f16b79bfa2cd693f89bf606b03afc"
+      "bytes": 19642,
+      "sha256": "cec2bf417d25afea1d8d703f1bee33802b099c1675f51bb679aae42113324353"
     },
     {
       "path": "public/atlas/tex/fleet-tender-orm.webp",
-      "bytes": 40082,
-      "sha256": "72d403af12a4130cba3cca874b9794aa5ba271279b0b6b45fbb68839217aef46"
+      "bytes": 36816,
+      "sha256": "d52ef50fbfbf650cb90dc7085b1924a5b82dc42ccd6c0867fe2767088ebac077"
     },
     {
       "path": "public/atlas/tex/fleet-train-albedo.webp",
-      "bytes": 52284,
-      "sha256": "694c7078aca0d4db9e7c8da4ffa125bb22461d0e4fc3d081b5a09f340528b2f9"
+      "bytes": 23208,
+      "sha256": "3c2d39bbf94e2770205d49cffa12e5ab7b062c42d39afb412e4adbfb9e3c790c"
     },
     {
       "path": "public/atlas/tex/fleet-train-normal.webp",
-      "bytes": 45872,
-      "sha256": "177c314e22f77ecbe5864b06bc4a0bbd9ae610be562e3fa78d75273338983ec3"
+      "bytes": 22642,
+      "sha256": "d0c6201cbe8e83242193742c5c613d1046d18200e5922d509dfaaa52846eb29e"
     },
     {
       "path": "public/atlas/tex/fleet-train-orm.webp",
-      "bytes": 51116,
-      "sha256": "db7422e1e20012b5e9dd63d913c63cb094390cbbdf765da6f528764879d67c6c"
+      "bytes": 38152,
+      "sha256": "7cec752d053b9222c61e2378ea4aa677edc4cd4fe8dcfd0235bd76d9d8b7eda8"
     },
     {
       "path": "public/atlas/tex/glacier-hero-albedo.webp",

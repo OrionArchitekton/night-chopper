@@ -1074,7 +1074,7 @@ export class AudioEngine {
     this.recordImpulse(name, opts);
     if (!this._canPlay()) return false;
     const time = this.context.currentTime;
-    const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.12, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, missileIntercept: 0.08, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, bossIncoming: 0.8, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6, radioComms: 0.5, wingmateDoctrine: 0.25, endlessDraft: 0.6, perkPicked: 0.35, visorToggle: 0.18, radarDestroyed: 0.4, farpCaptured: 0.5, beaconHacked: 0.4, dropshipInbound: 0.7, dropshipIntercepted: 0.4, alertLockdown: 0.7, wingmateActive: 0.3, slingLoaded: 0.4, slingDelivered: 0.4, escortStarted: 0.6, escortCleared: 0.5, escortStalled: 0.5, supplyCrate: 0.4, altWeatherShift: 0.6, streakBonus: 0.4, spotterSaved: 0.5 };
+    const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.12, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, missileIntercept: 0.08, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, bossIncoming: 0.8, bossPhaseShift: 0.7, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6, radioComms: 0.5, wingmateDoctrine: 0.25, endlessDraft: 0.6, perkPicked: 0.35, visorToggle: 0.18, radarDestroyed: 0.4, farpCaptured: 0.5, beaconHacked: 0.4, dropshipInbound: 0.7, dropshipIntercepted: 0.4, alertLockdown: 0.7, wingmateActive: 0.3, slingLoaded: 0.4, slingDelivered: 0.4, escortStarted: 0.6, escortCleared: 0.5, escortStalled: 0.5, supplyCrate: 0.4, altWeatherShift: 0.6, streakBonus: 0.4, spotterSaved: 0.5 };
     if (time - (this._lastSound.get(name) ?? -Infinity) < (intervals[name] || 0.025)) return false;
     this._lastSound.set(name, time);
     const volume = clamp(opts.volume ?? 1);
@@ -1209,6 +1209,12 @@ export class AudioEngine {
       case 'bossIncoming':
         this._squelch(time, pan, volume);
         [0, 0.16].forEach((delay) => tone({ time: time + delay, frequency: 680, duration: 0.1, gain: 0.11, type: 'triangle', attack: 0.005, release: 0.075 }));
+        break;
+      case 'bossPhaseShift':
+        this._squelch(time, pan, volume);
+        tone({ frequency: 92, endFrequency: 34, duration: 0.34, gain: 0.22, type: 'sine', attack: 0.004, release: 0.28, group: 'punch' });
+        tone({ time: time + 0.02, frequency: 540, endFrequency: 410, duration: 0.14, gain: 0.11, type: 'sawtooth', cutoff: 1700, attack: 0.004, release: 0.10 });
+        tone({ time: time + 0.18, frequency: 720, endFrequency: 540, duration: 0.16, gain: 0.11, type: 'sawtooth', cutoff: 2100, attack: 0.004, release: 0.12 });
         break;
       case 'bossDown':
         this._squelch(time, pan, volume);

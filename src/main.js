@@ -1213,7 +1213,7 @@ function handleEvents(){for(const e of game.drainEvents()){
     audio.play(soundName,cue);
     if(e.text)toast(e.text,e.type==='radioChoice'?4200:3000,e.type==='cabinFull'||e.type==='radioOrder'?'boss':e.type==='radioChoice'?'neutral':'perfect');
   }else if(['bossPhaseShift','flakWarning','icingAlert','firebreakWarn','firebreakBurned','whiteoutPulse','seekerPod','actShift','dropshipInbound','alertLockdown','escortStarted','escortStalled','altWeatherShift'].includes(e.type)){
-    const warnSound=['dropshipInbound','alertLockdown','escortStarted','escortStalled','altWeatherShift'].includes(e.type)?e.type:'warning';
+    const warnSound=['bossPhaseShift','dropshipInbound','alertLockdown','escortStarted','escortStalled','altWeatherShift'].includes(e.type)?e.type:'warning';
     audio.play(warnSound,{...cue,volume:vol});
     if(e.text)toast(e.text,3000,'boss');
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
@@ -1342,6 +1342,9 @@ function frame(now){
     ch.classList.toggle('locked',Boolean(game?.state==='playing'&&aim?.id!=null&&!outside));
     ch.classList.toggle('hit-confirm',hitConfirmTimer>0);
     ch.classList.toggle('kill-confirm',killConfirmTimer>0);
+    view.updateTargetLock?.(outside?null:aim);
+  }else{
+    view.updateTargetLock?.(null);
   }
   scheduleNextFrame(true);
 }

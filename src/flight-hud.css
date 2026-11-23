@@ -22,6 +22,46 @@
   box-shadow: 0 0 18px #ff7a59bb, inset 0 0 8px #ffd07a88;
   transform: translate(-50%, -50%) scale(1.16);
 }
+#target-lock {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 52px;
+  height: 52px;
+  z-index: 4;
+  pointer-events: none;
+  border: 2px solid #8effc8cc;
+  border-radius: 4px;
+  box-shadow: 0 0 14px #8effc855, inset 0 0 8px #8effc833;
+  transform: translate(-50%, -50%);
+  will-change: transform;
+  transition: width 120ms ease, height 120ms ease, border-color 120ms ease;
+}
+#target-lock > span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 5px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 1px;
+  color: #a6ffd6;
+  text-shadow: 0 1px 4px #04101cf0;
+}
+#target-lock.boss-target {
+  width: 74px;
+  height: 74px;
+  border-color: #ff9d54dd;
+  box-shadow: 0 0 18px #ff9d5466, inset 0 0 10px #ff9d5433;
+}
+#target-lock.boss-target > span { color: #ffc58f; }
+#target-lock.core-open {
+  width: 82px;
+  height: 82px;
+  border-color: #72f7ff;
+  box-shadow: 0 0 22px #72f7ffaa, inset 0 0 12px #ff7a5966;
+}
+#target-lock.core-open > span { color: #8af9ff; }
 .combat-callout {
   position: absolute;
   left: 0;

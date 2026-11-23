@@ -44,10 +44,17 @@ SLICE_SPECS = {
         "sync": True,
         "description": "Cycles-baked 4 weathered hero player aircraft (LOD0 + LOD1)",
     },
-    "b1b": {
-        "steps": [("bake_aircraft_bosses.py", ["--mode", "fleet"])],
+    "b1_bosses": {
+        "steps": [
+            ("bake_aircraft_bosses.py", ["--mode", "bosses", "--samples", "40"]),
+        ],
         "sync": True,
-        "description": "Cycles-baked 4 hero fleet targets (out/atlas/fleet/)",
+        "description": "Cycles-baked 13 weathered heavy-metal bosses (LOD0 + LOD1)",
+    },
+    "b1b": {
+        "steps": [("bake_aircraft_bosses.py", ["--mode", "fleet", "--samples", "40"])],
+        "sync": True,
+        "description": "Cycles-baked 4 weathered hero fleet targets (out/atlas/fleet/)",
     },
     "b2": {
         "steps": [("bake_skies_hdr.py", [])],

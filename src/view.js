@@ -1350,6 +1350,30 @@ export class FlightView {
     }
   }
   project(x,y,z){v.set(x,y,z).project(this.camera);return {x:(v.x*.5+.5)*this.width,y:(-.5*v.y+.5)*this.height,visible:v.z<1&&v.z>0};}
+  updateTargetLock(aimTarget){
+    if(typeof document==='undefined')return null;
+    const el=this._targetLockEl??document.getElementById('target-lock');
+    if(!el)return null;
+    this._targetLockEl=el;
+    const g=this.game;
+    if(this.menu||!g||g.state!=='playing'){el.hidden=true;return null;}
+    let enemy=aimTarget?.id!=null?g.enemies.find(e=>!e.dead&&e.id===aimTarget.id):null;
+    const boss=g.boss;
+    const coreOpen=Boolean(boss&&!boss.dead&&boss.bossTelegraph?.phase==='open');
+    if(!enemy&&coreOpen)enemy=boss;
+    if(!enemy){el.hidden=true;return null;}
+    const p=this.project(enemy.x,enemy.y??18,enemy.z);
+    if(!p.visible||p.x<-40||p.x>this.width+40||p.y<-40||p.y>this.height+40){el.hidden=true;return null;}
+    const isBoss=enemy.type==='boss';
+    const isCore=isBoss&&enemy.bossTelegraph?.phase==='open';
+    el.hidden=false;
+    el.classList.toggle('boss-target',isBoss);
+    el.classList.toggle('core-open',isCore);
+    el.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`;
+    const tag=el.firstElementChild;
+    if(tag)tag.textContent=isCore?'CORE OPEN':(isBoss?'BOSS LOCK':'LOCK');
+    return {id:enemy.id,isBoss,isCore,x:p.x,y:p.y};
+  }
   burst({x,z,y=18,big=false},kind='explosion'){
     const budget=getRenderQuality(this.qualityLevel),baseCount=this.settings.reduceMotion?(kind==='rescue'?10:12):kind==='rescue'?30:big?65:28,count=Math.max(4,Math.round(baseCount*budget.burstScale));for(let i=0;i<count;i++){
       const a=Math.random()*Math.PI*2,speed=(big?18:10)*(.3+Math.random());const lifetime=.3+Math.random()*(big?1.3:.7);
@@ -1463,9 +1487,15 @@ export class FlightView {
     }else if(e.type==='shieldBlock'){
       this.vfx?.spawnRicochet(e.x,e.y??18,e.z,'#8ed4ff');
     }else if(e.type==='zoneUnlocked'||e.type==='pylonsCleared'||e.type==='jammerDown'||e.type==='bossPhaseShift'){
-      const col=e.type==='bossPhaseShift'?'#ffae5c':e.type==='jammerDown'?'#c78dff':'#76f8ff';
-      this.vfx?.spawnShockwave(e.x??0,e.y??18,e.z??0,col,e.type==='bossPhaseShift'?34:24);
-      if(!reduce&&e.type==='bossPhaseShift')this.camRecoil=Math.max(this.camRecoil,.48);
+      const isPhase=e.type==='bossPhaseShift';
+      const col=isPhase?'#ffae5c':e.type==='jammerDown'?'#c78dff':'#76f8ff';
+      const bx=e.x??this.game?.boss?.x??0,by=e.y??this.game?.boss?.y??18,bz=e.z??this.game?.boss?.z??0;
+      this.vfx?.spawnShockwave(bx,by,bz,col,isPhase?38:24);
+      if(isPhase){
+        this.burst({x:bx,y:by,z:bz,big:true},'explosion');
+        this.spawnCallout?.(bx,by+3.8,bz,e.text||'PHASE SHIFT!','boss');
+        if(!reduce)this.camRecoil=Math.max(this.camRecoil,.52);
+      }
     }
     if((e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow'||(e.type==='weatherFront'&&e.phase==='active'&&e.lightning))&&!reduce){
       this.lightningFlash=1;
