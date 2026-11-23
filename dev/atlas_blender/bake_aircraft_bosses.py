@@ -1514,10 +1514,10 @@ def _build_fleet_cutter(mb):
         (4.8 * s, 2.2 * s, -0.6 * s, 1.1 * s),
     ]
     mb.loft(stations, lambda i, a: accent if 0.1 < sin(a) < 0.45 else (dark if sin(a) < -0.3 else hull), segments=24)
-    mb.box(dark, -2.1 * s, 2.1 * s, 0.0, 0.12 * s, -4.0 * s, 4.6 * s)
-    mb.box(hull, -1.5 * s, 1.5 * s, 0.12 * s, 1.15 * s, -3.8 * s, -1.5 * s)
-    mb.box(glass, -1.3 * s, 1.3 * s, 0.72 * s, 1.08 * s, -3.86 * s, -3.72 * s)
-    mb.box(accent, -1.65 * s, 1.65 * s, 1.15 * s, 1.32 * s, -3.6 * s, -1.7 * s)
+    mb.box(dark, -2.1 * s, 2.1 * s, 0.0, 0.11 * s, -4.0 * s, 4.6 * s)
+    mb.box(hull, -1.5 * s, 1.5 * s, 0.13 * s, 1.13 * s, -3.8 * s, -1.5 * s)
+    mb.box(glass, -1.3 * s, 1.3 * s, 0.72 * s, 1.08 * s, -3.88 * s, -3.72 * s)
+    mb.box(accent, -1.65 * s, 1.65 * s, 1.16 * s, 1.32 * s, -3.6 * s, -1.7 * s)
     mb.box(alloy, -0.85 * s, 0.85 * s, 2.15 * s, 2.28 * s, -2.7 * s, -2.5 * s)
     mb.box(lamp, -0.65 * s, 0.65 * s, 2.32 * s, 2.44 * s, -2.65 * s, -2.55 * s)
     for side in (-1, 1):
@@ -1527,27 +1527,27 @@ def _build_fleet_cutter(mb):
         for pz in (-1.2, 0.0, 1.2, 2.4, 3.6):
             mb.spar((side * 2.0 * s, 0.1 * s, pz * s), (side * 2.0 * s, 0.48 * s, pz * s), 0.04, alloy, count=6)
     mb.spar((1.2 * s, 0.2 * s, 3.2 * s), (0.8 * s, 1.5 * s, 3.9 * s), 0.12 * s, alloy, count=10)
-    mb.box(accent, -1.1 * s, 1.1 * s, 0.12 * s, 0.18 * s, 1.1 * s, 1.6 * s)
-    mb.box(accent, -0.25 * s, 0.25 * s, 0.12 * s, 0.18 * s, 0.3 * s, 2.4 * s)
+    mb.box(accent, -1.1 * s, 1.1 * s, 0.13 * s, 0.19 * s, 1.1 * s, 1.6 * s)
+    mb.box(accent, -0.25 * s, 0.25 * s, 0.20 * s, 0.25 * s, 0.3 * s, 2.4 * s)
 
 
 def _build_fleet_train(mb):
     hull, dark, alloy, accent, glass, lamp = range(6)
     for cz, length, is_cab in ((-2.75, 4.8, True), (2.75, 4.8, False)):
-        mb.box(dark, -1.45, 1.45, -1.25, -0.85, cz - length * 0.5, cz + length * 0.5)
+        mb.box(dark, -1.45, 1.45, -1.25, -0.87, cz - length * 0.5, cz + length * 0.5)
         if is_cab:
-            mb.box(hull, -1.42, 1.42, -0.85, 0.72, cz - 1.8, cz + 2.3)
-            mb.box(accent, -1.44, 1.44, -0.85, -0.45, cz - 2.3, cz + 2.35)
-            mb.box(glass, -1.18, 1.18, 0.0, 0.58, cz - 2.38, cz - 2.15)
-            mb.box(lamp, -0.85, -0.55, -0.55, -0.35, cz - 2.42, cz - 2.32)
-            mb.box(lamp, 0.55, 0.85, -0.55, -0.35, cz - 2.42, cz - 2.32)
-            mb.box(alloy, -0.65, 0.65, 0.72, 0.92, cz - 0.8, cz + 0.9)
+            mb.box(accent, -1.44, 1.44, -0.84, -0.46, cz - 2.3, cz + 2.35)
+            mb.box(hull, -1.42, 1.42, -0.43, 0.71, cz - 1.8, cz + 2.3)
+            mb.box(glass, -1.18, 1.18, 0.0, 0.58, cz - 2.40, cz - 2.15)
+            mb.box(lamp, -0.85, -0.55, -0.55, -0.35, cz - 2.44, cz - 2.33)
+            mb.box(lamp, 0.55, 0.85, -0.55, -0.35, cz - 2.44, cz - 2.33)
+            mb.box(alloy, -0.65, 0.65, 0.74, 0.92, cz - 0.8, cz + 0.9)
             mb.spar((-0.42, 0.92, cz + 1.4), (0.0, 1.45, cz + 1.7), 0.04, alloy, count=8)
             mb.spar((0.42, 0.92, cz + 1.4), (0.0, 1.45, cz + 1.7), 0.04, alloy, count=8)
             mb.box(dark, -0.58, 0.58, 1.42, 1.48, cz + 1.62, cz + 1.78)
         else:
-            mb.box(hull, -1.38, 1.38, -0.85, 0.18, cz - 2.2, cz + 2.2)
-            mb.box(accent, -1.40, 1.40, 0.18, 0.34, cz - 2.22, cz + 2.22)
+            mb.box(hull, -1.38, 1.38, -0.84, 0.17, cz - 2.2, cz + 2.2)
+            mb.box(accent, -1.40, 1.40, 0.20, 0.34, cz - 2.22, cz + 2.22)
         for side in (-1, 1):
             for wz in (-1.65, -0.65, 0.65, 1.65):
                 mb.spar((side * 1.15, -1.32, cz + wz), (side * 1.46, -1.32, cz + wz), 0.34, dark, count=14)
@@ -2135,13 +2135,14 @@ def _bake_bosses(out_dir, samples=32, quality=76):
             seam_mat_idx=1,
             bevel_lo=True,
             rng=rng,
+            aerospace_weathering=True,
         )
         results.append(res)
 
     return results
 
 
-def _bake_fleet(out_dir, samples=32, quality=80):
+def _bake_fleet(out_dir, samples=32, quality=74):
     results = []
     rng = np.random.default_rng(20261122)
     fleet_dir = Path(out_dir) / "atlas" / "fleet"
@@ -2188,6 +2189,7 @@ def _bake_fleet(out_dir, samples=32, quality=80):
             max_hull_tris=2200,
             rng=rng,
             target_glb_dir=fleet_dir,
+            aerospace_weathering=True,
         )
         results.append(res)
     return results
@@ -2243,9 +2245,9 @@ def main(argv=None):
     if args.mode in ("all", "aircraft"):
         all_results.extend(_bake_player_aircraft(out_dir, samples=args.samples, quality=70))
     if args.mode in ("all", "bosses"):
-        all_results.extend(_bake_bosses(out_dir, samples=args.samples, quality=76))
+        all_results.extend(_bake_bosses(out_dir, samples=args.samples, quality=70))
     if args.mode in ("all", "fleet"):
-        all_results.extend(_bake_fleet(out_dir, samples=args.samples, quality=80))
+        all_results.extend(_bake_fleet(out_dir, samples=args.samples, quality=74))
 
     gp01_dir = out_dir / "gp01"
     if gp01_dir.exists():
