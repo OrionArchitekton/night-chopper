@@ -31,6 +31,8 @@ export class AudioEngine {
     this._intensity = 0;
     this._biome = 'harbor';
     this._bossActive = false;
+    this._bossPhase = 0;
+    this._overdrive = false;
     this._hotExfil = false;
     this._threat = { boss: false, samLock: 0, criticalHull: false, spotted: false, missileDist: Infinity };
     this._disposed = false;
@@ -649,6 +651,25 @@ export class AudioEngine {
 
   setBossActive(active = false) {
     this._bossActive = Boolean(active);
+    if (!this._bossActive) this._bossPhase = 0;
+  }
+
+  setBossPhase(phase = 0) {
+    const n = Number.isFinite(phase) ? Math.max(0, Math.min(3, Math.floor(phase))) : 0;
+    this._bossPhase = n;
+    if (n > 0) this._bossActive = true;
+  }
+
+  setOverdrive(active = false) {
+    this._overdrive = Boolean(active);
+  }
+
+  _currentNoteStep() {
+    if (this._bossPhase >= 3) return NOTE_STEP * 0.86;
+    if (this._bossPhase === 2) return NOTE_STEP * 0.91;
+    if (this._overdrive) return NOTE_STEP * 0.93;
+    if (this._bossPhase === 1) return NOTE_STEP * 0.96;
+    return NOTE_STEP;
   }
 
   setHotExfil(active = false) {
@@ -693,13 +714,13 @@ export class AudioEngine {
     if (this._disposed) return false;
     const KIND_MAP = {
       enemyFire: 'threat', samLock: 'threat', samLaunch: 'threat', bossIncoming: 'threat',
-      spotted: 'threat', hit: 'threat', warning: 'threat', hazardWarning: 'threat',
+      spotted: 'threat', hit: 'threat', warning: 'threat', hazardWarning: 'threat', gpws: 'threat',
       radarJam: 'threat', scrape: 'threat', dropshipInbound: 'threat', alertLockdown: 'threat',
       escortStarted: 'threat', escortStalled: 'threat', altWeatherShift: 'threat',
       explosion: 'blast', chainBlast: 'blast', hardpointBreak: 'blast', radarDestroyed: 'blast',
-      rocket: 'blast', fire: 'blast', missileIntercept: 'blast', thunder: 'blast',
+      rocket: 'blast', salvoFire: 'blast', fire: 'blast', missileIntercept: 'blast', thunder: 'blast',
       dropshipIntercepted: 'blast',
-      rescue: 'sonar', perfectRescue: 'sonar', delivery: 'sonar', winchLatch: 'sonar',
+      rescue: 'sonar', perfectRescue: 'sonar', delivery: 'sonar', winchLatch: 'sonar', salvoLock: 'sonar',
       winchTick: 'sonar', approachGate: 'sonar', pickup: 'sonar', beaconPing: 'sonar',
       shield: 'sonar', shieldBlock: 'sonar', evade: 'sonar', wingmateOrder: 'sonar',
       farpCaptured: 'sonar', beaconHacked: 'sonar', wingmateActive: 'sonar', slingLoaded: 'sonar',
@@ -1006,9 +1027,10 @@ export class AudioEngine {
     // Long frames resume at the next note rather than scheduling missed beats.
     if (this._nextStepTime < now - 0.2) this._nextStepTime = now + 0.03;
     let scheduled = 0;
+    const stepDur = this._currentNoteStep();
     while (this._nextStepTime < now + 0.16 && scheduled++ < 3) {
       this._scoreStep(this._step++, this._nextStepTime);
-      this._nextStepTime += NOTE_STEP;
+      this._nextStepTime += stepDur;
     }
   }
 
@@ -1063,6 +1085,18 @@ export class AudioEngine {
     if (intensity > 0.4 && (beat % 2 === 1 || bossOrThreat)) {
       this._noise({ time, duration: 0.055, gain: 0.026 * intensity, frequency: bossOrThreat ? 5400 : 6500, filterType: 'highpass', attack: 0.001, release: 0.04, pan: beat % 2 ? 0.2 : -0.2, group: 'music' });
     }
+    // Wave 14 Adaptive Stem 5: Overdrive octave shimmer lead (combo >= 6)
+    if (this._overdrive && (beat % 2 === 1 || beat === 0 || beat === 6 || beat === 12)) {
+      const leadNote = chord[(beat % 4) + 1] + 24;
+      this._tone({ time, duration: 0.22, frequency: midi(leadNote), type: 'triangle', gain: 0.044, attack: 0.005, release: 0.17, cutoff: 3200, pan: beat % 4 < 2 ? -0.32 : 0.32, group: 'music' });
+    }
+    // Wave 14 Adaptive Stem 6: Boss Phase 2/3 syncopated low brass ostinato
+    if (this._bossPhase >= 2 && (beat === 0 || beat === 3 || beat === 6 || beat === 10 || beat === 12 || beat === 14)) {
+      this._tone({ time, duration: 0.19, frequency: midi(chord[0] - 12), type: 'sawtooth', gain: this._bossPhase >= 3 ? 0.105 : 0.082, attack: 0.006, release: 0.14, cutoff: this._bossPhase >= 3 ? 980 : 720, group: 'music' });
+      if (this._bossPhase >= 3 && (beat === 6 || beat === 10)) {
+        this._tone({ time, duration: 0.12, frequency: 112, endFrequency: 40, gain: 0.14, attack: 0.002, release: 0.095, group: 'music' });
+      }
+    }
   }
 
   /**
@@ -1074,7 +1108,7 @@ export class AudioEngine {
     this.recordImpulse(name, opts);
     if (!this._canPlay()) return false;
     const time = this.context.currentTime;
-    const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.12, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, missileIntercept: 0.08, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, bossIncoming: 0.8, bossPhaseShift: 0.7, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6, radioComms: 0.5, wingmateDoctrine: 0.25, endlessDraft: 0.6, perkPicked: 0.35, visorToggle: 0.18, radarDestroyed: 0.4, farpCaptured: 0.5, beaconHacked: 0.4, dropshipInbound: 0.7, dropshipIntercepted: 0.4, alertLockdown: 0.7, wingmateActive: 0.3, slingLoaded: 0.4, slingDelivered: 0.4, escortStarted: 0.6, escortCleared: 0.5, escortStalled: 0.5, supplyCrate: 0.4, altWeatherShift: 0.6, streakBonus: 0.4, spotterSaved: 0.5 };
+    const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.06, salvoLock: 0.06, salvoFire: 0.25, gpws: 0.6, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, hit: 0.08, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, crit: 0.12, missileIntercept: 0.08, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, bossIncoming: 0.8, bossPhaseShift: 0.7, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6, radioComms: 0.5, wingmateDoctrine: 0.25, endlessDraft: 0.6, perkPicked: 0.35, visorToggle: 0.18, radarDestroyed: 0.4, farpCaptured: 0.5, beaconHacked: 0.4, dropshipInbound: 0.7, dropshipIntercepted: 0.4, alertLockdown: 0.7, wingmateActive: 0.3, slingLoaded: 0.4, slingDelivered: 0.4, escortStarted: 0.6, escortCleared: 0.5, escortStalled: 0.5, supplyCrate: 0.4, altWeatherShift: 0.6, streakBonus: 0.4, spotterSaved: 0.5 };
     if (time - (this._lastSound.get(name) ?? -Infinity) < (intervals[name] || 0.025)) return false;
     this._lastSound.set(name, time);
     const volume = clamp(opts.volume ?? 1);
@@ -1132,6 +1166,22 @@ export class AudioEngine {
       case 'rocket':
         noise({ frequency: 720, endFrequency: 2800, duration: 0.4, gain: 0.2, filterType: 'bandpass', q: 0.65, attack: 0.014, release: 0.26, group: 'punch' });
         tone({ frequency: 195, endFrequency: 52, duration: 0.32, gain: 0.16, type: 'sawtooth', cutoff: 740, attack: 0.006, release: 0.24, group: 'punch' });
+        break;
+      case 'salvoLock': {
+        const slot = clamp(opts.slot ?? 1, 1, 3);
+        const f = 880 + (slot - 1) * 260;
+        tone({ frequency: f, endFrequency: f * 1.14, duration: 0.095, gain: 0.12, type: 'triangle', attack: 0.002, release: 0.075 });
+        tone({ time: time + 0.03, frequency: f * 1.5, duration: 0.065, gain: 0.075, type: 'sine', attack: 0.002, release: 0.05 });
+        break;
+      }
+      case 'salvoFire':
+        noise({ frequency: 920, endFrequency: 3600, duration: 0.48, gain: 0.24, filterType: 'bandpass', q: 0.6, attack: 0.01, release: 0.32, group: 'punch' });
+        tone({ frequency: 230, endFrequency: 48, duration: 0.38, gain: 0.2, type: 'sawtooth', cutoff: 980, attack: 0.005, release: 0.28, group: 'punch' });
+        break;
+      case 'gpws':
+        [0, 0.14].forEach((d) => {
+          tone({ time: time + d, frequency: 640, endFrequency: 1180, duration: 0.11, gain: 0.14, type: 'sawtooth', cutoff: 2100, attack: 0.004, release: 0.08 });
+        });
         break;
       case 'explosion':
         noise({ frequency: (2100 + power * 1500) * jitter, endFrequency: 95, duration: 0.5 + power * 0.36, gain: 0.24 + power * 0.12, filterType: 'lowpass', attack: 0.002, release: 0.46 + power * 0.26, group: 'punch' });

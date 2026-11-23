@@ -17,12 +17,14 @@ export const DESTRUCTIBLE_PROP_BY_KIND = {
 
 export const HARBOR_TUG_KEY = 'prop-harbor-tug';
 export const SHIPPING_CONTAINER_KEY = 'prop-shipping-container';
+export const RESCUE_BASKET_KEY = 'prop-rescue-basket';
 
 export const ALL_LIVING_WORLD_PROP_KEYS = [
   ...VEHICLE_PROP_KEYS,
   ...Object.values(DESTRUCTIBLE_PROP_BY_KIND),
   HARBOR_TUG_KEY,
   SHIPPING_CONTAINER_KEY,
+  RESCUE_BASKET_KEY,
 ];
 
 const VEHICLE_TINT_PALETTE = [
@@ -351,6 +353,43 @@ export function upgradeDestructibleMesh(
     group.userData.atlasDestructibleKey = propKey;
     group.userData.atlasDestructibleMesh = mesh;
     group.userData.atlasStatus = 'ready';
+    onCleanup?.(() => {
+      loaded.unbindPbr?.();
+      mesh.removeFromParent();
+      loaded.geometry.dispose();
+      loaded.material.dispose();
+    });
+    return true;
+  });
+}
+
+/**
+ * Upgrade the foreground helicopter SAR steel rescue basket to the Cycles PBR
+ * prop-rescue-basket.glb mesh while preserving catenary spring physics and disposal.
+ */
+export function upgradeRescueBasket(
+  basketGroup,
+  { loader, isDisposed, onCleanup } = {},
+) {
+  if (!basketGroup) return Promise.resolve(false);
+  return loadAtlasPropMesh(RESCUE_BASKET_KEY, { loader, isDisposed }).then((loaded) => {
+    if (!loaded || isDisposed?.()) {
+      if (loaded) {
+        loaded.unbindPbr?.();
+        loaded.geometry.dispose();
+        loaded.material.dispose();
+      }
+      return false;
+    }
+    for (const child of basketGroup.children) child.visible = false;
+    const mesh = new THREE.Mesh(loaded.geometry, loaded.material);
+    mesh.name = 'atlas-rescue-basket';
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    basketGroup.add(mesh);
+    basketGroup.userData = basketGroup.userData || {};
+    basketGroup.userData.atlasPropKey = RESCUE_BASKET_KEY;
+    basketGroup.userData.atlasStatus = 'ready';
     onCleanup?.(() => {
       loaded.unbindPbr?.();
       mesh.removeFromParent();

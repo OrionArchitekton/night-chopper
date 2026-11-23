@@ -99,7 +99,12 @@ SLICE_SPECS = {
     "b8_living_world": {
         "steps": [("bake_living_world_pbr.py", ["--samples", "36"])],
         "sync": True,
-        "description": "Cycles-baked 9 living-world 3D props: traffic vehicles, destructible silos, harbor tug, shipping container (out/atlas/props/)",
+        "description": "Cycles-baked living-world 3D props: traffic vehicles, destructible silos, harbor tug, shipping container, rescue basket (out/atlas/props/)",
+    },
+    "b8_rescue_basket": {
+        "steps": [("bake_living_world_pbr.py", ["--samples", "36", "--only", "prop-rescue-basket"])],
+        "sync": True,
+        "description": "Cycles-baked SAR steel hoist rescue basket (out/atlas/props/prop-rescue-basket.glb)",
     },
     "p4_enemies": {
         "steps": [("bake_enemies_pbr.py", [])],

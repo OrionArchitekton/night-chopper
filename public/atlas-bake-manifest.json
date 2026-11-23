@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-23T03:25:28Z",
+  "generatedAt": "2026-11-23T04:16:03Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -140,6 +140,15 @@
       ],
       "durationSeconds": 16.81,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b8_living_world.log"
+    },
+    "b8_rescue_basket": {
+      "slice": "b8_rescue_basket",
+      "status": "ok",
+      "scripts": [
+        "bake_living_world_pbr.py"
+      ],
+      "durationSeconds": 2.5,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b8_rescue_basket.log"
     }
   },
   "gp01Summary": {
@@ -770,6 +779,12 @@
       "tris": 1260
     },
     {
+      "path": "public/atlas/props/prop-rescue-basket.glb",
+      "bytes": 31684,
+      "sha256": "71e13302df4bae3feb7580467ef717b6dcdfa82afbccf055e9ffd53f896f59bd",
+      "tris": 520
+    },
+    {
       "path": "public/atlas/props/prop-shipping-container.glb",
       "bytes": 48068,
       "sha256": "6ef33f9bba866653588bc3ac2a28efe2bef6f7204b53ddbbd2f12e60df52a11f",
@@ -1256,6 +1271,26 @@
       "path": "public/atlas/tex/prop-harbor-tug-orm.webp",
       "bytes": 5046,
       "sha256": "799e1e50ff7a117bd9c69a5fd975f7b3040c781f2cc80f4316f4b0451dedabb0"
+    },
+    {
+      "path": "public/atlas/tex/prop-rescue-basket-albedo.webp",
+      "bytes": 5676,
+      "sha256": "3c97189c8a7cfe80ceda50eab9c114d32f7d0c58cbedfb51c82e59f0e9b06942"
+    },
+    {
+      "path": "public/atlas/tex/prop-rescue-basket-emissive.webp",
+      "bytes": 410,
+      "sha256": "6d686864ff86a84e3631e07bf0aaa441e4580fd52bcab71a6ec85cffb8ddb24e"
+    },
+    {
+      "path": "public/atlas/tex/prop-rescue-basket-normal.webp",
+      "bytes": 3096,
+      "sha256": "57d040d6093458bab09dc43ad960810a4fc7cfae71c926bd647b1efa3157f491"
+    },
+    {
+      "path": "public/atlas/tex/prop-rescue-basket-orm.webp",
+      "bytes": 4392,
+      "sha256": "77059ad149d50504b5f1e5742bc816d6e311c82b741a83f7e8ca95459eec0eee"
     },
     {
       "path": "public/atlas/tex/prop-shipping-container-albedo.webp",

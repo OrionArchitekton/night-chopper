@@ -67,6 +67,51 @@
   box-shadow: 0 0 22px #72f7ffaa, inset 0 0 12px #ff7a5966;
 }
 #target-lock.core-open > span { color: #8af9ff; }
+#salvo-locks {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+#salvo-locks .salvo-pip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  border: 2px solid #ffb35cdd;
+  border-radius: 3px;
+  box-shadow: 0 0 14px #ff9d4077, inset 0 0 6px #ffe08a44;
+  transform: translate(-50%, -50%) rotate(45deg);
+  will-change: transform;
+}
+#salvo-locks .salvo-pip > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform: rotate(-45deg);
+  font: 700 10px/1 var(--mono);
+  color: #ffe7b8;
+  text-shadow: 0 1px 4px #04101cf0;
+}
+#gpws-alert {
+  position: fixed;
+  left: 50%;
+  bottom: 132px;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border: 1px solid #ff9a42cc;
+  border-top: 2px solid #ffc06b;
+  border-radius: 3px;
+  background: #2b1608e8;
+  color: #ffd391;
+  font: 700 11px/1.1 var(--mono);
+  letter-spacing: 1.6px;
+  box-shadow: 0 0 18px #ff8a2a55;
+  pointer-events: none;
+}
 .combat-callout {
   position: absolute;
   left: 0;
