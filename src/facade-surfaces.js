@@ -313,10 +313,12 @@ function finishFacade(material, kind, interiorUniforms) {
           vec2 interiorUv=vec2((cellCol+cellUv.x)/3.0,1.0-(cellRow+1.0-cellUv.y)/2.0);
           vec3 bakedRoom=texture2D(uInteriorAtlas,interiorUv).rgb;
           vec3 biomeTint=mix(wallTone*1.75,ceilingGlow,0.32);
-          vec3 cyclesRoom=bakedRoom*mix(vec3(1.0),biomeTint,0.42)*(.26+.74*occupied)*(1.0-curtain*.42)*(1.0-blinds*.82);
-          cyclesRoom+=screenGlow*.45+ceilingGlow*blinds*occupied*.14;
-          litRoom=mix(litRoom,cyclesRoom,0.82);
-          facadeRoomLight=clamp(mix(facadeRoomLight,dot(cyclesRoom,vec3(.299,.587,.114))*1.85+.35,.60),.18,1.32);
+          vec3 cyclesRoom=bakedRoom*mix(vec3(1.0),biomeTint,0.28)*(.38+.62*occupied)*(1.0-curtain*.36)*(1.0-blinds*.72);
+          cyclesRoom+=screenGlow*.48+ceilingGlow*blinds*occupied*.16;
+          litRoom=mix(litRoom,cyclesRoom,0.88);
+          facadeInteriorGlow+=cyclesRoom*(.36+.42*occupied);
+          facadeRoomColor=mix(facadeRoomColor,max(cyclesRoom*1.45,vec3(.25)),.65);
+          facadeRoomLight=clamp(mix(facadeRoomLight,dot(cyclesRoom,vec3(.299,.587,.114))*2.05+.42,.68),.22,1.45);
         }
         facadeInterior=mix(litRoom,glassTint,clamp(glassFresnel*.58,0.,.72));
       }

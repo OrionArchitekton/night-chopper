@@ -536,9 +536,10 @@ def _build_room_0_harbor_dispatch(scene):
     _bm_add_box(bm, (0.52, 0.20, 1.05), (0.018, 0.02, 0.92), mat_index=4)
 
     _commit_bmesh('HarborDispatch', bm, mats)
-    _add_area_light('TrofferLight', (0.0, 1.20, 1.10), (0.0, 0.0, 0.0), 34.0, (1.0, 0.80, 0.52), 0.82, 0.58)
-    _add_point_light('ScreenBounceL', (-0.28, 1.48, -0.30), 3.5, (0.20, 0.92, 1.0), 0.08)
-    _add_point_light('ScreenBounceR', (0.28, 1.48, -0.30), 3.2, (1.0, 0.64, 0.18), 0.08)
+    _add_area_light('TrofferLight', (0.0, 1.20, 1.10), (0.0, 0.0, 0.0), 48.0, (1.0, 0.80, 0.50), 0.90, 0.65)
+    _add_area_light('DispatchFill', (0.0, 0.35, 0.15), (72.0, 0.0, 0.0), 12.0, (1.0, 0.78, 0.54), 1.3, 0.8)
+    _add_point_light('ScreenBounceL', (-0.28, 1.48, -0.30), 5.5, (0.20, 0.92, 1.0), 0.10)
+    _add_point_light('ScreenBounceR', (0.28, 1.48, -0.30), 5.2, (1.0, 0.64, 0.18), 0.10)
 
 
 def _build_room_1_neon_cyber_loft(scene):
@@ -613,9 +614,10 @@ def _build_room_2_citadel_hall(scene):
         _bm_add_cyl(bm, (lx, ly, lz - 0.15), (lx, ly, lz - 0.10), 0.03, 0.085, segs=6, mat_index=3)
 
     _commit_bmesh('CitadelHall', bm, mats)
-    _add_point_light('LanternL', (-0.30, 0.95, 0.42), 20.0, (1.0, 0.66, 0.28), 0.08)
-    _add_point_light('LanternR', (0.30, 1.48, 0.30), 16.0, (1.0, 0.62, 0.24), 0.08)
-    _add_area_light('CitadelFill', (0.0, 0.15, 0.4), (75.0, 0.0, 0.0), 6.0, (0.62, 0.72, 0.92), 1.4, 1.0)
+    _add_point_light('LanternL', (-0.30, 0.95, 0.42), 34.0, (1.0, 0.68, 0.30), 0.10)
+    _add_point_light('LanternR', (0.30, 1.48, 0.30), 28.0, (1.0, 0.64, 0.26), 0.10)
+    _add_point_light('HearthFloorBounce', (0.0, 1.35, -0.58), 18.0, (1.0, 0.66, 0.32), 0.24)
+    _add_area_light('CitadelFill', (0.0, 0.15, 0.4), (75.0, 0.0, 0.0), 14.0, (0.95, 0.78, 0.58), 1.4, 1.0)
 
 
 def _build_room_3_polar_lab(scene):
@@ -687,8 +689,10 @@ def _build_room_4_turbine_plant(scene):
     _bm_add_box(bm, (-0.18, 1.15, 1.16), (0.52, 0.22, 0.05), mat_index=7)
 
     _commit_bmesh('TurbinePlant', bm, mats)
-    _add_point_light('BeaconLight', (0.58, 1.28, 0.44), 22.0, (1.0, 0.48, 0.10), 0.07)
-    _add_area_light('PlantWorkLight', (-0.18, 1.15, 1.10), (0.0, 0.0, 0.0), 18.0, (1.0, 0.82, 0.58), 0.5, 0.25)
+    _add_point_light('BeaconLight', (0.58, 1.28, 0.44), 34.0, (1.0, 0.52, 0.14), 0.10)
+    _add_area_light('PlantWorkLight', (-0.18, 1.15, 1.10), (0.0, 0.0, 0.0), 34.0, (1.0, 0.82, 0.56), 0.65, 0.35)
+    _add_point_light('CatwalkUnderGlow', (-0.10, 1.05, -0.52), 16.0, (0.95, 0.66, 0.34), 0.22)
+    _add_area_light('PlantFill', (0.0, 0.25, 0.10), (75.0, 0.0, 0.0), 10.0, (0.62, 0.76, 0.88), 1.3, 0.9)
 
 
 def _build_room_5_stairwell_ready(scene):
@@ -728,8 +732,9 @@ def _build_room_5_stairwell_ready(scene):
     _bm_add_box(bm, (-0.34, 2.10, 0.78), (0.26, 0.05, 0.10), mat_index=7)
 
     _commit_bmesh('StairwellReady', bm, mats)
-    _add_point_light('DoorAmberLight', (0.28, 1.92, 0.82), 26.0, (1.0, 0.66, 0.28), 0.08)
-    _add_area_light('StairCoolBounce', (-0.3, 0.4, 0.8), (55.0, 0.0, 0.0), 8.0, (0.60, 0.74, 0.88), 0.9, 0.6)
+    _add_point_light('DoorAmberLight', (0.28, 1.92, 0.82), 38.0, (1.0, 0.68, 0.30), 0.12)
+    _add_point_light('StepRiserBounce', (-0.22, 1.05, -0.42), 14.0, (1.0, 0.72, 0.40), 0.22)
+    _add_area_light('StairCoolBounce', (-0.3, 0.4, 0.8), (55.0, 0.0, 0.0), 14.0, (0.68, 0.80, 0.92), 1.0, 0.7)
 
 
 ROOM_BUILDERS = (
@@ -751,8 +756,8 @@ def bake_interiors_grid(out_dir, samples=32):
         for col, row, name, builder in ROOM_BUILDERS:
             _clear_scene(scene)
             _setup_cycles(scene, samples=samples, denoiser='OPTIX')
-            _set_view_management(scene, view_transform='AgX', exposure=0.15)
-            _new_world(scene, color=(0.015, 0.02, 0.03), strength=0.3)
+            _set_view_management(scene, view_transform='AgX', exposure=0.45)
+            _new_world(scene, color=(0.028, 0.032, 0.042), strength=0.42)
             _setup_room_camera(scene)
             builder(scene)
 
@@ -775,7 +780,7 @@ def bake_interiors_grid(out_dir, samples=32):
             print(f'[B4] Rendered room ({col},{row}) {name}: {cell_w}x{cell_h}')
 
         _clear_scene(scene)
-        _save_webp_from_topdown(atlas, out_path, scene, quality=86, color_mode='RGB')
+        _save_webp_from_topdown(atlas, out_path, scene, quality=84, color_mode='RGB')
     print(f'[B4] Saved {out_path} ({out_path.stat().st_size} bytes)')
     return out_path
 
@@ -1476,14 +1481,17 @@ def parse_args():
     parser.add_argument('--out-dir', type=Path, default=default_out, help='Output root directory (writes <out-dir>/textures/atlas/*.webp)')
     parser.add_argument('--samples', type=int, default=32, help='Cycles OptiX samples for room and foliage beauty renders')
     parser.add_argument('--seed', type=int, default=47, help='Deterministic seed for botanical Geometry Nodes branching')
+    parser.add_argument('--only', choices=('all', 'interiors', 'foliage'), default='all', help='Select subset to bake')
     return parser.parse_args(argv)
 
 
 def main():
     args = parse_args()
     out_dir = args.out_dir.resolve()
-    bake_interiors_grid(out_dir, samples=args.samples)
-    bake_foliage_cards(out_dir, samples=args.samples, seed=args.seed)
+    if args.only in ('all', 'interiors'):
+        bake_interiors_grid(out_dir, samples=args.samples)
+    if args.only in ('all', 'foliage'):
+        bake_foliage_cards(out_dir, samples=args.samples, seed=args.seed)
 
 
 if __name__ == '__main__':
