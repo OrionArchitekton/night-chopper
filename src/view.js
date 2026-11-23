@@ -34,6 +34,7 @@ import { createCsmRig } from './csm-shadows.js';
 import { createMultiLightRig, attachMultiLightShader } from './multi-light.js';
 import { createCloudDeck } from './cloud-deck.js';
 import { upgradeDestructibleMesh } from './living-world-props.js';
+import { applyBiomeBloom } from './bloom-tuning.js';
 import { createWinchCable } from './winch-cable.js';
 import { createWindsocks } from './windsocks.js';
 import { computeSearchlightClip, rayAabbDistance } from './los-occlusion.js';
@@ -133,141 +134,6 @@ function drawFlightFrame(view) {
     view.renderer.render(view.scene, view.camera);
   }
 }
-const FilmGradeShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uVignette: { value: 0.24 },
-    uPulse: { value: 0 },
-    uTime: { value: 0 },
-    uWet: { value: 0 },
-    uHeat: { value: 0 },
-    uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
-    uAoStrength: { value: 0.2 },
-    uSunScreen: { value: new THREE.Vector3(0.5, 0.78, 0.0) },
-    uSunTint: { value: new THREE.Color('#ffd3a8') },
-    uGodRay: { value: 0 },
-    uBiomeTint: { value: new THREE.Color('#ffffff') },
-    uBoostStreak: { value: 0 },
-    uFrost: { value: 0 },
-    uVisor: { value: 0 },
-    uEmpPulse: { value: 0 }
-  },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float uVignette;
-    uniform float uPulse;
-    uniform float uTime;
-    uniform float uWet;
-    uniform float uHeat;
-    uniform vec2 uTexel;
-    uniform float uAoStrength;
-    uniform vec3 uSunScreen;
-    uniform vec3 uSunTint;
-    uniform float uGodRay;
-    uniform vec3 uBiomeTint;
-    uniform float uBoostStreak;
-    uniform float uFrost;
-    uniform float uVisor;
-    uniform float uEmpPulse;
-    varying vec2 vUv;
-    float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-    void main(){
-      vec2 uv = vUv;
-      vec2 centered = uv - 0.5;
-      float r2 = dot(centered, centered);
-      if (uEmpPulse > 0.01) {
-        float glitch = sin(uv.y * 90.0 + uTime * 28.0) * 0.008 * uEmpPulse;
-        uv.x = clamp(uv.x + glitch, 0.001, 0.999);
-      }
-      if (uHeat > 0.01) {
-        float shimmer = sin(uv.y * 58.0 - uTime * 5.2 + sin(uv.x * 24.0) * 1.4) * 0.0014 * uHeat * smoothstep(0.15, 0.85, 1.0 - uv.y);
-        uv.x = clamp(uv.x + shimmer, 0.001, 0.999);
-      }
-      vec4 base = texture2D(tDiffuse, uv);
-      vec3 col = base.rgb;
-      float ca = max(uPulse * 0.008, uBoostStreak * 0.0038 * smoothstep(0.08, 0.45, r2));
-      if (ca > 0.0008) {
-        vec2 shift = centered * ca;
-        col.r = texture2D(tDiffuse, clamp(uv + shift, 0.001, 0.999)).r;
-        col.b = texture2D(tDiffuse, clamp(uv - shift, 0.001, 0.999)).b;
-      }
-      // 8-tap gradient-aware screen-space contact AO & cool-tinted crevice darkening
-      if (uAoStrength > 0.005) {
-        float centerL = luma(col);
-        vec2 o1 = uTexel * 2.2;
-        vec2 o2 = uTexel * 5.2;
-        float lR = luma(texture2D(tDiffuse, clamp(uv + vec2( o1.x,  0.0), 0.001, 0.999)).rgb);
-        float lL = luma(texture2D(tDiffuse, clamp(uv + vec2(-o1.x,  0.0), 0.001, 0.999)).rgb);
-        float lU = luma(texture2D(tDiffuse, clamp(uv + vec2( 0.0,  o1.y), 0.001, 0.999)).rgb);
-        float lD = luma(texture2D(tDiffuse, clamp(uv + vec2( 0.0, -o1.y), 0.001, 0.999)).rgb);
-        float lUR = luma(texture2D(tDiffuse, clamp(uv + vec2( o2.x,  o2.y), 0.001, 0.999)).rgb);
-        float lUL = luma(texture2D(tDiffuse, clamp(uv + vec2(-o2.x,  o2.y), 0.001, 0.999)).rgb);
-        float lDR = luma(texture2D(tDiffuse, clamp(uv + vec2( o2.x, -o2.y), 0.001, 0.999)).rgb);
-        float lDL = luma(texture2D(tDiffuse, clamp(uv + vec2(-o2.x, -o2.y), 0.001, 0.999)).rgb);
-        float avgL = (lR + lL + lU + lD + lUR + lUL + lDR + lDL) * 0.125;
-        float gradEdge = clamp(length(vec2(lR - lL, lU - lD)) * 2.4 + 0.35, 0.35, 1.25);
-        float crevice = clamp((avgL - centerL) * 2.85, 0.0, 1.0) * gradEdge * smoothstep(0.95, 0.16, centerL);
-        col *= mix(vec3(1.0), vec3(0.75, 0.84, 0.96), crevice * uAoStrength * 1.15);
-        // Subtle horizontal anamorphic lens streak across intense specular/beacon highlights
-        float anamorphicPeak = smoothstep(0.88, 1.35, max(lR, lL) * 0.5 + max(lUR, lUL) * 0.35);
-        col += uSunTint * anamorphicPeak * 0.032 * uAoStrength;
-      }
-      // 10-tap screen-projected crepuscular volumetric god-rays + subtle anamorphic glint
-      if (uGodRay > 0.005 && uSunScreen.z > 0.005) {
-        vec2 rayDelta = (uSunScreen.xy - uv) * 0.068;
-        vec2 sampleUv = uv;
-        float illum = 0.0;
-        float decay = 1.0;
-        for (int i = 0; i < 10; i++) {
-          sampleUv += rayDelta;
-          vec2 clampedUv = clamp(sampleUv, 0.002, 0.998);
-          float sampleL = luma(texture2D(tDiffuse, clampedUv).rgb);
-          float shaft = smoothstep(0.62, 1.38, sampleL);
-          illum += shaft * decay;
-          decay *= 0.87;
-        }
-        float radialFade = exp(-length(uv - uSunScreen.xy) * 1.35);
-        float shimmer = 0.94 + 0.06 * sin(uTime * 1.4 + uv.x * 9.0 - uv.y * 6.0);
-        float anamorphic = exp(-abs(uv.y - uSunScreen.y) * 44.0) * exp(-abs(uv.x - uSunScreen.x) * 3.8);
-        col += uSunTint * ((illum * 0.022) * radialFade + anamorphic * 0.055) * uGodRay * uSunScreen.z * shimmer;
-      }
-      if (uWet > 0.01) {
-        float edgeMask = smoothstep(0.16, 0.56, r2);
-        float drops = pow(max(0.0, sin(uv.x * 42.0 + sin(uv.y * 19.0 - uTime * 2.4)) * cos(uv.y * 36.0 - uTime * 3.1)), 6.0);
-        col += vec3(0.45, 0.72, 0.88) * drops * edgeMask * uWet * 0.14;
-      }
-      if (uBoostStreak > 0.01) {
-        float ang = atan(centered.y, centered.x);
-        float radialLine = pow(max(0.0, sin(ang * 38.0 + uTime * 9.0) * cos(ang * 23.0 - uTime * 6.0)), 4.0);
-        float edgeZone = smoothstep(0.16, 0.48, r2);
-        col += vec3(0.55, 0.90, 1.0) * radialLine * edgeZone * uBoostStreak * 0.16;
-      }
-      if (uFrost > 0.01) {
-        float ang = atan(centered.y, centered.x);
-        float crystal = 0.55 + 0.45 * sin(uv.x * 95.0 + sin(uv.y * 82.0) * 2.1) * cos(ang * 28.0 + uTime * 0.25);
-        float rim = smoothstep(0.15, 0.50, r2);
-        col = mix(col, vec3(0.76, 0.91, 1.0), clamp(rim * (0.20 + 0.18 * crystal) * uFrost, 0.0, 0.46));
-      }
-      // Subtle atmospheric film S-curve contrast + biome tone + edge vignette
-      col = mix(col, col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0)), 0.15);
-      col *= mix(vec3(1.0), uBiomeTint, 0.24);
-      if (uEmpPulse > 0.01) {
-        col += vec3(0.32, 0.14, 0.55) * (0.28 + 0.35 * sin(uv.y * 120.0 + uTime * 20.0)) * uEmpPulse;
-      }
-      if (uVisor > 0.01) {
-        float lum = luma(col);
-        vec3 nvg = mix(vec3(0.06, 0.24, 0.14), vec3(0.32, 0.96, 0.62), clamp(lum * 1.45, 0.0, 1.0));
-        float hot = smoothstep(0.75, 1.35, lum);
-        nvg = mix(nvg, vec3(1.0, 0.86, 0.42), hot * 0.65);
-        float scan = 0.94 + 0.06 * sin(uv.y * 420.0);
-        col = mix(col, nvg * scan, clamp(uVisor, 0.0, 1.0));
-      }
-      col *= 1.0 - r2 * uVignette;
-      gl_FragColor = vec4(max(col, 0.0), base.a);
-    }
-  `
-};
 function disposePostProcessing(view) {
   // EffectComposer owns its two targets and copy pass. The application owns
   // the passes it adds. Three r180 omits the luminosity material in bloom.dispose().
@@ -1999,16 +1865,18 @@ export class FlightView {
         }
       }
     }
-    const targetFov=(!this.menu&&p&&!this.settings.reduceMotion)?(close?49.5:46.5)+(p.boosting?5.5:0)+(this.hitStopTimer>0?-2.2:0)+Math.max(0,clamp(Math.hypot(p.vx,p.vz)/Math.max(1,this.game.speed),0,1.6)-.9)*3:47;
+    const overdriveFov=(this.game?.combo??0)>=6?1.8:0;
+    const targetFov=(!this.menu&&p&&!this.settings.reduceMotion)?(close?49.5:46.5)+(p.boosting?5.5:0)+overdriveFov+(this.hitStopTimer>0?-2.2:0)+Math.max(0,clamp(Math.hypot(p.vx,p.vz)/Math.max(1,this.game.speed),0,1.6)-.9)*3:47;
     if(Math.abs(this.camera.fov-targetFov)>.04){this.camera.fov+=(targetFov-this.camera.fov)*(1-Math.exp(-dt*5));this.camera.updateProjectionMatrix();}
     if(this.bloomPass&&this.qualityLevel==='high'){
-      const mk=this.mission?.mapKind;
-      const snowyBloom=mk==='snow'||mk==='glacier';
-      const nightBloom=mk==='harbor'||mk==='canal'||mk==='islands';
-      const baseStr=snowyBloom?.24:(mk==='volcano'||mk==='wildfire')?.42:nightBloom?.34:.29;
-      const openCore=this.game?.boss?.encounter?.coreOpen?.08:0;
-      this.bloomPass.threshold=snowyBloom?1.14:nightBloom?1.05:1.12;
-      this.bloomPass.strength=baseStr+openCore+(p?.boosting?.05:0);
+      const boss=this.game?.boss;
+      const coreOpen=Boolean(boss?.encounter?.coreOpen||boss?.bossTelegraph?.phase==='open');
+      applyBiomeBloom(this.bloomPass,this.mission?.mapKind,{
+        overdrive:(this.game?.combo??0)>=6,
+        coreOpen,
+        boosting:Boolean(p?.boosting),
+        reduceMotion:Boolean(this.settings.reduceMotion),
+      });
     }
     if(this.helicopter.userData.rotor)this.helicopter.userData.rotor.rotation.y=time*(p?.boosting?72:54);
     if(this.helicopter.userData.tailRotor)this.helicopter.userData.tailRotor.rotation.x=time*70;

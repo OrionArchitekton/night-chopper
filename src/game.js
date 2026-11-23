@@ -16,7 +16,7 @@ import { createBossEncounter, moveEncounterHeight, updateBossEncounter } from '.
 import { updateBiomeBossTelegraph, openBossCoreWindow } from './boss-signatures.js';
 import { cabinCapacityFor, initStageOverhaul, lzLockInfo, clearExpiredZoneLocks, updateStageOverhaul, handleBossPhaseShift, bossDamageMultiplier, advanceRadioOrder, spawnSeekerPod, chooseRadioOrder, onRescueCompletedOverhaul } from './mission-overhaul.js';
 import { initStageExpansion, closestServicePad, isAtFarpServiceZone, addAlert, handleDropshipBehavior, handleEscortRaiderBehavior, onEnemyKilledExpansion, updateExpansion, bossEnvDamageMult, applyCoolantExpansion, triggerWingmateActive, onRescueExpansion, onCleanOffloadExpansion, onDamageExpansion } from './mission-expansion.js';
-import { stepSalvoSystem } from './salvo-lock.js';
+import { stepSalvoSystem, getOrdnanceProfile } from './salvo-lock.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
 const angleDelta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -500,27 +500,30 @@ export class FlightGame {
     else if(input.firing||input.rocket||input.aimActive)p.angle=turn(p.angle,angle,dt*12);
     else if(Math.hypot(p.vx,p.vz)>2)p.angle=turn(p.angle,Math.atan2(p.vx,-p.vz),dt*7);
     const overdrive=this.combo>=6,isKyrie=this.pilot==='kyrie',glassScale=this.mutator==='glass_cannon'?1.65:1;
+    const strafeBonus=plane&&(p.boosting||Math.hypot(p.vx,p.vz)>=this.speed*.92)?1.15:1;
     const precisionDirect=Boolean(this.difficulty==='ace'&&directTarget);
     if(input.firing&&p.fireCd<=0){
       p.shotSeq=(p.shotSeq||0)+1;
       const critRound=(!isKyrie&&p.shotSeq%4===0)||precisionDirect;
       p.fireCd=isKyrie?(overdrive?.11:.13):(overdrive?.095:.115);
       const speed=isKyrie?(overdrive?175:162):(critRound?138:125);
-      const baseDamage=14*(1+.35*this.upgrades.guns)*(overdrive?1.2:1)*(isKyrie?1.16:(critRound&&!precisionDirect)?1.45:1)*(precisionDirect?1.25:1)*glassScale;
+      const baseDamage=14*(1+.35*this.upgrades.guns)*(overdrive?1.2:1)*(isKyrie?1.16:(critRound&&!precisionDirect)?1.45:1)*(precisionDirect?1.25:1)*strafeBonus*glassScale;
       const shot=this.shoot(p,angle,{pitch,damage:baseDamage,speed,overdrive,rail:isKyrie,crit:critRound});
       this.shotsFired++;
-      if(this.upgrades.guns){shot.x+=Math.cos(angle)*.65;shot.z+=Math.sin(angle)*.65;const other=this.shoot(p,angle,{pitch,damage:8*(overdrive?1.2:1)*(precisionDirect?1.25:1)*glassScale,speed,overdrive,rail:isKyrie});other.x-=Math.cos(angle)*.65;other.z-=Math.sin(angle)*.65;this.shotsFired++;}
+      if(this.upgrades.guns){shot.x+=Math.cos(angle)*.65;shot.z+=Math.sin(angle)*.65;const other=this.shoot(p,angle,{pitch,damage:8*(overdrive?1.2:1)*(precisionDirect?1.25:1)*strafeBonus*glassScale,speed,overdrive,rail:isKyrie});other.x-=Math.cos(angle)*.65;other.z-=Math.sin(angle)*.65;this.shotsFired++;}
       this.emit('fire',{x:p.x,y:p.y,z:p.z,overdrive,rail:isKyrie});
     }
     const rocketCdDuration=Math.max(.32,(.8-this.upgrades.rockets*.14)*(this.perks?.has('cryo_rockets')?.75:1));
     const salvoHandled=stepSalvoSystem(this,dt,input,{angle,pitch,cursor,target,plane,glassScale,rocketCdDuration});
     if(!salvoHandled&&input.rocket&&p.rocketCd<=0){
       if(p.rockets>0){
+        const ord=getOrdnanceProfile(plane);
         p.rockets--;p.rocketCd=rocketCdDuration;
-        const rocketTarget=cursor||fallback?target:this.nearestEnemy(85,plane,angle,.62);
-        this.shoot(p,angle,{pitch:rocketTarget?elevationTo(p,rocketTarget):pitch,rocket:true,damage:95*glassScale,speed:60,homing:rocketTarget?.id});
+        const rocketTarget=cursor||fallback?target:this.nearestEnemy(ord.maxRange,plane,angle,.62);
+        const s=this.shoot(p,angle,{pitch:rocketTarget?elevationTo(p,rocketTarget):pitch,rocket:true,damage:ord.damage*glassScale,speed:ord.speed,homing:rocketTarget?.id});
+        s.ordnance=ord.name;s.turnRate=ord.turnRate;
         this.shotsFired++;
-        this.emit('rocket',{x:p.x,y:p.y,z:p.z});
+        this.emit('rocket',{x:p.x,y:p.y,z:p.z,ordnance:ord.name});
       }else if((p.dryFireCd??0)<=0){
         p.dryFireCd=.45;
         this.emit('dryFire',{x:p.x,y:p.y,z:p.z});
@@ -1017,11 +1020,11 @@ export class FlightGame {
           ?? (this.destructibles??[]).find(d=>d.id===s.homing&&!d.dead);
         if((s.salvoArcTime??0)>0){
           s.salvoArcTime=Math.max(0,s.salvoArcTime-step);
-          s.angle+=(s.salvoCurve||0)*step*2.2;
-          s.pitch+=0.36*step;
+          s.angle+=(s.salvoCurve||0)*step*(s.curveScale??2.2);
+          s.pitch+=(s.pitchKick??0.36)*step;
           setShotVelocity(s);
         }else if(target){
-          const turnRate=p.jammedByDrone&&target.type!=='jammer'?2.1:(s.salvoCurve?7.2:5);
+          const turnRate=p.jammedByDrone&&target.type!=='jammer'?2.1:(s.turnRate??(s.salvoCurve?7.2:5));
           s.angle=turn(s.angle,angleTo(s,target),step*turnRate);
           s.pitch=turn(s.pitch,elevationTo(s,target),step*turnRate);
           setShotVelocity(s);
