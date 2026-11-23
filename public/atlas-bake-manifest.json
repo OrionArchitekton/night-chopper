@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-23T01:33:52Z",
+  "generatedAt": "2026-11-23T02:03:28Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -113,6 +113,15 @@
       ],
       "durationSeconds": 19.42,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b1b.log"
+    },
+    "b5_landmarks": {
+      "slice": "b5_landmarks",
+      "status": "ok",
+      "scripts": [
+        "bake_landmarks_crew.py"
+      ],
+      "durationSeconds": 31.58,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b5_landmarks.log"
     }
   },
   "gp01Summary": {
@@ -655,61 +664,61 @@
     {
       "path": "public/atlas/landmarks/canal-hero.glb",
       "bytes": 50972,
-      "sha256": "62b264eca2e2f2ccf04814dc496c6c4c7fd881f3e1dbcc18817864501c1f3ebb",
+      "sha256": "54305ae5d8260fd6f1e338f450d7fcd92a7de7e9047b140b6612b30e1a149e63",
       "tris": 1258
     },
     {
       "path": "public/atlas/landmarks/canyon-hero.glb",
       "bytes": 46472,
-      "sha256": "4ee58a60f865f438d52bcdf8e9abb39af6ada75ecf3074cd96ed88b16f106e30",
+      "sha256": "ee49e95da44a19fe3932d7fd42a3c43c8a787e761424d77e38cc975723d50ade",
       "tris": 1258
     },
     {
       "path": "public/atlas/landmarks/citadel-hero.glb",
-      "bytes": 52744,
-      "sha256": "9278e7960c1f34b30eda18c098a0a4a68aa543516d97b73451056c324dc86e38",
+      "bytes": 52544,
+      "sha256": "b1fba82374fe5275aaca05f448396c286ed8296246119febbe8a176dfc21358a",
       "tris": 1258
     },
     {
       "path": "public/atlas/landmarks/glacier-hero.glb",
       "bytes": 55928,
-      "sha256": "3fda06155bdec3faf17423b6c705acea5a3e4dffa810b4751bf7988e6ba3c0cf",
+      "sha256": "425e4b9ad9bfa583ac580600315120d2ac6d2b6445ddf73b78dfcece4a772412",
       "tris": 1258
     },
     {
       "path": "public/atlas/landmarks/harbor-hero.glb",
       "bytes": 52100,
-      "sha256": "b325f3a67743f29b405466b44509d7d8c92f5b7176fc45f503f9c8e86a64b408",
+      "sha256": "9b88e145a7b2c4728f3f1cebc3bbff63dca41d675176917ded961089a06ec3be",
       "tris": 1258
     },
     {
       "path": "public/atlas/landmarks/islands-hero.glb",
       "bytes": 62788,
-      "sha256": "5d2c6da015f09494a3b6cd6f10b57f2bf662ec82a4cb51ecee6c8f776062b562",
+      "sha256": "feb108b673e8045d20e13ff54ee82eb11c0fde3f4614fd2c064aa2fc370706dd",
       "tris": 1258
     },
     {
       "path": "public/atlas/landmarks/rain-hero.glb",
-      "bytes": 57732,
-      "sha256": "8b06a7404acf2a2fc877e6d74047da13847e87645604516a8df01a86c8cdef93",
+      "bytes": 57728,
+      "sha256": "f8f397429248082cb4f7155f84713eed396aa6e8885b0d63f85f0678466d2598",
       "tris": 1258
     },
     {
       "path": "public/atlas/landmarks/snow-hero.glb",
       "bytes": 56108,
-      "sha256": "7958bd4e91285f861dfebc94a4cf4d44645f1ffa48f3bad78bbffc83cfe18a12",
+      "sha256": "066f27306ed43aabd20282a2cf5d306ce5ab422e31875862b9d07bcdcec3131c",
       "tris": 1258
     },
     {
       "path": "public/atlas/landmarks/volcano-hero.glb",
       "bytes": 52204,
-      "sha256": "59ae1f49895effecbb768200000ea5c77d74b2e58a457f41167436ea3c3378ff",
+      "sha256": "d40a719e3d386ffa473cc160fc1bc51ceb5e917a1d5be86f4dc446940703959b",
       "tris": 1258
     },
     {
       "path": "public/atlas/landmarks/wildfire-hero.glb",
       "bytes": 67900,
-      "sha256": "6fb2db85841732904d7ae6cd785ee8c932fa88ef46f0e94585131172d110014f",
+      "sha256": "9ae3dc07f76bbc170fdebea517142e3401a495fdcaf8b5a6925dae822bdf9b0b",
       "tris": 1258
     },
     {
@@ -738,48 +747,48 @@
     },
     {
       "path": "public/atlas/tex/canal-hero-albedo.webp",
-      "bytes": 25100,
-      "sha256": "36f22ca2c715b72bcfb05ecce7e5efcbf403dfa0941d641b56e00603c5f32322"
+      "bytes": 22272,
+      "sha256": "bd673b0e1a99cfab37043ebc14e2d4c09e8290cea36b986d04c6676266981037"
     },
     {
       "path": "public/atlas/tex/canal-hero-emissive.webp",
-      "bytes": 15828,
-      "sha256": "622e767ce77445c37f34dc4f19f31a1a2a9e7533f2e8cad4f48f2fb37f0129fb"
+      "bytes": 11774,
+      "sha256": "d704471e3c28f6b25575f051997109c71032a275b5e97bbe8b2480d9e0e0b17c"
     },
     {
       "path": "public/atlas/tex/canal-hero-normal.webp",
-      "bytes": 23422,
-      "sha256": "afe93bd2cf771e63821b6665c7851bea87743c2573b40f05564e0539311ddb2b"
+      "bytes": 19122,
+      "sha256": "954b066699587b0483a39d64946a0726b36dbd36153221a3bc730bfb4aed52c7"
     },
     {
       "path": "public/atlas/tex/canal-hero-orm.webp",
-      "bytes": 42382,
-      "sha256": "52d05e6054c2d354a320e7bcea9ba0b4efaf476ef9031f1c8130534f7dc21408"
+      "bytes": 42012,
+      "sha256": "79aa97233d883207db51999bc79fc7b2b377f1149729527f1d9c705369c03825"
     },
     {
       "path": "public/atlas/tex/canyon-hero-albedo.webp",
-      "bytes": 52942,
-      "sha256": "a70d59a62237805c4a0db5b7f0ef6c7ad4ac1696ed2b877e7c1816cca6d3a16b"
+      "bytes": 51556,
+      "sha256": "496ea6387b8f3d3e31d1e2a5180adf5d2cc9fb6dfd37f7bae69fddf916bf2f59"
     },
     {
       "path": "public/atlas/tex/canyon-hero-emissive.webp",
-      "bytes": 1842,
-      "sha256": "3b247db6b7555073e0e1bd5b16d39f856d72386f7670fe763c5556191e834c70"
+      "bytes": 1836,
+      "sha256": "a7e98dc24f37fa48590644e5d5d2f9db2ed0cc7ffbbbac0a5aeca133c92ce708"
     },
     {
       "path": "public/atlas/tex/canyon-hero-normal.webp",
-      "bytes": 29224,
-      "sha256": "3780b25201e666b7f0e24c3a2b7e78f5a49a61c3909c10f0a9a8ee4265e0c072"
+      "bytes": 29988,
+      "sha256": "081452a208e8012d5cf1f26e41e0b144795444d2e7f6d7ccac33324cb92c9d7c"
     },
     {
       "path": "public/atlas/tex/canyon-hero-orm.webp",
-      "bytes": 69698,
-      "sha256": "2ccdb34e1f22e88fa93c1e7a19e32d2b1200bbd6ee2ed62a67f368bdae7b5eac"
+      "bytes": 69872,
+      "sha256": "beac9ba1e8f1eff5bdabe9872d00ac85596a47d06287e614357587f5c063c921"
     },
     {
       "path": "public/atlas/tex/citadel-hero-albedo.webp",
-      "bytes": 37228,
-      "sha256": "a5a29a44f640f87d551f5acef5d2b94b069caaf36c1389f49e7908cc16bf05b6"
+      "bytes": 39280,
+      "sha256": "53b4dd37887f8147148712f562edf68d0d0a4ca3a3440f4f93ec8722502521f2"
     },
     {
       "path": "public/atlas/tex/citadel-hero-emissive.webp",
@@ -788,13 +797,13 @@
     },
     {
       "path": "public/atlas/tex/citadel-hero-normal.webp",
-      "bytes": 33676,
-      "sha256": "4766c5b0f3d9ee5bf34e6c8ad758ef9df7b65facfeac111979cf8e800c594cd1"
+      "bytes": 29504,
+      "sha256": "e4efef28f18bcd2c4859b15979e2f8006320c1043c4d4d1442445266ad0961d8"
     },
     {
       "path": "public/atlas/tex/citadel-hero-orm.webp",
-      "bytes": 61062,
-      "sha256": "0ce4745ce5e21e16dbb4aa5fcf2cba53eb841aeb0f70c96248a9d754cb52f645"
+      "bytes": 63090,
+      "sha256": "36312cb4b280e64f30328671c06078133297e4d6ed4acd23856c7a08176d1676"
     },
     {
       "path": "public/atlas/tex/crew-survivor-albedo.webp",
@@ -1018,48 +1027,48 @@
     },
     {
       "path": "public/atlas/tex/glacier-hero-albedo.webp",
-      "bytes": 44918,
-      "sha256": "35fa898be442799549bf17f2dc187b2a6d3d526173f87f7db4576bfa4d35108e"
+      "bytes": 44992,
+      "sha256": "167b5a4cec7d9603e3f6a651d988160a53da83c0f6e70177b953dc103673ce9c"
     },
     {
       "path": "public/atlas/tex/glacier-hero-emissive.webp",
-      "bytes": 5436,
-      "sha256": "24c6a8498277b1946666ed830678706fb83a817ff8d284162ecb59ab1ac2fa8b"
+      "bytes": 5102,
+      "sha256": "5c05624677fa033ac892823f09f08c2c7eacf3964ab3b3cdc53bd37005953a40"
     },
     {
       "path": "public/atlas/tex/glacier-hero-normal.webp",
-      "bytes": 30918,
-      "sha256": "24e2752e324b66d8a4036fe68438d8b91a68d216ed4e862955c919cffe8bb586"
+      "bytes": 28570,
+      "sha256": "c9e7be647602d8e5fe4a1734fcd26a927b3c5e860b69be97c13e5e6f695e8186"
     },
     {
       "path": "public/atlas/tex/glacier-hero-orm.webp",
-      "bytes": 57136,
-      "sha256": "6f1bf6aeff0b8cc8eb511d05b5b3e714fd045221da1213d6d725cd24ca010da0"
+      "bytes": 58972,
+      "sha256": "6d41e5d3386d479a2023e0e58ec5c54b08adcad563d1aa1fdba0033e86bbbf9e"
     },
     {
       "path": "public/atlas/tex/harbor-hero-albedo.webp",
-      "bytes": 45760,
-      "sha256": "8493ebc60f4c509386cef7ef6d03c73dbfa0609be73e62ba30bc522b04dce901"
+      "bytes": 46996,
+      "sha256": "555523776ebf80ad70812acc21f5732ff1063509c1861396d5e00f3cc36e4c04"
     },
     {
       "path": "public/atlas/tex/harbor-hero-emissive.webp",
-      "bytes": 10866,
-      "sha256": "4e70202c5aa348345303308c14e5ebc1b99688affe61806b1152006c82765906"
+      "bytes": 10452,
+      "sha256": "1cb07845ec263345a4717cebd173d5d4baeada176bc9651c1471d8ccaa96e9dc"
     },
     {
       "path": "public/atlas/tex/harbor-hero-normal.webp",
-      "bytes": 38698,
-      "sha256": "9094c6e9b3ef609b7a759c3f69184ba3303af2c3cdcd4afda6251f2b355b7034"
+      "bytes": 37176,
+      "sha256": "77ff5e014bdc03fe4e13fd1d0dd1b53c3da18ba0a9e20b2b96eb1a0958b5ba9d"
     },
     {
       "path": "public/atlas/tex/harbor-hero-orm.webp",
-      "bytes": 68268,
-      "sha256": "5846fb2b8020986f360f8e01bfda18b2db69e54018e44b932f72184e94b3368e"
+      "bytes": 69356,
+      "sha256": "8c514a441cde59b192c5a7dc8fd62e70ffe12e4b76c9a669c79e32273df66b34"
     },
     {
       "path": "public/atlas/tex/islands-hero-albedo.webp",
-      "bytes": 35590,
-      "sha256": "5eef84d1d3888b67203b7ad366e4ae1e27ad584371aff7a5bedd799c0bf9c482"
+      "bytes": 35362,
+      "sha256": "05cd8c43bf7a154c360180fdc29342ff421ab86be8221b188094611c494ce8ce"
     },
     {
       "path": "public/atlas/tex/islands-hero-emissive.webp",
@@ -1068,33 +1077,33 @@
     },
     {
       "path": "public/atlas/tex/islands-hero-normal.webp",
-      "bytes": 33742,
-      "sha256": "641dc470d0b97901155aa2801a1d785d45d3c6fc31d0aa9ce05dc466e133da2d"
+      "bytes": 28738,
+      "sha256": "6bb1dad1a1ab3f4595b7dec3c7db5ac20172b9ccda346b0d172a9f7a99ab0106"
     },
     {
       "path": "public/atlas/tex/islands-hero-orm.webp",
-      "bytes": 62010,
-      "sha256": "e08a1cff387c70293708756fa6faf7838e0c15771c4fa2a871b514d3dd11a899"
+      "bytes": 63504,
+      "sha256": "ece2c5d2975e9f00e6a13edf4cb5cc942eb2205075458b035e0778645f5c9134"
     },
     {
       "path": "public/atlas/tex/rain-hero-albedo.webp",
-      "bytes": 27710,
-      "sha256": "ab0c3f9aeb9ef79c40cb1593bbb8f33f91e15f786e3fde22aadbca05e84da16d"
+      "bytes": 27104,
+      "sha256": "6597930817358800d1e9fd245713911c767443165596824794aa3e4529f84f68"
     },
     {
       "path": "public/atlas/tex/rain-hero-emissive.webp",
-      "bytes": 2574,
-      "sha256": "25dcfbd735b623367d62960d9462a2a67839c0fbc310f76a2336c418f7eede2e"
+      "bytes": 2542,
+      "sha256": "bdeddcddd2366c15ab05cf41a8d20efb86ecc5947b3ae9a993d5e34707096fb0"
     },
     {
       "path": "public/atlas/tex/rain-hero-normal.webp",
-      "bytes": 24362,
-      "sha256": "ac4a1d8bd530e6fe06deaaafc0e90a08dc935c53a473bb7989a6435c98750a45"
+      "bytes": 18792,
+      "sha256": "a454256d3f39bf0a31b099eee3f47fb31be655d15b0a611552410d0c09eef6c2"
     },
     {
       "path": "public/atlas/tex/rain-hero-orm.webp",
-      "bytes": 51106,
-      "sha256": "64523061c500b6b5c607b7cc8c6818387279ccb6d8320510e4f4f9739d35b5d4"
+      "bytes": 51942,
+      "sha256": "1571f8a730acfc5e56dbe5db08be16c8d08980e70d01393622b3b9cfc249fe27"
     },
     {
       "path": "public/atlas/tex/roof-dish-albedo.webp",
@@ -1173,63 +1182,63 @@
     },
     {
       "path": "public/atlas/tex/snow-hero-albedo.webp",
-      "bytes": 28590,
-      "sha256": "5df2be2a6baaf5aebeb6294defe967e886ce509ca41299d445b493c71e068112"
+      "bytes": 27400,
+      "sha256": "8dc3a449b169707adbce6b5f8a2b36ec27a503233c633aed7ee5e6eed2d7e1ea"
     },
     {
       "path": "public/atlas/tex/snow-hero-emissive.webp",
-      "bytes": 2386,
-      "sha256": "8cd4b5a78b356bc1fc094e2f641b116e7dd3597a18f159b2e877cf6b0c62bd37"
+      "bytes": 2062,
+      "sha256": "96bf8e46ef72787121c1c611285687685b31b4cd1fa1847f3d028408f1abbea5"
     },
     {
       "path": "public/atlas/tex/snow-hero-normal.webp",
-      "bytes": 21158,
-      "sha256": "9d2fc5fb56fda28c49c071799727739a0d3dc75b10f98dddd6a11597dd0977e7"
+      "bytes": 17682,
+      "sha256": "68c9a9f1ad04d060474701bea3a48ffc7c98618cd4f26fd864bf4f5707602152"
     },
     {
       "path": "public/atlas/tex/snow-hero-orm.webp",
-      "bytes": 47412,
-      "sha256": "9410c4e4feec2853b95b415a678dcc32cee641c259f9678831b319ececbfd742"
+      "bytes": 48076,
+      "sha256": "d613571efd86601126fb14ddb123ac9ac0dd17c5078aa587ced51bec78f87e02"
     },
     {
       "path": "public/atlas/tex/volcano-hero-albedo.webp",
-      "bytes": 23300,
-      "sha256": "6e9c7ecacd1636496f982552fcd6a537d49a46cbcb0c13d562e2c439a6e93f71"
+      "bytes": 23682,
+      "sha256": "18fdfb3d389b36cf8128e52490a0284a394f1c65f1ddda5d114ccc872fc35861"
     },
     {
       "path": "public/atlas/tex/volcano-hero-emissive.webp",
-      "bytes": 7926,
-      "sha256": "7e88b4e05f818793f3a919a40613f24587d732fcecb72b017c800685e27521ab"
+      "bytes": 7490,
+      "sha256": "7aadca4917ff7af86cb87d338ce6e2a824c78718f6fbb414abdc0f5cbaf9ac64"
     },
     {
       "path": "public/atlas/tex/volcano-hero-normal.webp",
-      "bytes": 28972,
-      "sha256": "1837781ffbbff14a75a2fa1c081a549f7bcf362cdf29ea86bdb83afc2f5a0ca1"
+      "bytes": 27346,
+      "sha256": "2221c98fc0fd7ed1dc77cd61ee4e29d28c8e8a76c53ffac50858d2ba9de75d2b"
     },
     {
       "path": "public/atlas/tex/volcano-hero-orm.webp",
-      "bytes": 54136,
-      "sha256": "a55f2930071a269ae5a459a9338db71af721fe9c0cd6d390f68c23cab9d5e263"
+      "bytes": 52970,
+      "sha256": "7e7cfc1657052a373b933a264b74149da4c0000950799dc5cae908ef3d6c24b1"
     },
     {
       "path": "public/atlas/tex/wildfire-hero-albedo.webp",
-      "bytes": 31784,
-      "sha256": "f3645452a8668f895cbc9505ad3b451c378cb1ee1c5e1f6a85488bdcb650574a"
+      "bytes": 30622,
+      "sha256": "6606918e4ebbea870afee2f4596118d1d7f4e202b45b7c4eaf1a4bcf004057c2"
     },
     {
       "path": "public/atlas/tex/wildfire-hero-emissive.webp",
-      "bytes": 7442,
-      "sha256": "86344a0e7c3e0dd719acf3b06d3321b9b5a0005175f9dde9f1b03d42747ed15f"
+      "bytes": 6618,
+      "sha256": "e65bf1a8fb8686f2b91da9e95f74391c8ee5daa86520c50e15f267c738782362"
     },
     {
       "path": "public/atlas/tex/wildfire-hero-normal.webp",
-      "bytes": 34326,
-      "sha256": "f79973de3c774ba3569a7079468212466f9de298a45bf70ecf5b7e445ae9780c"
+      "bytes": 28148,
+      "sha256": "40f31e7c6b29268462999412db4812a51a0e37d8d5a85dafcadd2c1897a4e978"
     },
     {
       "path": "public/atlas/tex/wildfire-hero-orm.webp",
-      "bytes": 61312,
-      "sha256": "881605f10a049286ce1a7a56586cefcba3b52ade98247a1e867826342ff548e2"
+      "bytes": 60926,
+      "sha256": "e60670e260dc9404702c46446d3c804b8d5c7645ee9d58a189743e05a01f7208"
     },
     {
       "path": "src/textures/skies/canal-ibl.hdr",

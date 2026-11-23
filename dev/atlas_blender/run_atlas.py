@@ -81,6 +81,11 @@ SLICE_SPECS = {
         "sync": True,
         "description": "Sculpted biome landmarks and SAR survivor GLB",
     },
+    "b5_landmarks": {
+        "steps": [("bake_landmarks_crew.py", ["--only", "landmarks", "--samples", "40"])],
+        "sync": True,
+        "description": "Weathered Cycles-baked 10 biome hero landmarks (out/atlas/landmarks/)",
+    },
     "b6": {
         "steps": [("bake_biome_tiles.py", [])],
         "sync": True,

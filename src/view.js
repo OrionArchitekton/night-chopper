@@ -1481,6 +1481,7 @@ export class FlightView {
       if(!reduce)this.camRecoil=Math.max(this.camRecoil,.16);
     }else if(e.type==='rescue'){
       this.spawnCallout?.(e.x,(e.y??18)+2.8,e.z,'RESCUED!','rescue');
+      this.vfx?.spawnShockwave?.(e.x??0,e.y??18,e.z??0,'#8effcb',18);
     }else if(e.type==='missileIntercept'){
       this.burst({...e,y:e.y??18,big:false},'explosion');
       this.vfx?.spawnExplosion(e.x,e.y??18,e.z,false,'explosion',this.qualityLevel,reduce);
@@ -1687,8 +1688,23 @@ export class FlightView {
       }
       const showLight=getRenderQuality(this.qualityLevel).shadows&&!this.compatibility&&!plane;
       const wetLevel=clamp((this.mission?.mapKind==='rain'?.88:(this.mission?.mapKind==='harbor'||this.mission?.mapKind==='canal')?.48:0)+(wf?.kind==='squall'?frontIntensity*.65:0),0,1);
+      const trackSite=showLight?(winchTarget||this.game.rescues.find(r=>r.status==='waiting'&&dist(p,r)<38)):null;
+      const rawAimDelta=!plane&&Number.isFinite(p.aimAngle)?Math.atan2(Math.sin(p.aimAngle-p.angle),Math.cos(p.aimAngle-p.angle)):0;
+      const aimSweep=clamp(rawAimDelta,-.85,.85);
+      const beamHeading=p.angle+aimSweep;
+      const leadDist=clamp(7.5+separation*.22,6,18);
+      const aimX=p.x+Math.sin(beamHeading)*leadDist,aimZ=p.z-Math.cos(beamHeading)*leadDist;
+      const tx=trackSite?lerp(aimX,trackSite.x,.74):aimX;
+      const tz=trackSite?lerp(aimZ,trackSite.z,.74):aimZ;
+      const beamYawTarget=trackSite?clamp(Math.atan2(Math.sin(Math.atan2(tx-p.x,-(tz-p.z))-p.angle),Math.cos(Math.atan2(tx-p.x,-(tz-p.z))-p.angle)),-.95,.95):aimSweep;
+      this._searchlightYaw=(this._searchlightYaw??0)+(beamYawTarget-(this._searchlightYaw??0))*(1-Math.exp(-dt*14));
       if(this.searchlightCone){
         this.searchlightCone.visible=showLight;
+        if(showLight){
+          this.searchlightCone.rotation.order='YXZ';
+          this.searchlightCone.rotation.y=-this._searchlightYaw;
+          this.searchlightCone.rotation.x=-clamp(.18+Math.hypot(tx-p.x,tz-p.z)/Math.max(10,separation)*.16,.16,.46);
+        }
         const coneU=this.searchlightCone.material?.uniforms;
         if(coneU){
           coneU.uTime.value=this.settings.reduceMotion?0:time;
@@ -1700,17 +1716,14 @@ export class FlightView {
       if(this.searchlightSpot){
         this.searchlightSpot.visible=showLight;
         if(showLight){
-          const trackSite=winchTarget||this.game.rescues.find(r=>r.status==='waiting'&&dist(p,r)<38);
-          const tx=trackSite?lerp(p.x+Math.sin(p.angle)*6,trackSite.x,.7):p.x+Math.sin(p.angle)*6;
-          const tz=trackSite?lerp(p.z-Math.cos(p.angle)*6,trackSite.z,.7):p.z-Math.cos(p.angle)*6;
           const spotSurface=this.game.altitudeLimits(tx,tz,p.y,0).surface;
           this.searchlightSpot.position.set(tx,spotSurface+.18,tz);
           const spread=clamp(.85+separation*.04,.75,2.1);
           const tiltStretch=1+clamp(Math.hypot(tx-p.x,tz-p.z)/Math.max(4,separation)*.22,0,.48);
-          this.searchlightSpot.rotation.set(-Math.PI/2,0,-p.angle);
+          this.searchlightSpot.rotation.set(-Math.PI/2,0,-(p.angle+this._searchlightYaw));
           this.searchlightSpot.scale.set(spread,spread*tiltStretch,1);
           const spotU=this.searchlightSpot.material.uniforms;
-          spotU.uIntensity.value=trackSite?.status==='waiting'?.54:.38;
+          spotU.uIntensity.value=trackSite?.status==='waiting'?.54:.42;
           if(spotU.uTime)spotU.uTime.value=this.settings.reduceMotion?0:time;
           if(spotU.uWet)spotU.uWet.value=spotSurface<1.05?Math.max(.65,wetLevel):wetLevel;
           if(spotU.uLocked)spotU.uLocked.value=trackSite?.status==='waiting'?1:0;

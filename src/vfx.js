@@ -277,6 +277,7 @@ export function createSearchlightCone() {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'Searchlight beam cone';
   mesh.position.set(0, -0.7, -1.4);
+  mesh.rotation.order = 'YXZ';
   mesh.rotation.x = -0.18;
   mesh.frustumCulled = false;
   return mesh;
