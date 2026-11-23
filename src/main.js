@@ -1340,6 +1340,7 @@ function frame(now){
     }
     ch.classList.toggle('out-of-arc',outside);
     ch.classList.toggle('locked',Boolean(game?.state==='playing'&&aim?.id!=null&&!outside));
+    ch.classList.toggle('overdrive',Boolean(game?.state==='playing'&&(game.combo??0)>=6));
     ch.classList.toggle('hit-confirm',hitConfirmTimer>0);
     ch.classList.toggle('kill-confirm',killConfirmTimer>0);
     view.updateTargetLock?.(outside?null:aim);

@@ -1417,7 +1417,12 @@ export class FlightView {
         this.vfx?.spawnShockwave?.(e.x,e.y??18,e.z,waveCol,(e.big||e.type==='chainBlast')?28:14);
         this.camRecoil=Math.max(this.camRecoil,e.big?1.1:.45);
       }
-      if(e.points>0)this.spawnCallout?.(e.x,(e.y??18)+2.4,e.z,`+${e.points}`,e.big?'boss':'score');
+      if(e.points>0){
+        const combo=this.game?.combo??0;
+        const label=combo===6?`+${e.points} OVERDRIVE x6!`:(combo>=9&&combo%3===0?`+${e.points} ACE x${combo}!`:(combo>=3?`+${e.points} x${combo}`:`+${e.points}`));
+        const kind=e.big||combo>=6?'boss':(combo>=3?'crit':'score');
+        this.spawnCallout?.(e.x,(e.y??18)+2.4,e.z,label,kind);
+      }
     }else if(e.type==='chainArc'){
       this.vfx?.spawnChainArc?.(e.x1,e.y1??18,e.z1,e.x2,e.y2??18,e.z2);
     }else if(e.type==='hit'){
@@ -1443,7 +1448,8 @@ export class FlightView {
       this.vfx?.spawnScrape(e.x,e.y??18,e.z,'#ffcf78');
     }else if(e.type==='evade'){
       this.vfx?.spawnEvade(e.x,e.y??18,e.z);
-      this.spawnCallout?.(e.x,(e.y??18)+2.6,e.z,'EVADE +100','rescue');
+      if(!reduce)this.vfx?.spawnShockwave?.(e.x,e.y??18,e.z,'#7ef5ff',15);
+      this.spawnCallout?.(e.x,(e.y??18)+2.6,e.z,e.text||'EVADE +100','rescue');
     }else if(e.type==='flare'){
       this.vfx?.spawnFlare(e.x??this.game?.player.x??0,e.y??this.game?.player.y??18,e.z??this.game?.player.z??0,this.game?.player.angle??0);
       if(e.emp){

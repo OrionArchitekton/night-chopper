@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-23T02:03:28Z",
+  "generatedAt": "2026-11-23T02:37:42Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -122,6 +122,15 @@
       ],
       "durationSeconds": 31.58,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b5_landmarks.log"
+    },
+    "b7_facades": {
+      "slice": "b7_facades",
+      "status": "ok",
+      "scripts": [
+        "bake_facades_atlas.py"
+      ],
+      "durationSeconds": 7.55,
+      "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/b7_facades.log"
     }
   },
   "gp01Summary": {

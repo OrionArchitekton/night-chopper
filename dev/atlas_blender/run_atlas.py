@@ -91,6 +91,11 @@ SLICE_SPECS = {
         "sync": True,
         "description": "Seamless 768x768 Cycles PBR biome terrain and surface tile sets",
     },
+    "b7_facades": {
+        "steps": [("bake_facades_atlas.py", ["--samples", "40", "--quality", "84"])],
+        "sync": True,
+        "description": "Cycles 3D sculpted 1024x1024 architectural relief facade atlas (building-facades.webp)",
+    },
     "p4_enemies": {
         "steps": [("bake_enemies_pbr.py", [])],
         "sync": True,
@@ -502,6 +507,13 @@ def _sync_outputs_back(args):
             timeout=300,
             check=True,
         )
+    # Sync top-level Cycles-baked facade atlas if present
+    facade_remote = f"{args.remote_dir}/out/textures/building-facades.webp"
+    chk_f = _ssh(args.host, f"test -f {shlex.quote(facade_remote)}", timeout=20, check=False)
+    if chk_f.returncode == 0:
+        dest_f = REPO_ROOT / "src" / "textures" / "building-facades.webp"
+        dest_f.parent.mkdir(parents=True, exist_ok=True)
+        _run_cmd(["rsync", "-az", f"{args.host}:{facade_remote}", str(dest_f)], timeout=120, check=True)
 
 
 def main(argv=None):
