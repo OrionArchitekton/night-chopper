@@ -164,40 +164,89 @@ def _make_source_material(
         _set_socket(bsdf, 'Emission Strength', emission_strength)
 
     tc = nt.nodes.new('ShaderNodeTexCoord')
+    geom = nt.nodes.new('ShaderNodeNewGeometry')
     if strata:
         # Stratified horizontal canyon layers + fine mineral grain
-        sep_z = nt.nodes.new('ShaderNodeSeparateXYZ')
-        nt.links.new(tc.outputs['Object'], sep_z.inputs['Vector'])
         wave = nt.nodes.new('ShaderNodeTexWave')
         wave.wave_type = 'BANDS'
         wave.bands_direction = 'Z'
         wave.inputs['Scale'].default_value = 3.2
-        wave.inputs['Distortion'].default_value = 3.6
-        wave.inputs['Detail'].default_value = 6.0
+        wave.inputs['Distortion'].default_value = 4.2
+        wave.inputs['Detail'].default_value = 8.0
         nt.links.new(tc.outputs['Object'], wave.inputs['Vector'])
         fac_sock = wave.outputs['Fac']
     else:
         noise = nt.nodes.new('ShaderNodeTexNoise')
         noise.inputs['Scale'].default_value = noise_scale
-        noise.inputs['Detail'].default_value = 6.0
-        noise.inputs['Roughness'].default_value = 0.65
+        noise.inputs['Detail'].default_value = 10.0
+        noise.inputs['Roughness'].default_value = 0.68
         nt.links.new(tc.outputs['Object'], noise.inputs['Vector'])
-        fac_sock = noise.outputs['Fac']
+
+        # Subtle architectural stone/concrete/panel micro-variation via Voronoi
+        vor = nt.nodes.new('ShaderNodeTexVoronoi')
+        vor.feature = 'F1'
+        vor.inputs['Scale'].default_value = max(2.2, noise_scale * 0.48)
+        nt.links.new(tc.outputs['Object'], vor.inputs['Vector'])
+
+        mix_fac = nt.nodes.new('ShaderNodeMix')
+        mix_fac.data_type = 'FLOAT'
+        mix_fac.clamp_factor = True
+        _in(mix_fac, 'Factor').default_value = 0.24
+        nt.links.new(noise.outputs['Fac'], _in(mix_fac, 'A'))
+        nt.links.new(vor.outputs['Distance'], _in(mix_fac, 'B'))
+        fac_sock = _out(mix_fac, 'Result')
 
     mix_col = nt.nodes.new('ShaderNodeMix')
     mix_col.data_type = 'RGBA'
-    dark = tuple(max(0.0, c * 0.74) for c in base_color)
+    dark = tuple(max(0.0, c * 0.72) for c in base_color)
     light = tuple(min(1.0, c * 1.18) for c in base_color)
     _in(mix_col, 'A').default_value = (*dark, 1.0)
     _in(mix_col, 'B').default_value = (*light, 1.0)
     nt.links.new(fac_sock, _in(mix_col, 'Factor'))
-    nt.links.new(_out(mix_col, 'Result'), bsdf.inputs['Base Color'])
+
+    # Ground-contact foundation weathering gradient (bottom 0..1.4m gently darkened)
+    sep_z = nt.nodes.new('ShaderNodeSeparateXYZ')
+    nt.links.new(tc.outputs['Object'], sep_z.inputs['Vector'])
+    base_wear = nt.nodes.new('ShaderNodeMapRange')
+    base_wear.clamp = True
+    base_wear.interpolation_type = 'SMOOTHSTEP'
+    base_wear.inputs['From Min'].default_value = 0.0
+    base_wear.inputs['From Max'].default_value = 1.4
+    base_wear.inputs['To Min'].default_value = 0.74
+    base_wear.inputs['To Max'].default_value = 1.0
+    nt.links.new(sep_z.outputs['Z'], base_wear.inputs['Value'])
+
+    mix_ground = nt.nodes.new('ShaderNodeMix')
+    mix_ground.data_type = 'RGBA'
+    mix_ground.blend_type = 'MULTIPLY'
+    _in(mix_ground, 'Factor').default_value = 0.82
+    nt.links.new(_out(mix_col, 'Result'), _in(mix_ground, 'A'))
+    nt.links.new(base_wear.outputs['Result'], _in(mix_ground, 'B'))
+
+    # Subtle sunlit architectural edge wear on sharp corners via Geometry.Pointiness
+    edge_ramp = nt.nodes.new('ShaderNodeMapRange')
+    edge_ramp.clamp = True
+    edge_ramp.interpolation_type = 'SMOOTHSTEP'
+    edge_ramp.inputs['From Min'].default_value = 0.542
+    edge_ramp.inputs['From Max'].default_value = 0.625
+    edge_ramp.inputs['To Min'].default_value = 0.0
+    edge_ramp.inputs['To Max'].default_value = 0.20
+    nt.links.new(geom.outputs['Pointiness'], edge_ramp.inputs['Value'])
+
+    edge_tint = tuple(min(1.0, c * 1.28 + 0.08) for c in base_color)
+    mix_edge = nt.nodes.new('ShaderNodeMix')
+    mix_edge.data_type = 'RGBA'
+    mix_edge.clamp_factor = True
+    _in(mix_edge, 'B').default_value = (*edge_tint, 1.0)
+    nt.links.new(edge_ramp.outputs['Result'], _in(mix_edge, 'Factor'))
+    nt.links.new(_out(mix_ground, 'Result'), _in(mix_edge, 'A'))
+    nt.links.new(_out(mix_edge, 'Result'), bsdf.inputs['Base Color'])
 
     rough_map = nt.nodes.new('ShaderNodeMapRange')
     rough_map.inputs['From Min'].default_value = 0.2
     rough_map.inputs['From Max'].default_value = 0.8
-    rough_map.inputs['To Min'].default_value = max(0.06, roughness - 0.12)
-    rough_map.inputs['To Max'].default_value = min(0.96, roughness + 0.12)
+    rough_map.inputs['To Min'].default_value = max(0.06, roughness - 0.14)
+    rough_map.inputs['To Max'].default_value = min(0.96, roughness + 0.14)
     nt.links.new(fac_sock, rough_map.inputs['Value'])
     nt.links.new(rough_map.outputs['Result'], bsdf.inputs['Roughness'])
 
@@ -205,8 +254,8 @@ def _make_source_material(
 
     if bump_strength > 0.0:
         bump = nt.nodes.new('ShaderNodeBump')
-        bump.inputs['Strength'].default_value = bump_strength
-        bump.inputs['Distance'].default_value = 0.02
+        bump.inputs['Strength'].default_value = min(0.45, bump_strength * 1.25)
+        bump.inputs['Distance'].default_value = 0.025
         nt.links.new(fac_sock, bump.inputs['Height'])
         nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
 
@@ -1026,9 +1075,9 @@ def _finalize_baked_images_and_material(name, imgs, tmp_dir):
     nrm_r[:, :3] = np.clip(vec * 0.5 + 0.5, 0.0, 1.0)
     nrm_r[:, 3] = 1.0
 
-    # Lightly ground albedo with 18% baked AO for crisp contact crevices
+    # Ground albedo with 28% baked Cycles AO for crisp architectural crevices
     ao = np.clip(orm_r[:, 0:1], 0.15, 1.0)
-    alb_r[:, :3] = np.clip(alb_r[:, :3] * (0.82 + 0.18 * ao), 0.0, 1.0)
+    alb_r[:, :3] = np.clip(alb_r[:, :3] * (0.72 + 0.28 * ao), 0.0, 1.0)
     alb_r[:, 3] = 1.0
 
     alb_img.pixels.foreach_set(alb_r.ravel())
@@ -1174,7 +1223,7 @@ def bake_all_landmarks(out_dir, samples=32):
             imgs = _create_bake_target_images(f'lm_{kind}')
             _bake_pair_into_images(
                 scene, [high_obj], low_obj, src_mats, imgs,
-                cage_extrusion=0.06, max_ray_dist=0.28, use_clear=True,
+                cage_extrusion=0.032, max_ray_dist=0.14, use_clear=True,
             )
             pbr_mat = _finalize_baked_images_and_material(f'lm_{kind}', imgs, tmp_dir)
             has_emt = bool(pbr_mat.get('_has_emissive', False))
@@ -1387,14 +1436,17 @@ def parse_args():
     parser.add_argument('--out-dir', type=Path, default=default_out, help='Output root directory (writes <out-dir>/atlas/**/*.glb)')
     parser.add_argument('--samples', type=int, default=32, help='Cycles OptiX bake samples')
     parser.add_argument('--seed', type=int, default=105, help='Deterministic build seed')
+    parser.add_argument('--only', choices=('all', 'landmarks', 'survivor'), default='all', help='Select subset to bake')
     return parser.parse_args(argv)
 
 
 def main():
     args = parse_args()
     out_dir = args.out_dir.resolve()
-    bake_all_landmarks(out_dir, samples=args.samples)
-    bake_survivor_glb(out_dir, samples=args.samples)
+    if args.only in ('all', 'landmarks'):
+        bake_all_landmarks(out_dir, samples=args.samples)
+    if args.only in ('all', 'survivor'):
+        bake_survivor_glb(out_dir, samples=args.samples)
 
 
 if __name__ == '__main__':
