@@ -181,6 +181,27 @@ export function createTerrainSampler(mission = {}, obstacles = []) {
       y = y * calderaMask + (floorY - 0.4) * (1 - calderaMask);
     }
 
+    // Outer apron relief smooths the rectangular flight rim toward the perimeter collar
+    // without touching pads, interior land parcels, or inner valley/water channels.
+    if (sculptedCoast > 1.8 && dPad > 2.6 && calderaMask >= 0.99) {
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const ax = clamp01((Math.abs(x) - 96) / 22);
+      const azMin = clamp01((-z - 80) / 20);
+      const azMax = clamp01((z - 74) / 22);
+      const apron = Math.max(ax, azMin, azMax);
+      if (apron > 0) {
+        const easeApron = apron * apron * (3 - 2 * apron);
+        const swell = fbm2(x * 0.036, z * 0.036, seed + 337);
+        if (['canyon', 'wildfire', 'volcano', 'citadel', 'snow', 'glacier'].includes(kind)) {
+          const lift = easeApron * (2.2 + swell * 2.1);
+          y = Math.min(8.5, y + lift);
+        } else {
+          const seaCap = (layout.waterY ?? -0.75) - 0.55;
+          y = Math.min(seaCap, y + easeApron * (swell - 0.45) * 0.9);
+        }
+      }
+    }
+
     return { y, dLand: sculptedCoast, dPad, slopeShade, ao, floorY };
   }
 
