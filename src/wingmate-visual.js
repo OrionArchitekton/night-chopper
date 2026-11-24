@@ -28,6 +28,17 @@ export function createWingmateVisual(assets, relay) {
   const fallback = relay.aircraft === 'airplane' ? createAirplane(color) : createHelicopter(color);
   if (fallback.userData.light) fallback.userData.light.visible = false;
   const aircraft = assets.create(relay.aircraft + '-' + relay.pilot, fallback);
+  if (aircraft.userData?.ready) {
+    aircraft.userData.ready = aircraft.userData.ready.then(ok => {
+      if (ok && aircraft.userData?.model) {
+        for (const name of ['pilot-seat', 'cockpit-mfd']) {
+          const node = aircraft.userData.model.getObjectByName(name);
+          if (node) node.visible = false;
+        }
+      }
+      return ok;
+    });
+  }
   const mark = createMark(color);
   const group = new THREE.Group();
   group.name = 'Wingmate relay';

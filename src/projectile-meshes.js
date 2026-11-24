@@ -42,6 +42,7 @@ function batch(geometry, material) {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.count = 0;
+  mesh.visible = false;
   return mesh;
 }
 
@@ -61,6 +62,7 @@ export function createProjectileMeshes(compatibility = false) {
   sam.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   sam.frustumCulled = false;
   sam.count = 0;
+  sam.visible = false;
   const group = new THREE.Group();
   group.name = 'Projectiles';
   player.name = 'Player shots';
@@ -73,6 +75,7 @@ export function createProjectileMeshes(compatibility = false) {
 
   function clear() {
     player.count = hostile.count = sam.count = 0;
+    player.visible = hostile.visible = sam.visible = false;
   }
 
   function update(shots, camera, viewportHeight) {
@@ -126,6 +129,9 @@ export function createProjectileMeshes(compatibility = false) {
       matrix.premultiply(camera.matrixWorld);
       hostile.setMatrixAt(hostile.count++, matrix);
     }
+    hostile.visible = hostile.count > 0;
+    sam.visible = sam.count > 0;
+    player.visible = player.count > 0;
     if (hostile.count) hostile.instanceMatrix.needsUpdate = true;
     if (sam.count) sam.instanceMatrix.needsUpdate = true;
     if (player.count) {

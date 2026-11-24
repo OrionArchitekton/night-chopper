@@ -1,6 +1,7 @@
 import { fitFloodBoat } from './carrier-pump-art.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hasWorkingDeck, buildWorkingVehicle } from './moving-rescue-vehicles.js';
 import { createOrdinaryAirframe } from './ordinary-airframes.js';
 import { finishes } from './batched-finish.js';
@@ -197,18 +198,88 @@ function kit(name){
  const geometries=new Set(),materials=new Set(),cache=new Map();
  const geometry=(key,make)=>{if(!cache.has(key))cache.set(key,make());return cache.get(key);};
  const paint=(color,emissive=0,[roughness,metalness]=[.5,.2])=>{const m=new THREE.MeshStandardMaterial({color,roughness,metalness,flatShading:true,...(emissive?{emissive:color,emissiveIntensity:emissive}:{})});materials.add(m);return m;};
- const light=(color,opacity=1)=>{const m=new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,side:THREE.DoubleSide,depthWrite:opacity===1});materials.add(m);return m;};
+ const light=(color,opacity=1)=>{const m=new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,side:THREE.DoubleSide,depthWrite:opacity===1,forceSinglePass:true});materials.add(m);return m;};
  function mesh(g,m,p=[0,0,0],s=[1,1,1],r=[0,0,0],parent=root){const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);o.rotation.set(...r);o.castShadow=!m.transparent;o.receiveShadow=true;parent.add(o);geometries.add(g);materials.add(m);return o;}
  const box=(m,p,s,r,parent)=>mesh(geometry('box',()=>new THREE.BoxGeometry(1,1,1)),m,p,s,r,parent);
  const cyl=(m,p,s,r,parent)=>mesh(geometry('cylinder',()=>new THREE.CylinderGeometry(1,1,1,8)),m,p,s,r,parent);
  const ball=(m,p,s,r,parent)=>mesh(geometry('sphere',()=>new THREE.SphereGeometry(1,8,5)),m,p,s,r,parent);
  function beam(m,from,to,radius,parent=root){const a=new THREE.Vector3(...from),b=new THREE.Vector3(...to),delta=b.clone().sub(a);const o=cyl(m,a.add(b).multiplyScalar(.5).toArray(),[radius,delta.length(),radius],[0,0,0],parent);o.quaternion.setFromUnitVectors(UP,delta.normalize());return o;}
+ function freezeGroup(target, { mergePaint = false } = {}) {
+  const buckets = new Map();
+  for (const o of [...target.children]) {
+   if (!o.isMesh || o.userData.dynamic || o.userData.warningLight || !o.geometry || !o.material || Array.isArray(o.material)) continue;
+   const m = o.material;
+   let key;
+   let useVertexColors = false;
+   if (mergePaint && m.isMeshStandardMaterial && !m.map && !m.normalMap && !m.roughnessMap && !m.transparent && !(m.emissive?.getHex() > 0)) {
+    key = `paint:${m.roughness}:${m.metalness}:${m.flatShading ? 1 : 0}:${m.side}`;
+    useVertexColors = true;
+   } else {
+    key = `mat:${m.uuid}`;
+   }
+   if (!buckets.has(key)) buckets.set(key, { list: [], useVertexColors });
+   buckets.get(key).list.push(o);
+  }
+  const c = new THREE.Color();
+  for (const { list, useVertexColors } of buckets.values()) {
+   if (list.length <= 1) continue;
+   const first = list[0];
+   const parts = [];
+   for (const o of list) {
+    o.updateMatrix();
+    const owned = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const attrName of Object.keys(owned.attributes)) {
+     if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+      owned.deleteAttribute(attrName);
+     }
+    }
+    if (!owned.getAttribute('normal')) owned.computeVertexNormals();
+    if (!owned.getAttribute('uv')) {
+     const vCount = owned.getAttribute('position').count;
+     owned.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(vCount * 2), 2));
+    }
+    owned.applyMatrix4(o.matrix);
+    if (useVertexColors) {
+     const vCount = owned.getAttribute('position').count;
+     const rgb = new Float32Array(vCount * 3);
+     c.copy(o.material.color);
+     for (let i = 0; i < vCount; i++) c.toArray(rgb, i * 3);
+     owned.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    }
+    parts.push(owned);
+    o.removeFromParent();
+   }
+   const mergedGeo = mergeGeometries(parts, false);
+   for (const g of parts) g.dispose();
+   if (!mergedGeo) continue;
+   mergedGeo.computeBoundingSphere();
+   geometries.add(mergedGeo);
+   let mergedMat = first.material;
+   if (useVertexColors) {
+    mergedMat = new THREE.MeshStandardMaterial({
+     color: '#ffffff',
+     vertexColors: true,
+     roughness: first.material.roughness,
+     metalness: first.material.metalness,
+     flatShading: first.material.flatShading,
+     side: first.material.side
+    });
+    materials.add(mergedMat);
+   }
+   const merged = new THREE.Mesh(mergedGeo, mergedMat);
+   merged.name = `${name} batch`;
+   merged.castShadow = first.castShadow;
+   merged.receiveShadow = first.receiveShadow;
+   target.add(merged);
+  }
+ }
  function finish(update=()=>{}){
+  freezeGroup(root, { mergePaint: false });
   const batches=new Map();for(const o of [...root.children]){if(!o.isMesh||o.userData.dynamic||o.userData.warningLight)continue;const key=o.geometry.uuid+':'+o.material.uuid;if(!batches.has(key))batches.set(key,[]);batches.get(key).push(o);}
   for(const objects of batches.values())if(objects.length>1){const first=objects[0],batch=new THREE.InstancedMesh(first.geometry,first.material,objects.length);batch.name=name+' details';batch.castShadow=first.castShadow;batch.receiveShadow=true;objects.forEach((o,i)=>{o.updateMatrix();batch.setMatrixAt(i,o.matrix);o.removeFromParent();});batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();root.add(batch);}
   let disposed=false;Object.assign(root.userData,{forward:'-Z',update,dispose(){if(disposed)return;disposed=true;root.traverse(o=>{if(o.isInstancedMesh)o.dispose();});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());geometries.clear();materials.clear();root.removeFromParent();}});return root;
  }
- return {root,paint,light,mesh,box,cyl,ball,beam,geometry,finish};
+ return {root,paint,light,mesh,box,cyl,ball,beam,geometry,freezeGroup,finish};
 }
 function prism(outline,bottom,top){
  const vertices=[bottom,top].flatMap(y=>outline.map(([x,z])=>new THREE.Vector3(x,y,z))),n=outline.length;
@@ -844,6 +915,7 @@ export function createRoleEnemy(type,compatibility=false,options={}){
    transparent:true,
    depthWrite:false,
    side:THREE.DoubleSide,
+   forceSinglePass:true,
    blending:THREE.AdditiveBlending,
    uniforms:shieldUniforms,
    vertexShader:`varying vec2 vUv; varying vec3 vViewPos; varying vec3 vNormalDir;
@@ -921,6 +993,10 @@ export function createMapHazard(descriptor){
   const from=descriptor.fromAngle??-.9,to=descriptor.toAngle??1.05,r=descriptor.r??4.4;
   k.mesh(arcBand(arm,2*r,from,to,28),soft,[0,0,0],[1,1,1],[0,0,0],path);
   for(const radius of [arm-r,arm+r])k.mesh(arcBand(radius,.12,from,to,28),warning,[0,.03,0],[1,1,1],[0,0,0],path);
+  k.freezeGroup(boom,{mergePaint:true});
+  k.freezeGroup(load,{mergePaint:true});
+  k.freezeGroup(path);
+  k.freezeGroup(root,{mergePaint:true});
   const boundary=k.mesh(arcBand(r,.14,0,TAU,32),warning);boundary.userData.dynamic=true;root.userData.boundary=boundary;root.userData.load=load;
   update=h=>{load.position.set(h.x,h.y??18,h.z);load.rotation.y=-(h.angle??0);boom.rotation.y=-Math.atan2(h.x-anchor.x,-(h.z-anchor.z));const top=(h.y??18)+1.9;rope.position.set(h.x,(28+top)/2,h.z);rope.scale.y=Math.max(.1,28-top);boundary.position.set(h.x,h.y??18,h.z);path.visible=h.phase!=='idle';boundary.visible=h.phase!=='idle';};
  }else if(descriptor.kind==='traffic'){
@@ -933,6 +1009,8 @@ export function createMapHazard(descriptor){
   k.mesh(prism([[-4,.1],[-2.7,-.8],[2.7,-.8],[4,.1],[3.5,.8],[-3.5,.8]],-.08,.08),dark,[0,0,0],[1,1,1],[0,0,0],aircraft);
   k.box(glass,[0,.44,-1.85],[.85,.25,1.15],[0,0,0],aircraft);k.box(dark,[0,.35,2.8],[2.7,.12,.6],[0,0,0],aircraft);k.box(amber,[0,.8,2.8],[.14,1,.75],[0,0,0],aircraft);
   for(const s of [-1,1]){k.cyl(amber,[s*2,-.22,-.3],[.34,1.7,.34],[Math.PI/2,0,0],aircraft);k.ball(warning,[s*3.8,.12,.15],[.14,.1,.18],[0,0,0],aircraft);}
+  k.freezeGroup(lane);
+  k.freezeGroup(aircraft,{mergePaint:true});
   const boundary=k.mesh(arcBand(radius,.12,0,TAU,32),warning);boundary.userData.dynamic=true;root.userData.boundary=boundary;root.userData.aircraft=aircraft;
   update=h=>{lane.visible=h.phase!=='idle';aircraft.visible=h.phase==='active';aircraft.position.set(h.x,h.y??18,h.z);aircraft.rotation.y=-(h.angle??heading);boundary.visible=h.phase==='active';boundary.position.copy(aircraft.position);};
  }else if(descriptor.kind==='fire'){
@@ -964,6 +1042,7 @@ export function createMapHazard(descriptor){
    const spark=k.mesh(emberGeometry,emberMaterial,[Math.sin(angle)*spread,ground+2+i*2,-Math.cos(angle)*spread],[.16,.4,.16],[0,angle,.3],embers);
    sparks.push({spark,x:spark.position.x,y:spark.position.y,z:spark.position.z});
   }
+  k.freezeGroup(flames);
   Object.assign(root.userData,{boundary,heatRing,flames,smoke,embers});
   update=(h,time,reduced)=>{
    root.position.set(h.x,h.y??18,h.z);const active=h.phase==='active',visible=h.phase!=='idle';
@@ -992,6 +1071,9 @@ export function createMapHazard(descriptor){
    }
   }
   for(let i=0;i<3;i++)k.mesh(arcBand(radius*.72,.09,i*TAU/3,i*TAU/3+.72,8),soft,[0,.3,0]);
+  k.freezeGroup(cloud);
+  k.freezeGroup(bolt);
+  k.freezeGroup(gust);
   Object.assign(root.userData,{bolt,gust,effect:descriptor.effect});
   update=(h,time,reduced)=>{root.position.set(h.x,h.y??18,h.z);boundary.visible=h.phase!=='idle';stormFill.visible=h.phase!=='idle';stormFill.scale.setScalar(h.phase==='active'?1:.15+.85*clamp(h.phaseProgress??0,0,1));cloud.rotation.y=reduced?0:Math.sin(time*.12)*.035;bolt.visible=!snowy&&h.phase==='active';gust.visible=snowy&&h.phase==='active';gust.rotation.y=-(h.angle??0)+(reduced?0:Math.sin(time*.4)*.12);boltMaterial.opacity=reduced?.6:.2+.6*Math.sin(Math.PI*clamp(h.phaseProgress??0,0,1));};
  }
@@ -1014,6 +1096,7 @@ export function createBombWarning(){
  const airCross=new THREE.Group();root.add(airCross);
  k.box(outerMaterial,[0,0,0],[1.9,.035,.045],[0,0,0],airCross);
  k.box(outerMaterial,[0,0,0],[.045,1.9,.035],[0,0,0],airCross);
+ k.freezeGroup(airCross);
  k.box(innerMaterial,[0,.02,0],[.5,.025,.06],[0,Math.PI/4,0]);k.box(innerMaterial,[0,.02,0],[.06,.025,.5],[0,Math.PI/4,0]);
  return k.finish((h,time,reduced=false)=>{root.position.set(h.x,h.y??18,h.z);root.scale.setScalar(h.r??10);const progress=clamp(h.age/Math.max(.1,h.delay),0,1);inner.scale.setScalar(reduced?.62:1-progress*.85);fillDisc.scale.setScalar(reduced?.5:Math.max(.05,progress));const isFlak=h.kind==='flak',isBarrage=h.kind==='barrage';airCross.visible=isFlak||isBarrage;fillMaterial.color.set(isBarrage?'#ff2e55':isFlak?'#ff4f38':'#ff7442');fillMaterial.opacity=h.hit?.06:(isBarrage?.16:isFlak?.14:.10)+.14*progress;outerMaterial.color.set(isBarrage?'#ff355e':isFlak?'#ff5740':h.kind==='bomb'?'#ff8a61':'#ff785b');outerMaterial.opacity=h.hit?.24:.86;innerMaterial.opacity=h.hit?.2:.76;});
 }
@@ -1060,6 +1143,7 @@ export function createBossSignal() {
   const aperture = k.light('#9dffe5', .98);
   const bracket = arcBand(6.6, .66, -.48, .48, 10);
   for (let i = 0; i < 4; i++) k.mesh(bracket, aperture, [0, 0, 0], [1, 1, 1], [0, i * Math.PI / 2, 0], core);
+  k.freezeGroup(core);
 
   const root = new THREE.Group();
   k.finish();

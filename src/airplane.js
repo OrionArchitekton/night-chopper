@@ -239,7 +239,7 @@ export function createAirplane(color = '#ff8754') {
   add('Propeller hub', new THREE.CylinderGeometry(.26, .26, .15, 10), metal, [0, 0, -.005], [1, 1, 1], [Math.PI / 2, 0, 0], propeller);
   add('Nose spinner', new THREE.ConeGeometry(.3, .61, 12), paint, [0, 0, -.22], [1, 1, 1], [-Math.PI / 2, 0, 0], propeller);
   const propBlurMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     uniforms: { uTime: { value: 0 }, uBoost: { value: 0 }, uColor: { value: new THREE.Color('#dcefed') }, uTip: { value: new THREE.Color('#f7e8bc') } },
     vertexShader: `varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `

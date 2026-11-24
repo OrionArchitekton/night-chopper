@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { finishFlightGlass, makeFlightReflection } from './flight-glazing.js';
 import { finishBossMaterial } from './boss-finishes.js';
 import { finishAirframePaint } from './airframe-finishes.js';
@@ -102,6 +103,92 @@ function disposeTree(root) {
   m.forEach(x => x.dispose());
 }
 
+function optimizeGp01Template(scene, key) {
+  if (!scene) return;
+  const isBoss = key.startsWith('boss');
+  const groups = [];
+  scene.traverse(o => {
+    if (isBoss) {
+      if (o !== scene && o.isGroup && o.children.length > 1) groups.push(o);
+    } else if (o !== scene && /^(main-rotor|tail-rotor|propeller|pilot-seat)/.test(o.name)) {
+      groups.push(o);
+    }
+  });
+  const col = new THREE.Color();
+  for (const grp of groups) {
+    const isRotor = /^(main-rotor|tail-rotor|propeller)/.test(grp.name);
+    const paintChildren = grp.children.filter(c => {
+      if (!c.isMesh || !c.geometry || !c.material || Array.isArray(c.material)) return false;
+      const m = c.material;
+      if (isBoss) {
+        return !m.map && !m.normalMap && !m.roughnessMap && !m.aoMap
+          && (m.name === 'Carbon belly' || m.name === 'Machined alloy');
+      }
+      return !m.map && !m.normalMap && !m.roughnessMap && !m.aoMap
+        && m.name !== 'Enamel upper panels'
+        && !/glass|mfd|flight suit|visor/i.test(m.name)
+        && m.userData?.previewSurfaceKind !== 5
+        && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial
+        && (isRotor || m.metalness < .55) && !(m.emissive?.getHex() > 0);
+    });
+    if (paintChildren.length <= 1) continue;
+    const parts = [];
+    for (const c of paintChildren) {
+      c.updateMatrix();
+      const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+      for (const attrName of Object.keys(g.attributes)) {
+        if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') g.deleteAttribute(attrName);
+      }
+      if (!g.getAttribute('normal')) g.computeVertexNormals();
+      if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+      g.applyMatrix4(c.matrix);
+      const count = g.getAttribute('position').count;
+      const rgb = new Float32Array(count * 3);
+      if (isBoss) {
+        col.set(c.material.name === 'Machined alloy' ? '#BDCDC9' : '#293944');
+      } else {
+        col.copy(c.material.color);
+      }
+      for (let i = 0; i < count; i++) col.toArray(rgb, i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+      parts.push(g);
+    }
+    const mergedGeo = mergeGeometries(parts, false);
+    for (const p of parts) p.dispose();
+    if (!mergedGeo) continue;
+    mergedGeo.computeBoundingSphere();
+    const first = paintChildren[0];
+    const mergedMat = new THREE.MeshStandardMaterial(isBoss ? {
+      name: 'Carbon alloy trim',
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: .48,
+      metalness: .40,
+      side: first.material.side
+    } : {
+      name: first.material.name,
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: .52,
+      metalness: isRotor ? .28 : 0.05
+    });
+    const mergedMesh = new THREE.Mesh(mergedGeo, mergedMat);
+    mergedMesh.name = first.name;
+    const usedElsewhere = new Set();
+    for (const c of paintChildren) grp.remove(c);
+    scene.traverse(o => {
+      if (o.isMesh) {
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) usedElsewhere.add(m);
+      }
+    });
+    for (const c of paintChildren) {
+      c.geometry.dispose();
+      if (!usedElsewhere.has(c.material)) c.material.dispose();
+    }
+    grp.add(mergedMesh);
+  }
+}
+
 /** Cache owns geometry/template materials and shared PBR maps. Each live visual owns only cloned materials. */
 export class GP01Assets {
   constructor(load = url => new GLTFLoader().loadAsync(url)) {
@@ -195,6 +282,7 @@ export class GP01Assets {
                 disposeTree(g.scene);
                 throw Error('Disposed GP01 cache');
               }
+              optimizeGp01Template(g.scene, key);
               this.lodTemplates.set(key, g.scene);
               return g.scene;
             })
@@ -213,6 +301,7 @@ export class GP01Assets {
               disposeTree(g.scene);
               throw Error('Disposed GP01 cache');
             }
+            optimizeGp01Template(g.scene, key);
             this.templates.set(key, g.scene);
             return g.scene;
           })
@@ -343,6 +432,7 @@ export class GP01Assets {
               } else if (!isCrewWear) {
                 if (finishAirframePaint(n)) paintMats.push(n);
               }
+              if (n.transparent && n.side === THREE.DoubleSide) n.forceSinglePass = true;
               clones.set(m, n);
             }
             return clones.get(m);
@@ -435,6 +525,7 @@ export class GP01Assets {
             for (const mat of Array.isArray(child.material) ? child.material : [child.material]) {
               if (mat && !bladeMats.includes(mat)) {
                 mat.transparent = true;
+                if (mat.side === THREE.DoubleSide) mat.forceSinglePass = true;
                 bladeMats.push(mat);
               }
             }

@@ -197,6 +197,9 @@ export function finishBossMaterial(material, key, reflection) {
       material.metalness = .16;
       attachHeroFresnelRim(material, { role: 'boss', warmMix: 0.25, rimScale: 0.85 });
       break;
+    case 'Carbon alloy trim':
+      attachHeroFresnelRim(material, { role: 'boss', warmMix: 0.25, rimScale: 0.85 });
+      break;
     case 'Machined alloy':
       material.color.set('#BDCDC9');
       material.roughness = .28;

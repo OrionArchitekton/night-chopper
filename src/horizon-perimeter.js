@@ -1,10 +1,44 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WORLD } from './config.js';
 import { HORIZON_PROFILES, sampleHorizonSurfaceHeight } from './horizon-landscape.js';
 import { createConiferCrownGeometry } from './vegetation-geometry.js';
 import { createTerrainSampler } from './terrain-mesh.js';
 
 const TAU = Math.PI * 2;
+
+function bakePerimeterParts(parts) {
+  const m4 = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  const e = new THREE.Euler();
+  const q = new THREE.Quaternion();
+  const s = new THREE.Vector3();
+  const c = new THREE.Color();
+  const geos = parts.map(({ geo, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], color = '#ffffff' }) => {
+    const owned = geo.index ? geo.toNonIndexed() : geo.clone();
+    for (const attrName of Object.keys(owned.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+        owned.deleteAttribute(attrName);
+      }
+    }
+    if (!owned.getAttribute('normal')) owned.computeVertexNormals();
+    p.set(...pos);
+    e.set(...rot);
+    q.setFromEuler(e);
+    s.set(...scale);
+    m4.compose(p, q, s);
+    owned.applyMatrix4(m4);
+    const count = owned.getAttribute('position').count;
+    const colors = new Float32Array(count * 3);
+    c.set(color);
+    for (let i = 0; i < count; i++) c.toArray(colors, i * 3);
+    owned.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return owned;
+  });
+  const merged = mergeGeometries(geos, false);
+  for (const g of geos) g.dispose();
+  return merged;
+}
 
 function makeRng(seed = 101) {
   let s = seed | 0;
@@ -215,7 +249,7 @@ export function buildHorizonPerimeter(ctx, world, mission) {
     kind, layout, waterLevel, root,
     registerGeo, registerMat, addInstanced, animatedBoats,
     boxGeo, cylGeo, rockGeo0, rockGeo1, rockGeo2, surfGeo,
-    shoreRockMat, snowMat, foamMat, trussMat, curbMat
+    shoreRockMat, snowMat, foamMat, trussMat, curbMat, foamItems
   } = ctx;
 
   const seed = mission.seed ?? 47;
@@ -253,6 +287,11 @@ export function buildHorizonPerimeter(ctx, world, mission) {
 
   const perimeterAnimators = [];
   const perimeterTurbines = [];
+  const outerFreighterRecords = [];
+  const outerTurbineBases = [];
+  const outerTurbineMasts = [];
+  const outerTurbineNacelles = [];
+  const outerTurbineHubs = [];
 
   const beaconMat = registerMat(createBeaconPulseMaterial());
   perimeterAnimators.push(t => { beaconMat.userData.uTime.value = t; });
@@ -269,9 +308,6 @@ export function buildHorizonPerimeter(ctx, world, mission) {
   }));
 
   let shipGeo = null;
-  let shipHullMat = null;
-  let shipBridgeMat = null;
-  let shipDeckMat = null;
   let outerTurbineMat = null;
   let outerBladeGeo = null;
 
@@ -790,68 +826,39 @@ export function buildHorizonPerimeter(ctx, world, mission) {
   function addOuterFreighter(fx, fz, ry, length) {
     if (!shipGeo) {
       shipGeo = registerGeo(createShipHullGeo());
-      shipHullMat = registerMat(new THREE.MeshStandardMaterial({ color: '#243c4c', roughness: 0.55, metalness: 0.25 }));
-      shipBridgeMat = registerMat(new THREE.MeshStandardMaterial({ color: '#dde7e4', roughness: 0.45, metalness: 0.1 }));
-      shipDeckMat = registerMat(new THREE.MeshStandardMaterial({ color: '#9c4b37', roughness: 0.72 }));
     }
-    const ship = new THREE.Group();
-    ship.name = 'remaster-perimeter-freighter';
-    ship.userData.tier = 'high';
+    const ship = new THREE.Object3D();
     ship.position.set(fx, waterLevel + 0.1, fz);
     ship.rotation.y = ry;
     const beam = length * 0.28;
-    const hull = new THREE.Mesh(shipGeo, shipHullMat);
-    hull.scale.set(beam, 2.8, length);
-    const deck = new THREE.Mesh(boxGeo, shipDeckMat);
-    deck.position.set(0, 2.9, 0);
-    deck.scale.set(beam * 0.78, 0.25, length * 0.78);
-    const bridge = new THREE.Mesh(boxGeo, shipBridgeMat);
-    bridge.position.set(0, 4.9, length * 0.24);
-    bridge.scale.set(beam * 0.68, 3.6, length * 0.18);
-    const win = new THREE.Mesh(boxGeo, glowWindowMat);
-    win.position.set(0, 5.7, length * 0.24 - length * 0.092);
-    win.scale.set(beam * 0.56, 0.55, 0.15);
-    const containers = new THREE.Mesh(boxGeo, shipDeckMat);
-    containers.position.set(0, 3.85, -length * 0.08);
-    containers.scale.set(beam * 0.58, 1.75, length * 0.42);
-    const mast = new THREE.Mesh(cylGeo, trussMat);
-    mast.position.set(0, 7.8, length * 0.24);
-    mast.scale.set(0.14, 2.6, 0.14);
-    ship.add(hull, deck, bridge, win, containers, mast);
-    root.add(ship);
-    animatedBoats.push({ ship, baseY: waterLevel + 0.12, phase: fx * 0.09 + fz * 0.07 });
+    const rec = { ship, baseY: waterLevel + 0.12, phase: fx * 0.09 + fz * 0.07, fx, fz, ry, length, beam, idx: outerFreighterRecords.length };
+    outerFreighterRecords.push(rec);
+    animatedBoats.push(rec);
   }
 
   function addOuterWindTurbine(tx, tz, ry) {
     if (!outerTurbineMat) {
       outerTurbineMat = registerMat(new THREE.MeshStandardMaterial({ color: '#dbe7ec', roughness: 0.42, metalness: 0.25 }));
-      outerBladeGeo = registerGeo(new THREE.BoxGeometry(0.42, 8.2, 0.14));
-      outerBladeGeo.translate(0, 4.1, 0);
+      const bladePieces = [];
+      for (let b = 0; b < 3; b++) {
+        const piece = new THREE.BoxGeometry(0.42, 8.2, 0.14);
+        piece.translate(0, 4.1, 0);
+        piece.rotateZ((b * TAU) / 3);
+        bladePieces.push(piece);
+      }
+      outerBladeGeo = registerGeo(mergeGeometries(bladePieces, false));
+      for (const p of bladePieces) p.dispose();
     }
-    const tGroup = new THREE.Group();
-    tGroup.name = 'remaster-perimeter-turbine';
-    tGroup.userData.tier = 'high';
-    tGroup.position.set(tx, waterLevel, tz);
-    tGroup.rotation.y = ry;
-    const base = new THREE.Mesh(cylGeo, curbMat);
-    base.scale.set(1.4, 3.6, 1.4);
-    base.position.y = 1.8;
-    const mast = new THREE.Mesh(cylGeo, outerTurbineMat);
-    mast.scale.set(0.55, 24, 0.55);
-    mast.position.y = 14;
-    const nacelle = new THREE.Mesh(boxGeo, outerTurbineMat);
-    nacelle.scale.set(1.5, 1.4, 3.2);
-    nacelle.position.set(0, 26.2, -0.3);
-    const hub = new THREE.Group();
-    hub.position.set(0, 26.2, 1.5);
-    for (let b = 0; b < 3; b++) {
-      const blade = new THREE.Mesh(outerBladeGeo, outerTurbineMat);
-      blade.rotation.z = (b * TAU) / 3;
-      hub.add(blade);
-    }
-    tGroup.add(base, mast, nacelle, hub);
-    root.add(tGroup);
-    perimeterTurbines.push({ hub, speed: 0.9 + (tx % 3) * 0.12, phase: tx * 0.1 });
+    const cos = Math.cos(ry), sin = Math.sin(ry);
+    const worldPt = (lx, ly, lz) => [tx + lx * cos + lz * sin, waterLevel + ly, tz - lx * sin + lz * cos];
+    outerTurbineBases.push({ x: tx, y: waterLevel + 1.8, z: tz, ry, sx: 1.4, sy: 3.6, sz: 1.4 });
+    outerTurbineMasts.push({ x: tx, y: waterLevel + 14, z: tz, ry, sx: 0.55, sy: 24, sz: 0.55 });
+    const [nx, ny, nz] = worldPt(0, 26.2, -0.3);
+    outerTurbineNacelles.push({ x: nx, y: ny, z: nz, ry, sx: 1.5, sy: 1.4, sz: 3.2 });
+    const [hx, hy, hz] = worldPt(0, 26.2, 1.5);
+    const idx = outerTurbineHubs.length;
+    outerTurbineHubs.push({ x: hx, y: hy, z: hz, ry, sx: 1, sy: 1, sz: 1 });
+    perimeterTurbines.push({ index: idx, x: hx, y: hy, z: hz, ry, speed: 0.9 + (tx % 3) * 0.12, phase: tx * 0.1 });
   }
 
   function addTunnelPortal(px, py, pz, ry, stoneCol, lightCol) {
@@ -939,8 +946,7 @@ export function buildHorizonPerimeter(ctx, world, mission) {
   // ---------------------------------------------------------------------------
   // EMIT SHARED INSTANCED BATCHES
   // ---------------------------------------------------------------------------
-  addInstanced('remaster-perimeter-rocks-0', rockGeo0, shoreRockMat, perimeterRock0, 'all', false);
-  addInstanced('remaster-perimeter-rocks-1', rockGeo1, shoreRockMat, perimeterRock1, 'all', false);
+  addInstanced('remaster-perimeter-rocks-1', rockGeo1, shoreRockMat, [...perimeterRock0, ...perimeterRock1], 'all', false);
   addInstanced('remaster-perimeter-rocks-2', rockGeo2, shoreRockMat, perimeterRock2, 'high', false);
   if (perimeterButtes.length) {
     const butteGeo = registerGeo(createSteppedButteGeometry());
@@ -954,7 +960,74 @@ export function buildHorizonPerimeter(ctx, world, mission) {
   addInstanced('remaster-perimeter-trusses', cylGeo, archStructMat, perimeterTruss, 'high', false);
   addInstanced('remaster-perimeter-glows', boxGeo, glowWindowMat, perimeterGlows, 'high', false);
   addInstanced('remaster-perimeter-beacons', boxGeo, beaconMat, beaconItems, 'high', false);
-  addInstanced('remaster-perimeter-surf', surfGeo, foamMat, outerFoamItems, 'high', false);
+  if (Array.isArray(foamItems) && outerFoamItems.length) {
+    foamItems.push(...outerFoamItems);
+  } else {
+    addInstanced('remaster-perimeter-surf', surfGeo, foamMat, outerFoamItems, 'high', false);
+  }
+
+  let freighterInst = null, freighterWinInst = null;
+  if (outerFreighterRecords.length) {
+    const freighterGeo = registerGeo(bakePerimeterParts([
+      { geo: shipGeo, pos: [0, 0, 0], scale: [1, 2.8, 1], color: '#243c4c' },
+      { geo: boxGeo, pos: [0, 2.9, 0], scale: [0.78, 0.25, 0.78], color: '#9c4b37' },
+      { geo: boxGeo, pos: [0, 3.85, -0.08], scale: [0.58, 1.75, 0.42], color: '#9c4b37' },
+      { geo: boxGeo, pos: [0, 4.9, 0.24], scale: [0.68, 3.6, 0.18], color: '#dde7e4' },
+      { geo: cylGeo, pos: [0, 7.8, 0.24], scale: [0.025, 2.6, 0.012], color: '#' + trussMat.color.getHexString() }
+    ]));
+    const freighterMat = registerMat(new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.56,
+      metalness: 0.18
+    }));
+    const fHulls = outerFreighterRecords.map(r => ({ x: r.fx, y: waterLevel + 0.1, z: r.fz, ry: r.ry, sx: r.beam, sy: 1, sz: r.length }));
+    const fWins = outerFreighterRecords.map(r => ({ x: r.fx, y: waterLevel + 5.8, z: r.fz, ry: r.ry, sx: r.beam * 0.56, sy: 0.55, sz: 0.15 }));
+    freighterInst = addInstanced('remaster-perimeter-freighter', freighterGeo, freighterMat, fHulls, 'high', false, true);
+    freighterWinInst = addInstanced('remaster-perimeter-freighter-windows', boxGeo, glowWindowMat, fWins, 'high', false, true);
+
+    const localPos = new THREE.Vector3(), localScale = new THREE.Vector3(), idQuat = new THREE.Quaternion();
+    const localMat4 = new THREE.Matrix4(), partMat4 = new THREE.Matrix4();
+    const syncFreighters = () => {
+      for (const r of outerFreighterRecords) {
+        r.ship.updateMatrix();
+        const writePart = (inst, slot, lx, ly, lz, sx, sy, sz) => {
+          if (!inst) return;
+          localPos.set(lx, ly, lz);
+          localScale.set(sx, sy, sz);
+          localMat4.compose(localPos, idQuat, localScale);
+          partMat4.multiplyMatrices(r.ship.matrix, localMat4);
+          inst.setMatrixAt(slot, partMat4);
+        };
+        writePart(freighterInst, r.idx, 0, 0, 0, r.beam, 1, r.length);
+        writePart(freighterWinInst, r.idx, 0, 5.7, r.length * 0.24 - r.length * 0.092, r.beam * 0.56, 0.55, 0.15);
+      }
+      if (freighterInst) freighterInst.instanceMatrix.needsUpdate = true;
+      if (freighterWinInst) freighterWinInst.instanceMatrix.needsUpdate = true;
+    };
+    syncFreighters();
+    perimeterAnimators.push(() => syncFreighters());
+  }
+
+  let outerTurbineHubInst = null;
+  if (outerTurbineHubs.length) {
+    const outerTurbineTowerGeo = registerGeo(bakePerimeterParts([
+      { geo: cylGeo, pos: [0, 1.8, 0], scale: [1.4, 3.6, 1.4], color: '#' + curbMat.color.getHexString() },
+      { geo: cylGeo, pos: [0, 14, 0], scale: [0.55, 24, 0.55], color: '#dbe7ec' },
+      { geo: boxGeo, pos: [0, 26.2, -0.3], scale: [1.5, 1.4, 3.2], color: '#dbe7ec' }
+    ]));
+    const outerTurbineTowerMat = registerMat(new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.48,
+      metalness: 0.22
+    }));
+    const outerTowers = outerTurbineBases.map(b => ({
+      x: b.x, y: waterLevel, z: b.z, ry: b.ry, sx: 1, sy: 1, sz: 1
+    }));
+    addInstanced('remaster-perimeter-turbine-towers', outerTurbineTowerGeo, outerTurbineTowerMat, outerTowers, 'high', false);
+    outerTurbineHubInst = addInstanced('remaster-perimeter-turbine', outerBladeGeo, outerTurbineMat, outerTurbineHubs, 'high', false, true);
+  }
 
   if (coniferTrunks.length || coniferCrowns.length || cypressCrowns.length || snagItems.length) {
     const pTreeMat = registerMat(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92, metalness: 0 }));
@@ -1092,14 +1165,22 @@ export function buildHorizonPerimeter(ctx, world, mission) {
   collarMesh.receiveShadow = true;
   root.add(collarMesh);
 
+  const hubDummy = new THREE.Object3D();
   return {
     update(time, settings) {
       const reduced = !!settings?.reduceMotion;
       if (reduced) return;
       for (let i = 0; i < perimeterAnimators.length; i++) perimeterAnimators[i](time);
-      for (let i = 0; i < perimeterTurbines.length; i++) {
-        const pt = perimeterTurbines[i];
-        pt.hub.rotation.z = time * pt.speed + pt.phase;
+      if (outerTurbineHubInst && perimeterTurbines.length) {
+        for (let i = 0; i < perimeterTurbines.length; i++) {
+          const pt = perimeterTurbines[i];
+          hubDummy.position.set(pt.x, pt.y, pt.z);
+          hubDummy.rotation.set(0, pt.ry, time * pt.speed + pt.phase, 'YXZ');
+          hubDummy.scale.set(1, 1, 1);
+          hubDummy.updateMatrix();
+          outerTurbineHubInst.setMatrixAt(pt.index, hubDummy.matrix);
+        }
+        outerTurbineHubInst.instanceMatrix.needsUpdate = true;
       }
     }
   };

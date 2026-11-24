@@ -501,6 +501,7 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
   const ownedMaterials = [];
   const ownedInstanced = [];
   const layerRecords = [];
+  const pendingStaticBatches = [];
   const uniforms = {
     uTime: { value: 0 },
     uWindVec: { value: new THREE.Vector2(0.8, 0.3) }
@@ -511,18 +512,25 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
 
   const dummy = new THREE.Object3D();
   const colorObj = new THREE.Color();
+  const bakeMat = new THREE.Matrix4();
+  const bakePos = new THREE.Vector3();
+  const bakeQuat = new THREE.Quaternion();
+  const bakeEuler = new THREE.Euler();
+  const bakeScale = new THREE.Vector3();
 
   function addLayer(name, geometry, material, items, { tier = 'medium', castShadow = true, dynamic = false } = {}) {
     if (!items.length) return null;
+    if (!dynamic) {
+      pendingStaticBatches.push({ name, geometry, material, items, tier, castShadow });
+      return null;
+    }
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
     mesh.name = name;
     mesh.castShadow = castShadow;
     mesh.receiveShadow = true;
     mesh.userData.tier = tier;
-    if (dynamic) {
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    }
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     let hasColors = false;
     items.forEach((it, i) => {
       dummy.position.set(it.x, it.y, it.z);
@@ -545,6 +553,113 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
     root.add(mesh);
     layerRecords.push({ mesh, tier, fullCount: items.length });
     return mesh;
+  }
+
+  function flushStaticBatches() {
+    const groups = new Map();
+    for (const batch of pendingStaticBatches) {
+      const matIdx = ownedMaterials.indexOf(batch.material);
+      const groupKey = `${matIdx}:${batch.tier}:${batch.castShadow ? 1 : 0}`;
+      let list = groups.get(groupKey);
+      if (!list) {
+        list = [];
+        groups.set(groupKey, list);
+      }
+      list.push(batch);
+    }
+    for (const batches of groups.values()) {
+      if (batches.length === 1) {
+        const b = batches[0];
+        const mesh = new THREE.InstancedMesh(b.geometry, b.material, b.items.length);
+        mesh.name = b.name;
+        mesh.castShadow = b.castShadow;
+        mesh.receiveShadow = true;
+        mesh.userData.tier = b.tier;
+        let hasColors = false;
+        b.items.forEach((it, i) => {
+          dummy.position.set(it.x, it.y, it.z);
+          dummy.rotation.set(it.rx ?? 0, it.ry ?? 0, it.rz ?? 0);
+          dummy.scale.set(it.sx ?? 1, it.sy ?? 1, it.sz ?? 1);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          if (it.color) {
+            hasColors = true;
+            colorObj.set(it.color);
+            mesh.setColorAt(i, colorObj);
+          } else {
+            mesh.setColorAt(i, colorObj.set('#ffffff'));
+          }
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        if (hasColors && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        ownedInstanced.push(mesh);
+        root.add(mesh);
+        layerRecords.push({ mesh, tier: b.tier, fullCount: b.items.length });
+        continue;
+      }
+
+      const bakedParts = [];
+      const instanceEndVerts = [];
+      let totalVerts = 0;
+      const first = batches[0];
+      for (const b of batches) {
+        const base = b.geometry.index ? b.geometry.toNonIndexed() : b.geometry.clone();
+        for (const attrName of Object.keys(base.attributes)) {
+          if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'color') {
+            base.deleteAttribute(attrName);
+          }
+        }
+        if (!base.getAttribute('normal')) base.computeVertexNormals();
+        const vCount = base.getAttribute('position').count;
+        const baseColors = base.getAttribute('color');
+        if (!baseColors && first.material?.vertexColors) {
+          const white = new Float32Array(vCount * 3);
+          white.fill(1);
+          base.setAttribute('color', new THREE.BufferAttribute(white, 3));
+        }
+        const srcColors = base.getAttribute('color')?.array ?? null;
+        for (const it of b.items) {
+          const instGeo = base.clone();
+          bakePos.set(it.x, it.y, it.z);
+          bakeEuler.set(it.rx ?? 0, it.ry ?? 0, it.rz ?? 0);
+          bakeQuat.setFromEuler(bakeEuler);
+          bakeScale.set(it.sx ?? 1, it.sy ?? 1, it.sz ?? 1);
+          bakeMat.compose(bakePos, bakeQuat, bakeScale);
+          instGeo.applyMatrix4(bakeMat);
+          if (srcColors && it.color) {
+            colorObj.set(it.color);
+            const colAttr = instGeo.getAttribute('color');
+            const dst = colAttr.array;
+            for (let k = 0; k < dst.length; k += 3) {
+              dst[k] = srcColors[k] * colorObj.r;
+              dst[k + 1] = srcColors[k + 1] * colorObj.g;
+              dst[k + 2] = srcColors[k + 2] * colorObj.b;
+            }
+          }
+          bakedParts.push(instGeo);
+          totalVerts += vCount;
+          instanceEndVerts.push(totalVerts);
+        }
+        base.dispose();
+      }
+      const mergedGeo = regGeo(mergeGeometries(bakedParts, false));
+      for (const g of bakedParts) g.dispose();
+      const mesh = new THREE.Mesh(mergedGeo, first.material);
+      mesh.name = `${first.name}-batch-${first.tier}`;
+      mesh.castShadow = first.castShadow;
+      mesh.receiveShadow = true;
+      mesh.userData.tier = first.tier;
+      mesh.geometry.computeBoundingSphere();
+      root.add(mesh);
+      layerRecords.push({
+        mesh,
+        tier: first.tier,
+        fullCount: instanceEndVerts.length,
+        instanceEndVerts
+      });
+    }
+    pendingStaticBatches.length = 0;
   }
 
   const roads = layout.roads.map(roadRect);
@@ -984,6 +1099,8 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
     addLayer('kitbash-volcano-basalt', regGeo(buildBasaltClusterGeometry()), stdMat, basalt, { tier: 'high' });
   }
 
+  flushStaticBatches();
+
   if (compatOption) root.visible = false;
 
   let disposed = false;
@@ -1007,7 +1124,14 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
       const targetCount = densityScale >= 1
         ? rec.fullCount
         : Math.max(1, Math.round(rec.fullCount * densityScale));
-      if (rec.mesh.count !== targetCount) rec.mesh.count = targetCount;
+      if (rec.mesh.isInstancedMesh) {
+        if (rec.mesh.count !== targetCount) rec.mesh.count = targetCount;
+      } else if (rec.instanceEndVerts) {
+        const targetVerts = densityScale >= 1
+          ? Infinity
+          : rec.instanceEndVerts[Math.min(rec.instanceEndVerts.length - 1, targetCount - 1)];
+        rec.mesh.geometry.setDrawRange(0, targetVerts);
+      }
     }
 
     const t = reduceMotion ? 0 : (Number.isFinite(time) ? time : 0);

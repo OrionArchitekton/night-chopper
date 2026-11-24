@@ -87,7 +87,11 @@ export function createWindsocks(mission, sites = mission?.sites ?? []) {
       `#include <begin_vertex>
       float sockT = clamp((position.z - 0.14) / 1.50, 0.0, 1.0);
       vSockT = sockT;
-      vec3 sockOrigin = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      #ifdef USE_INSTANCING
+        vec3 sockOrigin = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      #else
+        vec3 sockOrigin = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      #endif
       float sockPhase = sockOrigin.x * 0.37 + sockOrigin.z * 0.53;
       float waveRate = 4.2 + uWindSpeed * 0.72;
       float waveAmp = (1.0 - uReduceMotion) * (0.045 + clamp(uWindSpeed / 16.0, 0.0, 1.0) * 0.095);
@@ -110,42 +114,86 @@ export function createWindsocks(mission, sites = mission?.sites ?? []) {
     );
   };
 
-  const windsocks = [];
-  for (let i = 0; i < placements.length; i++) {
-    const p = placements[i];
+  const count = placements.length;
+  const dummy = new THREE.Object3D();
+  const sockDummy = new THREE.Object3D();
+  sockDummy.rotation.order = 'YXZ';
+  const poleMesh = count ? new THREE.InstancedMesh(poleGeo, poleMat, count) : null;
+  const capMesh = count ? new THREE.InstancedMesh(capGeo, capMat, count) : null;
+  const ringMesh = count ? new THREE.InstancedMesh(ringGeo, poleMat, count) : null;
+  const sockInstMesh = count ? new THREE.InstancedMesh(sockGeo, sockMat, count) : null;
+  if (count) {
+    poleMesh.name = 'Windsock poles';
+    poleMesh.castShadow = true;
+    poleMesh.receiveShadow = true;
+    capMesh.name = 'Windsock caps';
+    ringMesh.name = 'Windsock swivel rings';
+    sockInstMesh.name = 'Windsock fabrics';
+    sockInstMesh.castShadow = false;
+    sockInstMesh.receiveShadow = true;
+    for (let i = 0; i < count; i++) {
+      const p = placements[i];
+      dummy.position.set(p.x, p.y + poleHeight * 0.5, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      poleMesh.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(p.x, p.y + poleHeight + 0.05, p.z);
+      dummy.updateMatrix();
+      capMesh.setMatrixAt(i, dummy.matrix);
+    }
+    poleMesh.instanceMatrix.needsUpdate = true;
+    capMesh.instanceMatrix.needsUpdate = true;
+    poleMesh.computeBoundingSphere();
+    capMesh.computeBoundingSphere();
+    group.add(poleMesh, capMesh, ringMesh, sockInstMesh);
+  }
+
+  const windsocks = placements.map((p, i) => {
     const assembly = new THREE.Group();
     assembly.name = `Windsock ${p.kind} ${i}`;
     assembly.position.set(p.x, p.y, p.z);
-
-    const pole = new THREE.Mesh(poleGeo, poleMat);
-    pole.position.y = poleHeight * 0.5;
-    pole.castShadow = true;
-    pole.receiveShadow = true;
-
-    const cap = new THREE.Mesh(capGeo, capMat);
-    cap.position.y = poleHeight + 0.05;
 
     const pivot = new THREE.Group();
     pivot.name = `Windsock pivot ${i}`;
     pivot.position.set(0, poleHeight - 0.14, 0);
 
-    const swivelRing = new THREE.Mesh(ringGeo, poleMat);
-    swivelRing.position.z = 0.14;
-
-    const sockMesh = new THREE.Mesh(sockGeo, sockMat);
+    const sockMesh = new THREE.Object3D();
     sockMesh.name = `Windsock fabric ${i}`;
-    sockMesh.castShadow = false;
-    sockMesh.receiveShadow = true;
+    pivot.add(sockMesh);
+    assembly.add(pivot);
 
-    pivot.add(swivelRing, sockMesh);
-    assembly.add(pole, cap, pivot);
-    group.add(assembly);
-
-    windsocks.push({ assembly, pivot, sockMesh, placement: p });
-  }
+    return { assembly, pivot, sockMesh, placement: p };
+  });
 
   let currentYaw = 0;
   let disposed = false;
+
+  function syncDynamicMatrices(yaw, cpuPitch) {
+    if (!count) return;
+    const sinY = Math.sin(yaw);
+    const cosY = Math.cos(yaw);
+    for (let i = 0; i < count; i++) {
+      const p = placements[i];
+      const py = p.y + poleHeight - 0.14;
+      dummy.position.set(p.x + sinY * 0.14, py, p.z + cosY * 0.14);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      ringMesh.setMatrixAt(i, dummy.matrix);
+
+      sockDummy.position.set(p.x, py, p.z);
+      sockDummy.rotation.set(cpuPitch, yaw, 0);
+      sockDummy.scale.set(1, 1, 1);
+      sockDummy.updateMatrix();
+      sockInstMesh.setMatrixAt(i, sockDummy.matrix);
+    }
+    ringMesh.instanceMatrix.needsUpdate = true;
+    sockInstMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  syncDynamicMatrices(currentYaw, uniforms.uDroop.value * 0.34);
 
   function update(time = 0, windX = 0, windZ = 0, reduceMotion = false) {
     if (disposed) return;
@@ -172,11 +220,16 @@ export function createWindsocks(mission, sites = mission?.sites ?? []) {
       ws.pivot.rotation.y = currentYaw;
       ws.sockMesh.rotation.x = cpuPitch;
     }
+    syncDynamicMatrices(currentYaw, cpuPitch);
   }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
+    poleMesh?.dispose();
+    capMesh?.dispose();
+    ringMesh?.dispose();
+    sockInstMesh?.dispose();
     poleGeo.dispose();
     capGeo.dispose();
     ringGeo.dispose();

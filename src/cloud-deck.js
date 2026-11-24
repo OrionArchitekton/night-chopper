@@ -24,6 +24,7 @@ function makeCloudLayerMaterial({ altitude, scale, speedMul, opacityScale, profi
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     uniforms: {
       uTime: sharedUniforms.uTime,
       uOffset: sharedUniforms.uOffset,

@@ -219,6 +219,7 @@ export function createSearchlightCone() {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     blending: THREE.AdditiveBlending,
     uniforms: {
       uColor: { value: new THREE.Color('#d8f2f8') },
@@ -526,6 +527,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
         opacity: 0.74,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         depthWrite: false,
         toneMapped: false
       })
@@ -533,6 +535,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         blending: THREE.AdditiveBlending,
         toneMapped: false,
         vertexShader: `
@@ -582,6 +585,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     m.frustumCulled = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.count = 0;
+    m.visible = false;
     group.add(m);
   }
   const heatMat = compatibility ? null : new THREE.ShaderMaterial({
@@ -632,6 +636,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     heatMesh.frustumCulled = false;
     heatMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     heatMesh.count = 0;
+    heatMesh.visible = false;
     heatGroup.add(heatMesh);
   }
 
@@ -677,6 +682,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
   decalMesh.frustumCulled = false;
   decalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   decalMesh.count = 0;
+  decalMesh.visible = false;
   decalGroup.add(decalMesh);
   const wrecks = [];
   const wreckGroup = new THREE.Group();
@@ -692,6 +698,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
   wreckMesh.frustumCulled = false;
   wreckMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   wreckMesh.count = 0;
+  wreckMesh.visible = false;
   wreckGroup.add(wreckMesh);
 
   function createSixWayPuffMaterial(opacity, grid) {
@@ -780,6 +787,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     opacity: 0.56,
     blending: compatibility ? THREE.NormalBlending : THREE.AdditiveBlending,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     depthWrite: false,
     toneMapped: false
   });
@@ -789,6 +797,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     m.frustumCulled = false;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.count = 0;
+    m.visible = false;
     downwashGroup.add(m);
   }
 
@@ -802,6 +811,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
   flareMesh.frustumCulled = false;
   flareMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   flareMesh.count = 0;
+  flareMesh.visible = false;
   flareGroup.add(flareMesh);
 
   const dummy = new THREE.Object3D();
@@ -1126,6 +1136,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     }
     flares.length = fCount;
     flareMesh.count = fCount;
+    flareMesh.visible = fCount > 0;
     if (fCount) {
       flareMesh.instanceMatrix.needsUpdate = true;
       flarePhaseAttr.needsUpdate = true;
@@ -1667,6 +1678,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     }
     sprites.length = sCount;
     spriteMesh.count = sCount;
+    spriteMesh.visible = sCount > 0;
     if (sCount) {
       spriteMesh.instanceMatrix.needsUpdate = true;
       spritePhaseAttr.needsUpdate = true;
@@ -1695,6 +1707,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     }
     smokes.length = kCount;
     smokeMesh.count = kCount;
+    smokeMesh.visible = kCount > 0;
     if (kCount) {
       smokeMesh.instanceMatrix.needsUpdate = true;
       smokePhaseAttr.needsUpdate = true;
@@ -1719,6 +1732,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     }
     rings.length = rCount;
     ringMesh.count = rCount;
+    ringMesh.visible = rCount > 0;
     if (rCount) {
       ringMesh.instanceMatrix.needsUpdate = true;
       if (ringMesh.instanceColor) ringMesh.instanceColor.needsUpdate = true;
@@ -1745,6 +1759,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     }
     debris.length = dCount;
     debrisMesh.count = dCount;
+    debrisMesh.visible = dCount > 0;
     if (dCount) {
       debrisMesh.instanceMatrix.needsUpdate = true;
       if (debrisMesh.instanceColor) debrisMesh.instanceColor.needsUpdate = true;
@@ -1766,6 +1781,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     }
     decals.length = decCount;
     decalMesh.count = decCount;
+    decalMesh.visible = decCount > 0;
     if (decCount) {
       decalMesh.instanceMatrix.needsUpdate = true;
       if (decalMesh.instanceColor) decalMesh.instanceColor.needsUpdate = true;
@@ -1804,6 +1820,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     }
     wrecks.length = wCount;
     wreckMesh.count = wCount;
+    wreckMesh.visible = wCount > 0;
     if (wCount) {
       wreckMesh.instanceMatrix.needsUpdate = true;
       if (wreckMesh.instanceColor) wreckMesh.instanceColor.needsUpdate = true;
@@ -1829,6 +1846,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
       }
       heats.length = hCount;
       heatMesh.count = hCount;
+      heatMesh.visible = hCount > 0;
       if (hCount) {
         heatMesh.instanceMatrix.needsUpdate = true;
         if (heatMesh.instanceColor) heatMesh.instanceColor.needsUpdate = true;
@@ -1865,6 +1883,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     }
     downwashPuffs.length = dwCount;
     downwashMesh.count = dwCount;
+    downwashMesh.visible = dwCount > 0;
     if (dwCount) {
       downwashMesh.instanceMatrix.needsUpdate = true;
       downwashPhaseAttr.needsUpdate = true;
@@ -1889,6 +1908,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     }
     downwashRings.length = dwrCount;
     downwashRingMesh.count = dwrCount;
+    downwashRingMesh.visible = dwrCount > 0;
     if (dwrCount) {
       downwashRingMesh.instanceMatrix.needsUpdate = true;
       if (downwashRingMesh.instanceColor) downwashRingMesh.instanceColor.needsUpdate = true;
@@ -1903,7 +1923,11 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = heats.length = downwashPuffs.length = downwashRings.length = flares.length = 0;
     flareTimers.clear();
     spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = wreckMesh.count = downwashMesh.count = downwashRingMesh.count = flareMesh.count = 0;
-    if (heatMesh) heatMesh.count = 0;
+    spriteMesh.visible = smokeMesh.visible = ringMesh.visible = debrisMesh.visible = decalMesh.visible = wreckMesh.visible = downwashMesh.visible = downwashRingMesh.visible = flareMesh.visible = false;
+    if (heatMesh) {
+      heatMesh.count = 0;
+      heatMesh.visible = false;
+    }
     for (const slot of lights) { slot.life = 0; slot.light.intensity = 0; }
   }
 

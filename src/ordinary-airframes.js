@@ -203,7 +203,7 @@ export function createOrdinaryAirframe(type, compatibility=false) {
   const plume = (type==='chaser'||type==='bomber'||type==='interceptor')
     ? new THREE.Mesh(
         new THREE.ConeGeometry(type==='bomber'?.29:.22, type==='bomber'?1.35:1.05, 10, 1, true),
-        new THREE.MeshBasicMaterial({color:type==='interceptor'?'#ff8f5c':'#ffbe7a',transparent:true,opacity:.72,blending:compatibility?THREE.NormalBlending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,toneMapped:false})
+        new THREE.MeshBasicMaterial({color:type==='interceptor'?'#ff8f5c':'#ffbe7a',transparent:true,opacity:.72,blending:compatibility?THREE.NormalBlending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,toneMapped:false})
       )
     : null;
   if(plume){
