@@ -334,22 +334,30 @@ test('warmMissionShaders handles renderer.compile parallel shader sets with miss
   const matUndefined = new THREE.MeshBasicMaterial();
   const matReady = new THREE.MeshBasicMaterial();
   const matDelayed = new THREE.MeshBasicMaterial();
+  const shield = new THREE.Object3D();
+  shield.visible = false;
+  let visibleDuringCompile = null;
+  let visibleDuringPoll = null;
   let delayedChecks = 0;
   const compiledSet = new Set([matUndefined, matReady, matDelayed]);
   const propMap = new WeakMap([
     [matUndefined, { currentProgram: undefined }],
     [matReady, { currentProgram: { isReady: () => true } }],
-    [matDelayed, { currentProgram: { isReady: () => (++delayedChecks >= 2) } }],
+    [matDelayed, { currentProgram: { isReady: () => { visibleDuringPoll = shield.visible; return ++delayedChecks >= 2; } } }],
   ]);
 
   const view = Object.assign(Object.create(FlightView.prototype), {
     compatibility: false,
     disposed: false,
     graphicsSuspended: false,
+    shield,
     scene: new THREE.Scene(),
     camera: new THREE.PerspectiveCamera(),
     renderer: {
-      compile: () => compiledSet,
+      compile: () => {
+        visibleDuringCompile = shield.visible;
+        return compiledSet;
+      },
       properties: { get: mat => propMap.get(mat) },
       extensions: { get: name => (name === 'KHR_parallel_shader_compile' ? {} : null) },
     },
@@ -357,6 +365,9 @@ test('warmMissionShaders handles renderer.compile parallel shader sets with miss
 
   const ok = await FlightView.prototype.warmMissionShaders.call(view, {});
   assert.equal(ok, true);
+  assert.equal(visibleDuringCompile, true);
+  assert.equal(visibleDuringPoll, false);
+  assert.equal(shield.visible, false);
   assert.equal(compiledSet.size, 0);
   matUndefined.dispose();
   matReady.dispose();

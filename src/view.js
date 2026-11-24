@@ -1315,6 +1315,12 @@ export class FlightView {
       ...(this.vfx?.flareGroup?.children??[])
     ]);
     const saved=[];
+    const restoreVisibility=()=>{
+      while(saved.length){
+        const [obj,prev]=saved.pop();
+        obj.visible=prev;
+      }
+    };
     for(const obj of candidates){
       if(!obj||typeof obj.visible!=='boolean')continue;
       saved.push([obj,obj.visible]);
@@ -1323,7 +1329,11 @@ export class FlightView {
     try{
       if(typeof renderer.compile==='function'){
         const compiled=renderer.compile(scene,camera);
-        if(compiled&&typeof compiled.forEach==='function'&&renderer.properties?.get&&renderer.extensions?.get?.('KHR_parallel_shader_compile')){
+        restoreVisibility();
+        const supported=typeof renderer.getContext==='function'
+          ? renderer.getContext()?.getSupportedExtensions?.()?.includes?.('KHR_parallel_shader_compile')
+          : true;
+        if(compiled&&typeof compiled.forEach==='function'&&renderer.properties?.get&&supported&&renderer.extensions?.get?.('KHR_parallel_shader_compile')){
           for(let tick=0;tick<25&&compiled.size>0;tick++){
             compiled.forEach(mat=>{
               const prog=renderer.properties.get(mat)?.currentProgram;
@@ -1335,16 +1345,15 @@ export class FlightView {
             await new Promise(resolve=>setTimeout(resolve,10));
           }
         }
+        return !this.disposed&&!this.graphicsSuspended;
       }else{
         await renderer.compileAsync(scene,camera);
       }
-      return true;
+      return !this.disposed&&!this.graphicsSuspended;
     }catch{
       return false;
     }finally{
-      for(let i=saved.length-1;i>=0;i--){
-        saved[i][0].visible=saved[i][1];
-      }
+      restoreVisibility();
     }
   }
   aimAt(x,y){
