@@ -12,9 +12,9 @@ const approaches = {
   canyon: ['Copper ridge descent', 3, gate('Ridge shoulder', -46, 43, 26), gate('Settlement approach', -30, 28, -24)],
   snow: ['Research line', 2, gate('Research approach', -48, 36, 29), gate('Rail approach', -20, 24, 38)],
   citadel: ['Gatehouse circuit', 1, gate('Radial avenue', -45, 28, 48), gate('Gatehouse crest', -37, 43, 4)],
-  rain: ['Spillway intercept', 9, gate('West bank', -69, 23, 29), gate('Pump station turn', -48, 34, -6)],
-  wildfire: ['East road intercept', 10, gate('Valley shoulder', -40, 41, 28), gate('East road turn', 29, 26, 30)],
-  glacier: ['Glacier rail approach', 11, gate('Lagoon rim', -45, 39, 22), gate('Crossing approach', -23, 26, -6)],
+  rain: ['Spillway intercept', 6, gate('West bank', -69, 23, 29), gate('Pump station turn', -48, 34, -6)],
+  wildfire: ['East road intercept', 6, gate('Valley shoulder', -40, 41, 28), gate('East road turn', 29, 26, 30)],
+  glacier: ['Glacier rail approach', 6, gate('Lagoon rim', -45, 39, 22), gate('Crossing approach', -23, 26, -6)],
   volcano: ['Crater works descent', 2, gate('Crater rim', -37, 44, 27), gate('Intake approach', -44, 28, -8)]
 };
 

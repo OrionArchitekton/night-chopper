@@ -592,6 +592,11 @@ export class FlightView {
   constructor(canvas,settings){
     this.canvas=canvas;this.settings=settings;this.qualityLevel='high';this.renderSettings={quality:'high',reduceMotion:!!settings.reduceMotion};this.cameraTarget=new THREE.Vector3();this.lookTarget=new THREE.Vector3();this.weatherCenter={x:0,z:0};this.time=0;this.game=null;this.menu=true;this.selectedPilot='niko';this.selectedAircraft='helicopter';this.shake=0;this.camRecoil=0;this.visor=false;this._empPulseTimer=0;this._downwashVfxTimer=0;
     try {
+      const rawSearch=globalThis.location?.search||'';
+      const rendererParam=typeof URLSearchParams==='function'?new URLSearchParams(rawSearch).get('renderer'):null;
+      if(settings?.forceCompatibility||rendererParam==='2d'||rendererParam==='software'||rendererParam==='compatibility'){
+        throw new Error('Compatibility 2D renderer requested');
+      }
       const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
       if(!context)throw new Error('WebGL 2 unavailable');
       this.renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -1105,7 +1110,8 @@ export class FlightView {
     this.deckCrew=null;
     this.deckCrewIndex=-1;
     const resolvedTier=this.qualityTier??(this.settings?.quality==='low'||(this.settings?.quality==='auto'&&globalThis.matchMedia?.('(pointer:coarse)').matches)?'low':this.qualityLevel??'high');
-    this.rescueModels=mission.sites.map((site,i)=>{
+    const activeSites=mission.shelterGroups||mission.sites;
+    this.rescueModels=activeSites.map((site,i)=>{
       const beacon=createBeacon(rescueColor,5.5);beacon.position.set(site.x,site.y+.2,site.z);this.dynamic.add(beacon);
       const workingDeck=hasWorkingDeck(site.platform?.type,mission.mapKind);
       const person=createSurvivor(workingDeck,{compatibility:this.compatibility,variant:mission.index+i,medic:mission.mapKind==='harbor'&&i===0});
@@ -1140,7 +1146,7 @@ export class FlightView {
     });
     if(this.baseBeacon)disposeModel(this.baseBeacon);this.baseBeacon=createBeacon(winter?'#3d6f9f':'#a9d9ff',7.5);this.baseBeacon.position.set(mission.base.x,mission.base.y+.2,mission.base.z);this.dynamic.add(this.baseBeacon);
     for(const [i,d] of (mission.mapHazards??[]).entries()){const id=d.id??`map-${mission.index}-${i}`,model=createMapHazard(d);model.userData.descriptor=d;model.userData.update(initialHazard(d),0,this.settings.reduceMotion);this.mapHazardModels.set(id,model);this.dynamic.add(model);}
-    this.labelLayer.innerHTML=mission.sites.map((_,i)=>`<div class="world-label" data-label="${i}"><b>＋</b> RESCUE ${String(i+1).padStart(2,'0')}</div>`).join('')+'<div class="world-label home" data-label="home"><b>H</b> HOME BASE</div>'+(mission.mapHazards??[]).map((d,i)=>`<div class="world-label" data-map-hazard="${d.id??`map-${mission.index}-${i}`}" style="color:#ffcc8d;border-color:#ffbd7560" hidden></div>`).join('');
+    this.labelLayer.innerHTML=activeSites.map((_,i)=>`<div class="world-label" data-label="${i}"><b>＋</b> RESCUE ${String(i+1).padStart(2,'0')}</div>`).join('')+'<div class="world-label home" data-label="home"><b>H</b> HOME BASE</div>'+(mission.mapHazards??[]).map((d,i)=>`<div class="world-label" data-map-hazard="${d.id??`map-${mission.index}-${i}`}" style="color:#ffcc8d;border-color:#ffbd7560" hidden></div>`).join('');
     this.interceptorLabels = createInterceptorLabels(this.labelLayer);
     this._callouts = [];
     this._calloutPool = [];
@@ -1267,7 +1273,7 @@ export class FlightView {
   async _runWarmMissionShaders(game=this.game){
     if(this.disposed||this.compatibility||this.graphicsSuspended)return false;
     const renderer=this.renderer,scene=this.scene,camera=this.camera;
-    if(!renderer||typeof renderer.compileAsync!=='function'||!scene||!camera)return false;
+    if(!renderer||(typeof renderer.compile!=='function'&&typeof renderer.compileAsync!=='function')||!scene||!camera)return false;
     void game;
     const candidates=new Set([
       this.shield,
@@ -1309,20 +1315,45 @@ export class FlightView {
       ...(this.vfx?.flareGroup?.children??[])
     ]);
     const saved=[];
+    const restoreVisibility=()=>{
+      while(saved.length){
+        const [obj,prev]=saved.pop();
+        obj.visible=prev;
+      }
+    };
     for(const obj of candidates){
       if(!obj||typeof obj.visible!=='boolean')continue;
       saved.push([obj,obj.visible]);
       obj.visible=true;
     }
     try{
-      await renderer.compileAsync(scene,camera);
-      return true;
+      if(typeof renderer.compile==='function'){
+        const compiled=renderer.compile(scene,camera);
+        restoreVisibility();
+        const supported=typeof renderer.getContext==='function'
+          ? renderer.getContext()?.getSupportedExtensions?.()?.includes?.('KHR_parallel_shader_compile')
+          : true;
+        if(compiled&&typeof compiled.forEach==='function'&&renderer.properties?.get&&supported&&renderer.extensions?.get?.('KHR_parallel_shader_compile')){
+          for(let tick=0;tick<25&&compiled.size>0;tick++){
+            compiled.forEach(mat=>{
+              const prog=renderer.properties.get(mat)?.currentProgram;
+              if(this.disposed||this.graphicsSuspended||!prog||typeof prog.isReady!=='function'||prog.isReady()){
+                compiled.delete(mat);
+              }
+            });
+            if(compiled.size===0||this.disposed||this.graphicsSuspended)break;
+            await new Promise(resolve=>setTimeout(resolve,10));
+          }
+        }
+        return !this.disposed&&!this.graphicsSuspended;
+      }else{
+        await renderer.compileAsync(scene,camera);
+      }
+      return !this.disposed&&!this.graphicsSuspended;
     }catch{
       return false;
     }finally{
-      for(let i=saved.length-1;i>=0;i--){
-        saved[i][0].visible=saved[i][1];
-      }
+      restoreVisibility();
     }
   }
   aimAt(x,y){
@@ -2487,8 +2518,8 @@ export class FlightView {
     }
   }
   frameMovingPickup(p,fx,fz){
-    const deck=this.game.rescues[this.deckCrewIndex];
-    if(deck.status!=='waiting' || this.game.isRescueLocked(deck))return;
+    const deck=this.game?.rescues?.[this.deckCrewIndex];
+    if(!deck||deck.status!=='waiting' || this.game.isRescueLocked(deck))return;
     const dx=deck.x-p.x,dz=deck.z-p.z,range=Math.hypot(dx,dz);
     if(range>=52)return;
     if(this.game.contract.status==='active' && this.game.target!==deck && this.game.hoverTarget!==deck)return;
@@ -2883,13 +2914,15 @@ export class FlightView {
     positionInterceptorLabels(this);
     this.hazardLabels.forEach(label=>label.hidden=true);
     for(const h of g.mapHazards??[]){const label=this.hazardLabels.get(h.id);if(!label||h.phase==='idle')continue;const point=this.project(h.x,(h.y??18)+(h.kind==='storm'?16:6),h.z);if(!point.visible||point.x<50||point.x>this.width-50||point.y<Math.max(170,bossClearance)||point.y>this.height-185)continue;const text=h.phase==='warning'?`${h.label} · ${Math.max(0,h.warningRemaining??0).toFixed(1)}s`:(h.activeLabel||(h.kind==='storm'?'LIGHTNING':h.label));if(label.textContent!==text)label.textContent=text;label.hidden=false;label.style.transform=`translate(${point.x}px,${point.y}px) translate(-50%,-100%)`;}
-    const mobileWarning=this.width<=700&&document.querySelector('#hud')?.classList.contains('has-flight-warning'),toastVisible=document.querySelector('#toast')?.classList.contains('visible');
-    const safeTop=Math.max(110,Math.min(Math.max(bossClearance,mobileWarning?(toastVisible?250:190):155),this.height-190));
+    const isNarrow=this.width<=760,isPortrait=isNarrow&&this.height>this.width;
+    const mobileWarning=isNarrow&&document.querySelector('#hud')?.classList.contains('has-flight-warning'),toastVisible=document.querySelector('#toast')?.classList.contains('visible');
+    const minSafeTop=isPortrait?(toastVisible||mobileWarning?252:198):110;
+    const safeTop=Math.max(minSafeTop,Math.min(Math.max(bossClearance,mobileWarning?(toastVisible?272:215):155),this.height-190));
     const target=g.target;const targetY=signal&&target.index===signal.siteIndex?signal.height:target.status==='waiting'&&g.aircraft==='airplane'?g.pickupAltitude(target):target.y;const pos=this.project(target.x,targetY,target.z),pointer=document.querySelector('#target-pointer');
-    const minimapClearance=this.width>700?278:185;
-    const outside=pos.x<80||pos.x>this.width-100||pos.y<safeTop+5||pos.y>this.height-185;
+    const minimapClearance=this.width>760?278:(isPortrait?394:214);
+    const outside=pos.x<80||pos.x>this.width-100||pos.y<safeTop+5||pos.y>this.height-(isNarrow?minimapClearance:185);
     pointer.classList.toggle('boss-target',target.type==='boss');pointer.classList.toggle('rescue-locked',g.isRescueLocked(target));
-    pointer.hidden=!outside;if(outside){const x=clamp(pos.x,55,this.width-140),maxY=x>this.width-330?this.height-minimapClearance:this.height-185,y=clamp(pos.y,safeTop,Math.max(safeTop,maxY));pointer.style.left=`${x}px`;pointer.style.top=`${y}px`;const angle=Math.atan2(pos.y-this.height/2,pos.x-this.width/2)+Math.PI/2;pointer.firstElementChild.style.transform=`rotate(${angle}rad)`;pointer.lastElementChild.textContent=`${target.type==='boss'?(g.mission.bossName||'BOSS').toUpperCase():target===g.mission.base?'HOME':g.finalRescueLocked?'RESCUE LOCKED':signal&&target.index===signal.siteIndex?'SIGNAL '+signal.number:target.type==='approach-gate'?'GATE '+(g.contract.progress+1):g.aircraft==='airplane'?'SKYHOOK':'RESCUE'} · ${Math.round(dist(g.player,target))} M`;}
+    pointer.hidden=!outside;if(outside){const x=clamp(pos.x,55,this.width-140),maxY=isNarrow?this.height-minimapClearance:(x>this.width-330?this.height-minimapClearance:this.height-185),y=clamp(pos.y,safeTop,Math.max(safeTop,maxY));pointer.style.left=`${x}px`;pointer.style.top=`${y}px`;const angle=Math.atan2(pos.y-this.height/2,pos.x-this.width/2)+Math.PI/2;pointer.firstElementChild.style.transform=`rotate(${angle}rad)`;pointer.lastElementChild.textContent=`${target.type==='boss'?(g.mission.bossName||'BOSS').toUpperCase():target===g.mission.base?'HOME':g.finalRescueLocked?'RESCUE LOCKED':signal&&target.index===signal.siteIndex?'SIGNAL '+signal.number:target.type==='approach-gate'?'GATE '+(g.contract.progress+1):g.aircraft==='airplane'?'SKYHOOK':'RESCUE'} · ${Math.round(dist(g.player,target))} M`;}
     const threatPtr=document.querySelector('#threat-pointer');
     if(threatPtr){
       let bestThreat=null,bestDist=Infinity,bestLabel='SAM';
@@ -3006,6 +3039,7 @@ export class FlightView {
   prepareGraphicsRecovery(){
     if(this.disposed||!this.renderer.getContext?.()?.isContextLost?.())return false;
     if(this.graphicsSuspended)return true;
+    disposeSharedKtx2Loader(this.renderer);
     this.csmRig?.setEnabled(false);this.csmRig?.releaseShadowMaps();
     this.waterReflection?.dispose();this.waterReflection=null;
     const geometries=new Set(),materials=new Set(),textures=new Set();
@@ -3049,6 +3083,10 @@ export class FlightView {
     // Even a failed draw can allocate new handles that the next loss must release.
     this.graphicsSuspended=false;
     this.renderer.resetState();
+    const supportedExts=new Set(gl.getSupportedExtensions?.()||[]);
+    for(const extName of ['EXT_color_buffer_float','EXT_color_buffer_half_float','EXT_texture_compression_bptc','EXT_texture_compression_rgtc','WEBGL_compressed_texture_s3tc','WEBGL_compressed_texture_s3tc_srgb','WEBGL_compressed_texture_astc','WEBGL_compressed_texture_etc']){
+      if(supportedExts.has(extName))this.renderer.extensions?.get?.(extName);
+    }
     this.initEnvironment?.();
     this.initPostProcessing?.();
     // The new environment target and bloom pass need the active district's settings.

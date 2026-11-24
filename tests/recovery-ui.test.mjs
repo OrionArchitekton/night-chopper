@@ -215,3 +215,46 @@ test('briefing cannot start flight during loss or from a key held on the recover
   assert.equal(game.state,'briefing');assert.equal(app.audio.paused,true);
   fly.click();assert.equal(game.state,'playing');assert.equal(app.audio.paused,false);
 });
+
+test('deferred FlightView init rebinds webglcontextrestored after Three.js listener',()=>{
+  const events=new Map();
+  const order=[];
+  const canvas={
+    id:'game-canvas',tagName:'DIV',dataset:{},style:{setProperty(n,v){this[n]=v;}},
+    classList:{add(){},remove(){},toggle(){}},children:[],hidden:false,inert:false,
+    setAttribute(){},
+    addEventListener(type,fn){const list=events.get(type)||[];list.push(fn);events.set(type,list);},
+    removeEventListener(type,fn){const list=events.get(type)||[];events.set(type,list.filter(f=>f!==fn));},
+    emit(type,ev){for(const fn of [...(events.get(type)||[])])fn(ev);},
+    focus(){},replaceChildren(){},appendChild(){},querySelectorAll:()=>[],querySelector:()=>null,
+  };
+  const nodes=new Map([['game-canvas',canvas]]);
+  const node=id=>{
+    if(!nodes.has(id))nodes.set(id,{id,tagName:'DIV',dataset:{},style:{setProperty(n,v){this[n]=v;}},classList:{add(){},remove(){},toggle(){}},children:[],hidden:id==='fatal'||id==='overlay',inert:false,setAttribute(){},addEventListener(){},focus(){},replaceChildren(){},appendChild(){},querySelectorAll:()=>[],querySelector:()=>({})});
+    return nodes.get(id);
+  };
+  const win={addEventListener(){}};
+  const doc={getElementById:node,createElement:()=>node('tmp'),activeElement:null,body:node('body'),hidden:false,hasFocus:()=>true,querySelector:node,querySelectorAll:()=>[],addEventListener(){}};
+  let threeRestoredFirst=false;
+  class DeferredView{
+    constructor(el){
+      this.renderer={getContext:()=>({NO_ERROR:0,getError:()=>0,isContextLost:()=>false})};
+      el.addEventListener('webglcontextrestored',()=>{threeRestoredFirst=true;order.push('three');});
+    }
+    prepareGraphicsRecovery(){return true;}
+    restoreGraphics(){order.push(threeRestoredFirst?'app_after_three':'app_before_three');return threeRestoredFirst;}
+    setQuality(){} setMenu(){} setAircraft(){}
+  }
+  class Audio{setPaused(){} unlock(){} play(){} setMuted(){} setMusicEnabled(){} setAircraft(){} setWeather(){} setIntensity(){} setRotor(){} update(){}}
+  class Input{constructor(){this.mouse={};} reset(){} setEnabled(){}}
+  const ctx=vm.createContext({...config,...progress,FlightGame,FlightView:undefined,AudioEngine:Audio,FlightInput:Input,AdaptiveQuality,
+    matchMedia:()=>({matches:false}),window:win,document:doc,performance:{now:()=>0},requestAnimationFrame:()=>{},setTimeout:()=>{},
+    createSaveStore:()=>createSaveStore(()=>({getItem:()=>null,setItem(){}})),console:{error(){}}});
+  vm.runInContext(main,ctx,{filename:'src/main.js'});
+  vm.runInContext('buildMissionMenu=()=>{};syncMenu=()=>{};syncControlHints=()=>{};updateHUD=()=>{};init();',ctx);
+  ctx.DeferredView=DeferredView;
+  vm.runInContext('completeFlightViewInit(DeferredView);',ctx);
+  canvas.emit('webglcontextlost',{preventDefault(){}});
+  canvas.emit('webglcontextrestored');
+  assert.deepEqual(order,['three','app_after_three']);
+});

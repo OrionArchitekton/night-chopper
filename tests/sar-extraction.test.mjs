@@ -4,6 +4,8 @@ import { MISSIONS, UPGRADES } from '../src/config.js';
 import { MISSION_REGISTRY, missionEvacueeCount } from '../src/missions/registry.js';
 import { CABIN_DEFAULTS, serializeSarSummary } from '../src/gameplay-state.js';
 import { createWingmateRelay } from '../src/wingmate-relay.js';
+import { positionRescueLabels } from '../src/rescue-labels.js';
+import { FlightView } from '../src/view.js';
 import { FlightGame } from '../src/game.js';
 
 const DT = 1 / 60;
@@ -305,4 +307,57 @@ test('Gate G2 integration: input controller activates smartAltitude, shot-down e
     if (g.drainEvents().some(e => e.type === 'crashImpact')) sawImpact = true;
   }
   assert.ok(sawImpact, 'crash spiral must reach terrainHeight(this.layout) and emit crashImpact');
+});
+
+test('grouped shelter view & label synchronization: activeSites matches game.rescues across all 10 stages', () => {
+  const prevDoc = globalThis.document;
+  try {
+    globalThis.document = {
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+    for (let stage = 0; stage < 10; stage++) {
+      const g = new FlightGame({ stage });
+      const activeSites = g.mission.shelterGroups || g.mission.sites;
+      assert.equal(activeSites.length, g.rescues.length, `Stage ${stage + 1} rescues match shelterGroups`);
+      const labels = [
+        ...activeSites.map((_, idx) => ({
+          hidden: true,
+          dataset: { label: String(idx), mode: '' },
+          classList: { toggle() {} },
+          style: { setProperty() {} },
+          offsetWidth: 96,
+          offsetHeight: 22
+        })),
+        {
+          hidden: true,
+          dataset: { label: 'home', mode: '' },
+          classList: { toggle() {} },
+          style: { setProperty() {} },
+          offsetWidth: 96,
+          offsetHeight: 22
+        }
+      ];
+      const fakeView = {
+        game: g,
+        width: 1280,
+        height: 720,
+        labels,
+        rescueModels: activeSites.map((site, i) => ({
+          site,
+          i,
+          vehicle: null,
+          person: { position: { x: site.x, y: site.y, z: site.z }, scale: { y: 1 } }
+        })),
+        project: (x, y, z) => ({ x: 640 + x * 2, y: 360 + z * 2, visible: true })
+      };
+      assert.doesNotThrow(() => positionRescueLabels(fakeView, null, 0), `Stage ${stage + 1} positionRescueLabels must not throw`);
+      // Verify FlightView.prototype.frameMovingPickup is safe even if deckCrewIndex is unset or out-of-range
+      fakeView.deckCrewIndex = 99;
+      assert.doesNotThrow(() => FlightView.prototype.frameMovingPickup.call(fakeView, g.player, 0, -1));
+    }
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

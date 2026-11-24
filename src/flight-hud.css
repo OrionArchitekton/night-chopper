@@ -361,6 +361,7 @@
   .touch #hud .weapon-readouts .field-label { font-size: 7px; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
   .touch #hud .weapon-readouts b { font-size: 15px; margin-top: 2px; display: block; }
   .touch #hud .weapon-readouts > div:last-child b { font-size: 11px; margin-top: 4px; }
+  .touch #hud .flight-alerts { top: calc(192px + var(--safe-top)); }
   .touch #hud #flight-objective, .touch #hud #rescue-progress { bottom: calc(304px + var(--safe-bottom)); }
 }
 @media (orientation: landscape) and (max-height: 500px) {

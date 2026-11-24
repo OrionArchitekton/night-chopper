@@ -1,7 +1,10 @@
-# Execution Resume Checkpoint
+# Execution Completion Checkpoint
 
-- **Timestamp**: 2026-11-23T15:16:00-08:00
-- **Authoritative Main SHA**: `7888eb61a77068c2a54c932ab8377a852d2f757c` (PR #33 `WP-00` merging now)
-- **orion-pm Arc**: `night-chopper-afterlight-transformation-20261123` (claimed)
-- **Completed**: Wave 0 (`WP-00`) - Verbatim `source-audit.md`, 11 orchestration docs, spec, and Phase 0 RTX 5060 Ti baseline telemetry + 8 screenshots.
-- **Next Gate**: Merge `WP-00` PR to `main`, then spawn Wave 1 (`WP-01` geometry invariants on `lane-h-perf` + `WP-02` mission registry & SAR state on `lane-a-core`) in parallel.
+- **Timestamp**: 2026-11-24T09:10:00-08:00
+- **Authoritative Branch**: `codex/nc-wp14-qa-release` (`PR #48`)
+- **Latest Integrated Main Prior to Final Merge**: `b52fac646f2260288886bc1b3dd258438ba1b5da` (`PR #47`)
+- **`orion-pm` Arc**: `night-chopper-afterlight-transformation-20261123` (ready to close `done` upon PR `#48` merge)
+- **Completed Waves (`WP-00`..`WP-14`)**:
+  - `WP-00`..`WP-13` (`PR #33`..`PR #47`): All merged to `main` cleanly across Waves 0-5.
+  - `WP-14` (`PR #48`): Grouped-shelter 10-stage UI/view fix, `60/60` smoke suite, `5x` `WEBGL_lose_context` recovery fix (`rebindGraphicsRestored` + extension guard), safe shader warm-up (`0` `isReady` errors), `?renderer=2d` compatibility mode, mobile portrait HUD clearance (`0` overlaps), full RTX 5060 Ti evidence (`after-metrics.json` + 13 PNGs), updated `README.md`, updated `docs/game-transformation/*` ledgers, and 16-section `release-report.md`.
+- **Remaining Acceptance Boundary**: Human subjective playtest and physical speaker/headphone mix sign-off remain with Dan and Elisabeth.

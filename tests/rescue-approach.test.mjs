@@ -26,7 +26,7 @@ test('all ten route cards point to distinct, existing landmarks and give aircraf
     const helicopter = sortie(stage), airplane = sortie(stage, 'airplane');
     const route = helicopter.contract;
     titles.add(route.title);
-    assert.ok(mission.sites[route.siteIndex]);
+    assert.ok((mission.shelterGroups || mission.sites)[route.siteIndex]);
     assert.match(route.description, /winch/);
     assert.match(airplane.contract.description, /skyhook/);
     const [a, b] = route.gates;
