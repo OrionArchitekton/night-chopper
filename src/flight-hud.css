@@ -164,9 +164,10 @@
   border: 1px solid var(--seam); border-top: 0; border-radius: 0 0 5px 5px;
   color: #c5d4d9; font: 9px/1.3 var(--mono); letter-spacing: .5px;
 }
-#hud .rescue-counter { white-space: nowrap; }
+#hud .rescue-counter { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 #hud #cabin-status {
-  white-space: nowrap; padding: 1px 6px; border: 1px solid #4c7c92;
+  white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 6px; border: 1px solid #4c7c92;
   border-radius: 3px; background: #0e2433; color: #b7ddee;
 }
 #hud #cabin-status[data-full="true"] {
@@ -174,8 +175,33 @@
 }
 #hud #cabin-status[hidden] { display: none; }
 #hud #cabin-value { font-variant-numeric: tabular-nums; font-weight: 700; }
+#hud #chain-badge {
+  display: inline-block; margin-left: 3px; padding: 0 4px;
+  border-radius: 2px; background: #143642; color: #9effcc;
+  font-variant-numeric: tabular-nums; letter-spacing: .2px;
+}
+#hud #chain-badge[data-chain-high="true"] { background: #3b2611; color: #ffd48a; }
 #hud #crew-count { margin-right: 4px; font: 16px/1 var(--display); color: var(--signal); }
-#hud .target-bearing { border-left: 1px solid var(--seam); padding-left: 12px; color: #cedbdd; white-space: nowrap; }
+#hud .target-bearing { display: inline-flex; align-items: center; gap: 4px; border-left: 1px solid var(--seam); padding-left: 12px; color: #cedbdd; white-space: nowrap; }
+#hud .cb-shape {
+  display: inline-block; width: 11px; height: 11px; flex: 0 0 11px;
+  vertical-align: -1px; fill: currentColor; stroke: currentColor; stroke-width: 1.2;
+}
+#hud .cb-shape.cb-all > * { display: none; }
+#hud [data-shape="circle"] > .cb-shape.cb-all > .shape-circle { display: block; }
+#hud [data-shape="square"] > .cb-shape.cb-all > .shape-square { display: block; }
+#hud [data-shape="diamond"] > .cb-shape.cb-all > .shape-diamond { display: block; }
+#hud [data-shape="triangle"] > .cb-shape.cb-all > .shape-triangle { display: block; }
+#hud .cb-shape.cb-circle, #hud [data-shape="circle"] > .cb-shape.cb-all { color: #9effcc; }
+#hud .cb-shape.cb-square, #hud [data-shape="square"] > .cb-shape.cb-all { color: #8cd8ff; }
+#hud .cb-shape.cb-diamond, #hud [data-shape="diamond"] > .cb-shape.cb-all { color: #ffad68; }
+#hud .cb-shape.cb-triangle, #hud [data-shape="triangle"] > .cb-shape.cb-all { color: #ff7e7e; }
+#hud .radar-legend {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 6px;
+  margin-top: 3px; color: #b7cdd8; font: 8px/1.1 var(--mono); letter-spacing: .3px;
+}
+#hud .radar-legend > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+#hud .radar-legend .cb-shape { width: 9px; height: 9px; flex-basis: 9px; }
 #hud #bearing-kind { margin-right: 2px; }
 #hud #bearing-value { color: var(--signal); font-weight: 600; font-variant-numeric: tabular-nums; }
 #hud:has(#objective.rescue-locked) #bearing-value { color: #ffd19d; }
@@ -458,20 +484,41 @@
 
 #flight-altitude { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #altitude-value { color: #d6e7ed; }
-.touch .touch-buttons { grid-template-columns: 48px 56px 74px; }
+.touch .touch-buttons { display: flex; align-items: flex-end; gap: 7px; }
+.touch .touch-zone { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.touch .touch-buttons button,
 .touch .touch-buttons .altitude-button {
-  width: 48px; height: 48px; padding: 0; align-self: center; border-radius: 14px; white-space: nowrap;
+  min-width: 44px; min-height: 44px; width: 48px; height: 48px; padding: 0; align-self: center;
+}
+.touch .touch-buttons .altitude-button {
+  border-radius: 14px; white-space: nowrap;
   background: #102c3be6; color: #cbf3ff; font-size: 9px;
 }
+.touch .touch-buttons #touch-fire { width: 64px; height: 64px; min-width: 44px; min-height: 44px; }
+@media (min-width: 761px) {
+  #hud[data-clusters="4"] .hud-top { min-height: 68px; padding: max(10px, var(--safe-top)) max(22px, var(--safe-right)) 10px max(22px, var(--safe-left)); }
+  #hud[data-clusters="4"] #rescue-strip {
+    top: max(70px, calc(var(--safe-top) + 60px));
+    max-width: min(560px, calc(100vw - 380px));
+    gap: 4px 10px;
+  }
+  #hud[data-clusters="4"] .flight-alerts { top: max(92px, calc(var(--safe-top) + 82px)); right: max(22px, var(--safe-right)); }
+  #hud[data-clusters="4"] .hud-bottom { justify-content: space-between; gap: 14px; }
+  #hud[data-clusters="4"] .flight-shortcuts { margin: 0 auto 6px 0; opacity: .72; max-width: 240px; gap: 6px 10px; }
+  #hud[data-clusters="4"] .weapon-readouts { margin-left: auto; }
+}
 @media (orientation: landscape) and (max-height: 500px) {
-  .touch .touch-buttons { grid-template-columns: 44px 48px 64px; }
-  .touch .touch-buttons .altitude-button { width: 44px; height: 44px; }
+  .touch .touch-buttons { gap: 5px; }
+  .touch .touch-buttons button,
+  .touch .touch-buttons .altitude-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 7.5px; }
+  .touch .touch-buttons #touch-fire { width: 58px; height: 58px; min-width: 44px; min-height: 44px; }
   .touch #hud .hud-bottom { right: calc(max(14px, var(--safe-right)) + 178px); }
 }
 @media (max-width: 360px) {
-  .touch .touch-buttons { grid-template-columns: 44px 48px 60px; gap: 5px; }
-  .touch .touch-buttons button, .touch .touch-buttons .altitude-button { width: 44px; height: 44px; }
-  .touch .touch-buttons #touch-fire { width: 60px; height: 60px; }
+  .touch .touch-buttons { gap: 5px; }
+  .touch .touch-buttons button,
+  .touch .touch-buttons .altitude-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 7.5px; }
+  .touch .touch-buttons #touch-fire { width: 58px; height: 58px; min-width: 44px; min-height: 44px; }
   #hud #rescue-strip { gap: 5px; font-size: 8px; }
   #hud .target-bearing { padding-left: 5px; }
 }

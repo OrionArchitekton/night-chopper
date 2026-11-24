@@ -21,6 +21,7 @@ import { initStageExpansion, closestServicePad, isAtFarpServiceZone, addAlert, h
 import { stepSalvoSystem, getOrdnanceProfile } from './salvo-lock.js';
 import { computeSmartAltitudeCommand } from './smart-flight.js';
 import { createCrashSpiralPool, spawnEnemyCrashSpiral, stepCrashSpirals, getHitstopDurationMs } from './enemy-crash.js';
+import { initAfterlightSlice, updateAfterlightSlice, onAfterlightCapacitorDestroyed, restoreAfterlightCapacitor } from './missions/afterlight-slice.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
 const angleDelta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -138,6 +139,7 @@ export class FlightGame {
     this.searchlights=this.spawnSearchlights();
     initStageOverhaul(this);
     initStageExpansion(this);
+    this.afterlightSlice=initAfterlightSlice(this);
     this.updateWeatherFront();
   }
   _addScore(pts){const n=Math.round(pts*this.scoreMult);this.score+=n;return n;}
@@ -162,6 +164,14 @@ export class FlightGame {
   get cabinFull(){return !this.endless&&this.cargo>=this.cabinCapacity;}
   get chainMultiplier(){return this.sarState?.chainMultiplier??1.0;}
   get sarSummary(){this.syncSarState();return serializeSarSummary(this.sarState);}
+  get blackoutLevel(){
+    if(this.afterlightSlice?.active)return this.afterlightSlice.blackoutLevel;
+    const expansionLevel=this.blackoutRadarDim?0.85:0;
+    const mutatorLevel=this.mutator==='blackout_grid'?0.55:0;
+    return Math.max(expansionLevel,mutatorLevel);
+  }
+  get gridBlackout(){return this.blackoutLevel;}
+  restorePowerCapacitor(source='manual'){return restoreAfterlightCapacitor(this,source);}
   syncSarState(){
     const sar=this.sarState;
     if(!sar)return;
@@ -440,21 +450,25 @@ export class FlightGame {
   spawnEnemy(x,z,type='drone',{_skipEscort=false}={}){
     if(!['drone','interceptor','boss','chaser','shield','bomber','sam','jammer','flak','pylon','dropship'].includes(type))type='drone';
     const bossHealth=Number.isFinite(this.mission.bossHealth)?Math.max(1,this.mission.bossHealth):750;
-    const hp=({boss:bossHealth,interceptor:64,chaser:40,shield:76,bomber:84,sam:68,jammer:72,flak:78,pylon:55,dropship:115}[type]||44)*this.rules.enemyHealth;
+    const capRatio=this.tacticalLinks?.pylonWeakenRatio??0.35;
+    const capScale=this.capacitorWeakenedBoss?Math.max(0.1,1-capRatio):1;
+    const rawHp=({boss:bossHealth,interceptor:64,chaser:40,shield:76,bomber:84,sam:68,jammer:72,flak:78,pylon:55,dropship:115}[type]||44)*this.rules.enemyHealth;
+    const hp=type==='pylon'&&this.capacitorWeakenedBoss?Math.max(1,Math.round(rawHp*capScale)):rawHp;
     const grounded=type==='sam'||type==='flak';
     const baseY=grounded?clamp(this.altitudeLimits(x,z,18,2.5).min,6,15):type==='pylon'?clamp(this.altitudeLimits(x,z,20,2.5).min+3,14,24):type==='dropship'?22:18;
     const e={id:this.nextId++,type,x,z,y:baseY,vy:0,hp,maxHp:hp,r:type==='boss'?6:type==='dropship'?3.4:type==='bomber'?2.8:grounded||type==='jammer'?2.6:type==='pylon'?2.4:2.1,angle:0,age:0,cd:((type==='bomber'||grounded?3.5:2)+this.random()*2)*this.rules.enemyFire,
       flash:0,dead:false,phase:0,warning:0,homeX:x,homeZ:z,orbit:this.random()*Math.PI*2};
+    if(type==='pylon'&&this.capacitorWeakenedBoss)e._capWeakened=true;
     if(type==='sam')Object.assign(e,{lockProgress:0,lockAlerted:false});
     if(type==='jammer')Object.assign(e,{jamRadius:this.riskMod==='blackout_comms'?46:34});
     if(type==='flak'){this.flakCeilingCleared=false;Object.assign(e,{lockProgress:0,highTrack:false});}
     if(type==='shield')Object.assign(e,{shieldActive:true,shieldAngle:angleTo(e,this.player),shieldRadius:12,shieldCharge:1,shieldCooldown:0,shieldRecharge:3.5*this.rules.enemyFire,shieldFlash:0});
     if(type==='boss'){
       e.name=this.bossName;e.encounter=createBossEncounter(e.name);e.signature=getBossSignatureConfig(e.name,{reduceMotion:this.reduceMotion});e.abilityCd=4.2*this.rules.enemyFire;e.abilityTell=false;e.phaseMilestone=0;
-      const partHp=Math.max(40,Math.round(hp*.16));
+      const partHp=Math.max(40,Math.round(hp*.16*capScale));
       e.hardpoints=[
-        {id:'port',label:'PORT EMITTER',ox:-4.2,oy:.4,oz:-1.1,hp:partHp,maxHp:partHp,broken:false},
-        {id:'starboard',label:'STBD EMITTER',ox:4.2,oy:.4,oz:-1.1,hp:partHp,maxHp:partHp,broken:false}
+        {id:'port',label:'PORT EMITTER',ox:-4.2,oy:.4,oz:-1.1,hp:partHp,maxHp:partHp,broken:false,_capWeakened:Boolean(this.capacitorWeakenedBoss)},
+        {id:'starboard',label:'STBD EMITTER',ox:4.2,oy:.4,oz:-1.1,hp:partHp,maxHp:partHp,broken:false,_capWeakened:Boolean(this.capacitorWeakenedBoss)}
       ];
       this.bossSpawned=true;this.bossWarning=0;
       if(this.mutator==='twin_boss'&&!_skipEscort){
@@ -517,9 +531,11 @@ export class FlightGame {
     let spottedNow=false;
     const spotRangeScale=this.tacticalMod==='stealth_rotor'?.72:1;
     for(const l of this.searchlights??[]){
+      if(l.radarLinked&&l.powered===false){l.alert=false;continue;}
       l.angle=l.baseAngle+Math.sin(this.time*l.speed+l.phase)*l.sweepArc;
       const d=dist(p,l);
-      const inCone=d<l.range*spotRangeScale&&p.y<32&&!p.lowCover&&!this.sheltered(p)&&(p.flareActive??0)<=0
+      const effectiveRange=l.range*(l.rangeBoost||1)*spotRangeScale;
+      const inCone=d<effectiveRange&&p.y<32&&!p.lowCover&&!this.sheltered(p)&&(p.flareActive??0)<=0
         &&Math.abs(angleDelta(l.angle,angleTo(l,p)))<.34&&worldEntry({x:l.x,y:4,z:l.z},p,this)===Infinity;
       l.alert=inCone;
       if(inCone)spottedNow=true;
@@ -1252,24 +1268,27 @@ export class FlightGame {
     }else{
       this._addScore(150);
     }
-    if(isEmp&&!this.capacitorWeakenedBoss){
-      this.capacitorWeakenedBoss=true;
-      const ratio=this.tacticalLinks?.pylonWeakenRatio??0.35;
-      for(const e of this.enemies){
-        if(e.dead)continue;
-        if(e.type==='pylon'&&!e._capWeakened){
-          e._capWeakened=true;
-          e.hp=Math.max(1,Math.round(e.hp*(1-ratio)));
-        }
-        if(e.type==='boss'&&e.hardpoints?.length){
-          for(const part of e.hardpoints){
-            if(!part.broken&&!part.dead&&!part._capWeakened){
-              part._capWeakened=true;
-              part.hp=Math.max(1,Math.round(part.hp*(1-ratio)));
+    if(isEmp){
+      if(!this.capacitorWeakenedBoss){
+        this.capacitorWeakenedBoss=true;
+        const ratio=this.tacticalLinks?.pylonWeakenRatio??0.35;
+        for(const e of this.enemies){
+          if(e.dead)continue;
+          if(e.type==='pylon'&&!e._capWeakened){
+            e._capWeakened=true;
+            e.hp=Math.max(1,Math.round(e.hp*(1-ratio)));
+          }
+          if(e.type==='boss'&&e.hardpoints?.length){
+            for(const part of e.hardpoints){
+              if(!part.broken&&!part.dead&&!part._capWeakened){
+                part._capWeakened=true;
+                part.hp=Math.max(1,Math.round(part.hp*(1-ratio)));
+              }
             }
           }
         }
       }
+      onAfterlightCapacitorDestroyed(this,canister);
     }
     const isFuel=canister.kind==='fuel';
     const radius=isEmp||isCryo||(this.missionOverhaul&&isFuel)?22:16,blastDamage=isEmp?80:isCryo?70:(this.missionOverhaul&&isFuel)?110:95;
@@ -1929,7 +1948,7 @@ export class FlightGame {
     }
     if(this.hotExtractionActive&&this.hotExtractionTimer>0)this.hotExtractionTimer=Math.max(0,this.hotExtractionTimer-dt);
     const previousPosition={x:p.x,y:p.y,z:p.z};
-    this.updateMovingRescues();this.updateWeatherFront();this.updateMapHazards();this.updateSearchlights(dt);
+    this.updateMovingRescues();this.updateWeatherFront();this.updateMapHazards();updateAfterlightSlice(this,dt);this.updateSearchlights(dt);
     updateStageOverhaul(this,dt);
     updateExpansion(this,dt);
     if(this._supplyCrateCollected){this._supplyCrateCollected=false;advanceRadioOrder(this,'supply_crate');}
