@@ -1483,8 +1483,9 @@ function frame(now){
     blackoutMarker.remove();
     blackoutMarker = null;
   }
-  const fallback=view.isSoftwareGl?null:qualityController.observe(rawFrameMs,game?.state==='playing');if(fallback)view.setQuality(fallback);
-  if(import.meta.env.DEV){$('game-canvas').dataset.renderMs=(performance.now()-frameStarted).toFixed(1);$('game-canvas').dataset.frameDt=dt.toFixed(3);$('game-canvas').dataset.renderer=view.compatibility?'software':'webgl';}uiClock+=dt;if(uiClock>.075){uiClock=0;updateHUD();}
+  const renderCpuMs=performance.now()-frameStarted;
+  const fallback=view.isSoftwareGl?null:qualityController.observe(rawFrameMs,game?.state==='playing',renderCpuMs);if(fallback)view.setQuality(fallback);
+  if(import.meta.env.DEV){$('game-canvas').dataset.renderMs=renderCpuMs.toFixed(1);$('game-canvas').dataset.frameDt=dt.toFixed(3);$('game-canvas').dataset.renderer=view.compatibility?'software':'webgl';}uiClock+=dt;if(uiClock>.075){uiClock=0;updateHUD();}
   $('damage-vignette').style.opacity=game?.player.hitFlash>0?String(game.player.hitFlash*(settings.reduceMotion ? .35 : 1.4)):'0';if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0;}
   for(const side of ['top','right','bottom','left']){
     damageArcTimers[side]=Math.max(0,damageArcTimers[side]-dt);
@@ -1667,7 +1668,7 @@ function init(){
       requestAnimationFrame(()=>{
         setTimeout(()=>{
           if(!view&&graphicsRecovery==='ready')initFlightView();
-        },0);
+        },1200);
       });
     }else{
       initFlightView();

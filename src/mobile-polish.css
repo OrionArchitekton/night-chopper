@@ -42,7 +42,7 @@ body.touch .keyboard-specific { display: none !important; }
 
 /* Contextual coach: quiet edge guidance with no animation or input capture. */
 #flight-objective {
-  position: absolute; z-index: 2; top: 137px; left: 28px; width: min(270px, 25vw);
+  position: absolute; z-index: 2; top: 154px; left: 28px; width: min(270px, 25vw);
   display: flex; align-items: center; gap: 10px; padding: 10px 12px;
   border: 1px solid #a6d5cb35; border-left: 2px solid #abdcc1; border-radius: 4px;
   background: #0a2030e8; color: #dceee6; pointer-events: none;
@@ -106,9 +106,9 @@ body.touch .keyboard-specific { display: none !important; }
 .touch .hud-top .icon-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 19px; }
 .touch .hud-top .icon-button:last-child { margin-left: 0; }
 .touch #rescue-strip { top: calc(102px + var(--safe-top)); left: max(17px, var(--safe-left)); }
-.touch .hud-bottom { left: max(17px, var(--safe-left)); right: max(17px, var(--safe-right)); bottom: calc(170px + var(--safe-bottom)); }
-.touch #flight-objective { top: auto; bottom: calc(294px + var(--safe-bottom)); left: 50%; transform: translateX(-50%); width: min(310px, calc(100vw - 42px)); padding: 8px 11px; }
-.touch #rescue-progress { bottom: calc(294px + var(--safe-bottom)); }
+.touch .hud-bottom { left: max(12px, var(--safe-left)); right: max(12px, var(--safe-right)); bottom: calc(204px + var(--safe-bottom)); }
+.touch #flight-objective { top: auto; bottom: calc(304px + var(--safe-bottom)); left: 50%; transform: translateX(-50%); width: min(310px, calc(100vw - 42px)); padding: 8px 11px; }
+.touch #rescue-progress { bottom: calc(304px + var(--safe-bottom)); }
 .touch #boss-hud { top: calc(132px + var(--safe-top)); }
 .touch #toast { top: calc(180px + var(--safe-top)); }
 .touch #flight-warning { top: calc(94px + var(--safe-top)); right: max(17px, var(--safe-right)); }

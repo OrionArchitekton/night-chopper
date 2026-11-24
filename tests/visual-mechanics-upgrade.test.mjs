@@ -72,6 +72,15 @@ test('AdaptiveQuality steps cleanly through high -> medium -> reduced -> low und
   assert.equal(aq.level, 'low');
 });
 
+test('AdaptiveQuality ignores external 30Hz compositor pacing when renderMs is fast', () => {
+  const aq = new AdaptiveQuality('auto');
+  for (let i = 0; i < 60; i++) {
+    assert.equal(aq.observe(33.4, true, 4.0), null);
+  }
+  assert.equal(aq.level, 'high');
+  assert.equal(aq.tier, 0);
+});
+
 test('GPU atmosphere shader compiles cleanly and avoids redundant matrix uploads between ticks', () => {
   const group = createAtmosphere({ seed: 7, weather: { kind: 'rain', intensity: 1 } }, { compatibility: false });
   const { particles, update, dispose } = group.userData;

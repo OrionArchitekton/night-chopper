@@ -109,23 +109,29 @@ const radiance = `
   }
   vec3 missionSkyRadiance(vec3 direction) {
     vec3 d = normalize(direction);
+    vec3 result = vec3(0.0);
+    bool resolved = false;
     #ifndef SKY_ENVIRONMENT
       // Photographic scenery never supplies energy to the lighting probe;
       // illumination is calibrated explicitly in the mission light profile.
-      if (backdropMix > .5) return photographicBackdrop(d);
+      if (backdropMix > .5) {
+        result = photographicBackdrop(d);
+        resolved = true;
+      }
     #endif
     #ifdef SKY_ENVIRONMENT
-      if (d.y < 0.0) {
+      if (!resolved && d.y < 0.0) {
         float below = smoothstep(0.0, .7, -d.y);
         float horizonBand = exp(-max(-d.y, 0.0) * 4.8);
         float sunReflect = pow(max(dot(vec3(d.x, -d.y, d.z), sunDirection), 0.0), 22.0);
         vec3 bounceCol = mix(horizon * 0.96, ground * (groundRadiance * 1.45) + glow * (groundGlow * 1.55), below);
         bounceCol += glow * strength * horizonBand * (0.20 + night * 0.16);
         bounceCol += sunColor * sunReflect * (0.26 + 0.14 * (1.0 - night)) * horizonBand;
-        return bounceCol;
+        result = bounceCol;
+        resolved = true;
       }
     #endif
-    if (skyPhotoMix > .5) {
+    if (!resolved && skyPhotoMix > .5) {
       // The asset is an LDR photographic-style panorama, decoded from sRGB by
       // the texture. It is not a calibrated HDRI. Its light opening is rotated
       // to the mission key bearing; no second painted sun is introduced.
@@ -141,59 +147,63 @@ const radiance = `
       photo = mix(photo, (photo + acrossSeam) * .5, edgeBlend);
       photo *= skyPhotoExposure;
       photo = mix(horizon, photo, smoothstep(0.0, .065, d.y));
-      return photo;
+      result = photo;
+      resolved = true;
     }
-    float altitude = pow(max(d.y, 0.0), .58);
-    float towardLight = max(dot(d, sunDirection), 0.0);
-    vec3 col = mix(horizon, zenith, clamp(altitude, 0.0, 1.0));
-    float aureole = pow(towardLight, 10.0);
-    float horizonGlow = exp(-max(d.y, 0.0) * 4.4) * pow(towardLight, 3.0);
-    col += glow * strength * (horizonGlow * .27 + aureole * .14);
+    if (!resolved) {
+      float altitude = pow(max(d.y, 0.0), .58);
+      float towardLight = max(dot(d, sunDirection), 0.0);
+      vec3 col = mix(horizon, zenith, clamp(altitude, 0.0, 1.0));
+      float aureole = pow(towardLight, 10.0);
+      float horizonGlow = exp(-max(d.y, 0.0) * 4.4) * pow(towardLight, 3.0);
+      col += glow * strength * (horizonGlow * .27 + aureole * .14);
 
-    float horizonFade = smoothstep(.018, .10, d.y);
+      float horizonFade = smoothstep(.018, .10, d.y);
 
-    // Secondary high-altitude cirrus streaks drift faster above the main cloud deck
-    if (skyDetail > .5) {
-      vec2 cp = d.xz / max(.14, d.y + .16) * 3.4 + vec2(uTime * .0028, -uTime * .0011);
-      float cWave = skyNoise(vec2(cp.x * 0.45 + skyNoise(cp * 0.6) * 0.8, cp.y * 1.9));
-      float cirrus = smoothstep(.62, .90, cWave) * horizonFade * (1.0 - night * .55);
-      vec3 cirrusCol = mix(cloudLight, sunColor, .22 + .35 * aureole);
-      col = mix(col, cirrusCol, cirrus * .26);
+      // Secondary high-altitude cirrus streaks drift faster above the main cloud deck
+      if (skyDetail > .5) {
+        vec2 cp = d.xz / max(.14, d.y + .16) * 3.4 + vec2(uTime * .0028, -uTime * .0011);
+        float cWave = skyNoise(vec2(cp.x * 0.45 + skyNoise(cp * 0.6) * 0.8, cp.y * 1.9));
+        float cirrus = smoothstep(.62, .90, cWave) * horizonFade * (1.0 - night * .55);
+        vec3 cirrusCol = mix(cloudLight, sunColor, .22 + .35 * aureole);
+        col = mix(col, cirrusCol, cirrus * .26);
+      }
+
+      // A horizontal cloud deck becomes smaller towards the horizon, giving the
+      // sky a scale cue that does not rotate or slide when the aircraft moves.
+      vec2 p = d.xz / max(.10, d.y + .11) * 1.9;
+      p += vec2(uTime * .0016, uTime * .00052);
+      float field = skyCloudField(p);
+      float threshold = mix(.78, .24, cloudCover);
+      float mass = smoothstep(threshold, threshold + .19, field);
+      float fine = skyNoise(p * 11.2);
+      mass *= .93 + .07 * fine * skyDetail;
+      vec2 lightOffset = sunDirection.xz * .29;
+      vec2 litPoint = p + lightOffset;
+      float sunward = skyNoise(litPoint) * .56 +
+        skyNoise(mat2(.8, -.6, .6, .8) * litPoint * 2.03 + 7.17) * .27 + .06 + .025 * skyDetail;
+      float relief = clamp((field - sunward) * 3.1 + .48, .08, .94);
+      float edge = pow(1.0 - mass, 2.0) * mass * 4.0;
+      vec3 cloud = mix(cloudShade * .74, cloudLight * .77, relief);
+      cloud += sunColor * edge * (.10 + .34 * aureole) * (1.0 - night * .72);
+      // Cloud undersides catch city glow at night plus volcanic/wildfire heat bounce
+      cloud += glow * (night * .065 + groundGlow * .42 + max(0.0, strength - .45) * .08) * (1.0 - relief);
+      float opacity = mass * horizonFade * cloudOpacity;
+      col = mix(col, cloud, opacity);
+
+      // Approximate the real angular size of a sun/moon. The halo supplies a
+      // soft highlight in rough reflections while the small disk stays HDR.
+      float disk = smoothstep(cos(.0054), cos(.0045), dot(d, sunDirection));
+      float halo = pow(towardLight, 180.0) * .12;
+      col += sunColor * (disk * sunRadiance + halo) * (1.0 - opacity * .97);
+      #ifdef SKY_ENVIRONMENT
+        // Broad + crisp specular reflection lobes in the environment map catch airframe clearcoat & glazing.
+        float specEnv = pow(towardLight, 64.0) * 1.15 + pow(towardLight, 14.0) * 0.24;
+        col += sunColor * specEnv * clamp(sunRadiance * 0.095, 0.22, 1.85) * (1.0 - opacity * .58);
+      #endif
+      result = col;
     }
-
-    // A horizontal cloud deck becomes smaller towards the horizon, giving the
-    // sky a scale cue that does not rotate or slide when the aircraft moves.
-    vec2 p = d.xz / max(.10, d.y + .11) * 1.9;
-    p += vec2(uTime * .0016, uTime * .00052);
-    float field = skyCloudField(p);
-    float threshold = mix(.78, .24, cloudCover);
-    float mass = smoothstep(threshold, threshold + .19, field);
-    float fine = skyNoise(p * 11.2);
-    mass *= .93 + .07 * fine * skyDetail;
-    vec2 lightOffset = sunDirection.xz * .29;
-    vec2 litPoint = p + lightOffset;
-    float sunward = skyNoise(litPoint) * .56 +
-      skyNoise(mat2(.8, -.6, .6, .8) * litPoint * 2.03 + 7.17) * .27 + .06 + .025 * skyDetail;
-    float relief = clamp((field - sunward) * 3.1 + .48, .08, .94);
-    float edge = pow(1.0 - mass, 2.0) * mass * 4.0;
-    vec3 cloud = mix(cloudShade * .74, cloudLight * .77, relief);
-    cloud += sunColor * edge * (.10 + .34 * aureole) * (1.0 - night * .72);
-    // Cloud undersides catch city glow at night plus volcanic/wildfire heat bounce
-    cloud += glow * (night * .065 + groundGlow * .42 + max(0.0, strength - .45) * .08) * (1.0 - relief);
-    float opacity = mass * horizonFade * cloudOpacity;
-    col = mix(col, cloud, opacity);
-
-    // Approximate the real angular size of a sun/moon. The halo supplies a
-    // soft highlight in rough reflections while the small disk stays HDR.
-    float disk = smoothstep(cos(.0054), cos(.0045), dot(d, sunDirection));
-    float halo = pow(towardLight, 180.0) * .12;
-    col += sunColor * (disk * sunRadiance + halo) * (1.0 - opacity * .97);
-    #ifdef SKY_ENVIRONMENT
-      // Broad + crisp specular reflection lobes in the environment map catch airframe clearcoat & glazing.
-      float specEnv = pow(towardLight, 64.0) * 1.15 + pow(towardLight, 14.0) * 0.24;
-      col += sunColor * specEnv * clamp(sunRadiance * 0.095, 0.22, 1.85) * (1.0 - opacity * .58);
-    #endif
-    return col;
+    return result;
   }
 `;
 

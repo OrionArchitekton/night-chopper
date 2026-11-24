@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { setReflectionLight } from './flight-glazing.js';
 import { createMissionSkyMaterial, createMissionSkyUniforms, setMissionSkyUniforms } from './mission-sky.js';
 import { HEIGHT_FOG_MODEL } from './mission-height-fog.js';
@@ -145,7 +145,7 @@ export class MissionHdrProbe {
     };
 
     try {
-      const activeLoader = this.loader ?? (this.loader = new RGBELoader());
+      const activeLoader = this.loader ?? (this.loader = new HDRLoader());
       if (typeof activeLoader === 'function') {
         Promise.resolve(activeLoader(url)).then(handleLoaded, cleanupFailed);
       } else if (typeof activeLoader.load === 'function') {
