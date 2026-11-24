@@ -10,6 +10,8 @@ import { createBroadleafCanopyGeometry, createConiferCrownGeometry } from './veg
 import { sharedDepthUniforms } from './post-effects.js';
 import { MAX_DYNAMIC_LIGHTS, attachMultiLightShader } from './multi-light.js';
 import { upgradeWorldTrafficVehicles, upgradeHarborBoats, upgradeHarborContainers } from './living-world-props.js';
+import { createFoundationPlinths } from './foundation-plinths.js';
+import { enhanceDistrictWater, createVesselWakeQuads, updateWater } from './district-water.js';
 
 // Every factory owns its resources. The city batches repeated parts into instanced meshes.
 const TAU = Math.PI * 2;
@@ -753,6 +755,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   });
   const waterSegs=texturedFacades?96:1;
   const water=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000,waterSegs,waterSegs),waterMaterial);water.rotation.x=-Math.PI/2;water.position.y=layout.waterY??-.75;water.name=['dry','lava'].includes(layout.terrain)?'Hidden water beneath terrain':'Animated open water';water.visible=!['dry','lava'].includes(layout.terrain);group.add(water);
+  if(water.visible)enhanceDistrictWater(waterMaterial,kind,{quality:texturedFacades?'high':'low'});
   if(kind==='snow'){waterMaterial.uniforms.uDeep.value.set('#244859');waterMaterial.uniforms.uLight.value.set('#709caa');}else if(kind==='citadel'){waterMaterial.uniforms.uDeep.value.set('#253f4b');waterMaterial.uniforms.uLight.value.set('#61938c');}
   if(kind==='rain'){waterMaterial.uniforms.uDeep.value.set('#243e4c');waterMaterial.uniforms.uLight.value.set('#527d80');}else if(kind==='glacier'){waterMaterial.uniforms.uDeep.value.set('#23465e');waterMaterial.uniforms.uLight.value.set('#76becf');}
   const roadXs=[...new Set(layout.roads.filter(r=>r.axis==='z').map(r=>r.x))],roadZs=[...new Set(layout.roads.filter(r=>r.axis==='x').map(r=>r.z))];
@@ -964,6 +967,10 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   for(const [key,batch] of batches){const mesh=new THREE.InstancedMesh(batch.geometry,batch.material,batch.items.length);mesh.name=key;mesh.castShadow=!['warm','window','neon','red','yellow','ember','emberCore','lava','lavaCore'].includes(key.split(':')[1]);mesh.receiveShadow=true;
     batch.items.forEach((v,i)=>{dummy.position.set(v.x,v.y,v.z);dummy.scale.set(v.w,v.h,v.d);dummy.rotation.set(0,v.ry,0);if(v.q)dummy.quaternion.copy(v.q);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,new THREE.Color(v.color??'#ffffff'));});
     mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);meshByKey.set(key,mesh);}
+  const foundationPlinths=createFoundationPlinths({group,obstacles,mapKind:kind,base,rescueSites},mission,null,{texturedFacades});
+  if(foundationPlinths?.group)group.add(foundationPlinths.group);
+  const boatWakes=(water.visible&&boatRecords.length)?createVesselWakeQuads(boatRecords,{waterY:(layout.waterY??-.75)+.04,opacity:.36}):null;
+  if(boatWakes?.group)group.add(boatWakes.group);
   if(multiLightRig)setMultiLightRig(multiLightRig);
   const carMeshes={body:meshByKey.get('box:white'),cabin:meshByKey.get('box:glass'),lamp:meshByKey.get('box:warm'),tail:meshByKey.get('box:red')};
   // These batches also contain static markings; disable bounds culling so moving cars stay visible.
@@ -983,13 +990,13 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   const boatsReady=upgradeHarborBoats(boatRecords,propOpts);
   const containersReady=upgradeHarborContainers(group,containerSpecs,meshByKey,propOpts);
   const livingWorldReady=Promise.all([trafficUpgrade.ready,boatsReady,containersReady]);
-  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},livingWorldReady,setMultiLightRig:setMultiLightRigWrapped,setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
-    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;roadWetUniform.value=Math.min(1,baseRoadWet+(Number.isFinite(frontWet)?Math.max(0,frontWet)*.65:0));
+  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},foundationPlinths,boatWakes,livingWorldReady,setMultiLightRig:setMultiLightRigWrapped,setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
+    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);updateWater(waterMaterial,time,{quality:texturedFacades?'high':'low'});boatWakes?.update(time);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;roadWetUniform.value=Math.min(1,baseRoadWet+(Number.isFinite(frontWet)?Math.max(0,frontWet)*.65:0));
     if(strobeMesh&&towerStrobes.length){for(const s of towerStrobes){const pulse=Math.pow(.5+.5*Math.sin(time*4.2+s.phase),5);strobeColor.setRGB(.25+pulse*2.2,.08+pulse*.35,.1+pulse*.35);strobeMesh.setColorAt(s.id,strobeColor);}if(strobeMesh.instanceColor)strobeMesh.instanceColor.needsUpdate=true;}
     for(const boat of boats){boat.rotation.z=Math.sin(time*.6)*.018;boat.position.y=-.05+Math.sin(time*.85)*.08;}if(railTrain)railTrain.position.x=-68+(time*5%138);
     let anyPrimitiveCar=false;
     for(const c of carEntries){c.x+=c.direction*c.speed*dt;if(c.x>c.max)c.x=c.min;if(c.x<c.min)c.x=c.max;if(c.upgraded)continue;anyPrimitiveCar=true;updateCar(carMeshes.body,c.bodyIndex,c.x,1.76,c.z,2.7,.66,1.3);updateCar(carMeshes.cabin,c.cabinIndex,c.x-.18*c.direction,2.18,c.z,1.32,.42,1.12);updateCar(carMeshes.lamp,c.lampIndex,c.x+c.direction*1.38,1.72,c.z,.07,.14,1.04);if(carMeshes.tail)updateCar(carMeshes.tail,c.tailIndex,c.x-c.direction*1.38,1.74,c.z,.07,.13,.98);}
     if(anyPrimitiveCar)Object.values(carMeshes).filter(Boolean).forEach(m=>m.instanceMatrix.needsUpdate=true);
     trafficUpgrade.update();
-  },dispose(){if(disposed)return;disposed=true;for(const fn of propCleanups.splice(0)){try{fn();}catch{}}disposeGroup(group,[...Object.values(geom),...Object.values(mat)]);}};
+  },dispose(){if(disposed)return;disposed=true;for(const fn of propCleanups.splice(0)){try{fn();}catch{}}foundationPlinths?.dispose();boatWakes?.dispose();disposeGroup(group,[...Object.values(geom),...Object.values(mat)]);}};
 }

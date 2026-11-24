@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FlightGame } from '../src/game.js';
 import { MISSIONS, DIFFICULTIES, WORLD } from '../src/config.js';
+import { hasBiomeBossSignature, getBossSignatureConfig } from '../src/boss-signatures.js';
+import {
+  createCrashSpiralPool,
+  spawnEnemyCrashSpiral,
+  stepCrashSpirals,
+  getHitstopDurationMs,
+  disposeCrashSpiralPool,
+} from '../src/enemy-crash.js';
 
 const DT = 1 / 60;
 function quietGame(options = {}) {
@@ -181,4 +189,40 @@ test('ten-map patrol growth adds separated aircraft without multiplying bomber p
       assert.ok(Math.hypot(g.enemies[i].x - g.enemies[j].x, g.enemies[i].z - g.enemies[j].z) >= 6);
     }
   }
+});
+
+test('all ten stage bosses carry interactive signature configs, hardpoints, 42ms hitstop, and 1.35s crash spirals', () => {
+  const pool = createCrashSpiralPool(16);
+  for (const mission of MISSIONS) {
+    assert.equal(hasBiomeBossSignature(mission.bossName), true, `${mission.bossName} has signature`);
+    const g = quietGame({ stage: mission.index, difficulty: 'pilot' });
+    const boss = g.spawnEnemy(0, -40, 'boss');
+    const cfg = getBossSignatureConfig(boss);
+    assert.ok(cfg, `signature config present for ${mission.bossName}`);
+    assert.equal(cfg.name, mission.bossName);
+    assert.deepEqual(cfg.phaseThresholds, [0.6, 0.3]);
+    assert.ok(cfg.weakpoints.includes('port_emitter') && cfg.weakpoints.includes('starboard_emitter'));
+    assert.equal(cfg.hitstopMs, 42);
+    assert.equal(getBossSignatureConfig(boss, { reduceMotion: true }).hitstopMs, 0);
+
+    // Hardpoint break event pairs with 42ms hitstop (0ms when reduceMotion is active)
+    const portHp = boss.hardpoints[0].hp;
+    g.hitEnemy(boss, portHp * 2, { x: boss.x - 10, y: boss.y, z: boss.z, rocket: true });
+    assert.equal(boss.hardpoints[0].broken, true);
+    assert.ok(g.drainEvents().some(e => e.type === 'hardpointBreak'));
+    assert.equal(getHitstopDurationMs({ reduceMotion: false, event: 'bossHardpoint' }), 42);
+    assert.equal(getHitstopDurationMs({ reduceMotion: true, event: 'bossHardpoint' }), 0);
+
+    // Defeat boss and validate 1.35s crash spiral teardown
+    g.hitEnemy(boss, boss.hp);
+    assert.equal(boss.dead, true);
+    const wreck = spawnEnemyCrashSpiral(pool, boss, { x: 1, z: -1 });
+    assert.ok(wreck && wreck.active);
+    const impacts = stepCrashSpirals(pool, 1.35, () => 1.0);
+    assert.equal(impacts.length, 1);
+    assert.equal(impacts[0].waterImpact, false);
+    assert.equal(wreck.active, false);
+  }
+  disposeCrashSpiralPool(pool);
+  assert.equal(pool.activeCount, 0);
 });

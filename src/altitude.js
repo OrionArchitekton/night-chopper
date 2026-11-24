@@ -73,48 +73,87 @@ export function isBlocked(game, x, z, radius, y) {
   return false;
 }
 
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 export function updateAltitude(game, command, dt) {
   const p = game.player, plane = game.aircraft === 'airplane';
   const stick = Number.isFinite(command) ? clamp(command, -1, 1) : 0;
   // Collective can change lift in a stationary hover. An airplane's climb rate
-  // depends on forward airspeed, and its elevator levels off more gradually.
+  // depends on forward airspeed, bank angle, and elevator trim.
   const airspeed = Math.hypot(p.vx, p.vz);
   const limits = game.altitudeLimits(p.x, p.z, p.y);
   const agl = p.y - limits.min;
+  let geCeiling = 3.6, overPad = false, overWater = false;
   if (!plane) {
-    // Effective Translational Lift (ETL): rotor outruns its own downwash recirculation between 5 and 24 m/s.
-    p.etl = clamp((airspeed - 4.5) / 13.5, 0, 1) * clamp((34 - airspeed) / 12, 0.35, 1);
-    // Vortex Ring State (VRS / settling with power): steep vertical descent in own downwash column at low horizontal speed.
-    const inVrsEnvelope = agl > 6 && airspeed < 4.2 && p.vy < -7.2;
-    const escapingVrs = airspeed >= 4.2 || p.boosting || (p.winchBoost ?? 0) > 0 || agl <= 6 || p.vy > -3.5;
-    if (inVrsEnvelope) {
-      p.vrs = clamp((p.vrs || 0) + dt * 0.72, 0, 1);
+    p.loadFactor = 1;
+    // Smooth Effective Translational Lift (ETL): rotor outruns its own downwash recirculation.
+    const etlRise = smoothstep(3.8, 17.5, airspeed);
+    const etlHighTaper = 1 - 0.55 * smoothstep(24, 38, airspeed);
+    p.etl = clamp(etlRise * etlHighTaper, 0, 1);
+    // Smooth Vortex Ring State (VRS / settling with power): steep vertical sink in own downwash column.
+    const sinkDepth = smoothstep(-6.0, -9.2, p.vy);
+    const lowAirspeed = 1 - smoothstep(2.2, 4.8, airspeed);
+    const aglEnvelope = smoothstep(5.0, 8.5, agl);
+    const vrsBuild = sinkDepth * lowAirspeed * aglEnvelope;
+    const escapingVrs =
+      airspeed >= 4.4 || p.boosting || (p.winchBoost ?? 0) > 0 || agl <= 5.5 || p.vy > -3.5;
+    if (vrsBuild > 0.05 && !escapingVrs) {
+      p.vrs = clamp((p.vrs || 0) + dt * (0.45 + 0.45 * vrsBuild), 0, 1);
     } else if (escapingVrs) {
-      p.vrs = Math.max(0, (p.vrs || 0) - dt * (airspeed >= 5.5 || p.boosting ? 3.2 : 1.8));
+      p.vrs = Math.max(0, (p.vrs || 0) - dt * (airspeed >= 5.5 || p.boosting ? 3.4 : 2.0));
     }
-    p.groundEffectFactor = agl >= 0 && agl < 3.6 ? clamp(1 - agl / 3.6, 0, 1) : 0;
+    const baseTerrain = terrainHeight(game.layout, game.mission.base, p.x, p.z, 0);
+    const waterLevel = (game.layout?.waterY ?? -0.75) + 0.15;
+    overPad =
+      limits.surface > baseTerrain + 0.25 ||
+      (Math.abs(p.x - game.mission.base.x) < 16 && Math.abs(p.z - game.mission.base.z) < 14);
+    overWater =
+      !overPad &&
+      game.layout?.terrain !== 'dry' &&
+      game.layout?.terrain !== 'lava' &&
+      limits.surface <= waterLevel;
+    geCeiling = overPad ? 4.2 : overWater ? 3.8 : 3.6;
+    p.groundEffectFactor =
+      agl >= 0 && agl < geCeiling ? Math.pow(clamp(1 - agl / geCeiling, 0, 1), 1.15) : 0;
   } else {
     p.etl = 0;
     p.vrs = 0;
     p.groundEffectFactor = 0;
   }
-  const etlClimbBonus = !plane && stick > 0 ? 1 + (p.etl || 0) * 0.14 : 1;
+  const bank = Number.isFinite(p.bank) ? clamp(p.bank, -1.2, 1.2) : 0;
+  const cosBank = Math.max(0.55, Math.cos(bank));
+  const absBank = Math.abs(bank);
+  const cruiseRef = Math.max(14, game.speed || 31);
+  if (plane) p.loadFactor = 1 / cosBank;
+
+  const etlClimbBonus = !plane && stick > 0 ? 1 + (p.etl || 0) * 0.15 : 1;
   const vrsClimbPenalty = !plane && stick > 0 && (p.vrs || 0) > 0.25 ? 1 - (p.vrs || 0) * 0.48 : 1;
   const rotorPenalty = (p.rotorStress || 0) > 0 && stick > 0 ? 0.86 : 1;
   const icingClimbPenalty = stick > 0 && (p.icing || 0) > 0.1 ? 1 - (p.icing || 0) * (plane ? 0.35 : 0.42) : 1;
+  const liftRatio = clamp(airspeed / cruiseRef, 0.68, 1.32);
   const rate = plane
-    ? clamp(airspeed, 14, 58) * (stick < 0 ? .57 : .42 * icingClimbPenalty)
+    ? clamp(airspeed, 14, 58) * (stick < 0 ? .57 : .42 * cosBank * (0.68 + 0.32 * liftRatio) * icingClimbPenalty)
     : (stick < 0 ? 12 : 15 * etlClimbBonus * vrsClimbPenalty * rotorPenalty * icingClimbPenalty);
-  p.vy += (stick * rate - p.vy) * (1 - Math.exp(-(plane ? 3.5 : 8) * dt));
+
+  let targetVy = stick * rate;
+  const slowBankSink = plane && absBank > 0.14 && stick >= -0.05 && airspeed < cruiseRef * 0.92;
+  if (slowBankSink) {
+    const stallMargin = 1 - clamp((airspeed - 14) / Math.max(1, cruiseRef * 0.92 - 14), 0, 1);
+    targetVy -= (1 - cosBank) * stallMargin * 5.5;
+  }
+  p.vy += (targetVy - p.vy) * (1 - Math.exp(-(plane ? 3.5 : 8) * dt));
   if (!plane && (p.vrs || 0) > 0.35 && stick > 0) {
     // Pulling collective inside an active vortex ring without forward cyclic airspeed deepens recirculation sink.
-    p.vy -= (p.vrs || 0) * 3.4 * dt;
+    p.vy -= (p.vrs || 0) * 3.2 * dt;
   }
-  if (!stick && Math.abs(p.vy) < .025) p.vy = 0;
-  // Subtle helicopter ground-effect cushion softens low-level touchdowns onto decks and streets.
-  if (!plane && agl >= 0 && agl < 3.5 && p.vy < -1.5 && stick >= -0.25) {
-    const cushion = 1 - agl / 3.5;
-    p.vy *= 1 - clamp(cushion * dt * 4.5, 0, 0.55);
+  if (!stick && !slowBankSink && Math.abs(p.vy) < .025) p.vy = 0;
+  // Helicopter ground-effect cushion softens low-level touchdowns onto pads, decks, and water.
+  if (!plane && agl >= 0 && agl < geCeiling && p.vy < -0.5 && stick >= -0.35) {
+    const cushionStrength = overPad ? 5.6 : overWater ? 4.4 : 4.8;
+    p.vy *= 1 - clamp(p.groundEffectFactor * dt * cushionStrength, 0, 0.6);
   }
   const requested = p.y + p.vy * dt;
   p.y = clamp(requested, limits.min, limits.max);

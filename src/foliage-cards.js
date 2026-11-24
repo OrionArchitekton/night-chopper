@@ -692,7 +692,7 @@ function createFoliageCardsGeometry(config) {
 function attachFoliageWindAndWash(material, tag, uniforms, { frost = 0, ember = 0, isCard = false } = {}) {
   const prevKey = material.customProgramCacheKey?.bind(material);
   const prevCompile = material.onBeforeCompile?.bind(material);
-  material.customProgramCacheKey = () => (prevKey ? prevKey() + '|' : '') + `nc-foliage-cards-${tag}-v1`;
+  material.customProgramCacheKey = () => (prevKey ? prevKey() + '|' : '') + `nc-foliage-cards-${tag}-v2`;
   material.onBeforeCompile = (shader, renderer) => {
     prevCompile?.(shader, renderer);
     if (!shader.uniforms) shader.uniforms = {};
@@ -700,12 +700,14 @@ function attachFoliageWindAndWash(material, tag, uniforms, { frost = 0, ember = 
     shader.uniforms.uWashPower = uniforms.uWashPower;
     shader.uniforms.uWindVec = uniforms.uWindVec;
     shader.uniforms.uTime = uniforms.uTime;
+    shader.uniforms.uSwayAmp = uniforms.uSwayAmp;
 
     const vertexDecl = [
       'uniform vec3 uWashPos;',
       'uniform float uWashPower;',
       'uniform vec2 uWindVec;',
       'uniform float uTime;',
+      'uniform float uSwayAmp;',
       isCard ? 'varying vec2 vFoliageCardUv;' : ''
     ].filter(Boolean).join('\n') + '\n';
 
@@ -735,8 +737,11 @@ function attachFoliageWindAndWash(material, tag, uniforms, { frost = 0, ember = 
         vec2 fWindDir = fWindMag > 0.001 ? (uWindVec / fWindMag) : vec2(0.76, 0.65);
         float fGust = sin(uTime * 1.6 + fPhase) * 0.6 + sin(uTime * 3.1 + fPhase * 1.7 + fWorldV.x * 0.45) * 0.32;
         float fFlutter = sin(uTime * 4.8 + fPhase * 2.1 + transformed.y * 5.2 + transformed.z * 3.7) * 0.065;
-        vec2 fWorldPush = fWindDir * ((0.16 + fWindMag * 0.24) * fGust) * fBend;
-        fWorldPush += vec2(fFlutter, -fFlutter * 0.72) * (0.4 + fWindMag * 0.35) * fHeightFrac;
+        float fTipSway = sin(uTime * 2.4 + fPhase * 1.3 + transformed.x * 2.9) * 0.045;
+        vec2 fWorldPush = (
+          fWindDir * ((0.16 + fWindMag * 0.24) * fGust) * fBend +
+          vec2(fFlutter + fTipSway, (-fFlutter + fTipSway * 0.65) * 0.72) * (0.4 + fWindMag * 0.35) * fHeightFrac
+        ) * uSwayAmp;
         float fDropY = 0.0;
         vec2 fToVert = fWorldV.xz - uWashPos.xz;
         float fDist = length(fToVert);
@@ -854,7 +859,8 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
     uWashPos: { value: new THREE.Vector3(0, -999, 0) },
     uWashPower: { value: 0 },
     uWindVec: { value: new THREE.Vector2(0.8, 0.35) },
-    uTime: { value: 0 }
+    uTime: { value: 0 },
+    uSwayAmp: { value: 1 }
   };
 
   const cardTexture = createFoliageCardTexture(kind, 256);
@@ -1023,6 +1029,11 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
   ) {
     if (disposed) return;
     const isHidden = compatOption || quality === 'low' || quality === 'compatibility' || fullCount === 0;
+    uniforms.uSwayAmp.value = (reduceMotion || quality === 'low' || quality === 'compatibility')
+      ? 0
+      : (quality === 'medium' || quality === 'reduced')
+      ? 0.78
+      : 1;
     root.visible = !isHidden;
     trunksMesh.visible = !isHidden;
     cardsMesh.visible = !isHidden;
@@ -1042,6 +1053,7 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
       uniforms.uTime.value = 0;
       uniforms.uWashPower.value = 0;
       uniforms.uWindVec.value.set(0, 0);
+      uniforms.uSwayAmp.value = 0;
       return;
     }
 
