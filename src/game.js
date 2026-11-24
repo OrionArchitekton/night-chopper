@@ -9,16 +9,18 @@ import { createRescueContract, createSignalContract, createEvacuationContract, r
 import { createRescueApproach, nextApproachGate, flyApproachGate } from './rescue-approach.js';
 import { createWingmateRelay, updateWingmateRelay } from './wingmate-relay.js';
 import { getMapLayout } from './map-layouts.js';
-import { CRUISE_ALTITUDE, altitudeLimits, isBlocked, updateAltitude, skyhookAltitude, rescueAltitudeRange, crossesRescueWindow, hazardAtAltitude } from './altitude.js';
+import { CRUISE_ALTITUDE, terrainHeight, altitudeLimits, isBlocked, updateAltitude, skyhookAltitude, rescueAltitudeRange, crossesRescueWindow, hazardAtAltitude } from './altitude.js';
 
 import { airDistance, elevationTo, setShotVelocity, sphereEntry, worldEntry, flyEnemyHeight } from './air-combat.js';
 import { deployHarborInterceptor, moveInterceptor, resolveInterceptorPass } from './interceptor-pass.js';
 import { advanceBlackoutRing, interruptBlackoutRing } from './blackout-ring.js';
 import { createBossEncounter, moveEncounterHeight, updateBossEncounter } from './nc27-boss-encounters.js';
-import { updateBiomeBossTelegraph, openBossCoreWindow } from './boss-signatures.js';
+import { updateBiomeBossTelegraph, openBossCoreWindow, getBossSignatureConfig } from './boss-signatures.js';
 import { cabinCapacityFor, initStageOverhaul, lzLockInfo, clearExpiredZoneLocks, updateStageOverhaul, handleBossPhaseShift, bossDamageMultiplier, advanceRadioOrder, spawnSeekerPod, chooseRadioOrder, onRescueCompletedOverhaul } from './mission-overhaul.js';
 import { initStageExpansion, closestServicePad, isAtFarpServiceZone, addAlert, handleDropshipBehavior, handleEscortRaiderBehavior, onEnemyKilledExpansion, updateExpansion, bossEnvDamageMult, applyCoolantExpansion, triggerWingmateActive, onRescueExpansion, onCleanOffloadExpansion, onDamageExpansion } from './mission-expansion.js';
 import { stepSalvoSystem, getOrdnanceProfile } from './salvo-lock.js';
+import { computeSmartAltitudeCommand } from './smart-flight.js';
+import { createCrashSpiralPool, spawnEnemyCrashSpiral, stepCrashSpirals, getHitstopDurationMs } from './enemy-crash.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
 const angleDelta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -57,7 +59,10 @@ export class FlightGame {
     this.rookieGraceReady=this.difficulty==='rookie';
     this.reduceMotion=!!reduceMotion;
     this.smartAltitude=smartAltitude!==false;
+    this.smartAltitudeMode='manual';
+    this.smartAltitudeTargetY=18;
     this.hitstopTimer=0;
+    this.crashPool=createCrashSpiralPool(16);
     this.capacitorWeakenedBoss=false;
     this.barricadeCleared=false;
     this.flakCeilingCleared=false;
@@ -192,6 +197,7 @@ export class FlightGame {
   triggerHitstop(sec=0.06){
     if(this.reduceMotion||!Number.isFinite(sec)||sec<=0)return 0;
     this.hitstopTimer=Math.max(this.hitstopTimer||0,sec);
+    this.emit('hitstop',{durationMs:Math.round(sec*1000)});
     return this.hitstopTimer;
   }
   get boss(){return this.enemies.find(e=>e.type==='boss'&&!e.dead);}
@@ -444,7 +450,7 @@ export class FlightGame {
     if(type==='flak'){this.flakCeilingCleared=false;Object.assign(e,{lockProgress:0,highTrack:false});}
     if(type==='shield')Object.assign(e,{shieldActive:true,shieldAngle:angleTo(e,this.player),shieldRadius:12,shieldCharge:1,shieldCooldown:0,shieldRecharge:3.5*this.rules.enemyFire,shieldFlash:0});
     if(type==='boss'){
-      e.name=this.bossName;e.encounter=createBossEncounter(e.name);e.abilityCd=4.2*this.rules.enemyFire;e.abilityTell=false;e.phaseMilestone=0;
+      e.name=this.bossName;e.encounter=createBossEncounter(e.name);e.signature=getBossSignatureConfig(e.name,{reduceMotion:this.reduceMotion});e.abilityCd=4.2*this.rules.enemyFire;e.abilityTell=false;e.phaseMilestone=0;
       const partHp=Math.max(40,Math.round(hp*.16));
       e.hardpoints=[
         {id:'port',label:'PORT EMITTER',ox:-4.2,oy:.4,oz:-1.1,hp:partHp,maxHp:partHp,broken:false},
@@ -771,6 +777,8 @@ export class FlightGame {
         part.hp-=damage*(source?.rocket||source?.crit?1.45:.85);
         if(part.hp<=0){
           part.hp=0;part.broken=true;this._addScore(400);this.radarJammed=0;
+          const hitstopMs=getHitstopDurationMs({reduceMotion:this.reduceMotion,event:'bossHardpoint'});
+          if(hitstopMs>0)this.triggerHitstop(hitstopMs/1000);
           const cos=Math.cos(e.angle),sin=Math.sin(e.angle);
           const hx=e.x+part.ox*cos-part.oz*sin,hz=e.z+part.ox*sin+part.oz*cos;
           this.emit('hardpointBreak',{x:hx,y:e.y+part.oy,z:hz,id:part.id,label:part.label,text:`${part.label} DESTROYED · +400`});
@@ -797,6 +805,9 @@ export class FlightGame {
     const points=Math.round(({boss:3500,jammer:280,flak:260,sam:240,bomber:230,shield:220,pylon:180,chaser:175}[e.type]||150)*Math.min(4,1+Math.floor(this.combo/3)));
     this._addScore(points);
     this.emit('explosion',{x:e.x,z:e.z,y:e.y,big:e.type==='boss'||e.type==='jammer',points});
+    if(e.type!=='pylon'&&this.crashPool){
+      spawnEnemyCrashSpiral(this.crashPool,e,source?{dx:e.x-(source.x??this.player.x),dz:e.z-(source.z??this.player.z),reduceMotion:this.reduceMotion}:{reduceMotion:this.reduceMotion});
+    }
     if(e.type==='jammer'){
       this.radarJammed=0;
       advanceRadioOrder(this,'kill_jammer');
@@ -1693,7 +1704,19 @@ export class FlightGame {
     const p=this.player,plane=this.aircraft==='airplane',kind=this.mission.mapKind;
     p.vx-=p.windX||0;p.vz-=p.windZ||0;
     const prevAirVx=p.vx,prevAirVz=p.vz;
-    updateAltitude(this,input.vertical,dt);
+    const smartEnabled=this.smartAltitude&&this.settings?.smartAltitude!==false&&input?.smartAltitude!==false;
+    const allowSmartDrive=smartEnabled&&(input?.fromInputController===true||input?.smartAssist===true);
+    let verticalCmd=input?.vertical;
+    if(allowSmartDrive){
+      const smart=computeSmartAltitudeCommand(this,input,dt);
+      this.smartAltitudeMode=smart.mode;
+      this.smartAltitudeTargetY=smart.targetY;
+      verticalCmd=smart.mode==='manual'?(input?.vertical??smart.command):smart.command;
+    }else{
+      this.smartAltitudeMode='manual';
+      this.smartAltitudeTargetY=p.y;
+    }
+    updateAltitude(this,verticalCmd,dt);
     // Biome flight dynamics: thermal updrafts on volcanic/fire rims, low-altitude stealth in canal/rain
     if(kind==='volcano'||kind==='wildfire'){
       const nearCrater=kind==='volcano'&&Math.hypot(p.x,p.z)>12&&Math.hypot(p.x,p.z)<28;
@@ -1887,12 +1910,9 @@ export class FlightGame {
   }
   tick(dt,input={}){
     if(this.state!=='playing'||!Number.isFinite(dt)||dt<=0)return;
-    if(this.hitstopTimer>0){
-      const hitStep=Math.min(dt,.05);
-      this.hitstopTimer=Math.max(0,this.hitstopTimer-hitStep);
-      return;
-    }
-    dt=Math.min(dt,.05);this.time+=dt;const p=this.player;
+    dt=Math.min(dt,.05);
+    if(this.hitstopTimer>0)this.hitstopTimer=Math.max(0,this.hitstopTimer-dt);
+    this.time+=dt;const p=this.player;
     for(const key of ['fireCd','rocketCd','dryFireCd','shieldCd','shield','flareCd','flareActive','suppressCd','winchBoost','wingmateCmdCd','invulnerable','hitFlash','evadeTimer','evadeCd','scrapeCd','gpwsCd','gpwsAlert','spotted','rotorStress','avionicsGlitch','winchStrain'])p[key]=Math.max(0,(p[key]??0)-dt);
     this.radarJammed=Math.max(0,(this.radarJammed??0)-dt);
     this.radarSuppressedTimer=Math.max(0,(this.radarSuppressedTimer??0)-dt);
@@ -1924,6 +1944,10 @@ export class FlightGame {
       const cue=updateWingmateRelay(this.relay,this,dt);
       if(cue)this.emit('wingmateJoined',{text:cue});
       this.updateWingmateSupport(dt);
+    }
+    if(this.crashPool){
+      const crashImpacts=stepCrashSpirals(this.crashPool,dt,(x,z)=>terrainHeight(this.layout,x,z));
+      for(const impact of crashImpacts)this.emit('crashImpact',impact);
     }
     if(this.state==='playing')this.updatePickups(dt);
   }

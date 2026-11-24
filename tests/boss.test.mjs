@@ -23,8 +23,18 @@ function place(g, point) {
 }
 function leaveFinal(g) {
   const final = g.rescues.at(-1);
-  for (const r of g.rescues) Object.assign(r, { status: r === final ? 'waiting' : 'aboard', progress: 0 });
-  g.cargo = g.totalRescues - 1; g.totalRescued = g.cargo;
+  for (const r of g.rescues) {
+    Object.assign(r, {
+      status: r === final ? 'waiting' : 'safe',
+      progress: 0,
+      evacuees: r === final ? 1 : r.evacuees,
+      remainingEvacuees: r === final ? 1 : 0,
+    });
+  }
+  g.delivered = g.totalRescues - 1;
+  g.cargo = 0;
+  g.totalRescued = g.delivered;
+  g.syncSarState?.();
   return final;
 }
 function advance(g, seconds) {
@@ -55,6 +65,12 @@ test('every map locks its final rescue in both aircraft, then unlocks and comple
     assert.equal(down.unlocked, true); assert.equal(down.bossName, mission.bossName);
     assert.equal(g.finalRescueLocked, false); assert.equal(g.target, final);
     place(g, final); g.updateRescues(1.9);
+    if (g.state === 'playing' && g.hotExtractionActive) {
+      g.player.y = 18;
+      for (let t = 0; t < 1.2 && g.state === 'playing'; t += DT) {
+        place(g, g.mission.base); g.updateRescues(DT);
+      }
+    }
     assert.equal(g.state, mission.index === MISSIONS.length - 1 ? 'victory' : 'complete');
     assert.equal(g.delivered, g.totalRescues); assert.equal(g.cargo, 0);
     assert.equal(g.drainEvents().filter(e => e.type === 'complete').length, 1);
@@ -125,6 +141,12 @@ test('inbound warning freezes on pause, survives replacement aircraft, and the n
     g.player.invulnerable = 0; g.damage(10000);
     assert.equal(g.boss, boss); assert.equal(boss.hp, hp); assert.equal(g.finalRescueLocked, true);
     g.hitEnemy(boss, boss.hp); place(g, final); g.updateRescues(1.9);
+    if (g.state === 'playing' && g.hotExtractionActive) {
+      g.player.y = 18;
+      for (let t = 0; t < 1.2 && g.state === 'playing'; t += DT) {
+        place(g, g.mission.base); g.updateRescues(DT);
+      }
+    }
     assert.equal(g.state, 'complete');
     const next = g.nextMission('armor');
     assert.equal(next.aircraft, aircraft); assert.equal(next.bossDefeated, false);

@@ -178,8 +178,22 @@ export function computeSmartAltitudeCommand(game, input = {}, dt = 1 / 60) {
   }
 
   const horizSpeed = Math.hypot(vx, vz);
-  const nearestLz = findNearestLzPad(game, px, pz, horizSpeed, plane);
-  const nearestShelter = nearestLz ? null : findNearestShelter(game, px, pz, vx, vz, plane);
+  const candidateLz = findNearestLzPad(game, px, pz, horizSpeed, plane);
+  const candidateShelter = findNearestShelter(game, px, pz, vx, vz, plane);
+  const mustOffload = Boolean(
+    game?.cabinFull ||
+    (game?.sarState && game.sarState.onboard >= game.sarState.cabinCapacity) ||
+    game?.hotExtractionActive
+  );
+  const lzDist = candidateLz ? Math.hypot(px - candidateLz.x, pz - candidateLz.z) : Infinity;
+  const shelterDist = candidateShelter ? Math.hypot(px - candidateShelter.x, pz - candidateShelter.z) : Infinity;
+  let nearestLz = null;
+  let nearestShelter = null;
+  if (candidateLz && (mustOffload || !candidateShelter || lzDist <= shelterDist)) {
+    nearestLz = candidateLz;
+  } else {
+    nearestShelter = candidateShelter;
+  }
   const nearApproachPad = Boolean(nearestLz || nearestShelter);
 
   // Look ahead along velocity (or airplane heading) for rising terrain/obstacles.

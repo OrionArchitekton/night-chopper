@@ -272,3 +272,34 @@ test('DEC-04 Tactical Links & Wave 2/3 seams (smartAltitude, hitstopTimer, trigg
   g.hitEnemy(g.enemies[0], 20);
   assert.equal(g.flakCeilingCleared, true);
 });
+
+test('Gate G2 integration: input controller activates smartAltitude, shot-down enemies spiral to terrainHeight, and hardpoints set 42ms hitstop', () => {
+  const g = quietGame({ stage: 0, aircraft: 'helicopter' });
+  g.player.y = 32;
+  g.updateFlight(DT, { fromInputController: true });
+  assert.equal(g.smartAltitudeMode, 'cruise');
+  assert.ok(g.player.vy < 0, 'fromInputController smartAltitude must assist altitude cleanly');
+
+  const manualY = g.player.y;
+  g.updateFlight(DT, { fromInputController: true, vertical: 1 });
+  assert.equal(g.smartAltitudeMode, 'manual');
+  assert.ok(g.player.y >= manualY, 'manual climb must override smart assist immediately');
+
+  const boss = g.spawnEnemy(30, 30, 'boss');
+  assert.ok(boss.signature);
+  assert.equal(boss.signature.hitstopMs, 42);
+  g.hitEnemy(boss, boss.hardpoints[0].hp * 2, { x: boss.x - 2, rocket: true });
+  assert.ok(boss.hardpoints[0].broken);
+  assert.ok(Math.abs(g.hitstopTimer - 0.042) < 1e-6);
+
+  const drone = g.spawnEnemy(20, 20, 'drone');
+  drone.y = 8;
+  g.hitEnemy(drone, drone.hp * 2);
+  assert.equal(g.crashPool.activeCount, 1);
+  let sawImpact = false;
+  for (let i = 0; i < 90; i++) {
+    g.tick(DT);
+    if (g.drainEvents().some(e => e.type === 'crashImpact')) sawImpact = true;
+  }
+  assert.ok(sawImpact, 'crash spiral must reach terrainHeight(this.layout) and emit crashImpact');
+});
