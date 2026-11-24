@@ -1,0 +1,1443 @@
+{
+  "gate": "WP-14-final",
+  "headCommit": "b52fac646f2260288886bc1b3dd258438ba1b5da",
+  "capturedAt": "2026-11-24T16:35:10.599Z",
+  "browser": {
+    "Browser": "Chrome/157.0.8103.80",
+    "File-Path-Style": "windows",
+    "Protocol-Version": "1.3",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+    "V8-Version": "15.7.112.43",
+    "WebKit-Version": "537.36 (@5cb0fce6746acfc926045c45b23d811d479c49b9)",
+    "webSocketDebuggerUrl": "ws://127.0.0.1:9242/devtools/browser/9d2a447d-5a9a-4f47-be50-efadb0cf9c53"
+  },
+  "chromeFlags": [
+    "--headless=new",
+    "--disable-frame-rate-limit",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--force_high_performance_gpu"
+  ],
+  "coldHangarAndProgression": {
+    "preGestureAudioReqCount": 0,
+    "preGestureAudioContexts": 0,
+    "preGestureDeckReadyMs": 2919.9,
+    "menuVisibleMs": 91.7,
+    "interactiveClickMs": 222,
+    "deckStateAtFirstClick": "preparing",
+    "deckReadyMs": 18532.7,
+    "interactiveUnder1000ms": true,
+    "launchRect": {
+      "top": 221.4,
+      "bottom": 274.1,
+      "left": 923.2,
+      "right": 1221.2
+    },
+    "launchAboveFold720": true,
+    "menuScrollHeight": 720,
+    "menuClientHeight": 720,
+    "viewportOverflowY": false,
+    "deckReadinessState": "ready",
+    "editionVersion": "V7.0.0",
+    "navigationTiming": {
+      "responseEndMs": 11.4,
+      "domInteractiveMs": 19.3,
+      "domContentLoadedEventEndMs": 52.6,
+      "loadEventEndMs": 84.9
+    },
+    "settingsPersisted": {
+      "slidersPresent": true,
+      "smartAltitudePresent": true,
+      "savedMusicVol": 0.65,
+      "savedSmartAltitude": false
+    },
+    "progressionUi": {
+      "stormSurgeSelected": true,
+      "launchTitleInStormSurge": "STORM SURGE · LEVEL 10",
+      "launchEnabledOnStage10": true,
+      "specializationRowVisible": true,
+      "keystoneButtonsCount": 8,
+      "armorKeystoneSwapped": true,
+      "persistedArmorKeystone": "rescue_bulkhead",
+      "launchBottomWithKeystones": 112.1,
+      "viewportOverflowYWithKeystones": false
+    }
+  },
+  "gpu": {
+    "compatibility": false,
+    "unmaskedVendor": "Google Inc. (NVIDIA)",
+    "unmaskedRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "webglVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "timerQueryAvailable": true,
+    "drawingBuffer": [
+      1280,
+      720
+    ]
+  },
+  "campaignStages": {
+    "stages": [
+      {
+        "stage": 1,
+        "districtLabel": "LEVEL 01 / HARBOR LIGHTS",
+        "flightTimer": "00:02",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_1",
+          "elapsedMs": 3712.9,
+          "fps": 138.97,
+          "frameTimeMs": {
+            "count": 516,
+            "mean": 7.175,
+            "min": 4.4,
+            "p50": 6.4,
+            "p95": 10.1,
+            "p99": 11.2,
+            "max": 23.1
+          },
+          "renderCpuMs": {
+            "count": 517,
+            "mean": 4.644,
+            "min": 2.7,
+            "p50": 3.7,
+            "p95": 7.2,
+            "p99": 8.5,
+            "max": 17.5
+          },
+          "gpuMs": {
+            "count": 34,
+            "mean": 7.058,
+            "min": 4.373,
+            "p50": 7.022,
+            "p95": 9.902,
+            "p99": 10.432,
+            "max": 10.432
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 517,
+            "mean": 201.338,
+            "min": 195,
+            "p50": 200,
+            "p95": 207,
+            "p99": 207,
+            "max": 207
+          },
+          "mainSceneTotalCalls": {
+            "count": 517,
+            "mean": 259.648,
+            "min": 195,
+            "p50": 205,
+            "p95": 373,
+            "p99": 377,
+            "max": 377
+          },
+          "mainCameraTriangles": {
+            "count": 517,
+            "mean": 279755.021,
+            "min": 276416,
+            "p50": 279798,
+            "p95": 280950,
+            "p99": 280962,
+            "max": 280968
+          },
+          "totalPassCalls": {
+            "count": 517,
+            "mean": 278.648,
+            "min": 214,
+            "p50": 224,
+            "p95": 392,
+            "p99": 396,
+            "max": 396
+          },
+          "totalPassTriangles": {
+            "count": 517,
+            "mean": 367996.126,
+            "min": 276435,
+            "p50": 280913,
+            "p95": 533693,
+            "p99": 533805,
+            "max": 533829
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 584.7,
+          "programs": 219,
+          "memory": {
+            "geometries": 198,
+            "textures": 146
+          }
+        }
+      },
+      {
+        "stage": 2,
+        "districtLabel": "LEVEL 02 / NEON CROSSING",
+        "flightTimer": "00:00",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_2",
+          "elapsedMs": 3799.6,
+          "fps": 167.91,
+          "frameTimeMs": {
+            "count": 638,
+            "mean": 5.88,
+            "min": 2.9,
+            "p50": 5.5,
+            "p95": 9.5,
+            "p99": 11.1,
+            "max": 30.5
+          },
+          "renderCpuMs": {
+            "count": 639,
+            "mean": 4.132,
+            "min": 2,
+            "p50": 3.7,
+            "p95": 7.1,
+            "p99": 8.6,
+            "max": 45.7
+          },
+          "gpuMs": {
+            "count": 43,
+            "mean": 5.066,
+            "min": 2.031,
+            "p50": 4.594,
+            "p95": 7.725,
+            "p99": 21.214,
+            "max": 21.214
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 639,
+            "mean": 171.418,
+            "min": 159,
+            "p50": 172,
+            "p95": 173,
+            "p99": 173,
+            "max": 173
+          },
+          "mainSceneTotalCalls": {
+            "count": 639,
+            "mean": 212.674,
+            "min": 164,
+            "p50": 172,
+            "p95": 307,
+            "p99": 308,
+            "max": 308
+          },
+          "mainCameraTriangles": {
+            "count": 639,
+            "mean": 298218.559,
+            "min": 293717,
+            "p50": 298893,
+            "p95": 298981,
+            "p99": 298981,
+            "max": 298989
+          },
+          "totalPassCalls": {
+            "count": 639,
+            "mean": 231.674,
+            "min": 183,
+            "p50": 191,
+            "p95": 326,
+            "p99": 327,
+            "max": 327
+          },
+          "totalPassTriangles": {
+            "count": 639,
+            "mean": 381377.307,
+            "min": 293736,
+            "p50": 298936,
+            "p95": 568951,
+            "p99": 569079,
+            "max": 569095
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 1612.4,
+          "programs": 233,
+          "memory": {
+            "geometries": 170,
+            "textures": 148
+          }
+        }
+      },
+      {
+        "stage": 3,
+        "districtLabel": "LEVEL 03 / AFTERLIGHT",
+        "flightTimer": "00:02",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_3",
+          "elapsedMs": 3719.5,
+          "fps": 175.02,
+          "frameTimeMs": {
+            "count": 651,
+            "mean": 5.705,
+            "min": 3.1,
+            "p50": 5.3,
+            "p95": 7.6,
+            "p99": 13.9,
+            "max": 18.3
+          },
+          "renderCpuMs": {
+            "count": 652,
+            "mean": 3.336,
+            "min": 1.8,
+            "p50": 2.9,
+            "p95": 5,
+            "p99": 5.7,
+            "max": 10.9
+          },
+          "gpuMs": {
+            "count": 44,
+            "mean": 5.196,
+            "min": 2.81,
+            "p50": 4.814,
+            "p95": 6.965,
+            "p99": 16.98,
+            "max": 16.98
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 652,
+            "mean": 107.701,
+            "min": 107,
+            "p50": 107,
+            "p95": 109,
+            "p99": 109,
+            "max": 109
+          },
+          "mainSceneTotalCalls": {
+            "count": 652,
+            "mean": 131.873,
+            "min": 107,
+            "p50": 108,
+            "p95": 189,
+            "p99": 189,
+            "max": 189
+          },
+          "mainCameraTriangles": {
+            "count": 652,
+            "mean": 183117.248,
+            "min": 182089,
+            "p50": 182109,
+            "p95": 185093,
+            "p99": 185103,
+            "max": 185103
+          },
+          "totalPassCalls": {
+            "count": 652,
+            "mean": 150.873,
+            "min": 126,
+            "p50": 127,
+            "p95": 208,
+            "p99": 208,
+            "max": 208
+          },
+          "totalPassTriangles": {
+            "count": 652,
+            "mean": 231084.986,
+            "min": 182108,
+            "p50": 184684,
+            "p95": 343793,
+            "p99": 343813,
+            "max": 343833
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 2978.4,
+          "programs": 296,
+          "memory": {
+            "geometries": 196,
+            "textures": 136
+          }
+        },
+        "blackoutState": {
+          "flightTimer": "00:19",
+          "uGridBlackout": 0.9933383799937169,
+          "toast": "GRID BLACKOUT · DESTROY CAPACITOR, RESTORE POWER, OR EXFIL AT LIFEBOAT"
+        },
+        "blackoutProfile": {
+          "label": "stage_3_blackout",
+          "elapsedMs": 3200.6,
+          "fps": 218.08,
+          "frameTimeMs": {
+            "count": 698,
+            "mean": 4.579,
+            "min": 1.9,
+            "p50": 4.4,
+            "p95": 6.5,
+            "p99": 7,
+            "max": 10.9
+          },
+          "renderCpuMs": {
+            "count": 699,
+            "mean": 2.591,
+            "min": 1.1,
+            "p50": 2.3,
+            "p95": 4.1,
+            "p99": 4.6,
+            "max": 7.7
+          },
+          "gpuMs": {
+            "count": 47,
+            "mean": 4.262,
+            "min": 1.193,
+            "p50": 4.184,
+            "p95": 6.024,
+            "p99": 8.068,
+            "max": 8.068
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 699,
+            "mean": 90.14,
+            "min": 90,
+            "p50": 90,
+            "p95": 91,
+            "p99": 93,
+            "max": 93
+          },
+          "mainSceneTotalCalls": {
+            "count": 699,
+            "mean": 107.682,
+            "min": 90,
+            "p50": 90,
+            "p95": 162,
+            "p99": 164,
+            "max": 167
+          },
+          "mainCameraTriangles": {
+            "count": 699,
+            "mean": 173454.989,
+            "min": 173419,
+            "p50": 173441,
+            "p95": 173471,
+            "p99": 174527,
+            "max": 174539
+          },
+          "totalPassCalls": {
+            "count": 699,
+            "mean": 126.682,
+            "min": 109,
+            "p50": 109,
+            "p95": 181,
+            "p99": 183,
+            "max": 186
+          },
+          "totalPassTriangles": {
+            "count": 699,
+            "mean": 210810.544,
+            "min": 173438,
+            "p50": 173460,
+            "p95": 326981,
+            "p99": 327089,
+            "max": 328221
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 2978.4,
+          "programs": 301,
+          "memory": {
+            "geometries": 203,
+            "textures": 133
+          }
+        }
+      },
+      {
+        "stage": 4,
+        "districtLabel": "LEVEL 04 / EMBER RIDGE",
+        "flightTimer": "00:02",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_4",
+          "elapsedMs": 3728.3,
+          "fps": 207.87,
+          "frameTimeMs": {
+            "count": 775,
+            "mean": 4.803,
+            "min": 3.3,
+            "p50": 4.7,
+            "p95": 6,
+            "p99": 6.7,
+            "max": 10.1
+          },
+          "renderCpuMs": {
+            "count": 776,
+            "mean": 2.618,
+            "min": 1.7,
+            "p50": 2.6,
+            "p95": 3.3,
+            "p99": 3.8,
+            "max": 6.3
+          },
+          "gpuMs": {
+            "count": 52,
+            "mean": 4.203,
+            "min": 2.845,
+            "p50": 4.075,
+            "p95": 6.728,
+            "p99": 7.289,
+            "max": 7.289
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 776,
+            "mean": 107.258,
+            "min": 107,
+            "p50": 107,
+            "p95": 108,
+            "p99": 108,
+            "max": 108
+          },
+          "mainSceneTotalCalls": {
+            "count": 776,
+            "mean": 107.258,
+            "min": 107,
+            "p50": 107,
+            "p95": 108,
+            "p99": 108,
+            "max": 108
+          },
+          "mainCameraTriangles": {
+            "count": 776,
+            "mean": 192341.472,
+            "min": 192250,
+            "p50": 192270,
+            "p95": 193202,
+            "p99": 193222,
+            "max": 193232
+          },
+          "totalPassCalls": {
+            "count": 776,
+            "mean": 126.258,
+            "min": 126,
+            "p50": 126,
+            "p95": 127,
+            "p99": 127,
+            "max": 127
+          },
+          "totalPassTriangles": {
+            "count": 776,
+            "mean": 192360.472,
+            "min": 192269,
+            "p50": 192289,
+            "p95": 193221,
+            "p99": 193241,
+            "max": 193251
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 2390.5,
+          "programs": 293,
+          "memory": {
+            "geometries": 184,
+            "textures": 141
+          }
+        }
+      },
+      {
+        "stage": 5,
+        "districtLabel": "LEVEL 05 / FROSTLINE",
+        "flightTimer": "00:02",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_5",
+          "elapsedMs": 3736.7,
+          "fps": 159.5,
+          "frameTimeMs": {
+            "count": 596,
+            "mean": 6.26,
+            "min": 4.1,
+            "p50": 6,
+            "p95": 8.3,
+            "p99": 9.1,
+            "max": 12.1
+          },
+          "renderCpuMs": {
+            "count": 597,
+            "mean": 3.822,
+            "min": 2.4,
+            "p50": 3.3,
+            "p95": 5.6,
+            "p99": 6,
+            "max": 9.1
+          },
+          "gpuMs": {
+            "count": 40,
+            "mean": 5.294,
+            "min": 3.541,
+            "p50": 4.948,
+            "p95": 7.985,
+            "p99": 9.497,
+            "max": 9.497
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 597,
+            "mean": 128.124,
+            "min": 127,
+            "p50": 127,
+            "p95": 131,
+            "p99": 131,
+            "max": 131
+          },
+          "mainSceneTotalCalls": {
+            "count": 597,
+            "mean": 160.915,
+            "min": 127,
+            "p50": 129,
+            "p95": 231,
+            "p99": 232,
+            "max": 232
+          },
+          "mainCameraTriangles": {
+            "count": 597,
+            "mean": 250507.67,
+            "min": 249427,
+            "p50": 249459,
+            "p95": 253605,
+            "p99": 253627,
+            "max": 253639
+          },
+          "totalPassCalls": {
+            "count": 597,
+            "mean": 179.915,
+            "min": 146,
+            "p50": 148,
+            "p95": 250,
+            "p99": 251,
+            "max": 251
+          },
+          "totalPassTriangles": {
+            "count": 597,
+            "mean": 324413.623,
+            "min": 249446,
+            "p50": 252446,
+            "p95": 478661,
+            "p99": 480041,
+            "max": 480085
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 2183.1,
+          "programs": 251,
+          "memory": {
+            "geometries": 205,
+            "textures": 155
+          }
+        }
+      },
+      {
+        "stage": 6,
+        "districtLabel": "LEVEL 06 / DAWN CITADEL",
+        "flightTimer": "00:02",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_6",
+          "elapsedMs": 3732.4,
+          "fps": 172.01,
+          "frameTimeMs": {
+            "count": 642,
+            "mean": 5.805,
+            "min": 3.3,
+            "p50": 5.4,
+            "p95": 9.2,
+            "p99": 11.4,
+            "max": 12.7
+          },
+          "renderCpuMs": {
+            "count": 643,
+            "mean": 3.415,
+            "min": 1.7,
+            "p50": 3.1,
+            "p95": 6.1,
+            "p99": 7.3,
+            "max": 8.7
+          },
+          "gpuMs": {
+            "count": 43,
+            "mean": 5.464,
+            "min": 2.483,
+            "p50": 5.39,
+            "p95": 7.911,
+            "p99": 10.709,
+            "max": 10.709
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 643,
+            "mean": 124.51,
+            "min": 123,
+            "p50": 124,
+            "p95": 127,
+            "p99": 127,
+            "max": 127
+          },
+          "mainSceneTotalCalls": {
+            "count": 643,
+            "mean": 153.062,
+            "min": 123,
+            "p50": 125,
+            "p95": 221,
+            "p99": 223,
+            "max": 223
+          },
+          "mainCameraTriangles": {
+            "count": 643,
+            "mean": 208253.972,
+            "min": 206382,
+            "p50": 208698,
+            "p95": 210618,
+            "p99": 211658,
+            "max": 211670
+          },
+          "totalPassCalls": {
+            "count": 643,
+            "mean": 172.062,
+            "min": 142,
+            "p50": 144,
+            "p95": 240,
+            "p99": 242,
+            "max": 242
+          },
+          "totalPassTriangles": {
+            "count": 643,
+            "mean": 263215.594,
+            "min": 206401,
+            "p50": 208779,
+            "p95": 393515,
+            "p99": 393699,
+            "max": 394811
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 7211.4,
+          "programs": 310,
+          "memory": {
+            "geometries": 227,
+            "textures": 149
+          }
+        }
+      },
+      {
+        "stage": 7,
+        "districtLabel": "LEVEL 07 / RAINFALL BASIN",
+        "flightTimer": "00:03",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_7",
+          "elapsedMs": 3741.5,
+          "fps": 140.05,
+          "frameTimeMs": {
+            "count": 524,
+            "mean": 7.129,
+            "min": 4.5,
+            "p50": 6.8,
+            "p95": 9.8,
+            "p99": 11,
+            "max": 12.4
+          },
+          "renderCpuMs": {
+            "count": 525,
+            "mean": 4.282,
+            "min": 2.5,
+            "p50": 3.7,
+            "p95": 6.6,
+            "p99": 7.4,
+            "max": 8.6
+          },
+          "gpuMs": {
+            "count": 35,
+            "mean": 6.442,
+            "min": 3.838,
+            "p50": 6.331,
+            "p95": 9.85,
+            "p99": 10.836,
+            "max": 10.836
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 525,
+            "mean": 127.385,
+            "min": 124,
+            "p50": 128,
+            "p95": 130,
+            "p99": 130,
+            "max": 130
+          },
+          "mainSceneTotalCalls": {
+            "count": 525,
+            "mean": 162.112,
+            "min": 124,
+            "p50": 128,
+            "p95": 228,
+            "p99": 229,
+            "max": 229
+          },
+          "mainCameraTriangles": {
+            "count": 525,
+            "mean": 233236.417,
+            "min": 230843,
+            "p50": 233241,
+            "p95": 236099,
+            "p99": 236139,
+            "max": 236159
+          },
+          "totalPassCalls": {
+            "count": 525,
+            "mean": 181.112,
+            "min": 143,
+            "p50": 147,
+            "p95": 247,
+            "p99": 248,
+            "max": 248
+          },
+          "totalPassTriangles": {
+            "count": 525,
+            "mean": 306451.232,
+            "min": 230862,
+            "p50": 235066,
+            "p95": 442689,
+            "p99": 443849,
+            "max": 443929
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 8878.8,
+          "programs": 321,
+          "memory": {
+            "geometries": 223,
+            "textures": 152
+          }
+        }
+      },
+      {
+        "stage": 8,
+        "districtLabel": "LEVEL 08 / WILDFIRE REACH",
+        "flightTimer": "00:02",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_8",
+          "elapsedMs": 3726.6,
+          "fps": 163.15,
+          "frameTimeMs": {
+            "count": 608,
+            "mean": 6.119,
+            "min": 4.4,
+            "p50": 6,
+            "p95": 7.4,
+            "p99": 11.5,
+            "max": 22.3
+          },
+          "renderCpuMs": {
+            "count": 609,
+            "mean": 3.233,
+            "min": 2.3,
+            "p50": 3.2,
+            "p95": 3.9,
+            "p99": 4.4,
+            "max": 6
+          },
+          "gpuMs": {
+            "count": 40,
+            "mean": 5.467,
+            "min": 3.967,
+            "p50": 5.324,
+            "p95": 8.124,
+            "p99": 8.473,
+            "max": 8.473
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 609,
+            "mean": 118.394,
+            "min": 116,
+            "p50": 118,
+            "p95": 121,
+            "p99": 121,
+            "max": 121
+          },
+          "mainSceneTotalCalls": {
+            "count": 609,
+            "mean": 118.394,
+            "min": 116,
+            "p50": 118,
+            "p95": 121,
+            "p99": 121,
+            "max": 121
+          },
+          "mainCameraTriangles": {
+            "count": 609,
+            "mean": 205525.777,
+            "min": 204120,
+            "p50": 205288,
+            "p95": 208306,
+            "p99": 208320,
+            "max": 208328
+          },
+          "totalPassCalls": {
+            "count": 609,
+            "mean": 137.394,
+            "min": 135,
+            "p50": 137,
+            "p95": 140,
+            "p99": 140,
+            "max": 140
+          },
+          "totalPassTriangles": {
+            "count": 609,
+            "mean": 205544.777,
+            "min": 204139,
+            "p50": 205307,
+            "p95": 208325,
+            "p99": 208339,
+            "max": 208347
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 4979.4,
+          "programs": 308,
+          "memory": {
+            "geometries": 217,
+            "textures": 149
+          }
+        }
+      },
+      {
+        "stage": 9,
+        "districtLabel": "LEVEL 09 / POLAR CROWN",
+        "flightTimer": "00:02",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_9",
+          "elapsedMs": 3737.3,
+          "fps": 124.42,
+          "frameTimeMs": {
+            "count": 465,
+            "mean": 8.025,
+            "min": 5.5,
+            "p50": 7.6,
+            "p95": 10.7,
+            "p99": 12.4,
+            "max": 16.2
+          },
+          "renderCpuMs": {
+            "count": 466,
+            "mean": 4.839,
+            "min": 3,
+            "p50": 4.2,
+            "p95": 7.1,
+            "p99": 7.8,
+            "max": 11.2
+          },
+          "gpuMs": {
+            "count": 31,
+            "mean": 7.517,
+            "min": 4.251,
+            "p50": 7.131,
+            "p95": 11.324,
+            "p99": 11.511,
+            "max": 11.511
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 466,
+            "mean": 120.019,
+            "min": 118,
+            "p50": 120,
+            "p95": 123,
+            "p99": 123,
+            "max": 124
+          },
+          "mainSceneTotalCalls": {
+            "count": 466,
+            "mean": 156.159,
+            "min": 118,
+            "p50": 121,
+            "p95": 213,
+            "p99": 215,
+            "max": 216
+          },
+          "mainCameraTriangles": {
+            "count": 466,
+            "mean": 207098.76,
+            "min": 205257,
+            "p50": 206565,
+            "p95": 210619,
+            "p99": 210691,
+            "max": 210995
+          },
+          "totalPassCalls": {
+            "count": 466,
+            "mean": 175.159,
+            "min": 137,
+            "p50": 140,
+            "p95": 232,
+            "p99": 234,
+            "max": 235
+          },
+          "totalPassTriangles": {
+            "count": 466,
+            "mean": 279135.322,
+            "min": 205292,
+            "p50": 207662,
+            "p95": 390197,
+            "p99": 393213,
+            "max": 393569
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 7187.6,
+          "programs": 305,
+          "memory": {
+            "geometries": 214,
+            "textures": 150
+          }
+        }
+      },
+      {
+        "stage": 10,
+        "districtLabel": "LEVEL 10 / STORMBREAK CALDERA",
+        "flightTimer": "00:02",
+        "uGridBlackout": 0,
+        "rescueStripFlightObjectiveOverlap": null,
+        "renderHealthy": true,
+        "stageExceptions": [],
+        "profile": {
+          "label": "stage_10",
+          "elapsedMs": 3730.7,
+          "fps": 159.76,
+          "frameTimeMs": {
+            "count": 596,
+            "mean": 6.249,
+            "min": 4.3,
+            "p50": 6.2,
+            "p95": 7.4,
+            "p99": 8.1,
+            "max": 12.7
+          },
+          "renderCpuMs": {
+            "count": 597,
+            "mean": 3.334,
+            "min": 2.3,
+            "p50": 3.3,
+            "p95": 3.9,
+            "p99": 4.6,
+            "max": 9.8
+          },
+          "gpuMs": {
+            "count": 40,
+            "mean": 5.5,
+            "min": 3.183,
+            "p50": 5.455,
+            "p95": 8.346,
+            "p99": 8.505,
+            "max": 8.505
+          },
+          "disjointQueries": 0,
+          "passes": 20,
+          "mainCameraCalls": {
+            "count": 597,
+            "mean": 148.811,
+            "min": 146,
+            "p50": 148,
+            "p95": 155,
+            "p99": 155,
+            "max": 155
+          },
+          "mainSceneTotalCalls": {
+            "count": 597,
+            "mean": 148.811,
+            "min": 146,
+            "p50": 148,
+            "p95": 155,
+            "p99": 155,
+            "max": 155
+          },
+          "mainCameraTriangles": {
+            "count": 597,
+            "mean": 192223.886,
+            "min": 190420,
+            "p50": 191624,
+            "p95": 196038,
+            "p99": 196066,
+            "max": 196080
+          },
+          "totalPassCalls": {
+            "count": 597,
+            "mean": 167.811,
+            "min": 165,
+            "p50": 167,
+            "p95": 174,
+            "p99": 174,
+            "max": 174
+          },
+          "totalPassTriangles": {
+            "count": 597,
+            "mean": 192242.886,
+            "min": 190439,
+            "p50": 191643,
+            "p95": 196057,
+            "p99": 196085,
+            "max": 196099
+          },
+          "compileAsyncCalls": 0,
+          "compileAsyncMaxMs": 5189.1,
+          "programs": 314,
+          "memory": {
+            "geometries": 232,
+            "textures": 145
+          }
+        }
+      }
+    ],
+    "assets": {
+      "ktx2ResponseCount": 765,
+      "uniqueKtx2Files": 129,
+      "basisWasmLoaded": true,
+      "failedAssetResponses": [],
+      "failedNetworkLoadsCount": 0
+    }
+  },
+  "mobile": {
+    "portrait390x844": {
+      "menuCheck": {
+        "touchClass": true,
+        "docScrollWidth": 390,
+        "innerWidth": 390,
+        "horizontalOverflow": false
+      },
+      "hudCheck": {
+        "viewport": [
+          390,
+          844
+        ],
+        "touchClass": true,
+        "touchZonesAttr": "4",
+        "allButtonsMeet44px": true,
+        "allZonesInViewport": true,
+        "zoneOverlaps": [],
+        "hudTouchOverlaps": [],
+        "toastOverlapsRescueStrip": false,
+        "pointerOverlapsTouchButtons": false,
+        "rescueStripFlightObjectiveOverlap": null,
+        "weaponReadouts": {
+          "scrollWidth": 258,
+          "clientWidth": 258,
+          "right": 378,
+          "noRightClip": true,
+          "children": [
+            {
+              "text": "ROCKETS E / RMB06",
+              "hidden": false,
+              "left": 127,
+              "right": 170.6,
+              "withinViewport": true
+            },
+            {
+              "text": "SHIELD QREADY",
+              "hidden": false,
+              "left": 176.6,
+              "right": 220.2,
+              "withinViewport": true
+            },
+            {
+              "text": "FLARES XREADY",
+              "hidden": false,
+              "left": 226.2,
+              "right": 269.8,
+              "withinViewport": true
+            },
+            {
+              "text": "COOLANT VREADY",
+              "hidden": false,
+              "left": 275.8,
+              "right": 319.4,
+              "withinViewport": true
+            },
+            {
+              "text": "WINGMATE GREADY",
+              "hidden": false,
+              "left": 325.4,
+              "right": 369,
+              "withinViewport": true
+            }
+          ]
+        },
+        "horizontalOverflow": false
+      }
+    },
+    "landscape844x390": {
+      "menuCheck": {
+        "touchClass": true,
+        "docScrollWidth": 844,
+        "innerWidth": 844,
+        "horizontalOverflow": false
+      },
+      "hudCheck": {
+        "viewport": [
+          844,
+          390
+        ],
+        "touchClass": true,
+        "touchZonesAttr": "4",
+        "allButtonsMeet44px": true,
+        "allZonesInViewport": true,
+        "zoneOverlaps": [],
+        "hudTouchOverlaps": [],
+        "toastOverlapsRescueStrip": false,
+        "pointerOverlapsTouchButtons": false,
+        "rescueStripFlightObjectiveOverlap": null,
+        "weaponReadouts": {
+          "scrollWidth": 354,
+          "clientWidth": 354,
+          "right": 652,
+          "noRightClip": true,
+          "children": [
+            {
+              "text": "ROCKETS E / RMB06",
+              "hidden": false,
+              "left": 303.8,
+              "right": 340.6,
+              "withinViewport": true
+            },
+            {
+              "text": "SHIELD QREADY",
+              "hidden": false,
+              "left": 346.6,
+              "right": 421.4,
+              "withinViewport": true
+            },
+            {
+              "text": "FLARES XREADY",
+              "hidden": false,
+              "left": 427.4,
+              "right": 502.2,
+              "withinViewport": true
+            },
+            {
+              "text": "COOLANT VREADY",
+              "hidden": false,
+              "left": 508.2,
+              "right": 583,
+              "withinViewport": true
+            },
+            {
+              "text": "WINGMATE GREADY",
+              "hidden": false,
+              "left": 589,
+              "right": 644,
+              "withinViewport": true
+            }
+          ]
+        },
+        "horizontalOverflow": false
+      }
+    }
+  },
+  "liveAudio": {
+    "preGestureOggRequests": 0,
+    "postGestureOggLoadedCount": 15,
+    "postGestureOggFailedCount": 0,
+    "beforeGesture": {
+      "analysers": 0,
+      "states": [],
+      "maxRms": 0
+    },
+    "playing": {
+      "analysers": 1,
+      "states": [
+        "running"
+      ],
+      "maxRms": 0.16749
+    },
+    "muted": {
+      "analysers": 1,
+      "states": [
+        "running"
+      ],
+      "maxRms": 0
+    },
+    "unmuted": {
+      "analysers": 1,
+      "states": [
+        "running"
+      ],
+      "maxRms": 0.089548
+    },
+    "paused": {
+      "analysers": 1,
+      "states": [
+        "running"
+      ],
+      "maxRms": 0
+    }
+  },
+  "webglContextRecovery5x": {
+    "verifiedAfterListenerRebind": true,
+    "cycles": [
+      {
+        "cycle": 1,
+        "lostVisible": true,
+        "fatalHidden": true,
+        "contextLost": false,
+        "glError": 0,
+        "dialogTitle": "Harbor Lights",
+        "primaryText": "BACK TO THE SKY ↗",
+        "fatalMessage": "Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved."
+      },
+      {
+        "cycle": 2,
+        "lostVisible": true,
+        "fatalHidden": true,
+        "contextLost": false,
+        "glError": 0,
+        "dialogTitle": "Harbor Lights",
+        "primaryText": "BACK TO THE SKY ↗",
+        "fatalMessage": "Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved."
+      },
+      {
+        "cycle": 3,
+        "lostVisible": true,
+        "fatalHidden": true,
+        "contextLost": false,
+        "glError": 0,
+        "dialogTitle": "Harbor Lights",
+        "primaryText": "BACK TO THE SKY ↗",
+        "fatalMessage": "Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved."
+      },
+      {
+        "cycle": 4,
+        "lostVisible": true,
+        "fatalHidden": true,
+        "contextLost": false,
+        "glError": 0,
+        "dialogTitle": "Harbor Lights",
+        "primaryText": "BACK TO THE SKY ↗",
+        "fatalMessage": "Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved."
+      },
+      {
+        "cycle": 5,
+        "lostVisible": true,
+        "fatalHidden": true,
+        "contextLost": false,
+        "glError": 0,
+        "dialogTitle": "Harbor Lights",
+        "primaryText": "BACK TO THE SKY ↗",
+        "fatalMessage": "Your flight is paused while graphics recover. If it does not return, reload to restart this mission. Completed maps and upgrades stay saved."
+      }
+    ],
+    "allRestoredCleanly": true
+  },
+  "saveMigrations": {
+    "v3": {
+      "saveSchemaVersion": 7,
+      "unlockedAfterMigration": 3,
+      "recordsPreserved": 3,
+      "loadoutPreserved": {
+        "armor": 2,
+        "guns": 1,
+        "rotor": 1,
+        "rockets": 0
+      }
+    },
+    "v4": {
+      "saveSchemaVersion": 7,
+      "unlockedAfterMigration": 6,
+      "recordsPreserved": 6,
+      "aliasedRank3Loadout": {
+        "armor": 3,
+        "guns": 3,
+        "rotor": 2,
+        "rockets": 3
+      }
+    },
+    "v6BackupImport": {
+      "restorePromptTitle": "Restore this backup?",
+      "saveSchemaVersion": 7,
+      "specializations": {
+        "armor": "rescue_bulkhead",
+        "guns": null,
+        "rotor": "acoustic_hover",
+        "rockets": "thermobaric_warhead"
+      },
+      "stormSurge": {
+        "bestStage": 7,
+        "bestScore": 91200,
+        "clears": 3
+      },
+      "aceUnlocked": true,
+      "stormSurgeBtnPresent": true,
+      "specializationRowVisible": true,
+      "bulkheadPressed": true
+    }
+  },
+  "diagnostics": {
+    "exceptionCount": 0,
+    "exceptions": [],
+    "consoleErrorCount": 0,
+    "consoleErrors": [],
+    "logErrorCount": 0,
+    "logErrors": [],
+    "x4000SkyRadianceWarnings": 0,
+    "rgbeLoaderWarnings": 0,
+    "consoleWarnings": []
+  },
+  "canvas2dFallback": {
+    "queryParamRenderer2dOnGpuChrome": {
+      "bodyCompatibilityClass": true,
+      "hasWebGL2Context": false,
+      "canvas2dContextActive": true,
+      "canvas2dDrawnNonBlack": true,
+      "hudVisible": true,
+      "fatalHidden": true,
+      "flightTimer": "00:01",
+      "timerAdvanced": true,
+      "exceptions": 0,
+      "consoleErrors": 0
+    },
+    "disabledWebglBrowserFallback": {
+      "flags": [
+        "--headless=new",
+        "--disable-webgl",
+        "--disable-3d-apis"
+      ],
+      "compatibility": true,
+      "hudVisible": true,
+      "fatalHidden": true,
+      "flightTimerAfter": "00:02",
+      "canvas2dContextActive": true,
+      "canvas2dDrawnNonBlack": true,
+      "timerAdvanced": true,
+      "exceptions": 0,
+      "consoleErrors": 0
+    }
+  }
+}

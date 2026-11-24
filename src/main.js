@@ -23,7 +23,7 @@ const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSav
 let progress=readProgress(stored),saveStatus=initialSave.status,qualityController;
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),riskMod=savedChoice(RISK_MODIFIERS,stored.riskMod,'none'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view=null,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
-let graphicsRecovery='ready',recoveryAudioHold=false,transition=null,entrySnapshot=null;
+let graphicsRecovery='ready',rebindGraphicsRestored=null,recoveryAudioHold=false,transition=null,entrySnapshot=null;
 let viewReady=false,viewInitPromise=null,pendingLaunch=null,highEffectsRequested=false,hitstopElapsed=0;
 let recentPickup = null;
 let blackoutMarker = null;
@@ -321,7 +321,7 @@ function syncMenu(){
   const sector = $('sector-sites');
   if (sector.dataset.chartMission !== String(selectedMission)) {
     const { x, z } = mission.base;
-    const beacons = mission.sites.map(site => `<circle cx="${site.x}" cy="${site.z}" r="7" fill="#a7f2cd"/>`);
+    const beacons = (mission.shelterGroups || mission.sites).map(site => `<circle cx="${site.x}" cy="${site.z}" r="7" fill="#a7f2cd"/>`);
     sector.innerHTML = `<rect x="${x - 7}" y="${z - 7}" width="14" height="14" fill="#96d9ff"/>${beacons.join('')}`;
     sector.dataset.chartMission = String(selectedMission);
   }
@@ -480,6 +480,7 @@ function completeFlightViewInit(FlightViewCtor){
   if(view)return view;
   updateDeckReadiness('loading');
   const created=new FlightViewCtor($('game-canvas'),settings);
+  rebindGraphicsRestored?.();
   view=created;
   viewReady=true;
   qualityController=new AdaptiveQuality(settings.quality,{touch:touchMode(),compatibility:created.compatibility});
@@ -1723,7 +1724,7 @@ function installGraphicsRecovery(){
       if(!view?.prepareGraphicsRecovery?.())throw new Error('Could not prepare the lost graphics context');
     }catch(error){failRecovery(error);}
   });
-  canvas.addEventListener('webglcontextrestored',()=>{
+  function onContextRestored(){
     if(graphicsRecovery!=='lost')return;
     graphicsRecovery='drawing';
     try{
@@ -1741,7 +1742,12 @@ function installGraphicsRecovery(){
       const launch=$('launch');
       (launch.disabled?$('mission-list').querySelector('.selected'):launch)?.focus({preventScroll:true});
     }
-  });
+  }
+  canvas.addEventListener('webglcontextrestored',onContextRestored);
+  rebindGraphicsRestored=()=>{
+    canvas.removeEventListener?.('webglcontextrestored',onContextRestored);
+    canvas.addEventListener('webglcontextrestored',onContextRestored);
+  };
 }
 function init(){
   try{

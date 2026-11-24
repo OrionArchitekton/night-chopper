@@ -2,18 +2,19 @@
 
 | Wave | WP | Branch | PR | Merged SHA | Scope Summary | Gate Verification |
 | --- | --- | --- | --- | --- | --- | --- |
-| `Wave 0` | `WP-00` | `codex/nc-wp00-persistence-baseline` | TBD | TBD | Audit persistence, master plan, contracts, baseline GPU/build/test capture | Pending PR merge |
-| `Wave 1` | `WP-01` | `codex/nc-wp01-geometry-invariants` | TBD | TBD | Geometric invariants & Node 22/24 parity | Pending |
-| `Wave 1` | `WP-02` | `codex/nc-wp02-contracts-registry` | TBD | TBD | Mission registry & SAR state contracts | Pending |
-| `Wave 2` | `WP-03` | `codex/nc-wp03-sar-extraction` | TBD | TBD | 4-6 seat SAR loop, Skyhook/Wingmate relay, grouped 75 evacuees, tactical links | Pending |
-| `Wave 2` | `WP-04` | `codex/nc-wp04-smart-flight` | TBD | TBD | Smart Collective Assist, mouse-wheel trim, flight feel | Pending |
-| `Wave 2` | `WP-05` | `codex/nc-wp05-bosses-combat` | TBD | TBD | All 10 interactive boss signatures + crash spirals + hitstop | Pending |
-| `Wave 2` | `WP-06` | `codex/nc-wp06-diorama-world` | TBD | TBD | Foundation plinths + AO, continuous terrain, hex-tiling, surf/wakes, sway | Pending |
-| `Wave 2` | `WP-07` | `codex/nc-wp07-hybrid-audio` | TBD | TBD | Offline Opus acoustic bank, `AudioSampleBank`, 4-bus sidechain mix | Pending |
-| `Wave 3` | `WP-08` | `codex/nc-wp08-lighting-view` | TBD | TBD | 3-tier Diorama lighting & Fresnel rim + `view.js` wiring | Pending |
-| `Wave 3` | `WP-09` | `codex/nc-wp09-afterlight-slice` | TBD | TBD | Stage 3 Grid Blackout vertical slice + HUD declutter + 4-zone touch + sliders | Pending |
-| `Wave 4` | `WP-10` | `codex/nc-wp10-missions-early` | TBD | TBD | M1 Hot Launch, M2 Runaway Express, M4 Canyon SAMs, M5 Gondola/Whiteout | Pending |
-| `Wave 4` | `WP-11` | `codex/nc-wp11-missions-late` | TBD | TBD | M6 Citadel, M7 Spillway Surge, M8 Tender Escort, M9 Icebreaker/EMP, M10 Finale | Pending |
-| `Wave 4` | `WP-12` | `codex/nc-wp12-progression-replay` | TBD | TBD | Rank-3 Specialist Keystones, save migration, Storm Surge mode, Victory UI | Pending |
-| `Wave 5` | `WP-13` | `codex/nc-wp13-perf-optimization` | TBD | TBD | Code-splitting (`<= 350 kB` gz), `compileAsync`, KTX2, `BatchedMesh` | Pending |
-| `Wave 6` | `WP-14` | `codex/nc-wp14-final-qa-release` | TBD | TBD | E2E QA, 10-map RTX 5060 Ti proof, `README.md`, release report | Pending |
+| `Wave 0` | `WP-00` | `codex/nc-wp00-persistence-baseline` | `#33` | `5ad03a528fb4c44083f218bc7f43568fbe1dfd00` | Audit persistence, master plan, contracts, baseline GPU/build/test capture | `Gate G0`: Merged cleanly (`494/494` Node 22) |
+| `Wave 1` | `WP-01` | `codex/nc-wp01-geometry-invariants` | `#34` | `e0faad60e10ad420d41b6a9d80cb68c0b24ecb7e` | Geometric invariants & Node 22/24 deterministic parity | `Gate G1`: Merged cleanly (`498/498` Node 22 & 24) |
+| `Wave 1` | `WP-02` | `codex/nc-wp02-contracts-registry` | `#35` | `ddb60a5262e981bd1e6c07360cdd2c0e17e72d62` | Declarative `MISSION_REGISTRY`, SAR state contracts, perf budgets | `Gate G1`: Merged cleanly (`508/508` Node 22 & 24) |
+| `Wave 2` | `WP-07` | `codex/nc-wp07-hybrid-audio` | `#36` | `e3b397d3f2f9ee56062941839369b80007065e52` | Offline 15-cue Opus acoustic bank (`412 KB`), `AudioSampleBank`, 4-bus sidechain mix | `Gate G2`: Merged cleanly (`520/520` Node 22 & 24) |
+| `Wave 2` | `WP-05` | `codex/nc-wp05-bosses-crashes` | `#37` | `caa85f27228eba3d30f18247883e849f6e7e2a92` | Interactive all-10 boss signatures + 1.35s crash spirals + 42ms hitstop | `Gate G2`: Merged cleanly (`534/534` Node 22 & 24) |
+| `Wave 2` | `WP-04` | `codex/nc-wp04-smart-flight` | `#38` | `e5ef760779a7792e7cf491a44ca9e629e05727ce` | Smart Collective Assist, mouse-wheel trim, ground effect & soft bank | `Gate G2`: Merged cleanly (`546/546` Node 22 & 24) |
+| `Wave 2` | `WP-06` | `codex/nc-wp06-diorama-env` | `#39` | `52d590a331b46e536f05f4417c9f2fca299808df` | Plinths + contact AO (`G-01`), continuous terrain (`G-02`), hex-tiling (`G-04`), surf/wakes (`G-05`), sway | `Gate G2`: Merged cleanly (`551/551` Node 22 & 24) |
+| `Wave 2` | `WP-03` | `codex/nc-wp03-sar-gameplay` | `#40` | `772c333ce1d49a477e24bab073f4302b25fd0395` | 4-6 seat SAR extraction, Skyhook & 10-stage Wingmate relay, grouped 75 evacuees, subsystem links | `Gate G2`: Merged cleanly (`556/556` Node 22 & 24) |
+| `Wave 3` | `WP-08` | `codex/nc-wp08-diorama-lighting` | `#41` | `5e30a78deaf5916e466cf7f78f9acd33b39e48e4` | 3-tier Diorama lighting, Fresnel rim, SAR crew/cabin visuals, blackout sync | `Gate G3`: Merged cleanly |
+| `Wave 3` | `WP-09` | `codex/nc-wp09-afterlight-slice-hud` | `#42` | `9ca129a8ea4f06ffba1f0d822b1183a92690fe6d` | Stage 3 Grid Blackout vertical slice, 4-cluster HUD declutter, 4-zone touch, sliders | `Gate G3`: Merged cleanly |
+| `Wave 3` | `Gate G3 Fix` | `codex/nc-g3-qa` | `#43` | `3f03fa0f7ddb894e602714065b93526e3c854d9a` | Single-exit sky radiance shader, `HDRLoader`, mobile/desktop HUD overlap fix, 30Hz guard, 1.2s boot defer | `Gate G3`: RTX 5060 Ti verified (`279ms` click, `192 FPS`, `0` warnings) |
+| `Wave 4` | `WP-10` | `codex/nc-wp10-missions-early` | `#44` | `1bd35cb7d5af07310edb920c441e27c767f07d85` | M1 Hot Launch, M2 Runaway Express, M4 Canyon SAMs, M5 Gondola/Whiteout | `Gate G4`: Merged cleanly |
+| `Wave 4` | `WP-11` | `codex/nc-wp11-missions-late` | `#45` | `38f3a76aa7ebcb2e9681ab78482de1a925a8da36` | M6 Citadel, M7 Spillway Surge, M8 Tender Escort, M9 Icebreaker/EMP, M10 Finale | `Gate G4`: Merged cleanly |
+| `Wave 4` | `WP-12` | `codex/nc-wp12-progression-modes` | `#46` | `9fcca4f68ed7d7a7f9bae46ae15d3e444abca01f` | Rank-3 Specialist Keystones, `v3/v4/v6 -> v7` save migration, Storm Surge mode, Victory UI | `Gate G4`: Merged cleanly (`590/590` Node 22 & 24, `20/20` smoke) |
+| `Wave 5` | `WP-13` | `codex/nc-wp13-perf-ktx2-split` | `#47` | `b52fac646f2260288886bc1b3dd258438ba1b5da` | Vite chunk split (`147.6 kB` gz initial), shader warm-up, 138 KTX2 Basis textures, static batching | `Gate G5`: Merged cleanly (`600/600` Node 22 & 24) |
+| `Wave 6` | `WP-14` | `codex/nc-wp14-qa-release` | `#48` | Pending merge of `#48` | Grouped-shelter 10-stage fix, 5x WebGL recovery & `compile()` fixes, `?renderer=2d`, 60-run smoke, RTX 5060 Ti QA, `README.md`, release report | `Gate G6`: Pending PR `#48` merge after final verification |

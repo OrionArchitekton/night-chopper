@@ -329,3 +329,106 @@ test('Vite build splits Three/FlightView out of initial Hangar JS and stays <= 3
     `initial Hangar JS gzip ${totalGzip} exceeds 350000 byte budget`
   );
 });
+
+test('warmMissionShaders handles renderer.compile parallel shader sets with missing currentProgram without throwing', async () => {
+  const matUndefined = new THREE.MeshBasicMaterial();
+  const matReady = new THREE.MeshBasicMaterial();
+  const matDelayed = new THREE.MeshBasicMaterial();
+  let delayedChecks = 0;
+  const compiledSet = new Set([matUndefined, matReady, matDelayed]);
+  const propMap = new WeakMap([
+    [matUndefined, { currentProgram: undefined }],
+    [matReady, { currentProgram: { isReady: () => true } }],
+    [matDelayed, { currentProgram: { isReady: () => (++delayedChecks >= 2) } }],
+  ]);
+
+  const view = Object.assign(Object.create(FlightView.prototype), {
+    compatibility: false,
+    disposed: false,
+    graphicsSuspended: false,
+    scene: new THREE.Scene(),
+    camera: new THREE.PerspectiveCamera(),
+    renderer: {
+      compile: () => compiledSet,
+      properties: { get: mat => propMap.get(mat) },
+      extensions: { get: name => (name === 'KHR_parallel_shader_compile' ? {} : null) },
+    },
+  });
+
+  const ok = await FlightView.prototype.warmMissionShaders.call(view, {});
+  assert.equal(ok, true);
+  assert.equal(compiledSet.size, 0);
+  matUndefined.dispose();
+  matReady.dispose();
+  matDelayed.dispose();
+});
+
+test('FlightView enables SoftwareRenderer compatibility mode when renderer=2d or forceCompatibility is set', () => {
+  const savedWindow = globalThis.window;
+  const savedDocument = globalThis.document;
+  const savedLocation = globalThis.location;
+  const savedInnerWidth = globalThis.innerWidth;
+  const savedInnerHeight = globalThis.innerHeight;
+  let webglRequested = false;
+  const bodyClasses = new Set();
+  const mockCtx2d = {
+    save() {}, restore() {}, clearRect() {}, fillRect() {}, beginPath() {}, arc() {},
+    fill() {}, stroke() {}, moveTo() {}, lineTo() {}, closePath() {}, fillText() {},
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+  };
+  const mockCanvas = {
+    width: 320,
+    height: 180,
+    style: {},
+    getContext(kind) {
+      if (kind === 'webgl2') webglRequested = true;
+      return kind === '2d' ? mockCtx2d : null;
+    },
+  };
+  const makeMockEl = () => {
+    const el = {
+      width: 96,
+      height: 96,
+      innerHTML: '',
+      style: {},
+      classList: { add() {}, remove() {}, toggle() {} },
+      appendChild() {},
+      append() {},
+      querySelector: () => el,
+      querySelectorAll: () => [],
+      getContext: () => mockCtx2d,
+    };
+    return el;
+  };
+  globalThis.innerWidth = 320;
+  globalThis.innerHeight = 180;
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  globalThis.document = {
+    body: { classList: { add: c => bodyClasses.add(c), remove: c => bodyClasses.delete(c) } },
+    getElementById: () => makeMockEl(),
+    querySelector: () => makeMockEl(),
+    createElement: () => makeMockEl(),
+  };
+  globalThis.location = { search: '?renderer=2d' };
+  let fv = null;
+  try {
+    fv = new FlightView(mockCanvas, { quality: 'auto' });
+    assert.equal(fv.compatibility, true);
+    assert.equal(webglRequested, false);
+    assert.equal(bodyClasses.has('compatibility'), true);
+    fv.dispose();
+
+    globalThis.location = { search: '' };
+    const fvForced = new FlightView(mockCanvas, { quality: 'auto', forceCompatibility: true });
+    assert.equal(fvForced.compatibility, true);
+    assert.equal(webglRequested, false);
+    fvForced.dispose();
+  } finally {
+    globalThis.window = savedWindow;
+    globalThis.document = savedDocument;
+    globalThis.location = savedLocation;
+    globalThis.innerWidth = savedInnerWidth;
+    globalThis.innerHeight = savedInnerHeight;
+  }
+});

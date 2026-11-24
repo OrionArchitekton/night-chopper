@@ -77,8 +77,8 @@ export function positionRescueLabels(view, signal, bossClearance) {
     if (panel && !panel.hidden) obstacles.push(panel.getBoundingClientRect());
   }
   view.labels.forEach((label, i) => {
-    const home = i === g.rescues.length, rescue = home ? g.mission.base : g.rescues[i];
-    if (!home && rescue.status !== 'waiting') { label.hidden = true; return; }
+    const home = label.dataset?.label === 'home' || i === g.rescues.length, rescue = home ? g.mission.base : g.rescues[i];
+    if (!home && (!rescue || rescue.status !== 'waiting')) { label.hidden = true; return; }
     const scanning = signal?.siteIndex === i;
     const {anchor, cue, lifting} = marker(view, rescue, i, scanning, hover);
     if (!anchor.visible || anchor.x < 0 || anchor.x > view.width || anchor.y < area.top || anchor.y > area.bottom) {
