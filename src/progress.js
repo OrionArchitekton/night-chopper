@@ -1,4 +1,6 @@
-import { AIRCRAFT, DIFFICULTIES, MISSIONS, PILOTS, TACTICAL_MODS, CHALLENGE_RIBBONS, clamp } from './config.js';
+import { AIRCRAFT, DIFFICULTIES, MISSIONS, PILOTS, TACTICAL_MODS, CHALLENGE_RIBBONS, SAVE_SCHEMA_VERSION, UPGRADE_TRACK_IDS, getTrackMaxRank, cleanSpecializations, clamp } from './config.js';
+
+export { SAVE_SCHEMA_VERSION, cleanSpecializations };
 
 const integer = (value, min, max) => {
   const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
@@ -18,9 +20,15 @@ function cleanRibbons(value) {
   return out;
 }
 
+const LOADOUT_ALIASES = { armor: ['armor'], guns: ['guns', 'cannon', 'cannons'], rotor: ['rotor'], rockets: ['rockets', 'bay'] };
+
 export function cleanLoadout(value) {
   const source = object(value);
-  return Object.fromEntries(['armor', 'guns', 'rotor', 'rockets'].map(key => [key, integer(source[key], 0, 2)]));
+  const maxRank = getTrackMaxRank();
+  return Object.fromEntries(UPGRADE_TRACK_IDS.map(key => {
+    const rawKey = LOADOUT_ALIASES[key].find(k => Object.hasOwn(source, k));
+    return [key, integer(rawKey ? source[rawKey] : undefined, 0, maxRank)];
+  }));
 }
 
 function cleanPresets(value) {
@@ -102,6 +110,15 @@ function cleanEndless(value) {
   };
 }
 
+export function cleanStormSurge(value) {
+  const source = object(value);
+  return {
+    bestStage: integer(source.bestStage, 0, MISSIONS.length),
+    bestScore: integer(source.bestScore, 0, 1e9),
+    clears: integer(source.clears, 0, 1e6)
+  };
+}
+
 function cleanStageRibbons(source) {
   const map = {};
   const raw = object(source.ribbons);
@@ -131,10 +148,13 @@ export function readProgress(saved = {}) {
   const aceUnlocked = source.aceUnlocked === true || anyVictory;
   const livery = aceUnlocked && source.livery === 'ace' ? 'ace' : 'stock';
   return {
+    saveSchemaVersion: SAVE_SCHEMA_VERSION,
     best: integer(source.best, 0, 1e9),
     aceUnlocked,
     livery,
     endless: cleanEndless(source.endless),
+    stormSurge: cleanStormSurge(source.stormSurge),
+    specializations: cleanSpecializations(source.specializations),
     presets: cleanPresets(source.presets),
     daily: cleanDaily(source.daily),
     ribbons: cleanStageRibbons(source),
@@ -184,6 +204,9 @@ export function recordMission(progress, game) {
   campaign.started = true; campaign.resumeStage = Math.min(game.stage + 1,MISSIONS.length - 1);
   campaign.inProgress = !(game.state === 'victory' && game.stage === MISSIONS.length - 1);
   campaign.loadouts[game.stage] = cleanLoadout(game.upgrades);
+  if (game.specializations && typeof game.specializations === 'object') {
+    progress.specializations = cleanSpecializations({ ...progress.specializations, ...game.specializations });
+  }
   if (game.state === 'victory' || stats.rank === 'S') progress.aceUnlocked = true;
   if (game.dailyChallenge && game.dailyDateKey) {
     const daily = cleanDaily(progress.daily);
@@ -192,7 +215,22 @@ export function recordMission(progress, game) {
     daily.bestScore = Math.max(daily.bestScore, integer(game.score, 0, 1e9));
     progress.daily = daily;
   }
+  if (game.stormSurge) recordStormSurge(progress, game);
   progress.best = Math.max(progress.best, game.score);
+}
+
+export function recordStormSurge(progress, game) {
+  if (!progress || !game?.stormSurge) return;
+  const storm = cleanStormSurge(progress.stormSurge);
+  const score = integer(game.score, 0, 1e9);
+  const stageNum = integer((game.stage ?? 0) + 1, 1, MISSIONS.length);
+  storm.bestScore = Math.max(storm.bestScore, score);
+  if (['complete', 'victory'].includes(game.state)) {
+    storm.bestStage = Math.max(storm.bestStage, stageNum);
+    storm.clears = integer(storm.clears + 1, 0, 1e6);
+  }
+  progress.stormSurge = storm;
+  progress.best = Math.max(progress.best, score);
 }
 
 export function recordEndless(progress, game) {

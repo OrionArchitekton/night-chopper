@@ -67,7 +67,7 @@ export function decodeBackup(text){
   let envelope;
   try{envelope=JSON.parse(text);}catch{throw new Error('The backup file is not valid JSON.');}
   if(!object(envelope)||envelope.format!=='night-chopper-save')throw new Error('This is not a Night Chopper backup.');
-  if(envelope.version!==1)throw new Error('This Night Chopper backup version is not supported.');
+  if(envelope.version!==1&&envelope.version!==2)throw new Error('This Night Chopper backup version is not supported.');
   if(!gameShaped(envelope.save))throw new Error('The backup does not contain a valid Night Chopper save.');
   return envelope.save;
 }

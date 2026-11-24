@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readProgress, campaignFor, recordMission, cleanLoadout, loadoutForStage, resumeStageFor, markMissionStarted } from '../src/progress.js';
-import { MISSIONS } from '../src/config.js';
+import { readProgress, campaignFor, recordMission, recordStormSurge, cleanLoadout, cleanStormSurge, cleanSpecializations, loadoutForStage, resumeStageFor, markMissionStarted, SAVE_SCHEMA_VERSION } from '../src/progress.js';
+import { MISSIONS, SPECIALIST_KEYSTONES } from '../src/config.js';
+import { encodeBackup, decodeBackup } from '../src/save-store.js';
 
 test('an existing helicopter campaign survives the upgrade without unlocking other modes', () => {
   const p = readProgress({difficulty:'pilot',unlocked:2,best:12300,records:{0:{medal:3,score:6200}},loadouts:{1:{armor:1}}});
@@ -33,7 +34,8 @@ test('a replay keeps the best medal and score, and an unfinished map cannot unlo
 });
 
 test('malformed browser saves cannot grant invalid upgrade values or break initialization', () => {
-  assert.deepEqual(cleanLoadout({armor:Infinity,guns:-2,rotor:'1',rockets:99}),{armor:0,guns:0,rotor:1,rockets:2});
+  assert.deepEqual(cleanLoadout({armor:Infinity,guns:-2,rotor:'1',rockets:99}),{armor:0,guns:0,rotor:1,rockets:3});
+  assert.deepEqual(cleanLoadout({cannon:3,bay:2}),{armor:0,guns:3,rotor:0,rockets:2});
   assert.equal(campaignFor(readProgress({campaigns:{'airplane:ace':{unlocked:Infinity,records:[],loadouts:[]}}}),'airplane','ace').unlocked,0);
   assert.doesNotThrow(()=>readProgress(null));
 });
@@ -141,15 +143,32 @@ test('unfinished and malformed v4 records cannot unlock weather maps or skip the
   assert.equal(campaignFor(progress,'airplane','rookie').unlocked,6);
 });
 
-test('a fully completed ten-map save stays capped at level ten and retains maximum upgrades', () => {
+test('a fully completed ten-map save stays capped at level ten and retains Rank-2 legacy and Rank-3 loadouts', () => {
   const records = Object.fromEntries(MISSIONS.map((_,stage)=>[stage,{medal:3,score:(stage+1)*9000}]));
-  const maxed = {armor:2,guns:2,rotor:2,rockets:2};
-  const progress = readProgress({campaigns:{'helicopter:rookie':{unlocked:9,records,loadouts:{9:maxed}}}});
+  const legacyMaxed = {armor:2,guns:2,rotor:2,rockets:2};
+  const rank3Maxed = {armor:3,guns:3,rotor:3,rockets:3};
+  const specs = {
+    armor: SPECIALIST_KEYSTONES.armor[0].id,
+    guns: SPECIALIST_KEYSTONES.guns[1].id,
+    rotor: SPECIALIST_KEYSTONES.rotor[0].id,
+    rockets: SPECIALIST_KEYSTONES.rockets[1].id
+  };
+  const progress = readProgress({
+    specializations: specs,
+    campaigns:{
+      'helicopter:rookie':{unlocked:9,records,loadouts:{9:legacyMaxed}},
+      'airplane:ace':{unlocked:9,records,loadouts:{9:rank3Maxed}}
+    }
+  });
   const campaign = campaignFor(progress,'helicopter','rookie');
+  assert.equal(progress.saveSchemaVersion, 7);
+  assert.equal(SAVE_SCHEMA_VERSION, 7);
   assert.equal(campaign.unlocked,9);
   assert.equal(Object.keys(campaign.records).length,10);
   assert.equal(campaign.records[10],undefined);
-  assert.deepEqual(loadoutForStage(campaign,9),maxed);
+  assert.deepEqual(loadoutForStage(campaign,9),legacyMaxed);
+  assert.deepEqual(loadoutForStage(campaignFor(progress,'airplane','ace'),9),rank3Maxed);
+  assert.deepEqual(progress.specializations, specs);
   assert.deepEqual(readProgress(JSON.parse(JSON.stringify(progress))),progress);
 });
 
@@ -215,4 +234,64 @@ test('replays keep independent best score, medal, time and perfect pickups; malf
     const cleaned=campaignFor(readProgress({records:{0:{medal:2,score:10,bestTime,bestPerfect}}}),'helicopter','rookie').records[0];
     assert.deepEqual(cleaned,{medal:2,score:10});
   }
+});
+
+test('lossless v3, v4, and v6 saves migrate to v7 with Rank-3 specializations and Storm Surge state', () => {
+  const v6Fixture = {
+    best: 94500,
+    aceUnlocked: true,
+    livery: 'ace',
+    endless: { bestWave: 6, bestScore: 61000 },
+    presets: [{ pilot: 'kyrie', aircraft: 'airplane', tacticalMod: 'heavy_winch', livery: 'ace' }],
+    daily: { lastDate: '2026-11-23', bestScore: 44000, clears: 2 },
+    ribbons: { 'airplane:pilot:4': ['no_damage', 'speed_run'] },
+    campaigns: {
+      'airplane:pilot': {
+        unlocked: 8,
+        records: { 0: { medal: 3, score: 12000, bestTime: 91.5 }, 4: { medal: 2, score: 25000 } },
+        loadouts: { 8: { armor: 2, guns: 2, rotor: 2, rockets: 2 } }
+      }
+    }
+  };
+  const migrated = readProgress(v6Fixture);
+  assert.equal(migrated.saveSchemaVersion, 7);
+  assert.equal(migrated.best, 94500);
+  assert.equal(migrated.aceUnlocked, true);
+  assert.equal(migrated.livery, 'ace');
+  assert.deepEqual(migrated.endless, { bestWave: 6, bestScore: 61000 });
+  assert.deepEqual(migrated.daily, { lastDate: '2026-11-23', bestScore: 44000, clears: 2 });
+  assert.deepEqual(migrated.ribbons, { 'airplane:pilot:4': ['no_damage', 'speed_run'] });
+  assert.deepEqual(migrated.stormSurge, { bestStage: 0, bestScore: 0, clears: 0 });
+  assert.deepEqual(migrated.specializations, { armor: null, guns: null, rotor: null, rockets: null });
+  assert.deepEqual(loadoutForStage(campaignFor(migrated, 'airplane', 'pilot'), 8), { armor: 2, guns: 2, rotor: 2, rockets: 2 });
+
+  const stormGame = {
+    state: 'victory',
+    stage: 9,
+    aircraft: 'airplane',
+    difficulty: 'pilot',
+    stormSurge: true,
+    upgrades: { armor: 3, guns: 3, rotor: 3, rockets: 3 },
+    specializations: { armor: SPECIALIST_KEYSTONES.armor[1].id, cannon: SPECIALIST_KEYSTONES.guns[0].id },
+    score: 128400,
+    stats: { medal: 3, score: 128400, rank: 'S', time: 112 }
+  };
+  recordMission(migrated, stormGame);
+  recordStormSurge(migrated, { state: 'defeat', stage: 5, stormSurge: true, score: 50000 });
+  assert.deepEqual(migrated.stormSurge, { bestStage: 10, bestScore: 128400, clears: 1 });
+  assert.equal(migrated.specializations.armor, SPECIALIST_KEYSTONES.armor[1].id);
+  assert.equal(migrated.specializations.guns, SPECIALIST_KEYSTONES.guns[0].id);
+
+  // cleanStormSurge guards malformed inputs
+  assert.deepEqual(cleanStormSurge({ bestStage: 99, bestScore: -5, clears: Infinity }), { bestStage: MISSIONS.length, bestScore: 0, clears: 0 });
+  assert.deepEqual(cleanSpecializations({ __proto__: 'bad', armor: 'bad' }), { armor: null, guns: null, rotor: null, rockets: null });
+
+  // Backup envelopes accept version 1 and 2 while encodeBackup emits version 1 with v7 save payload
+  const encoded = encodeBackup(migrated);
+  const parsedEnvelope = JSON.parse(encoded);
+  assert.equal(parsedEnvelope.version, 1);
+  assert.equal(parsedEnvelope.save.saveSchemaVersion, 7);
+  const v2Envelope = JSON.stringify({ ...parsedEnvelope, version: 2 });
+  assert.deepEqual(readProgress(decodeBackup(v2Envelope)), migrated);
+  assert.throws(() => decodeBackup(JSON.stringify({ ...parsedEnvelope, version: 3 })), /version is not supported/);
 });
