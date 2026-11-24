@@ -1,4 +1,32 @@
-export const VERSION = '6.0.0';
+import {
+  UPGRADE_TRACK_IDS,
+  TRACK_MAX_RANK,
+  SAVE_SCHEMA_VERSION,
+  SPECIALIST_KEYSTONES,
+  STORM_SURGE_CONFIG,
+  getTrackMaxRank,
+  normalizeTrackId,
+  getSpecialistChoices,
+  getSpecialistKeystone,
+  cleanSpecializations,
+  resolveLoadoutEffects,
+  isStormSurgeUnlocked
+} from './progression-tree.js';
+export const VERSION = '7.0.0';
+export {
+  UPGRADE_TRACK_IDS,
+  TRACK_MAX_RANK,
+  SAVE_SCHEMA_VERSION,
+  SPECIALIST_KEYSTONES,
+  STORM_SURGE_CONFIG,
+  getTrackMaxRank,
+  normalizeTrackId,
+  getSpecialistChoices,
+  getSpecialistKeystone,
+  cleanSpecializations,
+  resolveLoadoutEffects,
+  isStormSurgeUnlocked
+};
 export const WORLD = { minX: -107, maxX: 107, minZ: -91, maxZ: 83 };
 export const BASE = { x: -68, z: 52, y: 1.5 };
 export const PILOTS = {
@@ -177,10 +205,10 @@ export const TACTICAL_MODS = {
   heavy_winch: { id: 'heavy_winch', name: 'Twin-Reel Winch', short: 'Twin Winch', summary: '+35% winch lift speed, wider skyhook ring, zero cargo inertia.' }
 };
 export const UPGRADES = [
-  { id: 'armor', name: 'Guardian armor', icon: 'shield', tag: 'STAY IN THE FIGHT', description: '+40 maximum hull. A full repair at every extraction.', max: 2 },
-  { id: 'guns', name: 'Twin pulse cannons', icon: 'crosshair', tag: 'MAKE EVERY SHOT COUNT', description: 'Two-barrel fire. 35% more damage with every hit.', max: 2 },
-  { id: 'rotor', name: 'Afterburn engine', icon: 'bolt', tag: 'OWN THE SKY', description: '+20% flight speed. Faster boost recharge.', max: 2 },
-  { id: 'rockets', name: 'Rocket rack', icon: 'rocket', tag: 'A LITTLE EXTRA FIREPOWER', description: 'Carry 4 more guided rockets. Faster reloads.', max: 2 }
+  { id: 'armor', name: 'Guardian armor', icon: 'shield', tag: 'STAY IN THE FIGHT', description: '+40 maximum hull. A full repair at every extraction. Rank 3 unlocks a Specialist Keystone.', max: TRACK_MAX_RANK },
+  { id: 'guns', name: 'Twin pulse cannons', icon: 'crosshair', tag: 'MAKE EVERY SHOT COUNT', description: 'Two-barrel fire. 35% more damage with every hit. Rank 3 unlocks a Specialist Keystone.', max: TRACK_MAX_RANK },
+  { id: 'rotor', name: 'Afterburn engine', icon: 'bolt', tag: 'OWN THE SKY', description: '+20% flight speed. Faster boost recharge. Rank 3 unlocks a Specialist Keystone.', max: TRACK_MAX_RANK },
+  { id: 'rockets', name: 'Rocket rack', icon: 'rocket', tag: 'A LITTLE EXTRA FIREPOWER', description: 'Carry 4 more guided rockets. Faster reloads. Rank 3 unlocks a Specialist Keystone.', max: TRACK_MAX_RANK }
 ];
 export const WINGMATE_DOCTRINES = {
   escort: { id: 'escort', name: 'Escort', short: 'ESCORT', description: 'Tight wing cover. Intercepts incoming SAMs and flanking chasers.' },

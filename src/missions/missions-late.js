@@ -467,6 +467,8 @@ function syncFloodZoneLocks(game, slice, locked) {
         game.zoneLocks.push({
           siteIndex: idx,
           kind: 'flood_surge',
+          targetIds: [],
+          persistent: true,
           label: 'SUBMERGED LZ - DESTROY CAPACITOR',
         });
       }

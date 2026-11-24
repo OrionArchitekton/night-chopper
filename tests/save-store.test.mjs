@@ -97,7 +97,7 @@ test('an imported legacy campaign still migrates to the added map and keeps its 
 test('backup import rejects foreign formats, unsupported versions, arrays, non-game data and oversized UTF-8',()=>{
   const wrap=save=>JSON.stringify({format:'night-chopper-save',version:1,save});
   for(const text of [undefined,123,'not json','null','[]','{}',JSON.stringify({format:'other',version:1,save:saveData(0)}),
-    JSON.stringify({format:'night-chopper-save',version:2,save:saveData(0)}),
+    JSON.stringify({format:'night-chopper-save',version:3,save:saveData(0)}),
     JSON.stringify({format:'night-chopper-save',version:'1',save:saveData(0)}),wrap([]),wrap(null),wrap({}),wrap({note:'not a game'}),wrap({campaigns:{unrelated:{}}})]){
     assert.throws(()=>decodeBackup(text),Error);
   }

@@ -36,12 +36,15 @@ test('DEC-02: MISSIONS uses grouped shelters (5-7 in stages 4-10) while preservi
     [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
   );
   assert.equal(MISSIONS.reduce((sum, m) => sum + missionEvacueeCount(m), 0), 75);
-  assert.ok(UPGRADES.every(u => u.max === 2), 'WP-03 preserves upgrades max=2 until WP-12');
+  assert.ok(UPGRADES.every(u => u.max === 3), 'WP-12 Gate G4 expands upgrades to max=3');
 
   for (let stage = 0; stage < 10; stage++) {
     const def = MISSION_REGISTRY[stage];
     const g = new FlightGame({ stage });
     assert.equal(g.rescues.length, def.shelterGroups.length);
+    if (stage === 2) assert.equal(g.afterlightSlice?.active, true);
+    else if ([0, 1, 3, 4].includes(stage)) assert.equal(g.earlySlice?.active, true);
+    else assert.equal(g.lateSlice?.active, true);
     assert.equal(g.totalRescues, missionEvacueeCount(def));
     const summary = serializeSarSummary(g.sarState);
     assert.equal(summary.totalEvacuees, g.totalRescues);
