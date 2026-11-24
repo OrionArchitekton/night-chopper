@@ -3,6 +3,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { setReflectionLight } from './flight-glazing.js';
 import { createMissionSkyMaterial, createMissionSkyUniforms, setMissionSkyUniforms } from './mission-sky.js';
 import { HEIGHT_FOG_MODEL } from './mission-height-fog.js';
+import { applyTacticalDioramaLighting, uGridBlackout } from './tactical-diorama-lighting.js';
 
 const HDR_PROBE_URLS = {
   harbor: new URL('./textures/skies/harbor-ibl.hdr', import.meta.url).href,
@@ -356,6 +357,10 @@ export function applyMissionLighting(view, mapKind) {
     view.baseLighting.cloudCover = u.cloudCover.value;
     view.lightningFlash = 0;
   }
+  applyTacticalDioramaLighting(view, view.mission ?? { mapKind }, {
+    blackoutLevel: view.gridBlackout ?? view.game?.blackoutLevel ?? view.game?.gridBlackout ?? uGridBlackout.value,
+    syncFillLight: false
+  });
 }
 
 // Read actual rig state only when making a review receipt. This does not probe

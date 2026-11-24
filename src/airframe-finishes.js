@@ -1,3 +1,5 @@
+import { attachHeroFresnelRim } from './tactical-diorama-lighting.js';
+
 // The GP01 paint was partly metallic, making yellow rescue paint read as gold.
 // Keep the authored livery and geometry. Paint is a dielectric coating; bare
 // hardware retains its metal response. Local-metre variation needs no invented
@@ -40,6 +42,7 @@ export function finishAirframePaint(material) {
         roughnessFactor=clamp(roughnessFactor+(ncPaintWear-.5)*.07+(ncPaintGrain-.5)*.025,.42,.68);
       `);
   };
+  attachHeroFresnelRim(material, { role: 'hero', warmMix: 0.14, rimScale: 1.0 });
   material.needsUpdate = true;
   return true;
 }

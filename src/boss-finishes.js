@@ -1,5 +1,6 @@
 import { Material } from 'three';
 import { finishFlightGlass } from './flight-glazing.js';
+import { attachHeroFresnelRim } from './tactical-diorama-lighting.js';
 
 // The stock GLBs use metres in object space. Keeping the markings in that space
 // makes them follow each airframe and its articulated parts through a turn.
@@ -179,6 +180,7 @@ function finishArmor(material, key) {
       roughnessFactor = mix(roughnessFactor, .28, wear);
     `);
   };
+  attachHeroFresnelRim(material, { role: 'boss', warmMix: 0.34, rimScale: 1.08 });
 }
 
 export function finishBossMaterial(material, key, reflection) {
@@ -187,11 +189,13 @@ export function finishBossMaterial(material, key, reflection) {
       material.roughness = .48;
       material.metalness = .32;
       if (paintSchemes[key]) finishArmor(material, key);
+      else attachHeroFresnelRim(material, { role: 'boss', warmMix: 0.34, rimScale: 1.08 });
       break;
     case 'Carbon belly':
       material.color.set('#293944');
       material.roughness = .78;
       material.metalness = .16;
+      attachHeroFresnelRim(material, { role: 'boss', warmMix: 0.25, rimScale: 0.85 });
       break;
     case 'Machined alloy':
       material.color.set('#BDCDC9');

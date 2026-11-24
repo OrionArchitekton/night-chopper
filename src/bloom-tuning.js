@@ -31,17 +31,18 @@ export function getBiomeBloomProfile(mapKind) {
 export function applyBiomeBloom(
   bloomPass,
   mapKind,
-  { overdrive = false, coreOpen = false, boosting = false, reduceMotion = false } = {},
+  { overdrive = false, coreOpen = false, boosting = false, reduceMotion = false, blackoutLevel = 0, gridBlackout = 0 } = {},
 ) {
   if (!bloomPass) return null;
   const profile = getBiomeBloomProfile(mapKind);
+  const blackout = Math.max(0, Math.min(1, Number(blackoutLevel || gridBlackout) || 0));
   const dynamicLift = reduceMotion
-    ? (coreOpen ? 0.03 : 0)
-    : (coreOpen ? 0.08 : 0) + (overdrive ? 0.055 : 0) + (boosting ? 0.04 : 0);
-  const thresholdShift = !reduceMotion && (overdrive || coreOpen) ? -0.04 : 0;
+    ? (coreOpen ? 0.03 : 0) + blackout * 0.03
+    : (coreOpen ? 0.08 : 0) + (overdrive ? 0.055 : 0) + (boosting ? 0.04 : 0) + blackout * 0.06;
+  const thresholdShift = (!reduceMotion && (overdrive || coreOpen) ? -0.04 : 0) - blackout * 0.05;
 
   bloomPass.threshold = Math.max(0.88, profile.threshold + thresholdShift);
-  bloomPass.strength = Math.min(0.62, profile.strength + dynamicLift);
+  bloomPass.strength = Math.min(0.64, profile.strength + dynamicLift);
   bloomPass.radius = profile.radius;
 
   return {

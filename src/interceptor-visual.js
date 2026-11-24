@@ -51,7 +51,7 @@ export function positionInterceptorLabels(view) {
     const y = p.visible ? p.y - 6 : height * .38;
     const marginX = 60; // Badge is 112 CSS pixels wide.
     const left = clamp(x, marginX, width - marginX);
-    const panel = alerts.getBoundingClientRect();
+    const panel = alerts ? alerts.getBoundingClientRect() : { left: 0, right: 0, bottom: 0 };
     const underAlerts = left + marginX > panel.left && left - marginX < panel.right;
     const safeTop = Math.max(Math.min(152, height * .32), underAlerts ? panel.bottom + 43 : 0);
     let top = clamp(y, safeTop, height * (width < height ? .61 : .69));
