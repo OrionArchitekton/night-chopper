@@ -60,6 +60,9 @@ test('a real hit resets a clean pair; shield, pause and enemy kills leave progre
   assert.equal(game.combo, 1);
   attempt(game, last);
   assert.equal(game.contract.status, 'complete');
+  assert.equal(game.hotExtractionActive, true);
+  Object.assign(game.player, { x: game.mission.base.x, y: 12, z: game.mission.base.z, vx: 0, vz: 0 });
+  game.updateRescues(1.25);
   assert.equal(game.state, 'complete');
   assert.equal(game.combo, 1);
   assert.equal(game.drainEvents().filter(e => e.type === 'contractComplete').length, 1);
@@ -101,6 +104,9 @@ test('an ordinary moving pickup leaves precision incomplete without blocking upg
   const boss = game.spawnEnemy(60, -60, 'boss');
   game.hitEnemy(boss, boss.hp);
   for (const site of game.rescues.filter(site => site.status === 'waiting')) attempt(game, site);
+  assert.equal(game.hotExtractionActive, true);
+  Object.assign(game.player, { x: game.mission.base.x, y: 12, z: game.mission.base.z, vx: 0, vz: 0 });
+  game.updateRescues(0.1);
   assert.equal(game.state, 'complete');
   assert.equal(game.contract.status, 'incomplete');
   assert.equal(game.nextMission('rotor').upgrades.rotor, 1);

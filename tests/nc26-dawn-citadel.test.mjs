@@ -56,9 +56,10 @@ test('all eight pickup centers and the moving convoy retain safe flight altitude
   for (const aircraft of ['helicopter', 'airplane']) {
     const { game, world, art } = makeScene(aircraft);
     try {
-      assert.equal(game.rescues.length, 8);
+      assert.equal(game.rescues.length, 6);
+      assert.equal(game.totalRescues, 8);
       const roofs = game.rescues.filter(r => !r.platform);
-      assert.equal(roofs.length, 7);
+      assert.equal(roofs.length, 5);
       for (const roof of roofs) {
         const y = game.pickupAltitude(roof);
         assert.ok(game.inRescueAltitudeRange(roof, y));

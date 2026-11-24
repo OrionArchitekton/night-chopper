@@ -22,18 +22,19 @@ function setup(stage = 1, pilot = 'niko', aircraft = 'helicopter') {
   return { game, relay, site: rescues[relay.siteIndex], step };
 }
 
-test('only the Neon train and Rainfall boat get the other pilot in the selected craft', () => {
+test('all ten campaign stages get the other pilot in the selected craft with valid shelter targets', () => {
   for (const mission of MISSIONS) {
     for (const [playerPilot, partner] of [['niko', 'kyrie'], ['kyrie', 'niko']]) {
       for (const aircraft of ['airplane', 'helicopter']) {
         const relay = createWingmateRelay(mission, playerPilot, aircraft);
-        if (![1, 6].includes(mission.index)) {
-          assert.equal(relay, null);
-          continue;
-        }
+        assert.ok(relay, `mission ${mission.index} should create relay`);
         assert.equal(relay.pilot, partner);
         assert.equal(relay.aircraft, aircraft);
-        assert.equal(mission.sites[relay.siteIndex].platform.type, mission.index === 1 ? 'train' : 'boat');
+        assert.equal(relay.supportsMidAirRelay, true);
+        const sites = mission.shelterGroups || mission.sites;
+        assert.ok(relay.siteIndex >= 0 && relay.siteIndex < sites.length);
+        if (mission.index === 1) assert.equal(sites[relay.siteIndex].platform.type, 'train');
+        if (mission.index === 6) assert.equal(sites[relay.siteIndex].platform.type, 'boat');
       }
     }
   }

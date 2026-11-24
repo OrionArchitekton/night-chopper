@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FlightGame } from '../src/game.js';
 import { MISSIONS, DIFFICULTIES, WORLD } from '../src/config.js';
+import { missionEvacueeCount } from '../src/missions/registry.js';
 
 const DT = 1 / 60;
 function game(options = {}) {
@@ -26,16 +27,20 @@ function advance(g, seconds, input = {}) {
 }
 function collect(g, index) {
   const roof = g.rescues[index], plane = g.aircraft === 'airplane';
+  const beforeRemaining = roof.remainingEvacuees ?? roof.evacuees ?? 1;
   place(g, { x: roof.x, z: roof.z + (plane ? 12 : 0) });
   if (plane) Object.assign(g.player, { angle: 0, vz: -g.speed });
   const events = advance(g, plane ? 0.15 : 1.9);
-  assert.notEqual(roof.status, 'waiting', `rescue ${index} in ${g.aircraft} stage ${g.stage}`);
+  const afterRemaining = roof.remainingEvacuees ?? 0;
+  assert.ok(afterRemaining < beforeRemaining || roof.status !== 'waiting', `rescue ${index} in ${g.aircraft} stage ${g.stage}`);
   assert.equal(events.filter(e => e.type === 'rescue').length, 1);
   return events;
 }
 function extract(g) {
-  place(g, g.mission.base);
-  return advance(g, g.aircraft === 'airplane' ? 0.05 : 1.4);
+  const plane = g.aircraft === 'airplane';
+  place(g, { x: g.mission.base.x, z: g.mission.base.z + (plane ? 12 : 0) });
+  if (plane) Object.assign(g.player, { angle: 0, vz: -g.speed });
+  return advance(g, plane ? 0.25 : 2.3);
 }
 function defeatBoss(g) {
   if (!g.mission.boss || g.bossDefeated) return [];
@@ -71,7 +76,7 @@ test('rescue accepts any order, requires a slow sustained hover, and awards once
   assert.equal(g.cargo, 1);
 });
 
-test('optional deliveries persist and the unlocked final pickup completes immediately away from base', () => {
+test('optional deliveries persist and hot extraction settles mission on final base offload', () => {
   const g = game();
   collect(g, 1);
   place(g, g.mission.base);
@@ -90,9 +95,14 @@ test('optional deliveries persist and the unlocked final pickup completes immedi
   assert.equal(advance(g, 3).filter(e => e.type === 'delivery').length, 0);
   collect(g, 2);
   defeatBoss(g);
-  const complete = collect(g, 0);
+  collect(g, 0);
   assert.ok(Math.hypot(g.player.x - g.mission.base.x, g.player.z - g.mission.base.z) > 9);
+  assert.equal(g.state, 'playing');
+  assert.equal(g.hotExtractionActive, true);
+  assert.equal(g.cargo, 2);
+  const complete = extract(g);
   assert.equal(g.delivered, 3);
+  assert.equal(g.cargo, 0);
   assert.equal(g.state, 'complete');
   assert.equal(complete.filter(e => e.type === 'complete').length, 1);
   assert.ok(g.rescues.every(r => r.status === 'safe'));
@@ -104,15 +114,23 @@ test('optional deliveries persist and the unlocked final pickup completes immedi
 
 test('Tempest arrives once at the final rescue and must fall before the last pickup wins', () => {
   const g = game({ stage: MISSIONS.length - 1 });
-  for (let index = 0; index < g.totalRescues - 2; index++) {
-    const early = collect(g, index);
-    assert.ok(!early.some(e => e.type === 'bossIncoming'));
-    assert.equal(g.bossSpawned, false);
+  for (let index = 0; index < g.rescues.length - 1; index++) {
+    while (g.rescues[index].status === 'waiting') {
+      if (g.cabinFull) extract(g);
+      if (g.rescuedCount === g.totalRescues - 2) {
+        const warning = collect(g, index);
+        assert.equal(warning.filter(e => e.type === 'bossIncoming').length, 1);
+        assert.equal(g.bossSpawned, true);
+        assert.equal(g.boss, undefined, 'the warning must precede the boss');
+      } else {
+        const early = collect(g, index);
+        if (g.rescuedCount < g.totalRescues - 1) {
+          assert.ok(!early.some(e => e.type === 'bossIncoming'));
+          assert.equal(g.bossSpawned, false);
+        }
+      }
+    }
   }
-  const warning = collect(g, g.totalRescues - 2);
-  assert.equal(warning.filter(e => e.type === 'bossIncoming').length, 1);
-  assert.equal(g.bossSpawned, true);
-  assert.equal(g.boss, undefined, 'the warning must precede the boss');
   const events = advance(g, 3.1);
   assert.equal(events.filter(e => e.type === 'bossSpawn').length, 1);
   assert.equal(g.enemies.filter(e => e.type === 'boss').length, 1);
@@ -134,7 +152,9 @@ test('Tempest arrives once at the final rescue and must fall before the last pic
   const down = defeatBoss(g).find(e => e.type === 'bossDown');
   assert.equal(down.unlocked, true);
   assert.equal(g.finalRescueLocked, false);
-  const remainingEvents = collect(g, g.totalRescues - 1);
+  if (g.cabinFull) extract(g);
+  collect(g, g.rescues.length - 1);
+  const remainingEvents = extract(g);
   assert.equal(g.state, 'victory');
   assert.equal(g.delivered, g.totalRescues);
   assert.equal(g.cargo, 0);
@@ -235,7 +255,7 @@ test('a replacement aircraft preserves delivered and aboard passengers; final lo
 });
 
 test('both aircraft complete ten bosses and all 75 rescues, with victory only on level ten', () => {
-  assert.deepEqual(MISSIONS.map(m => m.sites.length), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(MISSIONS.map(m => missionEvacueeCount(m)), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   const upgrades = ['armor', 'guns', 'armor', 'guns', 'rockets', 'rockets', 'rotor', 'rotor', undefined];
   for (const aircraft of ['helicopter', 'airplane']) {
   let g = game({ aircraft }), rescued = 0;
@@ -243,10 +263,14 @@ test('both aircraft complete ten bosses and all 75 rescues, with victory only on
     assert.equal(g.stage, stage);
     assert.equal(g.aircraft, aircraft);
     const events = [];
-    for (let index = g.totalRescues - 1; index >= 0; index--) {
-      if (g.finalRescueLocked) defeatBoss(g);
-      events.push(...collect(g, index));
+    for (let index = g.rescues.length - 1; index >= 0; index--) {
+      while (g.rescues[index].status === 'waiting') {
+        if (g.cabinFull) events.push(...extract(g));
+        if (g.finalRescueLocked) defeatBoss(g);
+        events.push(...collect(g, index));
+      }
     }
+    if (g.state === 'playing' && g.cargo > 0) events.push(...extract(g));
     rescued += g.totalRescues;
     assert.equal(g.totalRescued, rescued);
     assert.equal(g.delivered, g.totalRescues);

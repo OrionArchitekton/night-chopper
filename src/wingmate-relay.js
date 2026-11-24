@@ -3,23 +3,30 @@ import { PILOTS, clamp, dist } from './config.js';
 const FORMATION_SECONDS = 1.6;
 const DEPART_SECONDS = 2.4;
 const MEETING_RADIUS = 12;
-const vehicleByStage = { 1: 'train', 6: 'boat' };
+const RELAY_RADIUS = 14;
+const PREFERRED_VEHICLE_BY_STAGE = { 1: 'train', 6: 'boat' };
 
 export function createWingmateRelay(mission, playerPilot, aircraft) {
-  const vehicle = vehicleByStage[mission.index];
-  if (!vehicle) return null;
-  const siteIndex = mission.sites.findIndex(site => site.platform?.type === vehicle);
-  if (siteIndex < 0) return null;
+  const sites = mission?.shelterGroups || mission?.sites || [];
+  if (!sites.length) return null;
+  const preferred = PREFERRED_VEHICLE_BY_STAGE[mission.index];
+  let siteIndex = preferred ? sites.findIndex(site => site.platform?.type === preferred) : -1;
+  if (siteIndex < 0) siteIndex = sites.findIndex(site => site.platform);
+  if (siteIndex < 0) siteIndex = 0;
+  const targetSite = sites[siteIndex];
+  const vehicle = targetSite?.platform?.type || 'shelter';
   const pilot = playerPilot === 'niko' ? 'kyrie' : 'niko';
   const name = PILOTS[pilot].name;
   const callsign = PILOTS[pilot].callsign;
   const color = pilot === 'kyrie' ? 'blue' : 'amber';
   const rendezvous = { x: mission.base.x + 4, y: 20, z: mission.base.z - 26 };
+  const targetLabel = vehicle === 'shelter' ? 'rescue zone' : `the ${vehicle}`;
   return {
     pilot, aircraft, vehicle, siteIndex, rendezvous,
-    briefing: `Fly through the ${color} arrows ahead of base to meet ${name} in ${callsign}. Follow them to the ${vehicle}, or fly wide and circle back later.`,
-    cue: `${callsign}: Follow me to the ${vehicle}!`,
-    phase: 'rendezvous', elapsed: 0,
+    briefing: `Fly through the ${color} arrows ahead of base to meet ${name} in ${callsign}. Follow them to ${targetLabel}, or rendezvous mid-air to relay survivors.`,
+    cue: `${callsign}: Follow me to ${targetLabel}!`,
+    phase: 'rendezvous', elapsed: 0, cooldown: 0, totalRelayed: 0,
+    relayRadius: RELAY_RADIUS, supportsMidAirRelay: true,
     pose: { x: rendezvous.x + 6, y: rendezvous.y, z: rendezvous.z, angle: 0, bank: 0 },
     marker: null
   };
@@ -54,7 +61,9 @@ function holdPattern(relay, center, radius, altitude, speed, dt) {
 /** Advance from the same clock as the player, after stock moving sites and pickups. */
 export function updateWingmateRelay(relay, game, dt) {
   if (!relay || !relay.pose || game.state === 'paused' || game.state === 'briefing') return;
-  const site = game.rescues[relay.siteIndex];
+  relay.cooldown = Math.max(0, (relay.cooldown ?? 0) - dt);
+  const site = game.rescues?.[relay.siteIndex];
+  if (!site) return;
   const pose = relay.pose;
   relay.elapsed += dt;
   if (relay.phase === 'skipped' || (relay.phase === 'rendezvous' && site.status !== 'waiting')) {

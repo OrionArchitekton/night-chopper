@@ -553,6 +553,7 @@ export class FlightInput {
       gpAimX: gp.aimX,
       gpAimZ: gp.aimZ,
       gpAimActive: gp.aimActive,
+      fromInputController: true,
     };
   }
 

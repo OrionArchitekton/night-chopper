@@ -142,17 +142,47 @@ export function initStageExpansion(game) {
   };
 }
 
+function activeServiceZones(game) {
+  const zones = [game.mission.base];
+  if (game.hotExtractionActive) return zones;
+  if (game.farpPad?.captured) zones.push(game.farpPad);
+  if (game.farpState?.captured && game.extractionZones?.farp) zones.push(game.extractionZones.farp);
+  if (game.extractionZones?.forwardVessel) zones.push(game.extractionZones.forwardVessel);
+  return zones;
+}
+
 export function closestServicePad(game) {
-  const base = game.mission.base;
-  if (game.hotExtractionActive || !game.farpPad?.captured) return base;
-  return dist(game.player, game.farpPad) < dist(game.player, base) ? game.farpPad : base;
+  const zones = activeServiceZones(game);
+  let best = zones[0];
+  let bestDist = dist(game.player, best);
+  for (let i = 1; i < zones.length; i++) {
+    const d = dist(game.player, zones[i]);
+    if (d < bestDist) {
+      bestDist = d;
+      best = zones[i];
+    }
+  }
+  return best;
 }
 
 export function isAtFarpServiceZone(game) {
-  if (!game.missionOverhaul || game.hotExtractionActive || !game.farpPad?.captured) return false;
-  const p = game.player, pad = game.farpPad;
-  const radius = game.aircraft === 'airplane' ? 12 : pad.radius;
-  return p.y >= pad.y && p.y <= 22 && dist(p, pad) < radius;
+  if (game.hotExtractionActive) return false;
+  const p = game.player;
+  const radius = game.aircraft === 'airplane' ? 12 : 10;
+  if (game.farpPad?.captured) {
+    const pad = game.farpPad;
+    const padRadius = game.aircraft === 'airplane' ? 12 : pad.radius;
+    if (p.y >= pad.y && p.y <= 22 && dist(p, pad) < padRadius) return true;
+  }
+  if (game.farpState?.captured && game.extractionZones?.farp) {
+    const farp = game.extractionZones.farp;
+    if (p.y >= farp.y && p.y <= 22 && dist(p, farp) < Math.max(radius, farp.radius || 10)) return true;
+  }
+  if (game.extractionZones?.forwardVessel) {
+    const vessel = game.extractionZones.forwardVessel;
+    if (p.y >= vessel.y && p.y <= 22 && dist(p, vessel) < Math.max(radius, vessel.radius || 10)) return true;
+  }
+  return false;
 }
 
 export function addAlert(game, amount, reason = '') {

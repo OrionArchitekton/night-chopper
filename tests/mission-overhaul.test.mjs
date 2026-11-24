@@ -24,15 +24,16 @@ function step(g, seconds, input = {}) {
 }
 
 test('cabinCapacityFor scales with aircraft, armor upgrade, and heavy_winch mod', () => {
-  assert.equal(cabinCapacityFor('helicopter', { armor: 0 }, 'standard'), 2);
-  assert.equal(cabinCapacityFor('helicopter', { armor: 2 }, 'standard'), 3);
-  assert.equal(cabinCapacityFor('helicopter', { armor: 0 }, 'heavy_winch'), 3);
-  assert.equal(cabinCapacityFor('airplane', { armor: 0 }, 'standard'), 3);
-  assert.equal(cabinCapacityFor('airplane', { armor: 2 }, 'standard'), 4);
+  assert.equal(cabinCapacityFor('helicopter', { armor: 0 }, 'standard'), 4);
+  assert.equal(cabinCapacityFor('helicopter', { armor: 2 }, 'standard'), 5);
+  assert.equal(cabinCapacityFor('helicopter', { armor: 0 }, 'heavy_winch'), 5);
+  assert.equal(cabinCapacityFor('airplane', { armor: 0 }, 'standard'), 4);
+  assert.equal(cabinCapacityFor('airplane', { armor: 2 }, 'standard'), 5);
+  assert.equal(cabinCapacityFor('airplane', { armor: 2 }, 'heavy_winch'), 6);
 });
 
 test('cabin full blocks additional pickups until RTB offload at Home Base and heals hull', () => {
-  const g = new FlightGame({ stage: 1, aircraft: 'helicopter', missionOverhaul: true });
+  const g = new FlightGame({ stage: 3, aircraft: 'helicopter', missionOverhaul: true });
   g.enemies = [];
   g.mapHazards = [];
   g.zoneLocks = [];
@@ -42,7 +43,7 @@ test('cabin full blocks additional pickups until RTB offload at Home Base and he
   g.start();
   g.drainEvents();
 
-  // Pick up 2 survivors (base helicopter cabin capacity = 2)
+  // Pick up 4 evacuees (base helicopter cabin capacity = 4)
   // Earned healing: first regular non-steady pickup heals 0 HP; 2-clean streak heals +8 HP
   g.rescues[0].progress = 0.999;
   Object.assign(g.player, { x: g.rescues[0].x, z: g.rescues[0].z, vx: 0, vz: 0, y: g.rescues[0].y + 6 });
@@ -56,15 +57,22 @@ test('cabin full blocks additional pickups until RTB offload at Home Base and he
   g.updateRescues(0.05);
   assert.equal(g.cargo, 2);
   assert.equal(g.player.hp, 68, 'clean pickup streak of 2 earns +8 HP');
+
+  g.rescues[2].progress = 0.999;
+  Object.assign(g.player, { x: g.rescues[2].x, z: g.rescues[2].z, vx: 0, vz: 0, y: g.rescues[2].y + 6 });
+  g.updateRescues(0.05);
+  g.rescues[2].progress = 0.999;
+  g.updateRescues(0.05);
+  assert.equal(g.cargo, 4);
   assert.equal(g.cabinFull, true);
   assert.equal(g.target, g.mission.base, 'target switches to home base when cabin is full');
 
-  // Attempt pickup #3 while full -> blocked
-  Object.assign(g.player, { x: g.rescues[2].x, z: g.rescues[2].z, vx: 0, vz: 0, y: g.rescues[2].y + 6 });
+  // Attempt pickup #5 on shelter 3 while full -> blocked
+  Object.assign(g.player, { x: g.rescues[3].x, z: g.rescues[3].z, vx: 0, vz: 0, y: g.rescues[3].y + 6 });
   assert.equal(g.hoverTarget, undefined);
   g.updateRescues(0.2);
-  assert.equal(g.rescues[2].status, 'waiting');
-  assert.equal(g.cargo, 2);
+  assert.equal(g.rescues[3].status, 'waiting');
+  assert.equal(g.cargo, 4);
 
   // Return to Blue H base and hold to offload squad + repair
   Object.assign(g.player, { x: g.mission.base.x, z: g.mission.base.z, vx: 0, vz: 0, y: 12 });
@@ -72,7 +80,7 @@ test('cabin full blocks additional pickups until RTB offload at Home Base and he
   const ev = step(g, 1.3);
   assert.equal(g.cargo, 0);
   assert.equal(g.cabinFull, false);
-  assert.equal(g.delivered, 2);
+  assert.equal(g.delivered, 4);
   assert.ok(g.player.hp > hpBeforeOffload, 'base offload restores hull');
   assert.ok(ev.some(e => e.type === 'delivery'));
 });
@@ -98,15 +106,15 @@ test('zone locks across stages enforce destroying EW Jammer, Capacitor, and Rada
     assert.ok(gs.zoneLocks.length >= 1, `stage ${s} must initialize an active zone lock`);
   }
 
-  // Stage 5: Dawn Citadel allows Low Cover (<12 m above ground) stealth bypass of Radar Barrier on site 6
+  // Stage 5: Dawn Citadel allows Low Cover (<12 m above ground) stealth bypass of Radar Barrier on site 4
   const g5 = new FlightGame({ stage: 5, missionOverhaul: true });
   g5.start();
   g5.drainEvents();
-  const site7 = g5.rescues[6];
+  const site5 = g5.rescues[4];
   g5.player.lowCover = false;
-  assert.equal(g5.isRescueLocked(site7), true);
+  assert.equal(g5.isRescueLocked(site5), true);
   g5.player.lowCover = true;
-  assert.equal(g5.isRescueLocked(site7), false, 'low cover bypasses Dawn Citadel radar lock');
+  assert.equal(g5.isRescueLocked(site5), false, 'low cover bypasses Dawn Citadel radar lock');
 });
 
 test('jammer hardens nearby enemies, jams radar within range, and flak attacks only above 24 m', () => {

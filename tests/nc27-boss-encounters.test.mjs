@@ -35,7 +35,7 @@ for (const aircraft of aircraftTypes) {
       const g = isolate(stage, aircraft);
       // Stage the final fixed rooftop. Boss inbound, spawn, damage, pickup and
       // completion then go through their normal game paths.
-      const final = g.rescues.find(r => !r.platform);
+      const final = g.rescues.find(r => !r.platform && (r.evacuees ?? 1) === 1);
       for (const r of g.rescues) if (r !== final) r.status = 'safe';
       g.delivered = g.totalRescued = g.totalRescues - 1;
       Object.assign(g.player, { x: final.x, z: final.z, y: g.pickupAltitude(final) });
@@ -58,11 +58,14 @@ for (const aircraft of aircraftTypes) {
       g.hitEnemy(boss, 1); // A late collision on the dead boss is harmless.
       Object.assign(g.player, { x: final.x, z: final.z, y: g.pickupAltitude(final), vx: 0, vz: 0, vy: 0 });
       for (let i = 0; i < 160; i++) g.tick(DT);
+      assert.equal(g.hotExtractionActive, true);
+      Object.assign(g.player, { x: g.mission.base.x, z: g.mission.base.z, y: 12, vx: 0, vz: 0, vy: 0 });
+      for (let i = 0; i < 160 && g.state === 'playing'; i++) g.tick(DT);
       assert.equal(g.state, stage === 9 ? 'victory' : 'complete');
       assert.equal(g.delivered, g.totalRescues);
       const events = g.drainEvents().map(e => e.type);
-      assert.deepEqual(events.filter(e => ['bossIncoming','bossSpawn','bossDown','rescue','complete'].includes(e)),
-        ['bossIncoming','bossSpawn','bossDown','rescue','complete']);
+      assert.deepEqual(events.filter(e => ['bossIncoming','bossSpawn','bossDown','rescue','hotExfil','complete'].includes(e)),
+        ['bossIncoming','bossSpawn','bossDown','rescue','hotExfil','complete']);
     });
   }
 }

@@ -61,6 +61,9 @@ test('the last moving rescue rejects a swept pass until the boss is defeated, th
   assert.equal(g.finalRescueLocked, true);
   const boss = g.spawnEnemy(40, -40, 'boss'); g.hitEnemy(boss, boss.hp); g.drainEvents();
   g.updateRescues(DT, { x: -5, z: 9.5 });
+  assert.equal(g.state, 'playing'); assert.equal(g.hotExtractionActive, true); assert.equal(g.cargo, 1);
+  Object.assign(g.player, { x: g.mission.base.x, y: 12, z: g.mission.base.z, vx: 0, vz: 0 });
+  g.updateRescues(DT);
   assert.equal(g.state, 'complete'); assert.equal(g.rescuedCount, 3); assert.equal(g.cargo, 0);
   const events = g.drainEvents(); assert.equal(events.filter(e => e.type === 'complete').length, 1);
   const score = g.score; g.completeMission(); advance(g, 4); assert.equal(g.score, score);

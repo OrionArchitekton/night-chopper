@@ -59,7 +59,7 @@ export const MISSIONS = [
       {id:'ridge-cargo',kind:'cargo',label:'QUARRY CARGO',anchor:{x:46,z:-24},arm:14,fromAngle:-.55,toAngle:1.25,r:4.5,delay:6,warning:3.2,active:5.8,rest:10,damage:24},
       {id:'ridge-traffic',kind:'traffic',label:'RAVINE AIR TRAFFIC',path:[{x:-94,z:26},{x:94,z:26}],r:4.4,delay:13,warning:3.2,active:7.8,rest:11,damage:24}
     ],
-    description:'Cross copper terraces and dry ravines to reach five outposts and a moving convoy. Clear the quarry sweep, then defeat Ridgekeeper to complete the rescue.',
+    description:'Cross copper terraces and dry ravines to reach five crisis shelters and a moving convoy totaling 6 survivors. Clear the quarry sweep, then defeat Ridgekeeper to complete the rescue.',
     terrain:'CANYON + INDUSTRIAL CONVOY',threat:'HEAVY',enemies:7,boss:true,bossName:'Ridgekeeper',bossHealth:560
   },
   {
@@ -69,7 +69,7 @@ export const MISSIONS = [
       {id:'frost-storm',kind:'storm',effect:'snow',label:'WHITEOUT CELL',activeLabel:'BLIZZARD GUST',center:{x:-7,z:10},drift:{x:7,z:5},driftRate:.06,r:12.5,delay:5,warning:3.4,active:2.2,rest:10,damage:24,wind:3.5},
       {id:'frost-traffic',kind:'traffic',label:'RESEARCH AIR TRAFFIC',path:[{x:-19,z:-78},{x:-19,z:70}],r:4.5,delay:14,warning:3.2,active:8,rest:11,damage:24}
     ],
-    description:'Follow the north-south research railway across an ice fjord. Recover its passenger and six station survivors, then bring down Whiteout.',
+    description:'Follow the north-south research railway across an ice fjord. Recover 7 survivors across six grouped shelters, then bring down Whiteout.',
     terrain:'ICE FJORD + RESEARCH TRAIN',threat:'INTENSE',enemies:8,boss:true,bossName:'Whiteout',bossHealth:640
   },
   {
@@ -80,7 +80,7 @@ export const MISSIONS = [
       {id:'citadel-traffic',kind:'traffic',label:'CITADEL AIR TRAFFIC',path:[{x:-24,z:-79},{x:-24,z:72}],r:4.6,delay:14,warning:3.2,active:8,rest:12,damage:24},
       {id:'citadel-storm',kind:'storm',label:'DAWN STORM CELL',center:{x:-24,z:34},drift:{x:6,z:4},driftRate:.06,r:11.5,delay:6,warning:3.2,active:2.4,rest:11,damage:24,wind:3.5}
     ],
-    description:'Navigate radial avenues, fortress walls, and stepped rooftops as dawn breaks. Seven rooftop teams and a convoy need rescue. Defeat Daybreak to secure the citadel extraction.',
+    description:'Navigate radial avenues, fortress walls, and stepped rooftops as dawn breaks. Six crisis shelters hold 8 evacuees. Defeat Daybreak to secure the citadel extraction.',
     terrain:'FORTIFIED ISLAND + CONVOY',threat:'ELITE',enemies:9,boss:true,bossName:'Daybreak',bossHealth:720
   },
   {
@@ -93,7 +93,7 @@ export const MISSIONS = [
       {id:'rain-storm',kind:'storm',label:'DELTA STORM CELL',center:{x:5,z:24},drift:{x:4,z:3},driftRate:.055,r:11,delay:6,warning:3.4,active:2.4,rest:10.5,damage:24,wind:3.5},
       {id:'rain-traffic',kind:'traffic',label:'BASIN AIR TRAFFIC',path:[{x:-96,z:-40},{x:96,z:-40}],r:4.5,delay:15,warning:3.2,active:8,rest:13,damage:24}
     ],
-    description:'Follow flood channels between rain-soaked factories. Eight rooftop teams and a rescue boat need help. Time the storm warnings and bring down Downpour.',
+    description:'Follow flood channels between rain-soaked factories. Six crisis shelters and a rescue boat hold 9 evacuees. Time the storm warnings and bring down Downpour.',
     terrain:'FLOODED DELTA + RESCUE BOAT',threat:'SEVERE',enemies:10,boss:true,bossName:'Downpour',bossHealth:800
   },
   {
@@ -106,7 +106,7 @@ export const MISSIONS = [
       {id:'forest-fire-west',kind:'fire',label:'FOREST HEAT BUILDUP',activeLabel:'THERMAL BURST',center:{x:-50,z:-40},drift:{x:2,z:2},driftRate:.045,r:11,delay:6,warning:3.6,active:3,rest:11,damage:24,wind:3.2},
       {id:'forest-fire-east',kind:'fire',label:'FOREST HEAT BUILDUP',activeLabel:'THERMAL BURST',center:{x:40,z:23},drift:{x:3,z:3},driftRate:.05,r:10.5,delay:15,warning:3.6,active:3,rest:11,damage:24,wind:3.2}
     ],
-    description:'Pick up Rescue 10 on the east-road tender early and its crew can cool one crossing. Watch for steam as you rescue the nine lookout teams and take on Firebrand.',
+    description:'Pick up the east-road tender early and its crew can cool one crossing. Extract 10 evacuees from six grouped shelters and take on Firebrand.',
     terrain:'BURNED FOREST + CONVOY',threat:'CRITICAL',enemies:11,boss:true,bossName:'Firebrand',bossHealth:880
   },
   {
@@ -119,7 +119,7 @@ export const MISSIONS = [
       {id:'polar-gust-west',kind:'storm',effect:'snow',label:'BLIZZARD BUILDUP',activeLabel:'BLIZZARD GUST',center:{x:-22,z:-27},drift:{x:5,z:3},driftRate:.055,r:11,delay:6,warning:3.6,active:2.6,rest:10.5,damage:24,wind:3.5},
       {id:'polar-gust-east',kind:'storm',effect:'snow',label:'BLIZZARD BUILDUP',activeLabel:'BLIZZARD GUST',center:{x:31,z:24},drift:{x:4,z:3},driftRate:.05,r:12,delay:15,warning:3.6,active:2.6,rest:11,damage:24,wind:3.5}
     ],
-    description:'Cross deep ice shelves and a frozen lagoon in heavy snowfall. Save ten research teams and a passenger on the arctic train, then defeat Borealis.',
+    description:'Cross deep ice shelves and a frozen lagoon in heavy snowfall. Save 11 evacuees across six grouped shelters and the arctic train, then defeat Borealis.',
     terrain:'ICE SHELVES + RESCUE TRAIN',threat:'EXTREME',enemies:12,boss:true,bossName:'Borealis',bossHealth:960
   },
   {
@@ -133,10 +133,32 @@ export const MISSIONS = [
       {id:'caldera-vent',kind:'fire',label:'LAVA VENT BUILDUP',activeLabel:'VOLCANIC THERMAL',center:{x:56,z:39},drift:{x:2,z:3},driftRate:.05,r:10,delay:15,warning:3.8,active:3,rest:11,damage:24,wind:3.5},
       {id:'caldera-storm',kind:'storm',label:'ASH STORM CELL',center:{x:-31,z:-19},drift:{x:3,z:4},driftRate:.045,r:11,delay:21,warning:3.6,active:2.4,rest:13,damage:24,wind:3.5}
     ],
-    description:'The final mission crosses black basalt, glowing lava channels, and a volcanic crater. Recover eleven station teams and a convoy, then defeat Tempest to finish the ten-level campaign.',
+    description:'The final mission crosses black basalt, glowing lava channels, and a volcanic crater. Recover 12 survivors across seven grouped shelters and defeat Tempest to finish the ten-level campaign.',
     terrain:'LAVA CALDERA + CONVOY',threat:'FINAL',enemies:13,boss:true,bossName:'Tempest',bossHealth:1040
   }
 ];
+const SHELTER_GROUP_SPECS = [
+  { id: 'harbor-lights', shelters: [[0,1,'South Quay Clinic'],[1,1,'Signal House Roof'],[2,1,'Harbor Rescue Tugboat']] },
+  { id: 'neon-crossing', shelters: [[0,1,'West Lockhouse Roof'],[1,1,'Elevated Skytrain'],[2,1,'North Viaduct Tower'],[3,1,'East Canal Terminal']] },
+  { id: 'afterlight', shelters: [[0,1,'North Shore Convoy'],[1,1,'Substation Watchtower'],[2,1,'East Island Beacon'],[3,1,'Generating Station Deck'],[4,1,'Lifeboat Station Pier']] },
+  { id: 'ember-ridge', shelters: [[0,1,'Canyon Ore Convoy'],[1,1,'West Basin Outpost'],[2,2,'Copper Ridge Shelter'],[3,1,'East Quarry Terrace'],[5,1,'South Ravine Camp']] },
+  { id: 'frostline', shelters: [[0,1,'Glacier West Station'],[1,1,'Fjord Research Train'],[2,1,'Cableway Overlook'],[3,2,'North Ridge Shelter'],[4,1,'East Ice Terminal'],[5,1,'South Glacier Annex']] },
+  { id: 'dawn-citadel', shelters: [[0,1,'West Gatehouse'],[2,2,'North Crown Bastion'],[4,2,'East Rampart Shelter'],[5,1,'South Watch Terrace'],[6,1,'Citadel Supply Convoy'],[7,1,'Inner Keep Heliport']] },
+  { id: 'rainfall-basin', shelters: [[0,2,'Northwest Floodgate'],[2,2,'North Spillway Control'],[3,1,'Northeast Hydro Plant'],[5,1,'Central Lockhouse'],[7,2,'Southeast Delta Works'],[8,1,'Delta Rescue Boat']] },
+  { id: 'wildfire-reach', shelters: [[0,2,'West Fire Tower'],[2,2,'North Ridge Lookout'],[3,2,'Northeast Ranger Cabin'],[5,1,'West Timber Depot'],[8,2,'East Fireline Shelter'],[9,1,'East-Road Tender']] },
+  { id: 'polar-crown', shelters: [[0,2,'Northwest Ice Camp'],[3,2,'North Polar Observatory'],[4,2,'Northeast Shelf Relay'],[6,2,'Southeast Ice Berth'],[9,2,'Lagoon Spire Shelter'],[10,1,'Arctic Research Train']] },
+  { id: 'stormbreak-caldera', shelters: [[0,2,'West Transfer Hall'],[2,2,'West Flank Shelter'],[5,2,'North Rim Telemetry'],[6,3,'Caldera Intake Core'],[8,1,'South Basalt Rig'],[10,1,'Southwest Thermal Bunker'],[11,1,'Caldera Evacuation Convoy']] }
+];
+for (let i = 0; i < MISSIONS.length; i++) {
+  const spec = SHELTER_GROUP_SPECS[i];
+  MISSIONS[i].id = spec.id;
+  MISSIONS[i].shelterGroups = spec.shelters.map(([siteIndex, evacuees, shelterLabel]) => ({
+    ...MISSIONS[i].sites[siteIndex],
+    evacuees,
+    shelterLabel
+  }));
+  MISSIONS[i].evacueeTotal = MISSIONS[i].shelterGroups.reduce((sum, s) => sum + s.evacuees, 0);
+}
 export const DIFFICULTIES = {
   rookie: { name: 'Rookie', damage: .58, enemyHealth: .8, enemyFire: 1.4, lives: 3, aimAssist: .24 },
   pilot: { name: 'Pilot', damage: 1, enemyHealth: 1, enemyFire: 1, lives: 2, aimAssist: .14 },

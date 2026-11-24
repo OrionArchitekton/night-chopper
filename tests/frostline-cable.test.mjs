@@ -66,6 +66,10 @@ test('the final cabin rider stays locked, then uses ordinary winch or skyhook an
     assert.ok(g.finalRescueLocked);
     g.bossDefeated=true;
     for(let i=0;i<200;i++)g.updateRescues(1/60);
+    if(g.state==='playing'){
+      Object.assign(g.player,{x:g.mission.base.x,y:12,z:g.mission.base.z,vx:0,vy:0,vz:0});
+      for(let i=0;i<150&&g.state==='playing';i++)g.updateRescues(1/60);
+    }
     const events=g.drainEvents();
     assert.equal(g.state,'complete');assert.equal(g.rescuedCount,7);
     assert.equal(events.filter(e=>e.type==='rescue').length,1);
