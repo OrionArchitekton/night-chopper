@@ -34,7 +34,7 @@ function nearFire(g, h, time) {
 for (const aircraft of ['helicopter', 'airplane']) {
   test(aircraft + ' pickup and next road pass suppress one full eastern burst on each difficulty', () => {
     for (const difficulty of ['rookie','pilot','ace']) {
-      const g = mission(aircraft, difficulty), [west,east] = g.mapHazards, tender = g.rescues[9];
+      const g = mission(aircraft, difficulty), [west,east] = g.mapHazards, tender = g.rescues.find(r => r.platform?.type === 'convoy');
       takePassenger(g, tender);
       nearFire(g, west, 8.55);
       sample(g, 10.42);
@@ -85,7 +85,7 @@ for (const aircraft of ['helicopter', 'airplane']) {
   });
 
   test(aircraft + ' missed tender, overflight, and a different rescue leave eastern heat intact', () => {
-    const g = mission(aircraft), [,east] = g.mapHazards, tender = g.rescues[9];
+    const g = mission(aircraft), [,east] = g.mapHazards, tender = g.rescues.find(r => r.platform?.type === 'convoy');
     takePassenger(g, g.rescues[0], 1);
     for (let i = 0; i < 45; i++) {
       sample(g, 9.9 + i / 60);
@@ -103,7 +103,7 @@ for (const aircraft of ['helicopter', 'airplane']) {
 }
 
 test('pickup just beyond the northbound mark waits for the southbound pass; a retry starts cold', () => {
-  const g = mission('airplane'), [,east] = g.mapHazards, tender = g.rescues[9];
+  const g = mission('airplane'), [,east] = g.mapHazards, tender = g.rescues.find(r => r.platform?.type === 'convoy');
   takePassenger(g, tender, 10.6);
   sample(g, 10.7);
   nearFire(g, east, 15.1);
@@ -124,12 +124,12 @@ test('pickup just beyond the northbound mark waits for the southbound pass; a re
   nearFire(retry, retry.mapHazards[1], 20);
   assert.equal(retry.mapHazards[1].phase, 'active');
   assert.equal(retry.mapHazards[1].tenderCrossing, undefined);
-  assert.ok(!retry.rescues[9].steamTarget);
+  assert.ok(!retry.rescues.find(r => r.platform?.type === 'convoy').steamTarget);
 });
 
 test('a pass during live fire reserves the following burst and leaves current wind and damage intact', () => {
   // For Rookie the southbound road pass at 125.22s falls inside cycle five's active burst.
-  const g = mission('airplane'), [,east] = g.mapHazards, tender = g.rescues[9];
+  const g = mission('airplane'), [,east] = g.mapHazards, tender = g.rescues.find(r => r.platform?.type === 'convoy');
   takePassenger(g, tender, 119);
   nearFire(g, east, 121);
   nearFire(g, east, 125.20);
@@ -145,7 +145,7 @@ test('a pass during live fire reserves the following burst and leaves current wi
 });
 
 test('a delivered passenger still earns the pass; water arriving during a warning cancels its whole burst', () => {
-  const g = mission('airplane'), [,east] = g.mapHazards, tender = g.rescues[9];
+  const g = mission('airplane'), [,east] = g.mapHazards, tender = g.rescues.find(r => r.platform?.type === 'convoy');
   takePassenger(g, tender, 74);
   Object.assign(g.player, g.mission.base);
   g.deliverCargo();

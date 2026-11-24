@@ -65,7 +65,7 @@ for (const aircraft of ['helicopter', 'airplane']) {
     inspectPad(game, { dt: 0.5, speed: aircraft === 'airplane' ? 28 : 0 });
     assert.deepEqual([target.status, game.contract.status, game.cargo, game.delivered],
       ['safe', 'complete', 0, 2]);
-    assert.equal(game.score, 2400 + CONTRACT_REWARD);
+    assert.equal(game.score, 2650 + CONTRACT_REWARD);
     game.pause();
     game.resume();
     inspectPad(game);
@@ -74,7 +74,7 @@ for (const aircraft of ['helicopter', 'airplane']) {
     const events = game.drainEvents();
     assert.deepEqual(events.filter(e => e.type === 'delivery').map(e => e.count), [1, 1]);
     assert.deepEqual(events.filter(e => e.type === 'contractComplete').map(e => e.reward), [CONTRACT_REWARD]);
-    assert.equal(game.score, 2400 + CONTRACT_REWARD);
+    assert.equal(game.score, 2650 + CONTRACT_REWARD);
   });
 
   test(`${aircraft}: mixed cargo pays for both survivors and one evacuation`, () => {
@@ -109,7 +109,7 @@ for (const aircraft of ['helicopter', 'airplane']) {
     assert.equal(game.drainEvents().filter(e => e.type === 'contractComplete').length, 0);
   });
 
-  test(`${aircraft}: final auto-evacuation never settles critical delivery`, () => {
+  test(`${aircraft}: final pickup away from base enters hot exfil rather than auto-completing`, () => {
     for (const targetLast of [false, true]) {
       const game = startHarbor(aircraft);
       const target = game.rescues[game.contract.siteIndex];
@@ -122,14 +122,16 @@ for (const aircraft of ['helicopter', 'airplane']) {
       assert.equal(final.status, 'waiting');
       assert.equal(game.finalRescueLocked, true);
       clearBoss(game);
-      const scoreBeforeFinal = game.score;
       pickup(game, final);
-      const ordinaryClosingPay = 700 + (final.platform ? 250 : 0) + 3 * 500 + 220 * 8 + game.lives * 250;
-      assert.equal(game.score, scoreBeforeFinal + ordinaryClosingPay);
-      assert.deepEqual([game.state, game.cargo, game.delivered, game.contract.status],
-        ['complete', 0, 3, 'incomplete']);
+      assert.equal(game.state, 'playing');
+      assert.equal(game.hotExtractionActive, true);
+      assert.equal(game.contract.status, 'active');
+      assert.equal(game.delivered, 0);
+      assert.equal(game.cargo, 3);
       inspectPad(game);
-      assert.equal(game.drainEvents().filter(e => e.type === 'contractComplete').length, 0);
+      assert.deepEqual([game.state, game.cargo, game.delivered, game.contract.status],
+        ['complete', 0, 3, 'complete']);
+      assert.equal(game.drainEvents().filter(e => e.type === 'contractComplete').length, 1);
       assert.equal(game.nextMission('armor').stage, 1);
     }
   });

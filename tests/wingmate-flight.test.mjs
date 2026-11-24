@@ -30,8 +30,14 @@ for (const aircraft of ['helicopter', 'airplane']) {
     joinRelay(game);
     const boat = game.rescues[game.relay.siteIndex];
     for (const roof of game.rescues.filter(site => site !== boat)) {
+      if (game.cabinFull) {
+        atStation(game, { ...game.mission.base, vx: 0, vz: 0 }, 12, aircraft === 'airplane' ? 2 : 120);
+      }
       atStation(game, roof, game.pickupAltitude(roof), aircraft === 'airplane' ? 1 : 110);
       assert.notEqual(roof.status, 'waiting');
+    }
+    if (game.cabinFull) {
+      atStation(game, { ...game.mission.base, vx: 0, vz: 0 }, 12, aircraft === 'airplane' ? 2 : 120);
     }
     atStation(game, boat, game.pickupAltitude(boat), 200);
     assert.equal(game.boss?.name, 'Downpour');
@@ -49,11 +55,14 @@ for (const aircraft of ['helicopter', 'airplane']) {
     assert.equal(game.relay.marker.z, boat.z);
     assert.equal(boat.status, 'waiting');
     atStation(game, boat, game.pickupAltitude(boat), 120);
+    if (game.state === 'playing') {
+      atStation(game, { ...game.mission.base, vx: 0, vz: 0 }, 12, aircraft === 'airplane' ? 5 : 150);
+    }
     assert.equal(game.state, 'complete');
     assert.equal(game.totalRescued, 9);
     assert.equal(game.contract.status, 'skipped');
     assert.equal(game.drainEvents().filter(event => event.type === 'complete').length, 1);
-    assert.equal(game.nextMission().relay, null);
+    assert.ok(game.nextMission().relay);
   });
 }
 

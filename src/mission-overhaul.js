@@ -1,5 +1,6 @@
 import { WORLD, clamp, dist } from './config.js';
 import { airDistance } from './air-combat.js';
+import { createSarMissionState } from './gameplay-state.js';
 import { applyRadioBranchExpansion } from './mission-expansion.js';
 
 export const STAGE_TWISTS = [
@@ -80,12 +81,12 @@ export const STAGE_TWISTS = [
     title: 'PERIMETER SIEGE',
     short: '3 Rim Radars · Low-Cover (<12 m) bypass',
     brief: 'Three Citadel Radars ring the Crown Island and seal Rescue 06 & 07. Snipe the outer radars or slip inside under 12 m Low Cover.',
-    lockSite: 6,
+    lockSite: 4,
     lockKind: 'radar',
     lockLabel: 'DESTROY RADAR OR FLY LOW',
     locks: [
-      { siteIndex: 6, kind: 'radar', label: 'DESTROY RADAR OR FLY LOW', allowLowCoverBypass: true },
-      { siteIndex: 5, kind: 'radar', label: 'DESTROY RADAR OR FLY LOW', allowLowCoverBypass: true }
+      { siteIndex: 4, kind: 'radar', label: 'DESTROY RADAR OR FLY LOW', allowLowCoverBypass: true },
+      { siteIndex: 3, kind: 'radar', label: 'DESTROY RADAR OR FLY LOW', allowLowCoverBypass: true }
     ],
     radarCount: 3,
     allowLowCoverBypass: true,
@@ -96,12 +97,12 @@ export const STAGE_TWISTS = [
     key: 'hydro_flak',
     title: 'RISING SQUALL & SEARCHLIGHT SWEEP',
     short: 'Delta AA & Jammer lock Lockhouses',
-    brief: 'Patrolling searchlights and monsoon squalls sweep the delta while Channel Flak and an EW Jammer lock Rescue 05 & 07.',
-    lockSite: 6,
+    brief: 'Patrolling searchlights and monsoon squalls sweep the delta while Channel Flak and an EW Jammer lock Rescue 04 & 05.',
+    lockSite: 3,
     lockKind: 'jammer',
     lockLabel: 'CLEAR EW JAMMER',
     locks: [
-      { siteIndex: 6, kind: 'jammer', label: 'CLEAR EW JAMMER' },
+      { siteIndex: 3, kind: 'jammer', label: 'CLEAR EW JAMMER' },
       { siteIndex: 4, kind: 'flak', label: 'CLEAR SPILLWAY FLAK' }
     ],
     extraSearchlights: 2,
@@ -112,15 +113,15 @@ export const STAGE_TWISTS = [
     key: 'firebreak_race',
     title: 'ACTIVE FIREBREAK RACE',
     short: '2 Lookouts ticking · Cool [V] or Tender',
-    brief: 'Advancing fire corridors threaten Ridge Lookouts (Rescue 04 & 09). Drop Coolant [V] to carve safe windows or rescue Tender 10 early.',
-    lockSite: 7,
+    brief: 'Advancing fire corridors threaten Ridge Lookouts (Rescue 02 & 05). Drop Coolant [V] to carve safe windows or rescue Tender 06 early.',
+    lockSite: 2,
     lockKind: 'flak',
     lockLabel: 'DESTROY RIDGE FLAK',
     locks: [
-      { siteIndex: 7, kind: 'flak', label: 'DESTROY RIDGE FLAK' },
+      { siteIndex: 2, kind: 'flak', label: 'DESTROY RIDGE FLAK' },
       { siteIndex: 4, kind: 'jammer', label: 'CLEAR CANYON JAMMER' }
     ],
-    firebreakSites: [3, 8],
+    firebreakSites: [1, 4],
     spawns: [{ x: 34, z: -14, type: 'flak' }, { x: -42, z: -26, type: 'jammer' }]
   },
   {
@@ -129,12 +130,12 @@ export const STAGE_TWISTS = [
     title: 'WHITEOUT BEACON NAVIGATION',
     short: 'Blizzard waves · Flare [X] / Pathfinder [B]',
     brief: 'Heavy whiteouts dim radar every 26 s. Flares [X] or Pathfinder Wingmate [B] light up safe convoy corridors while Borealis sweeps twin beams.',
-    lockSite: 5,
+    lockSite: 3,
     lockKind: 'jammer',
     lockLabel: 'DESTROY ARCTIC JAMMER',
     locks: [
-      { siteIndex: 5, kind: 'jammer', label: 'DESTROY ARCTIC JAMMER' },
-      { siteIndex: 6, kind: 'flak', label: 'CLEAR SHELF FLAK' }
+      { siteIndex: 3, kind: 'jammer', label: 'DESTROY ARCTIC JAMMER' },
+      { siteIndex: 4, kind: 'flak', label: 'CLEAR SHELF FLAK' }
     ],
     whiteoutPulses: true,
     spawns: [{ x: 64, z: -12, type: 'jammer' }, { x: -38, z: -44, type: 'flak' }]
@@ -150,7 +151,7 @@ export const STAGE_TWISTS = [
     lockLabel: 'DESTROY RIM RADAR',
     locks: [
       { siteIndex: 4, kind: 'radar', label: 'DESTROY RIM RADAR' },
-      { siteIndex: 7, kind: 'radar', label: 'DESTROY BASALT RADAR' }
+      { siteIndex: 5, kind: 'radar', label: 'DESTROY BASALT RADAR' }
     ],
     radarCount: 3,
     spawns: [{ x: 18, z: -60, type: 'flak' }, { x: -42, z: -38, type: 'jammer' }]
@@ -176,9 +177,7 @@ export function stageTwistFor(stage = 0) {
 }
 
 export function cabinCapacityFor(aircraft = 'helicopter', upgrades = {}, tacticalMod = 'standard') {
-  const base = aircraft === 'airplane' ? 3 : 2;
-  const bonus = tacticalMod === 'heavy_winch' || (upgrades?.armor ?? 0) >= 2 ? 1 : 0;
-  return base + bonus;
+  return createSarMissionState(0, { aircraft, upgrades, tacticalMod }).cabinCapacity;
 }
 
 export function activeUrgentRescue(game) {
@@ -300,7 +299,9 @@ export function initStageOverhaul(game) {
   // Register 1-2 Zone Locks per stage (never locking the final boss-gated site)
   const capIds = (game.destructibles || []).filter(d => !d.dead && d.kind === 'capacitor').map(d => d.id);
   const radIds = (game.destructibles || []).filter(d => !d.dead && d.kind === 'radar').map(d => d.id);
+  const barIds = (game.destructibles || []).filter(d => !d.dead && d.kind === 'barricade').map(d => d.id);
   let capCursor = 0;
+  let barCursor = 0;
   for (const spec of lockSpecs) {
     if (spec.siteIndex >= game.rescues.length - 1) continue;
     let targetIds = [];
@@ -311,6 +312,11 @@ export function initStageOverhaul(game) {
       }
     } else if (spec.kind === 'radar') {
       targetIds = [...radIds];
+    } else if (spec.kind === 'barricade') {
+      if (barIds.length) {
+        targetIds = [barIds[barCursor % barIds.length]];
+        barCursor++;
+      }
     } else {
       const pool = spawnedLockTargetsByKind.get(spec.kind) || [];
       if (pool.length) {
@@ -351,7 +357,7 @@ export function lzLockInfo(game, rescue) {
   if (lock.allowLowCoverBypass && game.player?.lowCover) return null;
 
   let activeTargets = [];
-  if (lock.kind === 'capacitor' || lock.kind === 'radar') {
+  if (lock.kind === 'capacitor' || lock.kind === 'radar' || lock.kind === 'barricade') {
     activeTargets = (game.destructibles || []).filter(d => !d.dead && lock.targetIds.includes(d.id));
   } else {
     activeTargets = (game.enemies || []).filter(e => !e.dead && lock.targetIds.includes(e.id));
@@ -370,7 +376,7 @@ export function clearExpiredZoneLocks(game) {
   if (!game.zoneLocks?.length) return;
   for (let i = game.zoneLocks.length - 1; i >= 0; i--) {
     const lock = game.zoneLocks[i];
-    const alive = (lock.kind === 'capacitor' || lock.kind === 'radar')
+    const alive = (lock.kind === 'capacitor' || lock.kind === 'radar' || lock.kind === 'barricade')
       ? (game.destructibles || []).some(d => !d.dead && lock.targetIds.includes(d.id))
       : (game.enemies || []).some(e => !e.dead && lock.targetIds.includes(e.id));
     if (!alive) {
@@ -618,7 +624,7 @@ export function updateStageOverhaul(game, dt) {
   }
 
   // Stage 7 (Wildfire Reach) Active Firebreak countdown across 2 remote ridge lookouts
-  const tender = game.stage === 7 ? game.rescues[9] : null;
+  const tender = game.stage === 7 ? game.rescues.find(r => r.platform?.type === 'convoy') : null;
   const tenderRescued = Boolean(tender && tender.status !== 'waiting');
   for (const fb of game.firebreakStates || []) {
     if (fb.resolved) continue;
@@ -719,9 +725,10 @@ export function handleBossPhaseShift(game, boss) {
     boss.z = targetZ;
   }
 
-  // Capacitor destructibles still intact empower boss shield pylons
+  // Capacitor destructibles still intact empower boss shield pylons; destroying capacitors weakens pylons by 35%
   const activeCapCount = (game.destructibles || []).filter(d => !d.dead && d.kind === 'capacitor').length;
-  const pylonHpScale = activeCapCount > 0 ? 1.4 : 1;
+  const weakenRatio = game.capacitorWeakenedBoss ? (game.tacticalLinks?.pylonWeakenRatio ?? 0.35) : 0;
+  const pylonHpScale = activeCapCount > 0 ? 1.4 : Math.max(0.25, 1 - weakenRatio);
 
   // Deploy 2 shield relay pylons around the boss (unless Phase 1 stripped by Downed Spotter)
   const spawnedPylons = [];

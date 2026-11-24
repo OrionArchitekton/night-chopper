@@ -44,12 +44,12 @@ test('only the nominated roof and altitude register; a different pickup cannot c
     assert.equal(game.rescuedCount,0);
     flyAt(game,other,game.pickupAltitude(other));
     assert.equal(game.contract.progress,1);
-    assert.equal(game.score,700);
+    assert.equal(game.score,1400);
     flyAt(game,site,game.pickupAltitude(site));flyAt(game,site,game.pickupAltitude(site));
     const events=game.drainEvents();
     assert.equal(events.filter(e=>e.type==='signalAcquired').length,1);
     assert.equal(events.filter(e=>e.type==='contractComplete').length,1);
-    assert.equal(game.score,1700);assert.equal(game.contract.status,'complete');
+    assert.equal(game.score,2400);assert.equal(game.contract.status,'complete');
   }
 });
 
@@ -72,12 +72,18 @@ test('an acquired signal never bypasses the named boss at the final survivor',()
   for(const aircraft of ['helicopter','airplane']){
     const game=sortie(aircraft),site=game.rescues[1];
     flyAt(game,site,44);
-    for(const r of game.rescues)if(r!==site)flyAt(game,r,game.pickupAltitude(r));
+    for(const r of game.rescues)if(r!==site){
+      if(game.cabinFull)flyAt(game,game.mission.base,12);
+      flyAt(game,r,game.pickupAltitude(r));
+    }
+    if(game.cabinFull)flyAt(game,game.mission.base,12);
     assert.ok(game.isRescueLocked(site));
     flyAt(game,site,18);
     assert.equal(site.status,'waiting');assert.equal(game.contract.progress,1);
     const boss=game.boss||game.spawnEnemy(30,30,'boss');game.hitEnemy(boss,boss.hp);
     flyAt(game,site,18);
+    assert.equal(game.hotExtractionActive,true);
+    flyAt(game,game.mission.base,12);
     assert.equal(game.state,'complete');assert.equal(game.contract.status,'complete');
     assert.equal(game.nextMission('armor').contract.status,'skipped');
   }

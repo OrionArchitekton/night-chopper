@@ -83,6 +83,8 @@ test('only the specified survivor pays once and a locked last survivor keeps the
   const rewards = game.drainEvents().filter(e => e.type === 'contractComplete');
   assert.deepEqual(rewards.map(e => e.reward), [300]);
   assert.equal(game.contract.status, 'complete');
+  assert.equal(game.hotExtractionActive, true);
+  place(game, game.mission.base, 12);
   assert.equal(game.state, 'complete');
   assert.equal(game.nextMission().contract.status, 'skipped');
 });
