@@ -173,7 +173,7 @@ test('upgrades require completed missions, reject unknown or capped choices, and
     assert.equal(g.nextMission('armor'), null, state);
     assert.equal(JSON.stringify(g.upgrades), before);
   }
-  const g = game({ pilot: 'kyrie', aircraft: 'airplane', difficulty: 'pilot', upgrades: { armor: 2 }, score: 5400, totalRescued: 3, totalKills: 7 });
+  const g = game({ pilot: 'kyrie', aircraft: 'airplane', difficulty: 'pilot', upgrades: { armor: 3 }, score: 5400, totalRescued: 3, totalKills: 7 });
   g.state = 'complete';
   g.player.hp = 5;
   g.player.rockets = 0;
@@ -190,7 +190,7 @@ test('upgrades require completed missions, reject unknown or capped choices, and
   assert.equal(next.score, 5400);
   assert.equal(next.totalRescued, 3);
   assert.equal(next.totalKills, 7);
-  assert.deepEqual(next.upgrades, { armor: 2, guns: 1, rotor: 0, rockets: 0 });
+  assert.deepEqual(next.upgrades, { armor: 3, guns: 1, rotor: 0, rockets: 0 });
   assert.equal(g.upgrades.guns, 0, 'the completed mission remains an immutable progression source');
   assert.equal(next.player.hp, next.player.maxHp);
   assert.equal(next.player.rockets, next.maxRockets);
@@ -256,7 +256,7 @@ test('a replacement aircraft preserves delivered and aboard passengers; final lo
 
 test('both aircraft complete ten bosses and all 75 rescues, with victory only on level ten', () => {
   assert.deepEqual(MISSIONS.map(m => missionEvacueeCount(m)), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-  const upgrades = ['armor', 'guns', 'armor', 'guns', 'rockets', 'rockets', 'rotor', 'rotor', undefined];
+  const upgrades = ['armor', 'guns', 'armor', 'guns', 'rockets', 'rockets', 'rotor', 'rotor', 'armor'];
   for (const aircraft of ['helicopter', 'airplane']) {
   let g = game({ aircraft }), rescued = 0;
   for (let stage = 0; stage < MISSIONS.length; stage++) {
@@ -279,7 +279,7 @@ test('both aircraft complete ten bosses and all 75 rescues, with victory only on
     assert.equal(events.find(e => e.type === 'complete').final, stage === 9);
     if (stage < MISSIONS.length - 1) {
       assert.equal(g.state, 'complete');
-      if (stage === 8) assert.ok(Object.values(g.upgrades).every(value => value === 2), 'the ninth transition must work after every upgrade is capped');
+      if (stage === 8) assert.ok(Object.values(g.upgrades).every(value => value >= 2), 'the ninth transition advances within Rank-3 progression');
       g = g.nextMission(upgrades[stage]);
       assert.ok(g instanceof FlightGame, `level ${stage + 1} must lead to another playable map`);
       assert.equal(g.bossDefeated, false);
@@ -296,9 +296,9 @@ test('both aircraft complete ten bosses and all 75 rescues, with victory only on
   assert.equal(g.stage, 9);
   assert.equal(g.totalRescued, 75);
   assert.equal(g.totalKills, 10);
-  assert.deepEqual(g.upgrades, { armor: 2, guns: 2, rotor: 2, rockets: 2 });
+  assert.deepEqual(g.upgrades, { armor: 3, guns: 2, rotor: 2, rockets: 2 });
   assert.equal(g.nextMission(), null);
-  assert.equal(g.nextMission('armor'), null);
+  assert.equal(g.nextMission('guns'), null);
   assert.equal(g.bossWarning, 0);
   assert.equal(advance(g, 6).length, 0);
   }
@@ -319,10 +319,10 @@ test('restored upgrade levels are bounded finite integers and cannot corrupt fli
   const g = game({ upgrades: { armor: -9, guns: Infinity, rotor: NaN, rockets: 99, unknown: 7 } });
   assert.deepEqual(Object.keys(g.upgrades).sort(), ['armor', 'guns', 'rockets', 'rotor']);
   for (const level of Object.values(g.upgrades)) {
-    assert.ok(Number.isInteger(level) && level >= 0 && level <= 2);
+    assert.ok(Number.isInteger(level) && level >= 0 && level <= 3);
   }
   assert.equal(g.upgrades.armor, 0);
-  assert.equal(g.upgrades.rockets, 2);
+  assert.equal(g.upgrades.rockets, 3);
   advance(g, 1, { moveX: 1, moveZ: -1, firing: true });
   for (const value of [g.player.x, g.player.z, g.player.hp, g.player.maxHp, g.player.rockets, g.speed]) {
     assert.ok(Number.isFinite(value));

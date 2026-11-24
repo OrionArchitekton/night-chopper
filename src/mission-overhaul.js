@@ -356,11 +356,21 @@ export function lzLockInfo(game, rescue) {
   if (!lock) return null;
   if (lock.allowLowCoverBypass && game.player?.lowCover) return null;
 
+  const targetIds = Array.isArray(lock.targetIds) ? lock.targetIds : [];
+  if (lock.persistent && targetIds.length === 0) {
+    return {
+      locked: true,
+      kind: lock.kind,
+      label: lock.label,
+      target: null
+    };
+  }
+
   let activeTargets = [];
-  if (lock.kind === 'capacitor' || lock.kind === 'radar' || lock.kind === 'barricade') {
-    activeTargets = (game.destructibles || []).filter(d => !d.dead && lock.targetIds.includes(d.id));
+  if (lock.kind === 'capacitor' || lock.kind === 'radar' || lock.kind === 'barricade' || lock.kind === 'flood_surge') {
+    activeTargets = (game.destructibles || []).filter(d => !d.dead && targetIds.includes(d.id));
   } else {
-    activeTargets = (game.enemies || []).filter(e => !e.dead && lock.targetIds.includes(e.id));
+    activeTargets = (game.enemies || []).filter(e => !e.dead && targetIds.includes(e.id));
   }
   if (!activeTargets.length) return null;
 
@@ -376,9 +386,11 @@ export function clearExpiredZoneLocks(game) {
   if (!game.zoneLocks?.length) return;
   for (let i = game.zoneLocks.length - 1; i >= 0; i--) {
     const lock = game.zoneLocks[i];
-    const alive = (lock.kind === 'capacitor' || lock.kind === 'radar' || lock.kind === 'barricade')
-      ? (game.destructibles || []).some(d => !d.dead && lock.targetIds.includes(d.id))
-      : (game.enemies || []).some(e => !e.dead && lock.targetIds.includes(e.id));
+    if (lock.persistent) continue;
+    const targetIds = Array.isArray(lock.targetIds) ? lock.targetIds : [];
+    const alive = (lock.kind === 'capacitor' || lock.kind === 'radar' || lock.kind === 'barricade' || lock.kind === 'flood_surge')
+      ? (game.destructibles || []).some(d => !d.dead && targetIds.includes(d.id))
+      : (game.enemies || []).some(e => !e.dead && targetIds.includes(e.id));
     if (!alive) {
       game.zoneLocks.splice(i, 1);
       const site = game.rescues[lock.siteIndex];
