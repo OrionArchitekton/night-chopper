@@ -1,5 +1,6 @@
 import { createSurvivor as createFlightSurvivor } from './rescue-crew.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { addEmberShoulder } from './ember-shoulder.js';
 import { createBuildingFacades } from './building-facades.js';
 import { getMapLayout } from './map-layouts.js';
@@ -210,15 +211,58 @@ export function createSurvivor(workingDeck=false, options={}){
   group.userData={arm,dispose:()=>disposeGroup(group)};return group;
 }
 
+function mergeBeaconPlumeParts(parts) {
+  const _m = new THREE.Matrix4();
+  const _p = new THREE.Vector3();
+  const _e = new THREE.Euler();
+  const _q = new THREE.Quaternion();
+  const _s = new THREE.Vector3(1, 1, 1);
+  const geos = parts.map(({ geo, pos, rot = [0, 0, 0], alpha }) => {
+    const owned = geo.index ? geo.toNonIndexed() : geo;
+    if (owned !== geo) geo.dispose();
+    for (const attrName of Object.keys(owned.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+        owned.deleteAttribute(attrName);
+      }
+    }
+    _p.set(...pos);
+    _e.set(...rot);
+    _q.setFromEuler(_e);
+    _m.compose(_p, _q, _s);
+    owned.applyMatrix4(_m);
+    const count = owned.attributes.position.count;
+    const rgba = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const o = i * 4;
+      rgba[o] = 1;
+      rgba[o + 1] = 1;
+      rgba[o + 2] = 1;
+      rgba[o + 3] = alpha;
+    }
+    owned.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
+    return owned;
+  });
+  const merged = mergeGeometries(geos, false);
+  for (const g of geos) g.dispose();
+  if (!merged) throw new Error('Failed to merge beacon plume parts');
+  return merged;
+}
+
 export function createBeacon(color='#7de9e9',radius=4){
   const group=new THREE.Group();group.name='Rescue locator';
-  const ring=addMesh(group,new THREE.RingGeometry(radius*.88,radius,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.82,side:THREE.DoubleSide,depthWrite:false}),[0,.09,0],[1,1,1],[-Math.PI/2,0,0]);
-  // Grounded flare canister + glowing tactical smoke column
+  // Grounded flare canister + glowing flare core & smoke column merged with per-vertex alpha
   const potMat=new THREE.MeshStandardMaterial({color:'#233340',roughness:.55,metalness:.55});
   const pot=addMesh(group,new THREE.CylinderGeometry(.32,.44,.42,10),potMat,[0,.21,0]);
-  const flareCore=addMesh(group,new THREE.SphereGeometry(.26,10,8),new THREE.MeshBasicMaterial({color,toneMapped:false}),[0,.48,0]);
-  const column=addMesh(group,new THREE.CylinderGeometry(radius*.52,radius*.22,6.4,20,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.095,side:THREE.DoubleSide,depthWrite:false}),[0,3.4,0]);
-  const innerPlume=addMesh(group,new THREE.CylinderGeometry(radius*.26,radius*.10,5.2,16,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.14,side:THREE.DoubleSide,depthWrite:false}),[0,2.75,0]);
+  const plumeMat=new THREE.MeshBasicMaterial({color,vertexColors:true,transparent:true,opacity:1,side:THREE.DoubleSide,depthWrite:false,forceSinglePass:true,toneMapped:false});
+  const column=addMesh(group,mergeBeaconPlumeParts([
+    {geo:new THREE.SphereGeometry(.26,10,8),pos:[0,.48,0],alpha:1},
+    {geo:new THREE.RingGeometry(radius*.88,radius,48),pos:[0,.09,0],rot:[-Math.PI/2,0,0],alpha:.82},
+    {geo:new THREE.CylinderGeometry(radius*.52,radius*.22,6.4,20,1,true),pos:[0,3.4,0],alpha:.095},
+    {geo:new THREE.CylinderGeometry(radius*.26,radius*.10,5.2,16,1,true),pos:[0,2.75,0],alpha:.14}
+  ]),plumeMat);
+  const flareCore=column;
+  const ring=column;
+  const innerPlume=column;
   const diamond=addMesh(group,new THREE.OctahedronGeometry(.5),new THREE.MeshBasicMaterial({color}),[0,6.8,0]);
   group.traverse(o=>{o.castShadow=false;o.receiveShadow=false;});group.userData={ring,column,innerPlume,pot,flareCore,diamond,dispose:()=>disposeGroup(group)};return group;
 }
@@ -822,9 +866,11 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
     if(kind==='canal'){box('neon',b.x,b.h-.55,b.z+b.d/2+.05,b.w*.9,.18,.07);box('neon',b.x+b.w/2+.04,b.h/2,b.z-b.d*.3,.07,Math.min(8,b.h-2),.15);box('roof',b.x,b.h+.18,b.z,b.w*.65,.5,b.d*.68);}
     if(kind==='harbor'&&rand()>.45&&available(b.x+10,b.z+8,5,6,1))building(b.x+10,b.z+8,5,6,3.5+rand()*3.5);
   }
+  const yellowPadRings=[];
   function pad(x,z,y,r,material='neon'){
     cylinder('black',x,y-.12,z,r,.25);cylinder('roof',x,y+.015,z,r*.94,.045);
-    const ring=new THREE.Mesh(new THREE.RingGeometry(r*.83,r*.88,48),mat[material]);ring.rotation.x=-Math.PI/2;ring.position.set(x,y+.05,z);group.add(ring);
+    if(material==='yellow'&&r===5){yellowPadRings.push({x,y:y+.05,z});}
+    else{const ring=new THREE.Mesh(new THREE.RingGeometry(r*.83,r*.88,48),mat[material]);ring.rotation.x=-Math.PI/2;ring.position.set(x,y+.05,z);group.add(ring);}
     box('white',x-r*.24,y+.07,z,r*.12,.035,r*.77);box('white',x+r*.24,y+.07,z,r*.12,.035,r*.77);box('white',x,y+.07,z,r*.48,.035,r*.12);
     for(let i=0;i<8;i++){const a=i*TAU/8;cylinder(material,x+Math.cos(a)*(r+.45),y+.1,z+Math.sin(a)*(r+.45),.14,.18);}
     return {x,z,y,radius:r};
@@ -861,27 +907,43 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   function runwayMark(u,v,w,d,material='white'){box(material,runway.x+(horizontal?v:u),runwayY+.055,runway.z+(horizontal?u:v),horizontal?d:w,.03,horizontal?w:d);}
   for(const a of [-1,1]){runwayMark(a*(runway.width/2-.35),0,.13,runway.length-1);for(const u of [-2.3,-1.1,1.1,2.3])runwayMark(u,a*(runway.length/2-2.4),.38,2.7);for(let v=-runway.length/2;v<=runway.length/2;v+=6)cylinder('neon',runway.x+(horizontal?v:a*(runway.width/2+.5)),runwayY+.12,runway.z+(horizontal?a*(runway.width/2+.5):v),.12,.14);}
   for(let v=-runway.length/2+8;v<runway.length/2-7;v+=7)runwayMark(0,v,.2,2.6);
+  const boatPartDummy=new THREE.Object3D();
   function addMooredBoat(x,z,ry,bw,bl,tug=true){
     const boat=new THREE.Group();boat.position.set(x,-.05,z);boat.rotation.y=ry;group.add(boat);
     const hw=bw*.5,hl=bl*.5;
     const hullPts=[[0,-hl],[hw*.92,-hl*.45],[hw,hl*.92],[hw*.75,hl],[-hw*.75,hl],[-hw,hl*.92],[-hw*.92,-hl*.45]];
     const hullShape=new THREE.Shape();hullShape.moveTo(hullPts[0][0],hullPts[0][1]);for(let i=1;i<hullPts.length;i++)hullShape.lineTo(hullPts[i][0],hullPts[i][1]);hullShape.closePath();
     const hullGeo=new THREE.ExtrudeGeometry(hullShape,{depth:1.35,bevelEnabled:true,bevelThickness:.14,bevelSize:.12,bevelSegments:2});
-    hullGeo.rotateX(Math.PI/2);addMesh(boat,hullGeo,mat.navy,[0,.82,0]);
+    hullGeo.rotateX(Math.PI/2);
     const deckGeo=new THREE.ExtrudeGeometry(hullShape,{depth:.22,bevelEnabled:false});deckGeo.rotateX(Math.PI/2);
-    addMesh(boat,deckGeo,mat.orange,[0,.98,0],[.94,1,.94]);
-    addMesh(boat,geom.box,mat.white,[0,1.95,hl*.18],[bw*.54,1.65,bl*.28]);
-    addMesh(boat,geom.box,mat.roof,[0,2.85,hl*.18],[bw*.58,.14,bl*.31]);
-    addMesh(boat,geom.box,mat.glass,[0,2.15,hl*.18-bl*.142],[bw*.46,.56,.08]);
-    for(const s of [-1,1])addMesh(boat,geom.box,mat.glass,[s*bw*.272,2.15,hl*.18],[.06,.5,.2*bl]);
+    const partsByMat=new Map();
+    const pushBoatPart=(material,srcGeo,position=[0,0,0],scale=[1,1,1],rotation=[0,0,0])=>{
+      const g=srcGeo.index?srcGeo.toNonIndexed():srcGeo.clone();
+      boatPartDummy.position.set(...position);boatPartDummy.scale.set(...scale);boatPartDummy.rotation.set(...rotation);boatPartDummy.updateMatrix();
+      g.applyMatrix4(boatPartDummy.matrix);
+      let list=partsByMat.get(material);if(!list){list=[];partsByMat.set(material,list);}
+      list.push(g);
+    };
+    pushBoatPart(mat.navy,hullGeo,[0,.82,0]);hullGeo.dispose();
+    pushBoatPart(mat.orange,deckGeo,[0,.98,0],[.94,1,.94]);deckGeo.dispose();
+    pushBoatPart(mat.white,geom.box,[0,1.95,hl*.18],[bw*.54,1.65,bl*.28]);
+    pushBoatPart(mat.roof,geom.box,[0,2.85,hl*.18],[bw*.58,.14,bl*.31]);
+    pushBoatPart(mat.glass,geom.box,[0,2.15,hl*.18-bl*.142],[bw*.46,.56,.08]);
+    for(const s of [-1,1])pushBoatPart(mat.glass,geom.box,[s*bw*.272,2.15,hl*.18],[.06,.5,.2*bl]);
     if(tug){
-      addMesh(boat,geom.cylinder,mat.black,[0,3.5,hl*.42],[bw*.09,bw*.09,1.8]);
-      addMesh(boat,geom.cylinder,mat.orange,[0,3.8,hl*.42],[bw*.095,bw*.095,.32]);
-      addMesh(boat,geom.cylinder,mat.metal,[0,3.5,hl*.18],[.06,.06,1.4]);
-      addMesh(boat,geom.box,mat.warm,[0,4.25,hl*.18],[bw*.22,.1,.1]);
-      for(let i=-2;i<=2;i++)addMesh(boat,geom.cylinder,mat.black,[hw*.98,.5,i*bl*.16],[.22,.22,.45],[0,0,Math.PI/2]);
+      pushBoatPart(mat.black,geom.cylinder,[0,3.5,hl*.42],[bw*.09,bw*.09,1.8]);
+      pushBoatPart(mat.orange,geom.cylinder,[0,3.8,hl*.42],[bw*.095,bw*.095,.32]);
+      pushBoatPart(mat.metal,geom.cylinder,[0,3.5,hl*.18],[.06,.06,1.4]);
+      pushBoatPart(mat.warm,geom.box,[0,4.25,hl*.18],[bw*.22,.1,.1]);
+      for(let i=-2;i<=2;i++)pushBoatPart(mat.black,geom.cylinder,[hw*.98,.5,i*bl*.16],[.22,.22,.45],[0,0,Math.PI/2]);
     }else{
-      addMesh(boat,geom.box,mat.teal,[0,1.25,-hl*.25],[bw*.62,.6,bl*.36]);
+      pushBoatPart(mat.teal,geom.box,[0,1.25,-hl*.25],[bw*.62,.6,bl*.36]);
+    }
+    for(const [material,geos] of partsByMat){
+      let merged;
+      if(geos.length===1){merged=geos[0];}
+      else{merged=mergeGeometries(geos,false);for(const g of geos)g.dispose();}
+      const mesh=new THREE.Mesh(merged,material);mesh.castShadow=true;mesh.receiveShadow=true;boat.add(mesh);
     }
     return boat;
   }
@@ -962,6 +1024,35 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
       }
     });
   }
+  // Merge unqueried static solid instanced batches that share exact PBR shader config.
+  const extraOwned=[];
+  const mergeStaticBatches=(targetKey,geometry,sourceMatKeys)=>{
+    const combined=[];
+    for(const mk of sourceMatKeys){
+      const key=`${targetKey.split(':')[0]}:${mk}`;
+      const batch=batches.get(key);
+      if(!batch)continue;
+      const baseHex='#'+batch.material.color.getHexString();
+      for(const it of batch.items)combined.push({...it,color:it.color??baseHex});
+      batches.delete(key);
+    }
+    if(combined.length){
+      const mergedMat=solid('#ffffff');
+      extraOwned.push(mergedMat);
+      batches.set(targetKey,{geometry,material:mergedMat,items:combined});
+    }
+  };
+  mergeStaticBatches('box:static-solid',geom.box,kind==='harbor'?['paint','utility','black','orange','trunk']:['paint','utility','black','teal','orange','trunk']);
+  mergeStaticBatches('cylinder:static-solid',geom.cylinder,['black','trunk','orange','roof','teal','navy','white','paint','utility','building','edge','ground','road','sidewalk']);
+  mergeStaticBatches('sphere:static-solid',geom.sphere,['edge','white','navy','paint','utility','black','teal','orange','trunk','roof','building','sidewalk','ground','road']);
+  if(yellowPadRings.length){
+    const yellowPadRingGeo=new THREE.RingGeometry(5*.83,5*.88,48);yellowPadRingGeo.rotateX(-Math.PI/2);
+    extraOwned.push(yellowPadRingGeo);
+    const padInst=new THREE.InstancedMesh(yellowPadRingGeo,mat.yellow,yellowPadRings.length);
+    padInst.name='pad-rings-yellow';padInst.castShadow=false;padInst.receiveShadow=true;
+    yellowPadRings.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.scale.set(1,1,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();padInst.setMatrixAt(i,dummy.matrix);});
+    padInst.instanceMatrix.needsUpdate=true;padInst.computeBoundingSphere();group.add(padInst);
+  }
   // Freeze static matrices; keep car batches dynamic.
   const meshByKey=new Map();
   for(const [key,batch] of batches){const mesh=new THREE.InstancedMesh(batch.geometry,batch.material,batch.items.length);mesh.name=key;mesh.castShadow=!['warm','window','neon','red','yellow','ember','emberCore','lava','lavaCore'].includes(key.split(':')[1]);mesh.receiveShadow=true;
@@ -998,5 +1089,5 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
     for(const c of carEntries){c.x+=c.direction*c.speed*dt;if(c.x>c.max)c.x=c.min;if(c.x<c.min)c.x=c.max;if(c.upgraded)continue;anyPrimitiveCar=true;updateCar(carMeshes.body,c.bodyIndex,c.x,1.76,c.z,2.7,.66,1.3);updateCar(carMeshes.cabin,c.cabinIndex,c.x-.18*c.direction,2.18,c.z,1.32,.42,1.12);updateCar(carMeshes.lamp,c.lampIndex,c.x+c.direction*1.38,1.72,c.z,.07,.14,1.04);if(carMeshes.tail)updateCar(carMeshes.tail,c.tailIndex,c.x-c.direction*1.38,1.74,c.z,.07,.13,.98);}
     if(anyPrimitiveCar)Object.values(carMeshes).filter(Boolean).forEach(m=>m.instanceMatrix.needsUpdate=true);
     trafficUpgrade.update();
-  },dispose(){if(disposed)return;disposed=true;for(const fn of propCleanups.splice(0)){try{fn();}catch{}}foundationPlinths?.dispose();boatWakes?.dispose();disposeGroup(group,[...Object.values(geom),...Object.values(mat)]);}};
+  },dispose(){if(disposed)return;disposed=true;for(const fn of propCleanups.splice(0)){try{fn();}catch{}}foundationPlinths?.dispose();boatWakes?.dispose();disposeGroup(group,[...Object.values(geom),...Object.values(mat),...extraOwned]);}};
 }

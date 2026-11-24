@@ -8,7 +8,6 @@ import { FlightGame } from './game.js';
 import { blackoutBossCue, drawBlackoutCue } from './blackout-ring.js';
 import { biomeBossCue } from './boss-signatures.js';
 import { laneContains } from './nc27-boss-encounters.js';
-import { FlightView } from './view.js';
 import { FlightInput } from './input.js';
 import { AudioEngine } from './audio.js';
 import { VERSION, MISSIONS, PILOTS, AIRCRAFT, DIFFICULTIES, DIFFICULTY_PROFILES, TACTICAL_MODS, RISK_MODIFIERS, UPGRADES, UPGRADE_TRACK_IDS, TRACK_MAX_RANK, SAVE_SCHEMA_VERSION, SPECIALIST_KEYSTONES, STORM_SURGE_CONFIG, getSpecialistChoices, getSpecialistKeystone, cleanSpecializations, resolveLoadoutEffects, isStormSurgeUnlocked, WINGMATE_DOCTRINES, ENDLESS_PERKS, DAILY_MUTATORS, dailyMutatorForDate, CHALLENGE_RIBBONS, clamp, dist } from './config.js';
@@ -25,7 +24,7 @@ let progress=readProgress(stored),saveStatus=initialSave.status,qualityControlle
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),riskMod=savedChoice(RISK_MODIFIERS,stored.riskMod,'none'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view=null,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
 let graphicsRecovery='ready',recoveryAudioHold=false,transition=null,entrySnapshot=null;
-let viewReady=false,pendingLaunch=null,highEffectsRequested=false,hitstopElapsed=0;
+let viewReady=false,viewInitPromise=null,pendingLaunch=null,highEffectsRequested=false,hitstopElapsed=0;
 let recentPickup = null;
 let blackoutMarker = null;
 const damageArcTimers = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -468,38 +467,61 @@ function updateDeckReadiness(state='preparing'){
   el.dataset.ready=state;
   el.textContent=state==='ready'?'3D DECK READY':state==='loading'?'SPINNING UP 3D DECK...':'HANGAR READY · PREPARING 3D';
 }
+function showFlightViewFailure(error){
+  console.error('Flight deck 3D initialization failed',error);
+  pendingLaunch=null;
+  $('loading').hidden=true;
+  $('fatal-message').textContent='The flight deck could not start. Reload to try again. Your saved campaign is kept on this browser.';
+  $('fatal').hidden=false;
+  $('fatal').focus({preventScroll:true});
+  return null;
+}
+function completeFlightViewInit(FlightViewCtor){
+  if(view)return view;
+  updateDeckReadiness('loading');
+  const created=new FlightViewCtor($('game-canvas'),settings);
+  view=created;
+  viewReady=true;
+  qualityController=new AdaptiveQuality(settings.quality,{touch:touchMode(),compatibility:created.compatibility});
+  created.setQuality(qualityController.level);
+  if(highEffectsRequested){
+    chooseQuality('high');
+    created.setHighEffectsReviewMode?.(true);
+  }
+  const menuStage=patrolMode==='daily'?dailyMutatorForDate().stage:selectedMission;
+  created.setMenu(pilot,menuStage,aircraft);
+  created.warmMissionShaders?.({stage:menuStage,mission:MISSIONS[menuStage]});
+  updateDeckReadiness('ready');
+  const queued=pendingLaunch;
+  pendingLaunch=null;
+  if(queued)queued();
+  return view;
+}
 function initFlightView(){
   if(view)return view;
-  try{
-    updateDeckReadiness('loading');
-    const created=new FlightView($('game-canvas'),settings);
-    view=created;
-    viewReady=true;
-    qualityController=new AdaptiveQuality(settings.quality,{touch:touchMode(),compatibility:created.compatibility});
-    created.setQuality(qualityController.level);
-    if(highEffectsRequested){
-      chooseQuality('high');
-      created.setHighEffectsReviewMode?.(true);
-    }
-    created.setMenu(pilot,patrolMode==='daily'?dailyMutatorForDate().stage:selectedMission,aircraft);
-    updateDeckReadiness('ready');
-    const queued=pendingLaunch;
-    pendingLaunch=null;
-    if(queued)queued();
-    return view;
-  }catch(error){
-    console.error('Flight deck 3D initialization failed',error);
-    $('loading').hidden=true;
-    $('fatal-message').textContent='The flight deck could not start. Reload to try again. Your saved campaign is kept on this browser.';
-    $('fatal').hidden=false;
-    $('fatal').focus({preventScroll:true});
-    return null;
+  if(typeof FlightView==='function'){
+    try{return completeFlightViewInit(FlightView);}
+    catch(error){return showFlightViewFailure(error);}
   }
+  if(viewInitPromise)return viewInitPromise;
+  updateDeckReadiness('loading');
+  viewInitPromise=import('./view.js')
+    .then(mod=>{
+      if(view)return view;
+      if(graphicsRecovery!=='ready')return null;
+      return completeFlightViewInit(mod.FlightView);
+    })
+    .catch(error=>showFlightViewFailure(error))
+    .finally(()=>{viewInitPromise=null;});
+  return viewInitPromise;
 }
 function enterMission(next,autoStart=false){
   if(graphicsRecovery!=='ready')return;
-  if(!view)initFlightView();
-  if(!view)return;
+  if(!view){
+    pendingLaunch=()=>enterMission(next,autoStart);
+    initFlightView();
+    return;
+  }
   transition=null;game=next;selectedMission=next.stage;recentPickup=null;hitstopElapsed=0;
   game.reduceMotion=Boolean(settings.reduceMotion);
   game.smartAltitude=settings.smartAltitude!==false;
@@ -507,7 +529,7 @@ function enterMission(next,autoStart=false){
   entrySnapshot={score:next.score,totalRescued:next.totalRescued,totalKills:next.totalKills,perfectRescues:next.perfectRescues||0};
   damageArcTimers.top=damageArcTimers.right=damageArcTimers.bottom=damageArcTimers.left=0;
   hitConfirmTimer=0;killConfirmTimer=0;
-  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setVisor?.(false);view.setGame(game);view.setUpgrades?.(next.upgrades,progress.livery);audio.setAircraft(game.aircraft);audio.setBiome?.(game.mission.mapKind);audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false});
+  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setVisor?.(false);view.setGame(game);view.setUpgrades?.(next.upgrades,progress.livery);view.warmMissionShaders?.(game);audio.setAircraft(game.aircraft);audio.setBiome?.(game.mission.mapKind);audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false});
   $('hud').dataset.mapKind=game.mission.mapKind;
   document.body.classList.toggle('airplane-mode',game.aircraft==='airplane');syncControlHints();
   const m=game.mission,plane=game.aircraft==='airplane',guide=fieldGuide(m),record=campaign().records[m.index];

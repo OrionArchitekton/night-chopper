@@ -42,7 +42,7 @@ export function createFlightEffects(){
   const mistGeometry=new THREE.PlaneGeometry(2.2,2.2);mistGeometry.rotateX(-Math.PI/2);
   const mistTex=softMistTexture(96);
   const washUniforms={uTime:{value:0},uStrength:{value:0},uIsWater:{value:0},uVrs:{value:0},uIcing:{value:0}};
-  const makeMaterial=(opacity,map=null)=>new THREE.MeshBasicMaterial({color:'#ffffff',map,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide});
+  const makeMaterial=(opacity,map=null)=>new THREE.MeshBasicMaterial({color:'#ffffff',map,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
   const trailsMat=makeMaterial(.24);
   trailsMat.customProgramCacheKey=()=>'afterlight-wingtip-vortex-v2';
   trailsMat.onBeforeCompile=shader=>{
@@ -104,10 +104,10 @@ export function createFlightEffects(){
   };
   const mist=new THREE.InstancedMesh(mistGeometry,mistMat,18);
   trails.name='wingtip-ribbons';wash.name='rotor-surface-arcs';drift.name='rotor-surface-drift';mist.name='valley-mist';
-  for(const mesh of [trails,wash,drift,mist]){mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);}
+  for(const mesh of [trails,wash,drift,mist]){mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);}
 
   const vrsGeo=new THREE.TorusGeometry(4.55,.34,10,36);vrsGeo.rotateX(Math.PI/2);
-  const vrsMat=new THREE.MeshBasicMaterial({color:'#d8f7ff',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false});
+  const vrsMat=new THREE.MeshBasicMaterial({color:'#d8f7ff',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,blending:THREE.AdditiveBlending,toneMapped:false});
   vrsMat.customProgramCacheKey=()=>'afterlight-vrs-halo-v1';
   vrsMat.onBeforeCompile=shader=>{
     shader.uniforms.uTime=washUniforms.uTime;
@@ -149,7 +149,7 @@ export function createFlightEffects(){
   const worldPos=new THREE.Vector3(),worldQuat=new THREE.Quaternion(),worldScale=new THREE.Vector3(),haloAnchor=new THREE.Vector3(),iceAnchor=new THREE.Vector3();
   const surface={kind:'dust',y:1.17,maxRadius:12};
   let world=null,mission=null,layout=null,mistAnchors=[],head=-1,count=0,lastSample=-Infinity,lastTime=NaN,lastX=NaN,lastZ=NaN,lastVrs=0,lastIcing=0,disposed=false;
-  function reset(){head=-1;count=0;lastSample=-Infinity;lastTime=NaN;lastX=NaN;lastZ=NaN;lastVrs=0;lastIcing=0;trails.count=wash.count=drift.count=mist.count=0;vrsHalo.visible=false;icingOverlay.visible=false;washUniforms.uVrs.value=0;washUniforms.uIcing.value=0;}
+  function reset(){head=-1;count=0;lastSample=-Infinity;lastTime=NaN;lastX=NaN;lastZ=NaN;lastVrs=0;lastIcing=0;trails.count=wash.count=drift.count=mist.count=0;trails.visible=wash.visible=drift.visible=mist.visible=false;vrsHalo.visible=false;icingOverlay.visible=false;washUniforms.uVrs.value=0;washUniforms.uIcing.value=0;}
   function setWorld(nextMission,nextWorld){
     mission=nextMission;world=nextWorld;layout=getMapLayout(mission.mapKind,mission.base);
     mistAnchors=[];
@@ -219,7 +219,7 @@ export function createFlightEffects(){
         ax=bx;ay=by;az=bz;
       }
     }
-    trails.count=rendered;if(rendered){trails.instanceMatrix.needsUpdate=true;trails.instanceColor.needsUpdate=true;}
+    trails.count=rendered;trails.visible=rendered>0;if(rendered){trails.instanceMatrix.needsUpdate=true;trails.instanceColor.needsUpdate=true;}
   }
   function updateWash(game,model,time,budget){
     const p=game.player,plane=game.aircraft==='airplane';
@@ -227,7 +227,7 @@ export function createFlightEffects(){
     const height=Math.max(0,model.position.y-surface.y),speed=Math.hypot(p.vx,p.vz);
     if(plane){
       const lowRatio=clamp(1-(height-3)/13,0,1)*clamp((speed-16)/22,0,1);
-      if(lowRatio<.06||surface.maxRadius<1.6){wash.count=drift.count=0;return;}
+      if(lowRatio<.06||surface.maxRadius<1.6){wash.count=drift.count=0;wash.visible=drift.visible=false;return;}
       const water=surface.kind==='water',snow=surface.kind==='snow';
       const arcCount=Math.min(6,budget.washArcs);
       const radius=Math.min(4.2+height*.16,surface.maxRadius-.2);
@@ -241,7 +241,7 @@ export function createFlightEffects(){
         transform.rotation.set(0,-p.angle+(i%2?.45:-.45),0);transform.scale.set(r,1,r);transform.updateMatrix();
         wash.setMatrixAt(rendered,transform.matrix);wash.setColorAt(rendered,tint.copy(baseColor).multiplyScalar(.7+.3*(1-age)));rendered++;
       }
-      wash.count=rendered;wash.instanceMatrix.needsUpdate=true;wash.instanceColor.needsUpdate=true;
+      wash.count=rendered;wash.visible=rendered>0;wash.instanceMatrix.needsUpdate=true;wash.instanceColor.needsUpdate=true;
       const driftCount=Math.min(8,budget.driftCount);
       drift.material.color.copy(water?SURFACE_COLORS.water:snow?SNOW_COLOR:surface.kind==='ash'?ASH_COLOR:DUST_COLOR);
       drift.material.opacity=(water?.38:snow?.46:.24)*lowRatio;
@@ -251,11 +251,11 @@ export function createFlightEffects(){
         transform.rotation.set(age*.3,p.angle,0);const sz=(water?.26:.20)*Math.sin(age*Math.PI);
         transform.scale.set(sz*1.3,sz*.55,sz*1.7);transform.updateMatrix();drift.setMatrixAt(i,transform.matrix);
       }
-      drift.count=driftCount;if(driftCount)drift.instanceMatrix.needsUpdate=true;
+      drift.count=driftCount;drift.visible=driftCount>0;if(driftCount)drift.instanceMatrix.needsUpdate=true;
       return;
     }
     const strength=clamp(1-speed/37,0,1)*clamp(1-(height-5)/25,0,1);
-    if(strength<.055||surface.maxRadius<1.8){wash.count=drift.count=0;return;}
+    if(strength<.055||surface.maxRadius<1.8){wash.count=drift.count=0;wash.visible=drift.visible=false;return;}
     const water=surface.kind==='water',snow=surface.kind==='snow';
     const radius=Math.min(3.2+height*.12,surface.maxRadius-.2),arcCount=budget.washArcs;
     const phase=time*.68,spin=time*.22,baseColor=SURFACE_COLORS[surface.kind];
@@ -266,7 +266,7 @@ export function createFlightEffects(){
       transform.position.set(p.x-p.vx*.018*age,surface.y,p.z-p.vz*.018*age);transform.rotation.set(0,angle,0);transform.scale.set(r,1,r);transform.updateMatrix();
       wash.setMatrixAt(rendered,transform.matrix);wash.setColorAt(rendered,tint.copy(baseColor).multiplyScalar((water?.78:.65)+.35*(1-age)));rendered++;
     }
-    wash.count=rendered;wash.instanceMatrix.needsUpdate=true;wash.instanceColor.needsUpdate=true;
+    wash.count=rendered;wash.visible=rendered>0;wash.instanceMatrix.needsUpdate=true;wash.instanceColor.needsUpdate=true;
     const driftCount=water?0:budget.driftCount;
     drift.material.color.copy(snow?SNOW_COLOR:surface.kind==='ash'?ASH_COLOR:surface.kind==='canyon'?CANYON_COLOR:DUST_COLOR);
     drift.material.opacity=(snow?.52:surface.kind==='ash'?.34:.28)*strength;
@@ -275,11 +275,11 @@ export function createFlightEffects(){
       transform.position.set(p.x+Math.cos(angle)*r-p.vx*.025*age,surface.y+lift,p.z+Math.sin(angle)*r-p.vz*.025*age);transform.rotation.set(age*.25,angle,0);
       const size=(snow?.16:.23)*fade;transform.scale.set(size*1.65,size*.48,size*1.2);transform.updateMatrix();drift.setMatrixAt(i,transform.matrix);
     }
-    drift.count=driftCount;if(driftCount)drift.instanceMatrix.needsUpdate=true;
+    drift.count=driftCount;drift.visible=driftCount>0;if(driftCount)drift.instanceMatrix.needsUpdate=true;
   }
   function updateMist(game,time,quality){
     const countLimit=quality==='low'?8:18;
-    if(!mistAnchors.length){mist.count=0;return;}
+    if(!mistAnchors.length){mist.count=0;mist.visible=false;return;}
     const p=game.player,downwashReach=18;
     const wf=game.weatherFront,windShiftX=(wf?.windX||0)*.6,windShiftZ=(wf?.windZ||0)*.6;
     for(let i=0;i<countLimit;i++){
@@ -298,6 +298,7 @@ export function createFlightEffects(){
       mist.setMatrixAt(i,transform.matrix);
     }
     mist.count=countLimit;
+    mist.visible=countLimit>0;
     mist.instanceMatrix.needsUpdate=true;
   }
   function updateAeroOverlays(game,model,time,vrsLevel,icingLevel){

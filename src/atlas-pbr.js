@@ -1,6 +1,20 @@
 import * as THREE from 'three';
+import {
+  getSharedKtx2Loader,
+  ktx2UrlFromWebpUrl,
+  loadAtlasTextureWithKtx2Fallback,
+} from './ktx2-loader.js';
 
 const SHARED_CACHE = new Map();
+let registeredRenderer = null;
+
+export function registerAtlasRenderer(renderer = null) {
+  registeredRenderer = renderer || null;
+}
+
+export function getRegisteredAtlasRenderer() {
+  return registeredRenderer;
+}
 
 const SLOT_CONFIG = {
   albedo: { colorSpace: THREE.SRGBColorSpace },
@@ -101,51 +115,100 @@ function acquireShared(url, slot, texOpts = {}) {
   const wrap = texOpts.wrap ?? THREE.ClampToEdgeWrapping;
   const repeat = texOpts.repeat ?? 1;
   const flipY = texOpts.flipY ?? false;
-  const key = `${slot}|fy:${flipY ? 1 : 0}|w:${wrap}|r:${repeat}|${url}`;
+  const renderer = texOpts.renderer ?? registeredRenderer;
+  const ktx2Url = ktx2UrlFromWebpUrl(url);
+  const ktx2Loader = ktx2Url && renderer ? getSharedKtx2Loader(renderer) : null;
+  const modeKey = ktx2Loader ? 'k' : 'w';
+  const key = `${modeKey}|${slot}|fy:${flipY ? 1 : 0}|w:${wrap}|r:${repeat}|${url}`;
   let entry = SHARED_CACHE.get(key);
   if (!entry) {
-    const tex = configureTexture(new THREE.Texture(), url, slot, texOpts);
-    entry = {
-      key,
-      refs: 0,
-      ready: false,
-      settled: false,
-      texture: tex,
-      image: null,
-      waiters: new Set(),
-    };
-    SHARED_CACHE.set(key, entry);
-    try {
-      const img = new Image();
-      entry.image = img;
-      img.onload = () => {
-        entry.image = null;
-        entry.settled = true;
-        if (entry.refs <= 0) {
-          tex.dispose();
-          if (SHARED_CACHE.get(key) === entry) SHARED_CACHE.delete(key);
-          entry.waiters.clear();
-          return;
-        }
-        tex.image = img;
-        tex.needsUpdate = true;
-        entry.ready = true;
-        for (const fn of entry.waiters) fn(tex);
-        entry.waiters.clear();
+    if (ktx2Loader && ktx2Url) {
+      const cfg = SLOT_CONFIG[slot] || SLOT_CONFIG.orm;
+      entry = {
+        key,
+        refs: 0,
+        ready: false,
+        settled: false,
+        texture: null,
+        image: null,
+        waiters: new Set(),
       };
-      img.onerror = () => {
+      SHARED_CACHE.set(key, entry);
+      loadAtlasTextureWithKtx2Fallback({
+        ktx2Url,
+        webpUrl: url,
+        renderer,
+        ktx2Loader,
+        colorSpace: cfg.colorSpace,
+        flipY,
+        wrapS: wrap,
+        wrapT: wrap,
+        repeat,
+        name: `atlas-pbr:${slot}:${url.split('/').pop() || slot}`,
+        allowProceduralFallback: false,
+      })
+        .then(tex => {
+          entry.settled = true;
+          if (!tex || entry.refs <= 0) {
+            tex?.dispose?.();
+            if (SHARED_CACHE.get(key) === entry) SHARED_CACHE.delete(key);
+            entry.waiters.clear();
+            return;
+          }
+          entry.texture = tex;
+          entry.ready = true;
+          for (const fn of entry.waiters) fn(tex);
+          entry.waiters.clear();
+        })
+        .catch(() => {
+          entry.settled = true;
+          entry.waiters.clear();
+          if (SHARED_CACHE.get(key) === entry) SHARED_CACHE.delete(key);
+        });
+    } else {
+      const tex = configureTexture(new THREE.Texture(), url, slot, texOpts);
+      entry = {
+        key,
+        refs: 0,
+        ready: false,
+        settled: false,
+        texture: tex,
+        image: null,
+        waiters: new Set(),
+      };
+      SHARED_CACHE.set(key, entry);
+      try {
+        const img = new Image();
+        entry.image = img;
+        img.onload = () => {
+          entry.image = null;
+          entry.settled = true;
+          if (entry.refs <= 0) {
+            tex.dispose();
+            if (SHARED_CACHE.get(key) === entry) SHARED_CACHE.delete(key);
+            entry.waiters.clear();
+            return;
+          }
+          tex.image = img;
+          tex.needsUpdate = true;
+          entry.ready = true;
+          for (const fn of entry.waiters) fn(tex);
+          entry.waiters.clear();
+        };
+        img.onerror = () => {
+          entry.image = null;
+          entry.settled = true;
+          entry.waiters.clear();
+          if (SHARED_CACHE.get(key) === entry) SHARED_CACHE.delete(key);
+          tex.dispose();
+        };
+        img.src = url;
+      } catch {
         entry.image = null;
         entry.settled = true;
-        entry.waiters.clear();
         if (SHARED_CACHE.get(key) === entry) SHARED_CACHE.delete(key);
         tex.dispose();
-      };
-      img.src = url;
-    } catch {
-      entry.image = null;
-      entry.settled = true;
-      if (SHARED_CACHE.get(key) === entry) SHARED_CACHE.delete(key);
-      tex.dispose();
+      }
     }
   }
   entry.refs++;
@@ -245,7 +308,8 @@ export function bindAtlasSidecarPbr(material, isDead = () => false, { createImag
           entry.image = null;
         }
         entry.waiters.clear();
-        entry.texture.dispose();
+        entry.texture?.dispose?.();
+        entry.texture = null;
         if (SHARED_CACHE.get(entry.key) === entry) SHARED_CACHE.delete(entry.key);
       }
     });
@@ -344,7 +408,8 @@ export function bindBiomeTilePbr(
           entry.image = null;
         }
         entry.waiters.clear();
-        entry.texture.dispose();
+        entry.texture?.dispose?.();
+        entry.texture = null;
         if (SHARED_CACHE.get(entry.key) === entry) SHARED_CACHE.delete(entry.key);
       }
     });

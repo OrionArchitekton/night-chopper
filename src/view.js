@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -41,6 +42,8 @@ import { computeSearchlightClip, rayAabbDistance } from './los-occlusion.js';
 import { applyTacticalDioramaLighting, attachHeroFresnelRim, setGridBlackout } from './tactical-diorama-lighting.js';
 import { updateWater } from './district-water.js';
 import { MISSIONS, PILOTS, clamp, lerp, dist } from './config.js';
+import { getRegisteredAtlasRenderer, registerAtlasRenderer } from './atlas-pbr.js';
+import { disposeSharedKtx2Loader } from './ktx2-loader.js';
 
 let heightFogInstalled = false;
 function installHeightFog() {
@@ -153,22 +156,61 @@ function disposePostProcessing(view) {
   view.composer?.dispose();
   view.renderPass = view.depthAoPass = view.contactShadowPass = view.mainDepthTexture = view.bloomPass = view.smaaPass = view.gradePass = view.outputPass = view.composer = null;
 }
+function mergeStaticMeshParts(parts, { keepVertexColors = false } = {}) {
+  const _m = new THREE.Matrix4();
+  const _p = new THREE.Vector3();
+  const _e = new THREE.Euler();
+  const _q = new THREE.Quaternion();
+  const _s = new THREE.Vector3();
+  const _c = new THREE.Color();
+  const geos = parts.map(({ geo, pos, rot, scale, color = '#ffffff' }) => {
+    const owned = geo.index ? geo.toNonIndexed() : geo;
+    if (owned !== geo) geo.dispose();
+    for (const attrName of Object.keys(owned.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+        owned.deleteAttribute(attrName);
+      }
+    }
+    _p.set(...(pos ?? [0, 0, 0]));
+    _e.set(...(rot ?? [0, 0, 0]));
+    _q.setFromEuler(_e);
+    _s.set(...(scale ?? [1, 1, 1]));
+    _m.compose(_p, _q, _s);
+    owned.applyMatrix4(_m);
+    if (keepVertexColors) {
+      const count = owned.attributes.position.count;
+      const rgb = new Float32Array(count * 3);
+      _c.set(color);
+      for (let i = 0; i < count; i++) _c.toArray(rgb, i * 3);
+      owned.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    }
+    return owned;
+  });
+  const merged = mergeGeometries(geos, false);
+  for (const g of geos) g.dispose();
+  if (!merged) throw new Error('Failed to merge static destructible mesh parts');
+  return merged;
+}
 export function createDestructibleMesh(kind='fuel',opts={}){
   const group=new THREE.Group();
   const isCapacitor=kind==='capacitor',isCryo=kind==='cryo',isRadar=kind==='radar';
-  const bodyMat=new THREE.MeshStandardMaterial({color:isRadar?'#2f3747':isCryo?'#287c96':isCapacitor?'#2b5d7a':'#c94b35',roughness:.32,metalness:.58});
-  const capMat=new THREE.MeshStandardMaterial({color:'#1d2b38',roughness:.46,metalness:.64});
-  const trimMat=new THREE.MeshStandardMaterial({color:isRadar?'#8fa4bf':isCryo?'#8fd8e6':isCapacitor?'#6cb8d4':'#d99546',roughness:.38,metalness:.52});
+  const bodyColor=isRadar?'#2f3747':isCryo?'#287c96':isCapacitor?'#2b5d7a':'#c94b35';
+  const trimColor=isRadar?'#8fa4bf':isCryo?'#8fd8e6':isCapacitor?'#6cb8d4':'#d99546';
+  const tetherColor=isRadar?'#566378':isCryo?'#5a8d9e':isCapacitor?'#4e7f98':'#5c6d78';
+  const bodyMat=new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.36,metalness:.58});
+  const trimMat=isRadar?new THREE.MeshStandardMaterial({color:trimColor,roughness:.38,metalness:.52}):null;
   const glowMat=new THREE.MeshBasicMaterial({color:isRadar?'#ff66d9':isCryo?'#aefaff':isCapacitor?'#79f6ff':'#ffba6b',toneMapped:false});
-  const tetherMat=new THREE.MeshStandardMaterial({color:isRadar?'#566378':isCryo?'#5a8d9e':isCapacitor?'#4e7f98':'#5c6d78',roughness:.45,metalness:.55});
+  const supportMat=new THREE.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.46,metalness:.62});
   const markPrim=m=>{m.userData.primitiveSilo=true;return m;};
-  // Pressurized industrial silo tank with domed ends (upgraded async to Cycles PBR GLB)
-  const body=markPrim(new THREE.Mesh(new THREE.CylinderGeometry(1.14,1.14,2.45,14),bodyMat));
-  const topDome=markPrim(new THREE.Mesh(new THREE.SphereGeometry(1.13,14,8,0,Math.PI*2,0,Math.PI/2),capMat));topDome.position.y=1.22;topDome.scale.y=.52;
-  const botDome=markPrim(new THREE.Mesh(new THREE.SphereGeometry(1.13,14,8,0,Math.PI*2,Math.PI/2,Math.PI/2),capMat));botDome.position.y=-1.22;botDome.scale.y=.48;
+  // Pressurized industrial silo tank with domed ends and trim merged into one mesh
+  const primParts=[
+    {geo:new THREE.CylinderGeometry(1.14,1.14,2.45,14),color:bodyColor},
+    {geo:new THREE.SphereGeometry(1.13,14,8,0,Math.PI*2,0,Math.PI/2),pos:[0,1.22,0],scale:[1,.52,1],color:'#1d2b38'},
+    {geo:new THREE.SphereGeometry(1.13,14,8,0,Math.PI*2,Math.PI/2,Math.PI/2),pos:[0,-1.22,0],scale:[1,.48,1],color:'#1d2b38'},
+    {geo:new THREE.TorusGeometry(1.2,.09,6,16),pos:[0,-.35,0],rot:[Math.PI/2,0,0],color:trimColor},
+    {geo:new THREE.TorusGeometry(1.2,.09,6,16),pos:[0,1.05,0],rot:[Math.PI/2,0,0],color:trimColor}
+  ];
   const band=markPrim(new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.36,14),glowMat));band.position.y=.42;
-  const ribA=markPrim(new THREE.Mesh(new THREE.TorusGeometry(1.2,.09,6,16),trimMat));ribA.rotation.x=Math.PI/2;ribA.position.y=-.35;
-  const ribB=markPrim(new THREE.Mesh(new THREE.TorusGeometry(1.2,.09,6,16),trimMat));ribB.rotation.x=Math.PI/2;ribB.position.y=1.05;
   // Kind-specific industrial fins / Tesla coils / pressure manifolds / radar dish
   if(isRadar){
     const dishGroup=new THREE.Group();
@@ -182,40 +224,48 @@ export function createDestructibleMesh(kind='fuel',opts={}){
     group.add(dishGroup);
     group.userData.dish=dishGroup;
   }else if(isCapacitor){
-    for(const y of [-.78,.02,.82]){
-      const coil=markPrim(new THREE.Mesh(new THREE.TorusGeometry(1.38,.08,6,16),glowMat));
-      coil.rotation.x=Math.PI/2;coil.position.y=y;group.add(coil);
-    }
+    const coils=markPrim(new THREE.Mesh(mergeStaticMeshParts(
+      [-.78,.02,.82].map(y=>({geo:new THREE.TorusGeometry(1.38,.08,6,16),pos:[0,y,0],rot:[Math.PI/2,0,0]}))
+    ),glowMat));
+    group.add(coils);
   }else if(isCryo){
     for(let i=0;i<4;i++){
       const a=i*Math.PI/2;
-      const fin=markPrim(new THREE.Mesh(new THREE.BoxGeometry(.16,2.1,.42),trimMat));
-      fin.position.set(Math.cos(a)*1.24,0,Math.sin(a)*1.24);fin.rotation.y=-a;group.add(fin);
+      primParts.push({geo:new THREE.BoxGeometry(.16,2.1,.42),pos:[Math.cos(a)*1.24,0,Math.sin(a)*1.24],rot:[0,-a,0],color:trimColor});
     }
   }else{
     for(const side of [-1,1]){
-      const pipe=markPrim(new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,2.5,8),trimMat));
-      pipe.position.set(side*1.26,0,0);group.add(pipe);
+      primParts.push({geo:new THREE.CylinderGeometry(.14,.14,2.5,8),pos:[side*1.26,0,0],color:trimColor});
     }
   }
+  const primBody=markPrim(new THREE.Mesh(mergeStaticMeshParts(primParts,{keepVertexColors:true}),bodyMat));
   // Spinning top hazard beacon + cage
   const beacon=new THREE.Group();beacon.position.y=isRadar?3.25:2.28;
-  const beaconCore=new THREE.Mesh(new THREE.OctahedronGeometry(.46,0),glowMat);
-  const beaconRing=new THREE.Mesh(new THREE.TorusGeometry(.72,.055,5,14),glowMat);beaconRing.rotation.x=Math.PI/2;
-  beacon.add(beaconCore,beaconRing);
-  // Structural 3-leg industrial pylon tower + concrete footing
-  const cage=new THREE.Mesh(new THREE.CylinderGeometry(.26,.42,16.4,6),tetherMat);cage.position.y=-9.5;
+  const beaconMesh=new THREE.Mesh(mergeStaticMeshParts([
+    {geo:new THREE.OctahedronGeometry(.46,0)},
+    {geo:new THREE.TorusGeometry(.72,.055,5,14),rot:[Math.PI/2,0,0]}
+  ]),glowMat);
+  beacon.add(beaconMesh);
+  // Structural 3-leg industrial pylon tower + central cage + concrete footing
+  const supportParts=[
+    {geo:new THREE.CylinderGeometry(.26,.42,16.4,6),pos:[0,-9.5,0],color:tetherColor}
+  ];
   for(let i=0;i<3;i++){
     const a=i*Math.PI*2/3;
-    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.11,.15,16.2,6),capMat);
-    leg.position.set(Math.cos(a)*.82,-9.5,Math.sin(a)*.82);
-    leg.rotation.z=Math.cos(a)*.04;leg.rotation.x=-Math.sin(a)*.04;
-    group.add(leg);
+    supportParts.push({
+      geo:new THREE.CylinderGeometry(.11,.15,16.2,6),
+      pos:[Math.cos(a)*.82,-9.5,Math.sin(a)*.82],
+      rot:[-Math.sin(a)*.04,0,Math.cos(a)*.04],
+      color:'#1d2b38'
+    });
   }
-  const collar=new THREE.Mesh(new THREE.CylinderGeometry(.76,.88,.45,8),glowMat);collar.position.y=-1.72;
-  const pylon=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.45,.9,8),capMat);pylon.position.y=-16.05;
-  const footing=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.75,.38,8),capMat);footing.position.y=-16.65;
-  group.add(body,topDome,botDome,band,ribA,ribB,beacon,cage,collar,pylon,footing);
+  supportParts.push(
+    {geo:new THREE.CylinderGeometry(.95,1.45,.9,8),pos:[0,-16.05,0],color:'#1d2b38'},
+    {geo:new THREE.CylinderGeometry(1.6,1.75,.38,8),pos:[0,-16.65,0],color:'#1d2b38'},
+    {geo:new THREE.CylinderGeometry(.76,.88,.45,8),pos:[0,-1.72,0],color:isRadar?'#ff66d9':isCryo?'#aefaff':isCapacitor?'#79f6ff':'#ffba6b'}
+  );
+  const supportMesh=new THREE.Mesh(mergeStaticMeshParts(supportParts,{keepVertexColors:true}),supportMat);
+  group.add(primBody,band,beacon,supportMesh);
   let disposed=false;
   const cleanups=[];
   group.userData.beacon=beacon;
@@ -253,7 +303,7 @@ const initialHazard=d=>{
 const createRescueLock=()=>{
   // Tactical holographic AA jammer beacon replacing flat cartoon padlock
   const group=new THREE.Group();
-  const amber=new THREE.MeshBasicMaterial({color:'#ffba6b',transparent:true,opacity:.92,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
+  const amber=new THREE.MeshBasicMaterial({color:'#ffba6b',transparent:true,opacity:.92,side:THREE.DoubleSide,depthWrite:false,forceSinglePass:true,toneMapped:false});
   const coreMat=new THREE.MeshBasicMaterial({color:'#ff7a48',transparent:true,opacity:.88,toneMapped:false});
   const outerRing=new THREE.Mesh(new THREE.RingGeometry(1.35,1.62,8),amber);
   const innerRing=new THREE.Mesh(new THREE.RingGeometry(.68,.84,8),coreMat);
@@ -281,8 +331,8 @@ function createUpgradeRig() {
   const exhaustMat = new THREE.MeshBasicMaterial({ color: '#ffae5a', transparent: true, opacity: .82, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const podMat = new THREE.MeshStandardMaterial({ color: '#69493b', roughness: .42, metalness: .52 });
   const aceMat = new THREE.MeshStandardMaterial({ color: '#ffd36b', emissive: '#a87216', emissiveIntensity: .38, roughness: .28, metalness: .74 });
-  const navRedMat = new THREE.MeshBasicMaterial({ color: '#ff4a3d', transparent: true, opacity: .92, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const navGreenMat = new THREE.MeshBasicMaterial({ color: '#4af7a0', transparent: true, opacity: .92, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const navRedMat = new THREE.MeshBasicMaterial({ color: '#ff4a3d', transparent: true, opacity: .88, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const navGreenMat = new THREE.MeshBasicMaterial({ color: '#4af7a0', transparent: true, opacity: .88, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const navStrobeMat = new THREE.MeshBasicMaterial({ color: '#eefaff', transparent: true, opacity: .0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const navBeaconMat = new THREE.MeshBasicMaterial({ color: '#ff5244', transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 
@@ -327,10 +377,13 @@ function createUpgradeRig() {
   const chinTurret = new THREE.Group();
   chinTurret.name = 'Helicopter chin turret';
   chinTurret.position.set(0, -.54, -1.78);
-  const turretPod = new THREE.Mesh(boxGeo, gunMat); turretPod.scale.set(.32, .22, .38);
-  const turretBarrel = new THREE.Mesh(cylGeo, gunMat); turretBarrel.position.set(0, -.03, -.62); turretBarrel.scale.set(.75, .75, .82);
+  const turretGeo = mergeStaticMeshParts([
+    { geo: boxGeo.clone(), scale: [.32, .22, .38] },
+    { geo: cylGeo.clone(), pos: [0, -.03, -.62], scale: [.75, .75, .82] }
+  ]);
+  const turretGun = new THREE.Mesh(turretGeo, gunMat);
   const turretTip = new THREE.Mesh(boxGeo, muzzleMat); turretTip.position.set(0, -.03, -1.16); turretTip.scale.set(.10, .10, .12);
-  chinTurret.add(turretPod, turretBarrel, turretTip);
+  chinTurret.add(turretGun, turretTip);
 
   const navGroup = new THREE.Group();
   navGroup.name = 'Aviation navigation lights';
@@ -364,7 +417,7 @@ function createUpgradeRig() {
     navRedMat, navGreenMat, navStrobeMat, navBeaconMat, exhaustMat,
     flameL, flameR, podL, podR, gunL, gunR, tipL, tipR, stripeL, stripeR,
     dispose() {
-      for (const g of [boxGeo, cylGeo, coneGeo, podGeo, navGeo, pipGeo]) g.dispose();
+      for (const g of [boxGeo, cylGeo, coneGeo, podGeo, navGeo, pipGeo, turretGeo]) g.dispose();
       for (const pip of cabinPips) pip.material.dispose();
       for (const m of [armorMat, gunMat, muzzleMat, exhaustMat, podMat, aceMat, navRedMat, navGreenMat, navStrobeMat, navBeaconMat]) m.dispose();
       group.removeFromParent();
@@ -383,6 +436,7 @@ function createPatrolSearchlight() {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     toneMapped: false,
     uniforms: {
       uColor: { value: new THREE.Color('#ffe5a8') },
@@ -490,6 +544,7 @@ function createBossTelegraphVisual() {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     toneMapped: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -541,6 +596,7 @@ export class FlightView {
       if(!context)throw new Error('WebGL 2 unavailable');
       this.renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
       this.compatibility=false;
+      registerAtlasRenderer(this.renderer);
     } catch {
       this.renderer=new SoftwareRenderer(canvas);this.compatibility=true;
       document.body.classList.add('compatibility');
@@ -603,7 +659,7 @@ export class FlightView {
     this.rotorBlurDisc=this.compatibility?null:new THREE.Mesh(
       new THREE.CircleGeometry(1,32),
       new THREE.ShaderMaterial({
-        transparent:true,depthWrite:false,side:THREE.DoubleSide,
+        transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
         uniforms:{uTime:{value:0},uBoost:{value:0},uProp:{value:0},uColor:{value:new THREE.Color('#dff6fa')},uTip:{value:new THREE.Color('#f7e8bc')}},
         vertexShader:`varying vec2 vUv;void main(){vUv=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
         fragmentShader:`
@@ -654,7 +710,7 @@ export class FlightView {
     // One reusable progress arc surrounds the active deck without covering its survivor.
     this.winchArc = new THREE.Mesh(
       new THREE.RingGeometry(5.8, 6.5, 48, 1, Math.PI / 2),
-      new THREE.MeshBasicMaterial({color: '#d3fff0', side: THREE.DoubleSide, depthWrite: false, toneMapped: false})
+      new THREE.MeshBasicMaterial({color: '#d3fff0', side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true, toneMapped: false})
     );
     this.winchArc.rotation.x = -Math.PI / 2;
     this.winchArc.visible = false;
@@ -706,7 +762,7 @@ export class FlightView {
       depthWrite:this.compatibility,
       toneMapped:false
     });
-    this.particles=[];this.particleMesh=new THREE.InstancedMesh(sparkGeo,sparkMat,360);this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.particleMesh.frustumCulled=false;this.particleMesh.count=0;this.scene.add(this.particleMesh);
+    this.particles=[];this.particleMesh=new THREE.InstancedMesh(sparkGeo,sparkMat,360);this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.particleMesh.frustumCulled=false;this.particleMesh.count=0;this.particleMesh.visible=false;this.scene.add(this.particleMesh);
     this.raycaster=new THREE.Raycaster();this.aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-18);this.screenPoint=new THREE.Vector2();
     this.radar=document.querySelector('#minimap');this.rctx=this.radar.getContext('2d');this.labelLayer=document.querySelector('#world-labels');
     this.initPostProcessing();
@@ -1020,7 +1076,7 @@ export class FlightView {
     this.rescueModels?.forEach(m=>{disposeModel(m.beacon);disposeModel(m.person);disposeModel(m.skyhook);disposeModel(m.vehicle);disposeModel(m.lock);for(const crew of m.extraCrew??[])disposeModel(crew);m.extraCrew=[];});this.rescueModels=[];
     this.disposeCrashWrecks?.();
     disposeModel(this.baseBeacon);this.baseBeacon=null;this.hazardLabels?.clear();this.particles=[];
-    if(this.particleMesh)this.particleMesh.count=0;this.projectiles?.clear();this.vfx?.clear();
+    if(this.particleMesh){this.particleMesh.count=0;this.particleMesh.visible=false;}this.projectiles?.clear();this.vfx?.clear();
   }
   loadWorld(mission){
     this.clearMissionModels();this.mission=mission;
@@ -1193,7 +1249,82 @@ export class FlightView {
       for (const c of this._callouts) { if (c.el) c.el.hidden = true; }
       this._callouts.length = 0;
     }
-    disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;if(this.samLaser)this.samLaser.visible=false;if(this.hazardGlowLight)this.hazardGlowLight.intensity=0;for(const sl of this.enemySearchlights??[])sl.visible=false;const threatPtr=document.querySelector('#threat-pointer');if(threatPtr)threatPtr.hidden=true;this.flightEffects?.userData.reset();this.vfx?.clear();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.destructibleModels?.forEach(m=>m.visible=false);this.sensorBeaconModels?.forEach(m=>m.visible=false);this.supplyCrateModels?.forEach(m=>m.visible=false);if(this.farpModel)this.farpModel.visible=false;if(this.pdDomeMesh)this.pdDomeMesh.visible=false;if(this.spotterGroup)this.spotterGroup.visible=false;this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;if(this.winchBasket)this.winchBasket.visible=false;this.winchCable?.update(0,0,null);this.winchArc.visible=false;if(this.searchlightSpot)this.searchlightSpot.visible=false;this.projectiles.clear();this.particles=[];this.shadow.visible=true;}
+    disposeModel(this.wingmate);this.wingmate=null;if(this.bossSignal)this.bossSignal.visible=false;if(this.samLaser)this.samLaser.visible=false;if(this.hazardGlowLight)this.hazardGlowLight.intensity=0;for(const sl of this.enemySearchlights??[])sl.visible=false;const threatPtr=document.querySelector('#threat-pointer');if(threatPtr)threatPtr.hidden=true;this.flightEffects?.userData.reset();this.vfx?.clear();this.menu=true;this.game=null;this.setAircraft(aircraft,pilot);if(this.currentMission!==stage)this.loadWorld(MISSIONS[stage]);this.helicopter.visible=true;this.enemyModels.forEach(m=>m.visible=false);this.pickupModels.forEach(m=>m.visible=false);this.destructibleModels?.forEach(m=>m.visible=false);this.sensorBeaconModels?.forEach(m=>m.visible=false);this.supplyCrateModels?.forEach(m=>m.visible=false);if(this.farpModel)this.farpModel.visible=false;if(this.pdDomeMesh)this.pdDomeMesh.visible=false;if(this.spotterGroup)this.spotterGroup.visible=false;this.bombModels.forEach(m=>m.visible=false);this.labels.forEach(l=>l.hidden=true);this.hazardLabels.forEach(l=>l.hidden=true);this.shield.visible=false;this.winch.visible=false;if(this.winchBasket)this.winchBasket.visible=false;this.winchCable?.update(0,0,null);this.winchArc.visible=false;if(this.searchlightSpot)this.searchlightSpot.visible=false;this.projectiles.clear();this.particles=[];if(this.particleMesh){this.particleMesh.count=0;this.particleMesh.visible=false;}this.shadow.visible=true;}
+  async warmMissionShaders(game=this.game){
+    if(this._shaderWarmInFlight){
+      await this._shaderWarmInFlight.catch(()=>false);
+    }
+    const run=this._runWarmMissionShaders(game);
+    this._shaderWarmInFlight=run;
+    try{
+      return await run;
+    }finally{
+      if(this._shaderWarmInFlight===run){
+        this._shaderWarmInFlight=null;
+      }
+    }
+  }
+  async _runWarmMissionShaders(game=this.game){
+    if(this.disposed||this.compatibility||this.graphicsSuspended)return false;
+    const renderer=this.renderer,scene=this.scene,camera=this.camera;
+    if(!renderer||typeof renderer.compileAsync!=='function'||!scene||!camera)return false;
+    void game;
+    const candidates=new Set([
+      this.shield,
+      this.winch,
+      this.winchBasket,
+      this.winchArc,
+      this.wingmate,
+      this.pylonTetherGroup,
+      this.farpModel,
+      this.bossSignal,
+      this.bossTelegraphGroup,
+      this.spotterGroup,
+      this.pdDomeMesh,
+      this.samLaser,
+      this.searchlightSpot,
+      this.searchlightCone,
+      this.rotorBlurDisc,
+      this.baseBeacon,
+      this.shadow,
+      this.winchCable?.group,
+      ...(this.winchSegments??[]),
+      ...(this.enemySearchlights??[]),
+      ...(this.enemyModels?.values?.()??[]),
+      ...(this.pickupModels?.values?.()??[]),
+      ...(this.destructibleModels?.values?.()??[]),
+      ...(this.bombModels?.values?.()??[]),
+      ...(this.sensorBeaconModels?.values?.()??[]),
+      ...(this.supplyCrateModels?.values?.()??[]),
+      ...(this.mapHazardModels?.values?.()??[]),
+      this.particleMesh,
+      ...(this.projectiles?.group?.children??[]),
+      this.flightEffects,
+      ...(this.flightEffects?.children??[]),
+      ...(this.vfx?.group?.children??[]),
+      ...(this.vfx?.heatGroup?.children??[]),
+      ...(this.vfx?.decalGroup?.children??[]),
+      ...(this.vfx?.wreckGroup?.children??[]),
+      ...(this.vfx?.downwashGroup?.children??[]),
+      ...(this.vfx?.flareGroup?.children??[])
+    ]);
+    const saved=[];
+    for(const obj of candidates){
+      if(!obj||typeof obj.visible!=='boolean')continue;
+      saved.push([obj,obj.visible]);
+      obj.visible=true;
+    }
+    try{
+      await renderer.compileAsync(scene,camera);
+      return true;
+    }catch{
+      return false;
+    }finally{
+      for(let i=saved.length-1;i>=0;i--){
+        saved[i][0].visible=saved[i][1];
+      }
+    }
+  }
   aimAt(x,y){
     this.screenPoint.set(x/this.width*2-1,-y/this.height*2+1);
     this.raycaster.setFromCamera(this.screenPoint,this.camera);
@@ -2641,11 +2772,13 @@ export class FlightView {
         const padMat=new THREE.MeshStandardMaterial({color:'#1f3340',roughness:.55,metalness:.35});
         const pad=new THREE.Mesh(new THREE.CylinderGeometry(5.6,6.1,.45,8),padMat);
         const rimMat=new THREE.MeshBasicMaterial({color:'#ffb668',toneMapped:false});
-        const rim=new THREE.Mesh(new THREE.TorusGeometry(5.8,.18,6,32),rimMat);rim.rotation.x=Math.PI/2;rim.position.y=.25;
-        const barA=new THREE.Mesh(new THREE.BoxGeometry(1.1,.08,4.6),rimMat);barA.position.set(-1.3,.25,0);
-        const barB=new THREE.Mesh(new THREE.BoxGeometry(2.6,.08,1.0),rimMat);barB.position.set(-.55,.25,-1.7);
-        const barC=new THREE.Mesh(new THREE.BoxGeometry(2.1,.08,1.0),rimMat);barC.position.set(-.8,.25,0);
-        fg.add(pad,rim,barA,barB,barC);fg.userData={rimMat,rim};
+        const rim=new THREE.Mesh(mergeStaticMeshParts([
+          {geo:new THREE.TorusGeometry(5.8,.18,6,32),pos:[0,.25,0],rot:[Math.PI/2,0,0]},
+          {geo:new THREE.BoxGeometry(1.1,.08,4.6),pos:[-1.3,.25,0]},
+          {geo:new THREE.BoxGeometry(2.6,.08,1.0),pos:[-.55,.25,-1.7]},
+          {geo:new THREE.BoxGeometry(2.1,.08,1.0),pos:[-.8,.25,0]}
+        ]),rimMat);
+        fg.add(pad,rim);fg.userData={rimMat,rim};
         this.farpModel=fg;this.dynamic.add(fg);
       }
       this.farpModel.visible=true;
@@ -2741,7 +2874,7 @@ export class FlightView {
 
   updateParticles(dt){
     let count=0;for(let i=0;i<this.particles.length;i++){const p=this.particles[i];p.life-=dt;if(p.life<=0)continue;this.particles[count]=p;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy-=dt*(p.gravity??6);dummy.position.set(p.x,p.y,p.z);_sparkDir.set(p.vx,p.vy,p.vz);const spdSq=_sparkDir.lengthSq();if(spdSq>0.04){_sparkDir.multiplyScalar(1/Math.sqrt(spdSq));dummy.quaternion.setFromUnitVectors(up,_sparkDir);}else{dummy.quaternion.setFromAxisAngle(up,p.life*3);}const s=p.size*Math.min(1,p.life*4),stretch=clamp(1+Math.sqrt(spdSq)*0.09,1,3.2);dummy.scale.set(s,s*stretch,s);dummy.updateMatrix();this.particleMesh.setMatrixAt(count,dummy.matrix);color.set(p.color).multiplyScalar(.65+.55*p.life/p.max);this.particleMesh.setColorAt(count,color);count++;}
-    this.particles.length=count;this.particleMesh.count=count;this.particleMesh.instanceMatrix.needsUpdate=true;if(this.particleMesh.instanceColor)this.particleMesh.instanceColor.needsUpdate=true;
+    this.particles.length=count;this.particleMesh.count=count;this.particleMesh.visible=count>0;if(count){this.particleMesh.instanceMatrix.needsUpdate=true;if(this.particleMesh.instanceColor)this.particleMesh.instanceColor.needsUpdate=true;}
   }
   updateLabels(){
     const g=this.game,bossHud=document.querySelector('#boss-hud'),bossClearance=bossHud&&!bossHud.hidden?bossHud.getBoundingClientRect().bottom+12:0;
@@ -2974,7 +3107,11 @@ export class FlightView {
     disposePostProcessing(this);this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;this.skyTexture?.dispose();this.skyTexture=null;
     this.world?.dispose();this.world=null;disposeModel(this.flightEffects);this.flightEffects=null;disposeModel(this.helicopter);this.assets?.dispose();
     if(this.scene){disposeModel(this.scene);this.scene.clear();}
-    this.renderer?.dispose?.();
+    if(this.renderer){
+      disposeSharedKtx2Loader(this.renderer);
+      if(getRegisteredAtlasRenderer()===this.renderer)registerAtlasRenderer(null);
+      this.renderer.dispose?.();
+    }
     if(this.labelLayer)this.labelLayer.innerHTML='';
   }
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getMapLayout } from './map-layouts.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
 import { createSculptedTerrain, createTerrainSampler } from './terrain-mesh.js';
@@ -27,6 +28,41 @@ function rng(seed = 101) {
 function hash2(x, z, seed = 17) {
   const n = Math.sin(x * 127.1 + z * 311.7 + seed * 74.7) * 43758.5453123;
   return n - Math.floor(n);
+}
+
+function bakeStaticGeoParts(parts, { keepVertexColors = true } = {}) {
+  const m4 = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  const e = new THREE.Euler();
+  const q = new THREE.Quaternion();
+  const s = new THREE.Vector3();
+  const c = new THREE.Color();
+  const geos = parts.map(({ geo, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], color = '#ffffff' }) => {
+    const owned = geo.index ? geo.toNonIndexed() : geo.clone();
+    for (const attrName of Object.keys(owned.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+        owned.deleteAttribute(attrName);
+      }
+    }
+    if (!owned.getAttribute('normal')) owned.computeVertexNormals();
+    p.set(...pos);
+    e.set(...rot);
+    q.setFromEuler(e);
+    s.set(...scale);
+    m4.compose(p, q, s);
+    owned.applyMatrix4(m4);
+    if (keepVertexColors) {
+      const count = owned.getAttribute('position').count;
+      const colors = new Float32Array(count * 3);
+      c.set(color);
+      for (let i = 0; i < count; i++) c.toArray(colors, i * 3);
+      owned.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    }
+    return owned;
+  });
+  const merged = mergeGeometries(geos, false);
+  for (const g of geos) g.dispose();
+  return merged;
 }
 
 function createSculptedRockGeometry(variant = 0) {
@@ -533,6 +569,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     uniforms: surfUniforms,
     vertexShader: `varying vec2 vUv;
       void main() {
@@ -642,11 +679,45 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     }
   }
 
-  addInstanced('remaster-shore-rocks', rockGeo0, shoreRockMat, rockItems0, 'all', false);
-  addInstanced('remaster-shore-rocks-1', rockGeo1, shoreRockMat, rockItems1, 'all', false);
-  addInstanced('remaster-shore-rocks-2', rockGeo2, shoreRockMat, rockItems2, 'all', false);
-  const foamMesh = addInstanced('remaster-shore-foam', surfGeo, foamMat, foamItems, 'high', false);
-  if (foamMesh) foamStrips.push(foamMesh);
+  const rockParts = [];
+  const collectRocks = (geo, items) => {
+    for (const v of items) {
+      rockParts.push({
+        geo,
+        pos: [v.x, v.y, v.z],
+        rot: [v.rx ?? 0, v.ry ?? 0, v.rz ?? 0],
+        scale: [v.sx ?? 1, v.sy ?? 1, v.sz ?? 1],
+        color: v.color ?? '#ffffff'
+      });
+    }
+  };
+  collectRocks(rockGeo0, rockItems0);
+  collectRocks(rockGeo1, rockItems1);
+  collectRocks(rockGeo2, rockItems2);
+  if (rockParts.length) {
+    const shoreRockMergedGeo = registerGeo(bakeStaticGeoParts(rockParts));
+    const shoreRockMergedMat = registerMat(shoreRockMat.clone());
+    shoreRockMergedMat.vertexColors = true;
+    const rocksMesh = new THREE.Mesh(shoreRockMergedGeo, shoreRockMergedMat);
+    rocksMesh.name = 'remaster-shore-rocks';
+    rocksMesh.userData.tier = 'all';
+    rocksMesh.castShadow = false;
+    rocksMesh.receiveShadow = true;
+    rocksMesh.geometry.computeBoundingSphere();
+    root.add(rocksMesh);
+    if (rockItems1.length) {
+      const marker1 = new THREE.Object3D();
+      marker1.name = 'remaster-shore-rocks-1';
+      marker1.userData.tier = 'all';
+      root.add(marker1);
+    }
+    if (rockItems2.length) {
+      const marker2 = new THREE.Object3D();
+      marker2.name = 'remaster-shore-rocks-2';
+      marker2.userData.tier = 'all';
+      root.add(marker2);
+    }
+  }
 
   // 3. Unified Road Curbs, Sloped Bridge Approach Ramps, 4-Way Crosswalks & Streetlamps
   const curbItems = [];
@@ -850,14 +921,30 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     }
   }
 
-  addInstanced('remaster-curbs', boxGeo, curbMat, curbItems, 'high', false);
-  addInstanced('remaster-bridge-ribs', boxGeo, trussMat, bridgeTrussItems, 'all', true);
-  addInstanced('remaster-bridge-ramp-decks', boxGeo, trussMat, rampDeckItems, 'all', true);
+  if (lampPostItems.length) {
+    const lampUnitGeo = registerGeo(bakeStaticGeoParts([
+      { geo: cylGeo, pos: [0, 3.55, 0], scale: [0.09, 5.0, 0.09] },
+      { geo: boxGeo, pos: [0, 6.02, 0.5], scale: [0.13, 0.1, 1.1] }
+    ], { keepVertexColors: false }));
+    const lampUnits = lampPostItems.map(l => ({ x: l.x, y: 0, z: l.z, sx: 1, sy: 1, sz: 1 }));
+    addInstanced('remaster-lamp-posts', lampUnitGeo, trussMat, lampUnits, 'high', true);
+  }
+  const mergedCurbMat = registerMat(new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    vertexColors: false,
+    roughness: 0.66,
+    metalness: 0.10
+  }));
+  const curbHex = '#' + curbMat.color.getHexString();
+  const crossHex = '#' + crossPaintMat.color.getHexString();
+  const mergedCurbItems = [
+    ...curbItems.map(c => ({ ...c, color: curbHex })),
+    ...crosswalkItems.map(c => ({ ...c, color: crossHex })),
+    ...rampStripeItems.map(c => ({ ...c, color: crossHex }))
+  ];
+  addInstanced('remaster-curbs', boxGeo, mergedCurbMat, mergedCurbItems, 'high', false);
+  addInstanced('remaster-bridge-ribs', boxGeo, trussMat, [...bridgeTrussItems, ...rampDeckItems], 'all', true);
   addInstanced('remaster-bridge-ramps', boxGeo, rampRoadMat, rampRoadItems, 'all', false);
-  addInstanced('remaster-bridge-ramp-stripes', boxGeo, crossPaintMat, rampStripeItems, 'high', false);
-  addInstanced('remaster-crosswalks', boxGeo, crossPaintMat, crosswalkItems, 'high', false);
-  addInstanced('remaster-lamp-posts', cylGeo, trussMat, lampPostItems, 'high', true);
-  addInstanced('remaster-lamp-arms', boxGeo, trussMat, lampArmItems, 'high', false);
   addInstanced('remaster-lamp-bulbs', boxGeo, lampBulbMat, lampBulbItems, 'high', false);
   addInstanced('remaster-light-pools', discGeo, poolMat, lightPoolItems, 'high', false);
 
@@ -1031,13 +1118,14 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     roughness: 0.18,
     metalness: 0.65
   }));
-  const headlightMat = registerMat(new THREE.MeshBasicMaterial({ color: '#ffdf9e' }));
-  const taillightMat = registerMat(new THREE.MeshBasicMaterial({ color: '#ff5268' }));
 
-  addInstanced('remaster-yard-containers', boxGeo, propStdMat, crateItems, 'high', true);
-  addInstanced('remaster-parked-cars', boxGeo, propStdMat, parkedCarBodyItems, 'high', true);
+  const yardPropItems = [
+    ...crateItems,
+    ...parkedCarBodyItems,
+    ...cabinetItems.map(c => ({ ...c, color: '#' + trussMat.color.getHexString() }))
+  ];
+  addInstanced('remaster-yard-props', boxGeo, propStdMat, yardPropItems, 'high', true);
   addInstanced('remaster-parked-cabins', boxGeo, propGlassMat, parkedCarCabItems, 'high', false);
-  addInstanced('remaster-utility-cabinets', boxGeo, trussMat, cabinetItems, 'high', true);
 
   // Biome ground clutter (reeds, snags, talus, or ice crystal shards)
   const clutterItems = [];
@@ -1105,6 +1193,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       uniforms: mistUniform,
       vertexShader: `varying vec2 vUv; varying float vSeed;
         void main() {
@@ -1129,12 +1218,16 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     addInstanced('remaster-valley-mist', mistGeo, mistMat, mistItems, 'high', false);
   }
 
-  let zCarBodyMesh = null, zCarCabinMesh = null, zCarHeadMesh = null, zCarTailMesh = null, zCarBeamMesh = null;
+  let zCarBodyMesh = null, zCarCabinMesh = null, zCarLightsMesh = null, zCarBeamMesh = null;
   if (zCars.length) {
     const zBodies = zCars.map(c => ({ x: c.x, y: 1.76, z: c.z, sx: 1.3, sy: 0.66, sz: 2.7, color: c.color }));
     const zCabins = zCars.map(c => ({ x: c.x, y: 2.18, z: c.z - 0.18 * c.dir, sx: 1.12, sy: 0.42, sz: 1.32 }));
-    const zHeads = zCars.map(c => ({ x: c.x, y: 1.72, z: c.z + c.dir * 1.38, sx: 1.04, sy: 0.14, sz: 0.07 }));
-    const zTails = zCars.map(c => ({ x: c.x, y: 1.74, z: c.z - c.dir * 1.38, sx: 0.98, sy: 0.13, sz: 0.07 }));
+    const zLights = [];
+    for (const c of zCars) {
+      zLights.push({ x: c.x, y: 1.72, z: c.z + c.dir * 1.38, sx: 1.04, sy: 0.14, sz: 0.07, color: '#ffdf9e' });
+      zLights.push({ x: c.x, y: 1.74, z: c.z - c.dir * 1.38, sx: 0.98, sy: 0.13, sz: 0.07, color: '#ff5268' });
+    }
+    const zLightMat = registerMat(new THREE.MeshBasicMaterial({ color: '#ffffff' }));
     const beamGeo = registerGeo(new THREE.PlaneGeometry(2.2, 5.2));
     beamGeo.rotateX(-Math.PI / 2);
     const beamMat = registerMat(new THREE.ShaderMaterial({
@@ -1163,8 +1256,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     const zBeams = zCars.map(c => ({ x: c.x, y: 1.29, z: c.z + c.dir * 3.85, ry: c.dir > 0 ? Math.PI : 0, sx: 1, sy: 1, sz: 1 }));
     zCarBodyMesh = addInstanced('remaster-z-traffic-body', boxGeo, propStdMat, zBodies, 'all', true, true);
     zCarCabinMesh = addInstanced('remaster-z-traffic-cabin', boxGeo, propGlassMat, zCabins, 'all', false, true);
-    zCarHeadMesh = addInstanced('remaster-z-traffic-head', boxGeo, headlightMat, zHeads, 'all', false, true);
-    zCarTailMesh = addInstanced('remaster-z-traffic-tail', boxGeo, taillightMat, zTails, 'all', false, true);
+    zCarLightsMesh = addInstanced('remaster-z-traffic-lights', boxGeo, zLightMat, zLights, 'all', false, true);
     zCarBeamMesh = addInstanced('remaster-z-traffic-beams', beamGeo, beamMat, zBeams, 'high', false, true);
   }
 
@@ -1175,6 +1267,8 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     : kind === 'rain' ? [[-34, 88, 1.2, 13]]
     : [];
 
+  let scenicShipMeshes = null;
+  const scenicShipRecords = [];
   if (scenicShipCoords.length) {
     const shipGeo = registerGeo(createShipHullGeometry());
     const hullPbr = createSurfacePbrMaps('plate', 128, 3);
@@ -1186,84 +1280,93 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
       normalMap: hullPbr.normalMap,
       roughnessMap: hullPbr.roughnessMap
     }));
-    const deckMat = registerMat(new THREE.MeshStandardMaterial({ color: '#d17b4e', roughness: 0.65, metalness: 0.1 }));
-    const cabinMat = registerMat(new THREE.MeshStandardMaterial({ color: '#e6eee6', roughness: 0.48, metalness: 0.12 }));
     const beaconMat = registerMat(new THREE.MeshBasicMaterial({ color: '#ffd98a' }));
 
+    const hullItems = [], lampItems = [];
     for (const [sx, sz, ry, length] of scenicShipCoords) {
       if (layout.land.some(r => nearRect(sx, sz, r, length * 0.65))) continue;
       if (sites.some(s => s.platform && s.platform.path?.some(p => Math.hypot(p.x - sx, p.z - sz) < 22))) continue;
-      const ship = new THREE.Group();
+      const beam = length * 0.34;
+      const ship = new THREE.Object3D();
       ship.position.set(sx, waterLevel + 0.1, sz);
       ship.rotation.y = ry;
-
-      const beam = length * 0.34;
-      const hull = new THREE.Mesh(shipGeo, shipHullMat);
-      hull.scale.set(beam, 2.2, length);
-      hull.castShadow = true; hull.receiveShadow = true;
-
-      const deck = new THREE.Mesh(boxGeo, deckMat);
-      deck.position.set(0, 2.28, length * 0.03);
-      deck.scale.set(beam * 0.72, 0.22, length * 0.74);
-
-      const bridge = new THREE.Mesh(boxGeo, cabinMat);
-      bridge.position.set(0, 3.35, length * 0.16);
-      bridge.scale.set(beam * 0.56, 1.9, length * 0.26);
-      bridge.castShadow = true;
-
-      const mast = new THREE.Mesh(cylGeo, trussMat);
-      mast.position.set(0, 4.9, length * 0.16);
-      mast.scale.set(0.12, 1.7, 0.12);
-
-      const lamp = new THREE.Mesh(boxGeo, beaconMat);
-      lamp.position.set(0, 5.85, length * 0.16);
-      lamp.scale.set(0.32, 0.22, 0.32);
-
-      ship.add(hull, deck, bridge, mast, lamp);
-      root.add(ship);
-      animatedBoats.push({ ship, baseY: waterLevel + 0.12, phase: sx * 0.13 + sz * 0.07 });
+      const idx = hullItems.length;
+      hullItems.push({ x: sx, y: waterLevel + 0.1, z: sz, ry, sx: beam, sy: 2.2, sz: length });
+      lampItems.push({ x: sx, y: waterLevel + 5.95, z: sz, ry, sx: 0.32, sy: 0.22, sz: 0.32 });
+      const entry = { ship, baseY: waterLevel + 0.12, phase: sx * 0.13 + sz * 0.07, idx, beam, length };
+      animatedBoats.push(entry);
+      scenicShipRecords.push(entry);
+    }
+    if (scenicShipRecords.length) {
+      const superGeo = registerGeo(bakeStaticGeoParts([
+        { geo: boxGeo, pos: [0, 2.28, 0.03], scale: [0.72, 0.22, 0.74], color: '#d17b4e' },
+        { geo: boxGeo, pos: [0, 3.35, 0.16], scale: [0.56, 1.9, 0.26], color: '#e6eee6' },
+        { geo: cylGeo, pos: [0, 4.9, 0.16], scale: [0.025, 1.7, 0.012], color: '#' + trussMat.color.getHexString() }
+      ]));
+      const superMat = registerMat(new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 0.56,
+        metalness: 0.14
+      }));
+      scenicShipMeshes = {
+        hull: addInstanced('remaster-scenic-ship-hulls', shipGeo, shipHullMat, hullItems, 'all', true, true),
+        superstructure: addInstanced('remaster-scenic-ship-bridges', superGeo, superMat, hullItems, 'all', true, true),
+        lamp: addInstanced('remaster-scenic-ship-lamps', boxGeo, beaconMat, lampItems, 'all', false, true)
+      };
     }
   }
 
   // 8. Horizon Storytelling Landmarks: Offshore Wind Turbines, Distant Plumes & Far Skylines
+  let offshoreHubMesh = null, offshoreBeaconMesh = null;
   if (kind === 'islands' || kind === 'harbor') {
     const turbineCoords = kind === 'islands'
       ? [[-146, -124, 0.35], [-128, -138, 0.4], [134, -126, -0.3], [154, -140, -0.25], [146, -92, -0.45]]
       : [[-150, -132, 0.25], [-132, -144, 0.25], [148, -128, -0.35]];
     const towerMat = registerMat(new THREE.MeshStandardMaterial({ color: '#dbe7ec', roughness: 0.42, metalness: 0.28 }));
     const redBeaconMat = registerMat(new THREE.MeshBasicMaterial({ color: '#ff5c5c', toneMapped: false }));
-    const bladeGeo = registerGeo(new THREE.BoxGeometry(0.45, 7.6, 0.14));
-    bladeGeo.translate(0, 3.8, 0);
+    const bladePieces = [];
+    for (let b = 0; b < 3; b++) {
+      const piece = new THREE.BoxGeometry(0.45, 7.6, 0.14);
+      piece.translate(0, 3.8, 0);
+      piece.rotateZ((b * TAU) / 3);
+      bladePieces.push(piece);
+    }
+    const rotorHubGeo = registerGeo(mergeGeometries(bladePieces, false));
+    for (const p of bladePieces) p.dispose();
+
+    const tTowers = [], tBeacons = [], tHubs = [];
     for (let i = 0; i < turbineCoords.length; i++) {
       const [tx, tz, ry] = turbineCoords[i];
-      const turbine = new THREE.Group();
-      turbine.name = `remaster-offshore-turbine-${i}`;
-      turbine.userData.tier = 'high';
-      turbine.position.set(tx, waterLevel, tz);
-      turbine.rotation.y = ry;
-      const base = new THREE.Mesh(cylGeo, curbMat);
-      base.scale.set(1.3, 3.2, 1.3);
-      base.position.y = 1.6;
-      const mast = new THREE.Mesh(cylGeo, towerMat);
-      mast.scale.set(0.55, 22, 0.55);
-      mast.position.y = 13.2;
-      const nacelle = new THREE.Mesh(boxGeo, towerMat);
-      nacelle.scale.set(1.5, 1.35, 3.2);
-      nacelle.position.set(0, 24.4, -0.3);
-      const beacon = new THREE.Mesh(boxGeo, redBeaconMat);
-      beacon.scale.set(0.38, 0.38, 0.38);
-      beacon.position.set(0, 25.35, -0.9);
-      const hub = new THREE.Group();
-      hub.position.set(0, 24.4, 1.45);
-      for (let b = 0; b < 3; b++) {
-        const blade = new THREE.Mesh(bladeGeo, towerMat);
-        blade.rotation.z = (b * TAU) / 3;
-        hub.add(blade);
-      }
-      turbine.add(base, mast, nacelle, beacon, hub);
-      root.add(turbine);
-      animatedTurbines.push({ hub, beacon, speed: 0.95 + (i % 3) * 0.22, phase: i * 1.4 });
+      const cos = Math.cos(ry), sin = Math.sin(ry);
+      const worldPt = (lx, ly, lz) => [tx + lx * cos + lz * sin, waterLevel + ly, tz - lx * sin + lz * cos];
+      tTowers.push({ x: tx, y: waterLevel, z: tz, ry, sx: 1, sy: 1, sz: 1 });
+      const [bx, by, bz] = worldPt(0, 25.35, -0.9);
+      tBeacons.push({ x: bx, y: by, z: bz, ry, sx: 0.38, sy: 0.38, sz: 0.38 });
+      const [hx, hy, hz] = worldPt(0, 24.4, 1.45);
+      tHubs.push({ x: hx, y: hy, z: hz, ry, sx: 1, sy: 1, sz: 1 });
+      animatedTurbines.push({
+        index: i,
+        x: hx, y: hy, z: hz, ry,
+        bx, by, bz,
+        speed: 0.95 + (i % 3) * 0.22,
+        phase: i * 1.4
+      });
     }
+    const turbineTowerGeo = registerGeo(bakeStaticGeoParts([
+      { geo: cylGeo, pos: [0, 1.6, 0], scale: [1.3, 3.2, 1.3], color: '#' + curbMat.color.getHexString() },
+      { geo: cylGeo, pos: [0, 13.2, 0], scale: [0.55, 22, 0.55], color: '#dbe7ec' },
+      { geo: boxGeo, pos: [0, 24.4, -0.3], scale: [1.5, 1.35, 3.2], color: '#dbe7ec' }
+    ]));
+    const turbineTowerMat = registerMat(new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.48,
+      metalness: 0.24
+    }));
+    addInstanced('remaster-offshore-turbine-towers', turbineTowerGeo, turbineTowerMat, tTowers, 'high', false);
+    offshoreBeaconMesh = addInstanced('remaster-offshore-turbine-beacons', boxGeo, redBeaconMat, tBeacons, 'high', false, true);
+    offshoreHubMesh = addInstanced('remaster-offshore-turbine-hubs', rotorHubGeo, towerMat, tHubs, 'high', false, true);
   }
 
   if (kind === 'wildfire' || kind === 'volcano') {
@@ -1277,6 +1380,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       uniforms: plumeUniform,
       vertexShader: `varying vec2 vUv; varying float vSeed;
         void main() {
@@ -1318,8 +1422,11 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     kind, layout, waterLevel, root,
     registerGeo, registerMat, addInstanced, animatedBoats,
     boxGeo, cylGeo, rockGeo0, rockGeo1, rockGeo2, surfGeo,
-    shoreRockMat, snowMat, foamMat, trussMat, curbMat
+    shoreRockMat, snowMat, foamMat, trussMat, curbMat, foamItems
   }, world, mission);
+
+  const foamMesh = addInstanced('remaster-shore-foam', surfGeo, foamMat, foamItems, 'high', false);
+  if (foamMesh) foamStrips.push(foamMesh);
 
   const remasterBoatWakes = (!['dry', 'lava'].includes(layout.terrain) && animatedBoats.length)
     ? createVesselWakeQuads(animatedBoats, { waterY: waterLevel + 0.04, opacity: 0.42, tier: 'high' })
@@ -1348,14 +1455,20 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     const lanternMat = registerMat(new THREE.MeshBasicMaterial({ color: '#fff3c4', toneMapped: false }));
     const lantern = new THREE.Mesh(boxGeo, lanternMat);
     lantern.scale.set(0.9, 0.7, 0.9);
-    const beamConeGeo = registerGeo(new THREE.ConeGeometry(4.2, 34, 16, 1, true));
-    beamConeGeo.translate(0, -17, 0);
-    beamConeGeo.rotateX(-Math.PI / 2);
+    const beamConeA = new THREE.ConeGeometry(4.2, 34, 16, 1, true);
+    beamConeA.translate(0, -17, 0);
+    beamConeA.rotateX(-Math.PI / 2);
+    const beamConeB = beamConeA.clone();
+    beamConeB.rotateY(Math.PI);
+    const beamConeGeo = registerGeo(mergeGeometries([beamConeA, beamConeB], false));
+    beamConeA.dispose();
+    beamConeB.dispose();
     const beamConeMat = registerMat(new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       uniforms: { uColor: { value: new THREE.Color('#ffe8a8') } },
       vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform vec3 uColor; varying vec2 vUv;
@@ -1364,10 +1477,8 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
           gl_FragColor = vec4(uColor, fade * 0.22);
         }`
     }));
-    const coneA = new THREE.Mesh(beamConeGeo, beamConeMat);
-    const coneB = new THREE.Mesh(beamConeGeo, beamConeMat);
-    coneB.rotation.y = Math.PI;
-    hub.add(lantern, coneA, coneB);
+    const beamPair = new THREE.Mesh(beamConeGeo, beamConeMat);
+    hub.add(lantern, beamPair);
     beamGroup.add(hub);
     root.add(beamGroup);
     lighthousePivot = hub;
@@ -1381,6 +1492,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color('#5ee8ff') } },
       vertexShader: `varying vec2 vUv; varying float vSeed;
         void main() {
@@ -1421,6 +1533,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       uniforms: {
         uTime: { value: 0 },
         uColor: { value: new THREE.Color(kind === 'volcano' ? '#ff642e' : '#ff9a3d') }
@@ -1479,6 +1592,35 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
   }
 
   let disposed = false;
+  const animDummy = new THREE.Object3D();
+  const partMat4 = new THREE.Matrix4();
+  const localMat4 = new THREE.Matrix4();
+  const localScale = new THREE.Vector3();
+  const localPos = new THREE.Vector3();
+  const localQuat = new THREE.Quaternion();
+  const identityQuat = new THREE.Quaternion();
+  const syncScenicShips = () => {
+    if (!scenicShipMeshes || !scenicShipRecords.length) return;
+    for (const r of scenicShipRecords) {
+      r.ship.updateMatrix();
+      const setPart = (instMesh, lx, ly, lz, sx, sy, sz) => {
+        if (!instMesh) return;
+        localPos.set(lx, ly, lz);
+        localScale.set(sx, sy, sz);
+        localMat4.compose(localPos, identityQuat, localScale);
+        partMat4.multiplyMatrices(r.ship.matrix, localMat4);
+        instMesh.setMatrixAt(r.idx, partMat4);
+      };
+      setPart(scenicShipMeshes.hull, 0, 0, 0, r.beam, 2.2, r.length);
+      setPart(scenicShipMeshes.superstructure, 0, 0, 0, r.beam, 1, r.length);
+      setPart(scenicShipMeshes.lamp, 0, 5.85, r.length * 0.16, 0.32, 0.22, 0.32);
+    }
+    for (const m of Object.values(scenicShipMeshes)) {
+      if (m) m.instanceMatrix.needsUpdate = true;
+    }
+  };
+  syncScenicShips();
+
   let lastTrafficTime = 0;
   root.userData = {
     update(time, settings) {
@@ -1532,16 +1674,30 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
         if (thermalVentMat) thermalVentMat.uniforms.uTime.value = time;
         horizonPerimeter.update(time, settings);
         for (const t of animatedTurbines) {
-          t.hub.rotation.z = time * t.speed + t.phase;
-          if (t.beacon) {
+          if (offshoreHubMesh) {
+            animDummy.position.set(t.x, t.y, t.z);
+            animDummy.rotation.set(0, t.ry, time * t.speed + t.phase, 'YXZ');
+            animDummy.scale.set(1, 1, 1);
+            animDummy.updateMatrix();
+            offshoreHubMesh.setMatrixAt(t.index, animDummy.matrix);
+          }
+          if (offshoreBeaconMesh) {
             const pulse = 0.5 + 0.5 * Math.sin(time * 3.8 + t.phase);
-            t.beacon.scale.setScalar(0.28 + pulse * 0.28);
+            const s = 0.38 * (0.28 + pulse * 0.28);
+            animDummy.position.set(t.bx, t.by, t.bz);
+            animDummy.rotation.set(0, t.ry, 0);
+            animDummy.scale.setScalar(s);
+            animDummy.updateMatrix();
+            offshoreBeaconMesh.setMatrixAt(t.index, animDummy.matrix);
           }
         }
+        if (offshoreHubMesh) offshoreHubMesh.instanceMatrix.needsUpdate = true;
+        if (offshoreBeaconMesh) offshoreBeaconMesh.instanceMatrix.needsUpdate = true;
         for (const b of animatedBoats) {
           b.ship.position.y = b.baseY + Math.sin(time * 1.1 + b.phase) * 0.14;
           b.ship.rotation.z = Math.sin(time * 0.8 + b.phase) * 0.025;
         }
+        if (scenicShipRecords.length) syncScenicShips();
         const dt = Math.max(0, Math.min(0.1, time - lastTrafficTime));
         if (dt > 0 && zCars.length) {
           for (let i = 0; i < zCars.length; i++) {
@@ -1561,11 +1717,11 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
             carDummy.position.set(c.x, 1.72, c.z + c.dir * 1.38);
             carDummy.scale.set(1.04, 0.14, 0.07);
             carDummy.updateMatrix();
-            zCarHeadMesh?.setMatrixAt(i, carDummy.matrix);
+            zCarLightsMesh?.setMatrixAt(i * 2, carDummy.matrix);
             carDummy.position.set(c.x, 1.74, c.z - c.dir * 1.38);
             carDummy.scale.set(0.98, 0.13, 0.07);
             carDummy.updateMatrix();
-            zCarTailMesh?.setMatrixAt(i, carDummy.matrix);
+            zCarLightsMesh?.setMatrixAt(i * 2 + 1, carDummy.matrix);
             if (zCarBeamMesh) {
               carDummy.rotation.set(0, c.dir > 0 ? Math.PI : 0, 0);
               carDummy.position.set(c.x, 1.29, c.z + c.dir * 3.85);
@@ -1576,8 +1732,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
           }
           if (zCarBodyMesh) zCarBodyMesh.instanceMatrix.needsUpdate = true;
           if (zCarCabinMesh) zCarCabinMesh.instanceMatrix.needsUpdate = true;
-          if (zCarHeadMesh) zCarHeadMesh.instanceMatrix.needsUpdate = true;
-          if (zCarTailMesh) zCarTailMesh.instanceMatrix.needsUpdate = true;
+          if (zCarLightsMesh) zCarLightsMesh.instanceMatrix.needsUpdate = true;
           if (zCarBeamMesh) zCarBeamMesh.instanceMatrix.needsUpdate = true;
         }
       }
