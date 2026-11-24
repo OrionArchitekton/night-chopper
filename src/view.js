@@ -38,6 +38,8 @@ import { applyBiomeBloom } from './bloom-tuning.js';
 import { createWinchCable } from './winch-cable.js';
 import { createWindsocks } from './windsocks.js';
 import { computeSearchlightClip, rayAabbDistance } from './los-occlusion.js';
+import { applyTacticalDioramaLighting, attachHeroFresnelRim, setGridBlackout } from './tactical-diorama-lighting.js';
+import { updateWater } from './district-water.js';
 import { MISSIONS, PILOTS, clamp, lerp, dist } from './config.js';
 
 let heightFogInstalled = false;
@@ -131,7 +133,7 @@ function drawFlightFrame(view) {
     view.composer.render();
   } else {
     syncSharedDepth(null);
-    view.renderer.render(view.scene, view.camera);
+    view.renderer?.render?.(view.scene, view.camera);
   }
 }
 function disposePostProcessing(view) {
@@ -338,14 +340,32 @@ function createUpgradeRig() {
   const navBeacon = new THREE.Mesh(navGeo, navBeaconMat); navBeacon.position.set(0, -.58, 1.65); navBeacon.scale.setScalar(1.1);
   navGroup.add(navPort, navStbd, navStrobe, navBeacon);
 
+  const cabinPipsGroup = new THREE.Group();
+  cabinPipsGroup.name = 'Cabin occupancy pips';
+  const pipGeo = new THREE.SphereGeometry(.11, 6, 5);
+  const cabinPips = Array.from({ length: 6 }, (_, idx) => {
+    const pipMat = new THREE.MeshBasicMaterial({ color: '#374f60', transparent: true, opacity: .34, toneMapped: false });
+    const pip = new THREE.Mesh(pipGeo, pipMat);
+    const side = idx % 2 === 0 ? -1 : 1;
+    const row = Math.floor(idx / 2);
+    pip.position.set(side * .72, -.18, -.36 + row * .42);
+    pip.scale.setScalar(.68);
+    pip.visible = false;
+    cabinPipsGroup.add(pip);
+    return pip;
+  });
+  cabinPipsGroup.visible = false;
+
   armorGroup.visible = gunsGroup.visible = rotorGroup.visible = rocketsGroup.visible = aceGroup.visible = false;
-  group.add(armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, chinTurret, navGroup);
+  group.add(armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, chinTurret, navGroup, cabinPipsGroup);
   group.userData = {
     armorGroup, gunsGroup, rotorGroup, rocketsGroup, aceGroup, chinTurret, navGroup, navPort, navStbd, navStrobe, navBeacon,
+    cabinPipsGroup, cabinPips,
     navRedMat, navGreenMat, navStrobeMat, navBeaconMat, exhaustMat,
     flameL, flameR, podL, podR, gunL, gunR, tipL, tipR, stripeL, stripeR,
     dispose() {
-      for (const g of [boxGeo, cylGeo, coneGeo, podGeo, navGeo]) g.dispose();
+      for (const g of [boxGeo, cylGeo, coneGeo, podGeo, navGeo, pipGeo]) g.dispose();
+      for (const pip of cabinPips) pip.material.dispose();
       for (const m of [armorMat, gunMat, muzzleMat, exhaustMat, podMat, aceMat, navRedMat, navGreenMat, navStrobeMat, navBeaconMat]) m.dispose();
       group.removeFromParent();
     }
@@ -531,7 +551,7 @@ export class FlightView {
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.AgXToneMapping;this.renderer.toneMappingExposure=1.24;
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#132438');this.scene.fog=new THREE.FogExp2('#152d45',.0038);
-    this.camera=new THREE.PerspectiveCamera(47,innerWidth/innerHeight,.2,700);
+    this.camera=new THREE.PerspectiveCamera(44,innerWidth/innerHeight,.2,700);
     this.camera.position.set(44,45,74);this.look=new THREE.Vector3(3,14,0);this.camera.lookAt(this.look);
     this.initEnvironment();
     const hemi=this.hemisphere=new THREE.HemisphereLight('#bddff7','#35425a',2.2);this.scene.add(hemi);
@@ -672,7 +692,7 @@ export class FlightView {
     this.scene.add(this.samLaser);
     this.smokeTimer=0;this.flareSpawnTimer=0;this.hitStopTimer=0;
     this.activeUpgrades={armor:0,guns:0,rotor:0,rockets:0};this.activeLivery='stock';
-    this.upgradeRig=createUpgradeRig();(this.helicopter.userData.visual||this.helicopter).add(this.upgradeRig);
+    this.upgradeRig=null;this.ensureUpgradeRig();
     this.enemySearchlights=this.compatibility?[]:Array.from({length:4},()=>{const sl=createPatrolSearchlight();this.scene.add(sl);return sl;});
     this.projectiles = createProjectileMeshes(this.compatibility);
     this.scene.add(this.projectiles.group);
@@ -997,7 +1017,8 @@ export class FlightView {
     if(this.pylonTetherGroup){disposeModel(this.pylonTetherGroup);this.pylonTetherGroup=null;}
     this.surfacePolish?.userData.dispose();this.surfacePolish=null;disposeModel(this.atmosphere);this.atmosphere=null;this.flightEffects?.userData.reset();
     for(const map of [this.enemyModels,this.pickupModels,this.mapHazardModels,this.bombModels,this.destructibleModels,this.sensorBeaconModels,this.supplyCrateModels]){map?.forEach(disposeModel);map?.clear();}
-    this.rescueModels?.forEach(m=>{disposeModel(m.beacon);disposeModel(m.person);disposeModel(m.skyhook);disposeModel(m.vehicle);disposeModel(m.lock);});this.rescueModels=[];
+    this.rescueModels?.forEach(m=>{disposeModel(m.beacon);disposeModel(m.person);disposeModel(m.skyhook);disposeModel(m.vehicle);disposeModel(m.lock);for(const crew of m.extraCrew??[])disposeModel(crew);m.extraCrew=[];});this.rescueModels=[];
+    this.disposeCrashWrecks?.();
     disposeModel(this.baseBeacon);this.baseBeacon=null;this.hazardLabels?.clear();this.particles=[];
     if(this.particleMesh)this.particleMesh.count=0;this.projectiles?.clear();this.vfx?.clear();
   }
@@ -1035,6 +1056,7 @@ export class FlightView {
       if(!this.compatibility&&resolvedTier!=='low'){
         attachAtlasSurvivor(person,workingDeck,{quality:resolvedTier});
       }
+      person.traverse?.(o=>{if(o.isMesh&&o.material?.isMeshStandardMaterial&&!(o.material.emissive?.getHex?.()>0))attachHeroFresnelRim(o.material,{role:'evacuee',warmMix:.55,rimScale:1.18});});
       if(workingDeck){this.deckCrew=person;this.deckCrewIndex=i;}
       person.position.set(site.x,site.y+.3,site.z);this.dynamic.add(person);
       const vehicle=site.platform?createRescuePlatform(site.platform.type,mission.mapKind,{quality:resolvedTier,compatibility:this.compatibility}):null;
@@ -1058,7 +1080,7 @@ export class FlightView {
       skyhook.position.set(site.x,18,site.z);skyhook.visible=false;this.dynamic.add(skyhook);
       const lock=createRescueLock();this.dynamic.add(lock);
       const markerMaterials=[];for(const model of [beacon,skyhook])model.traverse(o=>{if(o.material?.color)markerMaterials.push({material:o.material,color:o.material.color.clone()});});
-      return {beacon,person,skyhook,vehicle,lock,markerMaterials,locked:false,site,i};
+      return {beacon,person,extraCrew:[],skyhook,vehicle,lock,markerMaterials,locked:false,site,i};
     });
     if(this.baseBeacon)disposeModel(this.baseBeacon);this.baseBeacon=createBeacon(winter?'#3d6f9f':'#a9d9ff',7.5);this.baseBeacon.position.set(mission.base.x,mission.base.y+.2,mission.base.z);this.dynamic.add(this.baseBeacon);
     for(const [i,d] of (mission.mapHazards??[]).entries()){const id=d.id??`map-${mission.index}-${i}`,model=createMapHazard(d);model.userData.descriptor=d;model.userData.update(initialHazard(d),0,this.settings.reduceMotion);this.mapHazardModels.set(id,model);this.dynamic.add(model);}
@@ -1123,6 +1145,7 @@ export class FlightView {
     if(this.searchlightCone){this.helicopter.add(this.searchlightCone);this.searchlightCone.visible=getRenderQuality(resolvedTier).shadows&&!this.compatibility&&aircraft==='helicopter';}
     if(this.rotorBlurDisc){(this.helicopter.userData.visual||this.helicopter).add(this.rotorBlurDisc);this.rotorBlurDisc.visible=false;}
     if(this.upgradeRig){(this.helicopter.userData.visual||this.helicopter).add(this.upgradeRig);this.setUpgrades(this.activeUpgrades,this.activeLivery);}
+    if(this.mission?.mapKind)applyTacticalDioramaLighting(this,this.mission,{syncFillLight:false});
   }
   setUpgrades(upgrades={},livery=this.activeLivery||'stock'){
     this.activeUpgrades={armor:upgrades?.armor||0,guns:upgrades?.guns||0,rotor:upgrades?.rotor||0,rockets:upgrades?.rockets||0};
@@ -1404,8 +1427,8 @@ export class FlightView {
       this.vfx?.spawnExplosion(e.x,e.y??18,e.z,false,'explosion',this.qualityLevel,reduce);
     }else if(e.type==='shieldBlock'){
       this.vfx?.spawnRicochet(e.x,e.y??18,e.z,'#8ed4ff');
-    }else if(e.type==='zoneUnlocked'||e.type==='pylonsCleared'||e.type==='jammerDown'||e.type==='bossPhaseShift'){
-      const isPhase=e.type==='bossPhaseShift';
+    }else if(e.type==='zoneUnlocked'||e.type==='pylonsCleared'||e.type==='jammerDown'||e.type==='bossPhaseShift'||e.type==='bossHardpoint'||e.type==='bossPhaseBreak'||e.type==='bossCoreBreak'||e.type==='phaseBreak'){
+      const isPhase=e.type==='bossPhaseShift'||e.type==='bossPhaseBreak'||e.type==='phaseBreak';
       const col=isPhase?'#ffae5c':e.type==='jammerDown'?'#c78dff':'#76f8ff';
       const bx=e.x??this.game?.boss?.x??0,by=e.y??this.game?.boss?.y??18,bz=e.z??this.game?.boss?.z??0;
       this.vfx?.spawnShockwave(bx,by,bz,col,isPhase?38:24);
@@ -1414,6 +1437,23 @@ export class FlightView {
         this.spawnCallout?.(bx,by+3.8,bz,e.text||'PHASE SHIFT!','boss');
         if(!reduce)this.camRecoil=Math.max(this.camRecoil,.52);
       }
+      if(!reduce&&e.type!=='zoneUnlocked'&&e.type!=='pylonsCleared'&&e.type!=='jammerDown'){
+        this.hitStopTimer=Math.max(this.hitStopTimer||0,.042);
+      }
+    }else if(e.type==='crashImpact'){
+      const ix=e.x??0,iz=e.z??0,iy=e.surfaceY??e.y??0.5;
+      if(e.waterImpact){
+        this.vfx?.spawnWaterSpray?.(ix,iy+0.1,iz,true);
+        const waterU=this.world?.group?.getObjectByName?.('Animated open water')?.material?.uniforms?.uImpactPos;
+        if(waterU)waterU.value.set(ix,iz,this.world?.mapKind==='islands'?this.time*1.7:this.time,0.9);
+      }else{
+        this.vfx?.spawnExplosion?.(ix,iy,iz,false,'explosion',this.qualityLevel,reduce);
+        this.vfx?.spawnScorchDecal?.(ix,iy,iz,3.6,'#181412',24);
+        this.vfx?.spawnWreckage?.(ix,iy,iz,0.85,e.enemyType||'wreck');
+      }
+      if(this.particles&&this.settings)this.burst({x:ix,y:iy,z:iz,big:Boolean(e.waterImpact)},e.waterImpact?'rescue':'explosion');
+    }else if(e.type==='hitstop'){
+      if(!reduce&&e.durationMs>0)this.hitStopTimer=Math.max(this.hitStopTimer||0,e.durationMs/1000);
     }
     if((e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow'||(e.type==='weatherFront'&&e.phase==='active'&&e.lightning))&&!reduce){
       this.lightningFlash=1;
@@ -1430,7 +1470,8 @@ export class FlightView {
     time=this.menu?time:(this.game?.time??0);
     if(this.hitStopTimer>0){this.hitStopTimer=Math.max(0,this.hitStopTimer-dt);}
     this._empPulseTimer=Math.max(0,(this._empPulseTimer||0)-dt);
-    const hitStopScale=this.hitStopTimer>0?.25:1;
+    const visualHitstop=this.hitStopTimer>0||(!this.settings.reduceMotion&&(this.game?.hitstopTimer??0)>0);
+    const hitStopScale=visualHitstop?.25:1;
     const simDt=(this.menu||this.game?.state==='playing'?dt:0)*hitStopScale;const cameraDt=this.menu||this.game?.state==='briefing'?dt:simDt;this.time=time;
     const wf=!this.menu?this.game?.weatherFront:null;
     const frontIntensity=wf?.intensity??0;
@@ -1866,8 +1907,10 @@ export class FlightView {
       }
     }
     const overdriveFov=(this.game?.combo??0)>=6?1.8:0;
-    const targetFov=(!this.menu&&p&&!this.settings.reduceMotion)?(close?49.5:46.5)+(p.boosting?5.5:0)+overdriveFov+(this.hitStopTimer>0?-2.2:0)+Math.max(0,clamp(Math.hypot(p.vx,p.vz)/Math.max(1,this.game.speed),0,1.6)-.9)*3:47;
+    const targetFov=(!this.menu&&p&&!this.settings.reduceMotion)?(close?46.5:43.5)+(p.boosting?5.5:0)+overdriveFov+(visualHitstop?-2.2:0)+Math.max(0,clamp(Math.hypot(p.vx,p.vz)/Math.max(1,this.game.speed),0,1.6)-.9)*3:44;
     if(Math.abs(this.camera.fov-targetFov)>.04){this.camera.fov+=(targetFov-this.camera.fov)*(1-Math.exp(-dt*5));this.camera.updateProjectionMatrix();}
+    this.updateCabinPips(time);
+    this.updateCrashSpirals(simDt,time);
     if(this.bloomPass&&this.qualityLevel==='high'){
       const boss=this.game?.boss;
       const coreOpen=Boolean(boss?.encounter?.coreOpen||boss?.bossTelegraph?.phase==='open');
@@ -1876,6 +1919,7 @@ export class FlightView {
         coreOpen,
         boosting:Boolean(p?.boosting),
         reduceMotion:Boolean(this.settings.reduceMotion),
+        blackoutLevel:this.gridBlackout??0,
       });
     }
     if(this.helicopter.userData.rotor)this.helicopter.userData.rotor.rotation.y=time*(p?.boosting?72:54);
@@ -2108,6 +2152,165 @@ export class FlightView {
     const resolvedTier=this.qualityTier??this.qualityLevel;
     const csmEnabled=Boolean(this.renderer.shadowMap?.enabled&&!this.compatibility&&resolvedTier!=='low'&&(!this.isSoftwareGl||reviewsHighEffects(this)));
     this.csmRig?.sync(this.sun,this._sunOffset,csmEnabled,getRenderQuality(resolvedTier).shadowMapSize);
+    this.render(dt,time);
+  }
+  ensureUpgradeRig(){
+    if(this.upgradeRig)return this.upgradeRig;
+    this.upgradeRig=createUpgradeRig();
+    const host=this.helicopter?.userData?.visual||this.helicopter||this.scene;
+    host?.add?.(this.upgradeRig);
+    return this.upgradeRig;
+  }
+  get cabinPips(){
+    return this.upgradeRig?.userData?.cabinPips??[];
+  }
+  syncWater(time){
+    const t=Number.isFinite(time)?time:(Number.isFinite(this.time)?this.time:0);
+    this.world?.updateWater?.(t);
+    const waterMesh=this.world?.group?.getObjectByName?.('Animated open water');
+    if(waterMesh?.material){
+      updateWater(waterMesh.material,t,{
+        quality:(this.qualityLevel==='low'||this.compatibility)?'low':'high',
+        reduceMotion:Boolean(this.settings?.reduceMotion)
+      });
+    }
+  }
+  syncBlackout(dt=0){
+    const g=this.game;
+    const explicit=g?.blackoutLevel??g?.gridBlackout;
+    const derived=!this.menu&&g?clamp((g.mutator==='blackout_grid'?.55:0)+(g.blackoutRadarDim?.85:0),0,1):0;
+    const target=!this.menu&&g?clamp(explicit??derived,0,1):0;
+    const prev=this._smoothBlackout??target;
+    const next=dt>0?prev+(target-prev)*(1-Math.exp(-dt*5)):target;
+    this._smoothBlackout=next;
+    setGridBlackout(this,next);
+    return next;
+  }
+  updateCabinPips(time=0){
+    const rig=this.upgradeRig?.userData;
+    if(!rig?.cabinPipsGroup||!rig.cabinPips)return;
+    const cap=Math.min(rig.cabinPips.length,Math.max(0,Math.floor(this.game?.cabinCapacity??0)));
+    const cargo=Math.min(cap,Math.max(0,Math.floor(this.game?.cargo??0)));
+    if(this.menu||!this.game||cap<=0){
+      rig.cabinPipsGroup.visible=false;
+      for(const pip of rig.cabinPips)pip.visible=false;
+      return;
+    }
+    rig.cabinPipsGroup.visible=true;
+    const plane=(this.game.aircraft??this.selectedAircraft)==='airplane';
+    const reduce=Boolean(this.settings?.reduceMotion);
+    for(let i=0;i<rig.cabinPips.length;i++){
+      const pip=rig.cabinPips[i];
+      const show=i<cap;
+      pip.visible=show;
+      if(!show)continue;
+      const side=i%2===0?-1:1;
+      const row=Math.floor(i/2);
+      pip.position.set(side*(plane?.56:.72),plane?-.36:-.18,-.36+row*.42);
+      const occupied=i<cargo;
+      if(occupied){
+        pip.material.color.set('#8effc8');
+        pip.material.opacity=reduce?.95:.85+.15*Math.sin(time*4.5+i);
+        pip.scale.setScalar(1.18);
+      }else{
+        pip.material.color.set('#374f60');
+        pip.material.opacity=.34;
+        pip.scale.setScalar(.68);
+      }
+    }
+  }
+  ensureCrashWreckAssets(){
+    if(this._crashWreckAssets)return this._crashWreckAssets;
+    const hullGeo=new THREE.BoxGeometry(1.15,.55,1.85);
+    const wingGeo=new THREE.BoxGeometry(2.5,.12,.58);
+    const tailGeo=new THREE.BoxGeometry(.22,.62,.48);
+    const coreGeo=new THREE.SphereGeometry(.38,6,5);
+    const hullMat=new THREE.MeshStandardMaterial({color:'#1d242c',roughness:.76,metalness:.38,emissive:'#461b0b',emissiveIntensity:.55});
+    const emberMat=new THREE.MeshBasicMaterial({color:'#ff8e42',toneMapped:false});
+    this._crashWreckAssets={hullGeo,wingGeo,tailGeo,coreGeo,hullMat,emberMat};
+    if(!this.crashWreckGroup){
+      this.crashWreckGroup=new THREE.Group();
+      this.crashWreckGroup.name='Enemy crash spirals';
+      this.dynamic?.add(this.crashWreckGroup);
+    }
+    this.crashWreckMeshes=this.crashWreckMeshes||[];
+    return this._crashWreckAssets;
+  }
+  disposeCrashWrecks(){
+    if(this.crashWreckGroup){
+      this.crashWreckGroup.clear();
+      this.crashWreckGroup.removeFromParent();
+      this.crashWreckGroup=null;
+    }
+    this.crashWreckMeshes=[];
+    const assets=this._crashWreckAssets;
+    if(assets){
+      this._crashWreckAssets=null;
+      assets.hullGeo?.dispose();
+      assets.wingGeo?.dispose();
+      assets.tailGeo?.dispose();
+      assets.coreGeo?.dispose();
+      assets.hullMat?.dispose();
+      assets.emberMat?.dispose();
+    }
+  }
+  updateCrashSpirals(simDt=0,time=0){
+    const slots=this.game?.crashPool?.slots;
+    if(!slots||this.menu){
+      for(const w of this.crashWreckMeshes??[])w.visible=false;
+      return;
+    }
+    const maxSlots=Math.min(16,slots.length);
+    let anyActive=false;
+    for(let i=0;i<maxSlots;i++)if(slots[i]?.active){anyActive=true;break;}
+    if(!anyActive){
+      for(const w of this.crashWreckMeshes??[])w.visible=false;
+      return;
+    }
+    const assets=this.ensureCrashWreckAssets();
+    for(let i=0;i<maxSlots;i++){
+      const slot=slots[i];
+      let mesh=this.crashWreckMeshes[i];
+      if(!slot?.active){
+        if(mesh)mesh.visible=false;
+        continue;
+      }
+      if(!mesh){
+        mesh=new THREE.Group();
+        const hull=new THREE.Mesh(assets.hullGeo,assets.hullMat);
+        const wings=new THREE.Mesh(assets.wingGeo,assets.hullMat);
+        const tail=new THREE.Mesh(assets.tailGeo,assets.hullMat);
+        tail.position.set(0,.34,.75);
+        const core=new THREE.Mesh(assets.coreGeo,assets.emberMat);
+        core.position.set(0,.12,0);
+        mesh.add(hull,wings,tail,core);
+        mesh.userData.ember=core;
+        mesh.rotation.order='YXZ';
+        this.crashWreckMeshes[i]=mesh;
+        this.crashWreckGroup.add(mesh);
+      }
+      const heavy=slot.enemyType==='gunboat'||slot.enemyType==='turret'||slot.enemyType==='heavy';
+      mesh.scale.setScalar(heavy?1.28:(slot.enemyType==='interceptor'?1.12:.88));
+      mesh.visible=true;
+      mesh.position.set(slot.x,slot.y,slot.z);
+      mesh.rotation.set(slot.pitch||0,-(slot.yaw||0),slot.roll||0);
+      if(mesh.userData.ember){
+        const flicker=this.settings?.reduceMotion?1:.78+.22*Math.sin(time*26+i*1.7);
+        mesh.userData.ember.scale.setScalar(flicker);
+      }
+      if(slot.emitSmokeNow&&simDt>0){
+        this.vfx?.spawnDamageSmoke?.(slot.x,slot.y,slot.z,1.15);
+      }
+    }
+    for(let i=maxSlots;i<(this.crashWreckMeshes?.length??0);i++){
+      if(this.crashWreckMeshes[i])this.crashWreckMeshes[i].visible=false;
+    }
+  }
+  render(dt=0,time=this.time){
+    if(this.disposed)return;
+    const t=Number.isFinite(time)?time:(Number.isFinite(this.time)?this.time:0);
+    this.syncWater(t);
+    this.syncBlackout(dt);
     drawFlightFrame(this);
   }
   updateWingmate(time) {
@@ -2197,9 +2400,31 @@ export class FlightView {
       const fixedTrack=m.site.platform?.type==='train'||(m.site.platform?.type==='convoy'&&!m.site.platform.loop),heading=fixedTrack?trackHeading(m.site):(r.angle??trackHeading(m.site));
       if(m.vehicle){m.vehicle.visible=true;m.vehicle.position.set(r.x,r.y,r.z);m.vehicle.rotation.y=-heading;m.vehicle.userData.update(r,time,reduced);if(m.site.platform?.type==='boat'&&boatU){boatU.value.set(r.x,r.z,heading,1);boatActive=true;}}
       m.beacon.position.set(r.x,r.y+.2,r.z);m.beacon.visible=!this.menu&&waiting;m.beacon.scale.setScalar(reduced?1:1+Math.sin(time*2+i)*.025);
+      const rawRem=Number(r.remainingEvacuees??r.evacuees??1);
+      const crewTotal=waiting?Math.max(0,Math.min(8,Math.floor(rawRem))):0;
       const q=player&&!plane&&waiting?(r.progress??0):0;
-      m.person.position.set(player?lerp(r.x,player.x,q):r.x,r.y+.3+q*(this.helicopter.position.y-r.y-2.5),player?lerp(r.z,player.z,q):r.z);m.person.visible=waiting;
+      m.person.position.set(player?lerp(r.x,player.x,q):r.x,r.y+.3+q*(this.helicopter.position.y-r.y-2.5),player?lerp(r.z,player.z,q):r.z);m.person.visible=waiting&&crewTotal>0;
       poseSurvivor(m.person,player,r,locked,reduced,time,i);
+      const neededExtra=!this.menu&&waiting?Math.max(0,crewTotal-1):0;
+      if(!m.extraCrew)m.extraCrew=[];
+      const workingDeck=hasWorkingDeck(m.site?.platform?.type,this.mission?.mapKind);
+      while(m.extraCrew.length<neededExtra){
+        const k=m.extraCrew.length;
+        const crew=createSurvivor(workingDeck,{compatibility:Boolean(this.compatibility),variant:(this.mission?.index??0)+i+k+1});
+        crew.traverse?.(o=>{if(o.isMesh&&o.material?.isMeshStandardMaterial&&!(o.material.emissive?.getHex?.()>0))attachHeroFresnelRim(o.material,{role:'evacuee',warmMix:.55,rimScale:1.18});});
+        this.dynamic?.add(crew);
+        m.extraCrew.push(crew);
+      }
+      for(let k=0;k<m.extraCrew.length;k++){
+        const crew=m.extraCrew[k];
+        const showExtra=k<neededExtra;
+        crew.visible=showExtra;
+        if(!showExtra)continue;
+        const ang=i*.65+((k+1)/(neededExtra+1))*Math.PI*1.35-.68;
+        const distPad=1.75+(k%2)*.42;
+        crew.position.set(r.x+Math.cos(ang)*distPad,r.y+.3,r.z+Math.sin(ang)*distPad);
+        poseSurvivor(crew,player,r,locked,reduced,time,i+k+1);
+      }
       m.skyhook.position.set(r.x,ringY,r.z);m.skyhook.visible=!this.menu&&plane&&waiting;
       if(m.skyhook.visible&&m.skyhook.userData.gates){
         const gates=m.skyhook.userData.gates;
@@ -2728,8 +2953,8 @@ export class FlightView {
     return drawn;
   }
   dispose(){
-    if(this.disposed)return;this.disposed=true;window.removeEventListener('resize',this.onResize);
-    this.clearMissionModels();this.vfx?.dispose();this.vfx=null;
+    if(this.disposed)return;this.disposed=true;globalThis.window?.removeEventListener?.('resize',this.onResize);
+    this.clearMissionModels();this.disposeCrashWrecks?.();this.vfx?.dispose();this.vfx=null;
     if(this.searchlightCone){this.searchlightCone.geometry.dispose();this.searchlightCone.material.dispose();this.searchlightCone.removeFromParent();this.searchlightCone=null;}
     if(this.rotorBlurDisc){this.rotorBlurDisc.geometry.dispose();this.rotorBlurDisc.material.dispose();this.rotorBlurDisc.removeFromParent();this.rotorBlurDisc=null;}
     if(this.searchlightSpot){this.searchlightSpot.geometry.dispose();this.searchlightSpot.material.dispose();this.searchlightSpot.removeFromParent();this.searchlightSpot=null;}
@@ -2747,7 +2972,10 @@ export class FlightView {
     this.hdrProbe?.dispose();this.hdrProbe=null;
     this.csmRig?.dispose();this.csmRig=null;
     disposePostProcessing(this);this.envRT?.dispose();this.envRT=null;this.pmremGenerator?.dispose();this.pmremGenerator=null;this.skyTexture?.dispose();this.skyTexture=null;
-    this.world?.dispose();this.world=null;disposeModel(this.flightEffects);this.flightEffects=null;disposeModel(this.helicopter);this.assets?.dispose();disposeModel(this.scene);this.scene.clear();this.renderer.dispose();this.labelLayer.innerHTML='';
+    this.world?.dispose();this.world=null;disposeModel(this.flightEffects);this.flightEffects=null;disposeModel(this.helicopter);this.assets?.dispose();
+    if(this.scene){disposeModel(this.scene);this.scene.clear();}
+    this.renderer?.dispose?.();
+    if(this.labelLayer)this.labelLayer.innerHTML='';
   }
 
 }

@@ -557,11 +557,12 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
           varying vec3 vColor;
           void main() {
             float r = length(vLocalXZ);
-            // Sharp refractive shock-front leading edge with trailing Mach wake
+            // Sharp refractive shock-front leading edge with secondary inner pulse and trailing Mach wake
             float leading = exp(-pow((r - 0.93) * 18.0, 2.0));
+            float innerEcho = exp(-pow((r - 0.68) * 15.0, 2.0)) * 0.48;
             float wake = smoothstep(0.68, 0.90, r) * (1.0 - smoothstep(0.90, 1.0, r)) * 0.45;
-            vec3 col = mix(vColor, vec3(1.0, 0.98, 0.95), leading * 0.65);
-            float alpha = (leading * 0.95 + wake) * 0.84;
+            vec3 col = mix(vColor, vec3(1.0, 0.98, 0.95), max(leading * 0.65, innerEcho * 0.85));
+            float alpha = (leading * 0.95 + innerEcho + wake) * 0.84;
             gl_FragColor = vec4(col, alpha);
           }
         `
@@ -1470,7 +1471,6 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
 
   function spawnRetardant(x, y, z, radius = 24) {
     pushRing({ x, y: Math.max(1.5, y - 2.2), z, radius: 2.2, maxRadius: Math.min(28, radius), life: 0.62, max: 0.62, color: '#8ef5ff' });
-    pushRing({ x, y: Math.max(1.8, y - 1.2), z, radius: 1.4, maxRadius: Math.min(18, radius * 0.68), life: 0.46, max: 0.46, color: '#e6fcff' });
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
       const spd = 6 + Math.random() * 14;
@@ -1561,17 +1561,31 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
   }
 
   function spawnShockwave(x, y, z, color = '#7fe7ff', maxRadius = 28) {
-    pushRing({ x, y, z, radius: 2.2, maxRadius, life: 0.56, max: 0.56, color });
-    pushRing({ x, y: y + 0.4, z, radius: 1.4, maxRadius: maxRadius * 0.68, life: 0.42, max: 0.42, color: '#ffffff' });
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
+    const sy = y ?? 18;
+    let merged = false;
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i];
+      if (r.max - r.life <= 0.025 && Math.hypot(r.x - x, r.z - z) < 1.5 && Math.abs(r.y - sy) < 2.5) {
+        r.maxRadius = Math.max(r.maxRadius, maxRadius);
+        r.life = r.max = Math.max(r.max, 0.52);
+        r.color = color;
+        merged = true;
+        break;
+      }
+    }
+    if (!merged) {
+      pushRing({ x, y: sy, z, radius: 2.2, maxRadius, life: 0.56, max: 0.56, color });
+    }
+    const burstCount = merged ? 8 : 12;
+    for (let i = 0; i < burstCount; i++) {
+      const a = (i / burstCount) * Math.PI * 2;
       const spd = Math.max(8, maxRadius * 0.55);
       pushSprite({
-        x, y, z, vx: Math.cos(a) * spd, vy: (Math.random() - 0.5) * 3, vz: Math.sin(a) * spd,
+        x, y: sy, z, vx: Math.cos(a) * spd, vy: (Math.random() - 0.5) * 3, vz: Math.sin(a) * spd,
         life: 0.36, max: 0.36, size0: 1.9, size1: 0.3, color, gravity: 0
       });
     }
-    flashLight(x, y, z, color, 46, Math.max(40, maxRadius * 1.4), 0.34);
+    if (!merged) flashLight(x, sy, z, color, 46, Math.max(40, maxRadius * 1.4), 0.34);
   }
 
   function spawnRescueFlare(x, y, z, locked = false) {

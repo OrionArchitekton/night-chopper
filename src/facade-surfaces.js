@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFacadePbrMaps } from './procedural-textures.js';
+import { uGridBlackout } from './tactical-diorama-lighting.js';
 
 const INTERIORS_ATLAS_URL = new URL('./textures/atlas/interiors-grid.webp', import.meta.url).href;
 
@@ -166,6 +167,7 @@ function finishFacade(material, kind, interiorUniforms) {
     if (!shader.uniforms) shader.uniforms = {};
     shader.uniforms.uInteriorAtlas = interiorUniforms.uInteriorAtlas;
     shader.uniforms.uHasInteriorAtlas = interiorUniforms.uHasInteriorAtlas;
+    shader.uniforms.uGridBlackout = interiorUniforms.uGridBlackout ?? uGridBlackout;
     shader.vertexShader = `
       attribute vec4 facadeMetric;
       varying vec4 vFacadeMetric;
@@ -181,6 +183,7 @@ function finishFacade(material, kind, interiorUniforms) {
     shader.fragmentShader = `
       uniform sampler2D uInteriorAtlas;
       uniform float uHasInteriorAtlas;
+      uniform float uGridBlackout;
       varying vec4 vFacadeMetric;
       varying vec2 vFacadeSourceUv;
       varying vec3 vFacadeWorld;
@@ -382,6 +385,7 @@ function finishFacade(material, kind, interiorUniforms) {
         totalEmissiveRadiance*=facadeEmission*mix(vec3(1.),facadeRoomColor*facadeRoomLight,facadePane);
         totalEmissiveRadiance+=facadeInteriorGlow*facadePane*(step(.5,length(facadeEmission))+.14);
       #endif
+      totalEmissiveRadiance*=mix(1.,.12,clamp(uGridBlackout,0.,1.));
     `);
   };
 }
@@ -399,7 +403,8 @@ export function createFacadeSurfaceMaterial(kind='harbor', {createImage,createIn
   material.userData.authoredPhysicalFinish=true;
   const interiorUniforms={
     uInteriorAtlas:{value:null},
-    uHasInteriorAtlas:{value:0.0}
+    uHasInteriorAtlas:{value:0.0},
+    uGridBlackout
   };
   const state=material.userData.facadeSurface={status:'fallback',interiorStatus:'fallback',shaderReady:false,
     shaderFallback:false,samplingVersion:2,metricAttributeBytesPerVertex:16,atlasWidth:512,atlasHeight:512,
