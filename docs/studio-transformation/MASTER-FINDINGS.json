@@ -37,10 +37,10 @@
     "INFO": 18
   },
   "counts_by_disposition": {
-    "PENDING": 124,
-    "IN_PROGRESS": 0,
+    "PENDING": 2,
+    "IN_PROGRESS": 22,
     "IMPLEMENTED_NOT_VERIFIED": 0,
-    "INTEGRATED_NOT_VERIFIED": 0,
+    "INTEGRATED_NOT_VERIFIED": 100,
     "VERIFIED": 0,
     "VERIFIED_VIA_EQUIVALENT_IMPLEMENTATION": 0,
     "BLOCKED": 0
@@ -119,11 +119,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Verify injecting a broken zone-lock or frame-1 trigger fails smoke script)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Overhaul AI script must handle destructible capacitors/barricades deterministically to avoid flaky CI timeouts.",
-      "disposition": "PENDING"
+      "implementation_commit": "e5af0110636931ad41236f4fcbf694ee85e65b81",
+      "integration_commit": "8171880b86ce43962087cb9ac8bc90a1b8bf9b2a",
+      "verification_results": "Integrated in 8171880/658db5e: node tests/campaign-smoke.mjs passes 60/60 production-parity missionOverhaul:true sorties across all 10 stages x helicopter/airplane x rookie/pilot/ace (plus 20/20 Storm Surge sorties); npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-02",
@@ -162,11 +162,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Launch Stages 2 and 3 in Chromium and verify mission title toast remains visible >=4s)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Players who fly straight out may skip optional sling pickup unless pad ring is clearly marked.",
-      "disposition": "PENDING"
+      "implementation_commit": "e5af0110636931ad41236f4fcbf694ee85e65b81",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 8171880/4f9e7df/374788f: frame1SlingAttached === false on 60/60 campaign-smoke sorties (departedBase + y <= 16.5m gate + slingMission.podPose in e5af011); prop-sling-pod.glb, src/sling-pod-visual.js (97b1b19/0cd5b20), and src/rescue-visuals.js (6fcc226) integrated and passing unit/asset gates.",
+      "remaining_limitations": "src/view.js runtime mount of createRescueVisuals/sling-pod-visual awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-03",
@@ -206,11 +206,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Play Stage 9 Borealis Phase 2+ and counter EMP via altitude without taking flak or ice damage)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Must update Stage 9 unit assertions in tests/missions-late.test.mjs and smartAltitude cruise targets.",
-      "disposition": "PENDING"
+      "implementation_commit": "e5af0110636931ad41236f4fcbf694ee85e65b81",
+      "integration_commit": "8171880b86ce43962087cb9ac8bc90a1b8bf9b2a",
+      "verification_results": "Integrated in 8171880/4f9e7df: Stage 9 Borealis EMP climb conflict resolved via isBorealisEmpClimbWindow + [5.0m, 16.5m] low-lagoon safe pocket counterplay + getSafeAltitudeBand().width >= 5.0m enforced across all 10 stages; Stage 9 holographic lagoon boundary visuals shipped in src/world-setpieces.js (6fcc226).",
+      "remaining_limitations": "src/view.js mount of createStageSetPieceVisuals awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-04",
@@ -251,11 +251,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Verify HUD displays 255-scaled survivability and faster boss TTK with Thermobaric + Reactive)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Check cabin capacity bounds in tests/sar-extraction.test.mjs and tests/progression-tree.test.mjs.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in feada8a/658db5e: constructor + reactive specializations/loadoutEffects sync, rocketDamageMult propagation in salvo-lock.js & splash, unified cabin capacity <= 6, and active tactical procs across all 8 Rank-3 Specialist Keystones verified in tests/wave2-gameplay-complete.test.mjs (npm test 721/721 pass).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-05",
@@ -294,11 +294,11 @@
         "Physical mobile/tablet touch viewport and standard hardware Gamepad controller check for button reach, deadzone, and non-overlapping HUD.",
         "Tap COOLANT on 390x844 mobile viewport in Stage 8/9 and test controller Climb/Descend"
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Touch cluster layout on 390x844 must not overlap #touch-boost or #touch-rocket.",
-      "disposition": "PENDING"
+      "implementation_commit": "7846094815932637e61ae534101caf3e0173af79",
+      "integration_commit": "8171880b86ce43962087cb9ac8bc90a1b8bf9b2a",
+      "verification_results": "Integrated in 072fc96/8171880: #touch-suppress (>= 44x44px) mobile Coolant button + full Section 5.2 Gamepad button/axis bindings in src/input.js (7846094) + normalized { climb, descend, altitude, coolant }, triggerCoolant(), and game.actionState in src/game.js (e5af011); npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-06",
@@ -342,11 +342,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Full playthrough of Stages 6, 8, and 9 verifying zero unreadable alert collisions)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Must preserve scoring opportunities needed to reach Gold/S rank within ~3 minutes.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in feada8a/658db5e: unified SortieDirector (src/sortie-director.js) enforcing maxConcurrentCrises = 1, >= 18s crisis spacing, zero double Golden Hour stacking, and P0..P3 dwell-protected notification queue wired to hud-notifications.js in src/main.js; campaign-smoke 60/60 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-07",
@@ -388,11 +388,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Observe streets flooding visually between t=5s and t=50s in Stage 7 WebGL)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Avoid Z-fighting between rising water mesh and road/foundation plinth geometry.",
-      "disposition": "PENDING"
+      "implementation_commit": "6fcc22608cb53ae2c7d5fc6576d4cce84d2e9fed",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in 37d02b2/4f9e7df/feada8a: Stage 7 rising floodLevelY/floodCrestY (-0.75m -> 9.5m), world.setFloodCrest, advancing spillway surge line & submerging shelter warning beacons in src/world-setpieces.js (6fcc226), and Stage 7 HUD crest telemetry wired in 658db5e.",
+      "remaining_limitations": "src/view.js mount of createStageSetPieceVisuals awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-08",
@@ -430,11 +430,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Climb >24 m in Ember Ridge and verify audio lock alarm, red triangle, and flare break)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Ensure smartAltitude default cruise target stays safely below 22 m for Stage 4 helicopters.",
-      "disposition": "PENDING"
+      "implementation_commit": "e5af0110636931ad41236f4fcbf694ee85e65b81",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in 8171880/4f9e7df/feada8a: Stage 4 Canyon <= 22.0m radar ceiling SAM lock preservation + canyonSamFired event in missions-early.js/game.js + y = 22.0m laser ceiling grid & 4 rim radar towers in src/world-setpieces.js (6fcc226); npm test 721/721 pass.",
+      "remaining_limitations": "src/view.js mount of createStageSetPieceVisuals awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-09",
@@ -473,11 +473,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Shoot barricade ahead of accelerated Skytrain in browser)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Match platform velocity clamp so helicopter hover-assist catches accelerated train easily.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in 4f9e7df/feada8a: Stage 2 runaway Skytrain trainSpeedMult escalation + +300 pre-impact East Viaduct rail barricade breach + trainBarricadeImpact cue (1f0b484) + twin headlight cones, pantograph sparks, and retracting 3D barricade in src/world-setpieces.js (6fcc226).",
+      "remaining_limitations": "src/view.js mount of createStageSetPieceVisuals awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-10",
@@ -517,11 +517,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Launch Stage 5 cleanly and rescue survivor directly from moving cable car)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Verify collider clearance in tests/frostline-cable.test.mjs for Helicopter and Airplane paths.",
-      "disposition": "PENDING"
+      "implementation_commit": "6fcc22608cb53ae2c7d5fc6576d4cce84d2e9fed",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in 4f9e7df/feada8a: Stage 5 Frostline swinging gondola pendulumOffset/pendulumAngle simulation (1f0b484) + active swinging 3D Frostline Gondola and dual cableway xenon beacons in src/world-setpieces.js (6fcc226); npm test 721/721 pass.",
+      "remaining_limitations": "src/view.js mount of createStageSetPieceVisuals awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-11",
@@ -560,11 +560,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Verify live percentage updates during Stage 8 tender escort)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep card height <= 56px so mobile layout stays unoccluded.",
-      "disposition": "PENDING"
+      "implementation_commit": "8718a11acd3305d7f7eba0e1571b054e18f64ac2",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 658db5e: #mission-mechanic-card + dirty-checked renderMissionSliceHud(game) (src/hud-stage-mechanics.js) consuming getMissionSliceHudState(game) (src/missions/stage-hud-state.js) across Stages 1..10 with zero redundant DOM writes; verified in tests/wave2-ui-realization.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-12",
@@ -606,11 +606,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Time a first-time tester from page load to first Harbor Lights survivor hoist)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Preserve briefing contract selection on replay sorties and Hangar mode inspection.",
-      "disposition": "PENDING"
+      "implementation_commit": "8718a11acd3305d7f7eba0e1571b054e18f64ac2",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in feada8a/658db5e: fresh saves hot-launch Stage 1 directly into active flight (shouldHotLaunchFirstSortie), createFlightSchoolSequencer spaces milestone prompts >= 4.8s, Hangar collapses advanced loadout behind #toggle-advanced-loadout on new saves, and Rookie damage follows monotonic 1 + stage * 0.04 curve.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-13",
@@ -650,11 +650,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Land/fly over offshore Coast Guard Cutter on Stage 1 and verify offload repair)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep vessel placement clear of map borders and helicopter/airplane collision bounds.",
-      "disposition": "PENDING"
+      "implementation_commit": "6fcc22608cb53ae2c7d5fc6576d4cce84d2e9fed",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in 37d02b2/4f9e7df/feada8a: 1:1 metric forwardVessel with merged static hull/deck meshes and sequential stern approach strobes, world.farpPad across all 10/10 stages, destructible 4-node blackoutGenerators, Stage 8 tenderEscort (+350 bonus), and 2 physical moving convoyVehicles.",
+      "remaining_limitations": "src/view.js world.farpPad.setCaptured sync awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-14",
@@ -694,11 +694,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Verify new save locks Storm Surge; beaten save plays noticeably harder Storm Surge Level 1)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Adjust automated QA scripts that previously tested Storm Surge on unseeded storage.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in feada8a/658db5e: Storm Surge combat multipliers (1.25x enemy/boss HP, 1.2x fire rate, 1.4x wind, 1.35x score) + isStormSurgeUnlocked Stage 10 campaignVictory gate enforced in progression-tree.js, progress.js, and Hangar [data-mode=\"storm_surge\"] UI lock; 20/20 Storm Surge smoke sorties pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-15",
@@ -742,11 +742,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Fight Harbor Warden, Daybreak, and Tempest in Chromium verifying ground telegraphs)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Maintain existing counterplay rules in tests/boss-encounters-all10.test.mjs.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in 8171880/feada8a: unified nc27 boss.bossTelegraph across all 10 bosses (including Harbor Warden, Daybreak, Tempest), non-consecutive BOSS_DEFENSE_BY_STAGE archetypes (zero consecutive relay_pylons), and distinct Stage 9 vs Stage 10 primary lock recipes; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-16",
@@ -788,11 +788,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Capture Stage 1 close-cam rescue pickup on helicopter and airplane)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep instanced/low-poly survivor draw calls strictly within render budget.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in 4f9e7df/feada8a/658db5e: step-by-step r.visibleSurvivors, ascending game.hoistState (renderer2dReady:true), celebratory rescueCelebration cues, 1.80m crew-survivor.glb (0cd5b20), and articulated waving evacuees + ascending SAR basket in src/rescue-visuals.js (6fcc226).",
+      "remaining_limitations": "src/view.js mount of createRescueVisuals awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-17",
@@ -834,11 +834,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Clear a Stage 4 air wing using mouse aim only without Space)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Avoid overly aggressive auto-snapping on Ace difficulty where deliberate target selection matters.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in feada8a: 3D ground-raycast cursor cylindrical elevation aim-lock parallax fix in weapons(), interceptor lead-pursuit aiming, evasiveBreakUntil dogfighter break-turns below 55% HP, and shieldDeflect/armorBreak cues with reduceMotion-safe micro-hitstop; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-18",
@@ -880,11 +880,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Complete Stage 4 and Stage 6 flying Airplane smoothly)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Verify helicopter stationary physics remain untouched.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in 8171880/4f9e7df/feada8a: computeArenaSoftBank boundary assist, >= 25 m/s fixed-wing FARP flyover capture in <= 2 passes, single-pass sling snatch/drop, skyhookSnatch state, and Fulton Skyhook balloon/tow-line staging in src/rescue-visuals.js; 30/30 airplane smoke sorties pass.",
+      "remaining_limitations": "src/view.js mount of Fulton Skyhook visuals in createRescueVisuals awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-19",
@@ -925,11 +925,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Compare Stage 1 runs as Niko vs Kyrie)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep passive bonuses small (<=10%) so neither sibling invalidates score leaderboards.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in feada8a: asymmetric PILOTS & game.pilotTraits (niko/SUNBIRD: 1.10x winch speed + hover grace + cable damping; kyrie/BLUEJAY: 1.10x boost recharge + 0.88x salvo paint interval) + inverse sibling P3_CHATTER siblingCallout banter; verified in tests/wave2-gameplay-complete.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-20",
@@ -973,11 +973,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (End-to-end campaign check contrasting Stages 2, 3, 6, 7, and 10 flow)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Ensure Hangar dispatch cards and pause objectives update copy cleanly per template.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in feada8a: 4 structural campaign templates (T1_FIRST_RESPONSE, T2_DISASTER_RACE, T3_BLACKOUT_INFILTRATION, T4_FORTRESS_SIEGE) preserving exact 75 campaign evacuees + terrain_contour <= 13.2m low-cover preservation in computeSmartAltitudeCommand; campaign-smoke 60/60 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-21",
@@ -1016,11 +1016,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Test Escort/Breaker/Pathfinder switches visually in Stage 3)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep cooldowns balanced so wingmate remains tactical support rather than passive auto-clear.",
-      "disposition": "PENDING"
+      "implementation_commit": "1f0b48483e5a614f2d6e1a4a86eb850827e33fb1",
+      "integration_commit": "feada8abdd10337ddafcebb627f1d0bb9bdcf1d0",
+      "verification_results": "Integrated in feada8a/658db5e: first-join [G]/[B] wingmatePrompt + >= 1.8s (2.0s) game.wingmateAction origin/target/doctrine state + spatial wingmateOrder audio event wired in src/main.js across stock and missionOverhaul modes; npm test 721/721 pass.",
+      "remaining_limitations": "3D wingmate tracer/beacon pass in src/view.js awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-22",
@@ -1063,11 +1063,11 @@
         "Physical mobile/tablet touch viewport and standard hardware Gamepad controller check for button reach, deadzone, and non-overlapping HUD.",
         "Review screenshots via web-render-reviewer"
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Ensure touch buttons stay >=44px without encroaching central reticle.",
-      "disposition": "PENDING"
+      "implementation_commit": "8718a11acd3305d7f7eba0e1571b054e18f64ac2",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 658db5e: condenseRescueStrip (<= 6 desktop / <= 4 compact pills), shouldFadeFlightShortcuts, compact stats.aeroFlags, and perimeter telemetry relocation achieving 15.49% desktop (<= 16%), 24.76% portrait (<= 28%), and 27.09% landscape (<= 28%) HUD occupancy.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-23",
@@ -1105,11 +1105,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Headphone check during Stage 10 tempest encounter)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Avoid WebAudio gain clicks or muted slider bypass.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in edf0897/658db5e: 10-stage biome soundscapes, 5 district ambience beds, dynamic weather/blackout modulation, Doppler ambient vehicle sorter, and 100% spatial gameplay audio event wiring in src/main.js; verify_audio_bank.py and npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-24",
@@ -1150,11 +1150,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Inspect Hangar chopper silhouettes after purchasing each rank)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep triangle additions <1,500 tris to hold draw call/FPS budget.",
-      "disposition": "PENDING"
+      "implementation_commit": "97b1b190ec0477727bef81e2b15ba1839a694794",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 374788f/feada8a/658db5e: src/airframe-upgrades-visual.js (97b1b19) + getUpgradeVisualProfile scaling 0..4 visible pod descriptors (1f0b484) + renderMedalTargetBreakdown Bronze/Silver/Gold target progress bars in post-sortie debriefs (8718a11).",
+      "remaining_limitations": "Hangar/flight view.js attachment of airframe-upgrades-visual awaits gfx-lead branch merge in Wave 5, followed by independent qa-lead 6-layer acceptance.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-25",
@@ -1194,11 +1194,11 @@
         "Physical mobile/tablet touch viewport and standard hardware Gamepad controller check for button reach, deadzone, and non-overlapping HUD.",
         "Toggle Co-Pilot Assist in Settings and test full Stage 9 survival"
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Tag assisted clears clearly so unassisted Ace/Storm Surge prestige stays intact.",
-      "disposition": "PENDING"
+      "implementation_commit": "8718a11acd3305d7f7eba0e1571b054e18f64ac2",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in feada8a/658db5e: Family Co-Pilot Assist Mode toggles (infiniteLives, calmHazards, autoGuard, steadyCable, winchAssist) persisted across v3..v7 save migrations & backup codes, wired through toGameAssist in src/main.js, plus keyboard/gamepad remapping and game.windTelemetry.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GAME-26",
@@ -1235,11 +1235,11 @@
       "required_physical_device_evidence": [
         "Structured human playtest verification on ASTRAEUS-01 desktop display (Verify top-left HUD crest shows NC-07 cleanly)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Update any string-matching unit assertions referencing old characters.",
-      "disposition": "PENDING"
+      "implementation_commit": "7846094815932637e61ae534101caf3e0173af79",
+      "integration_commit": "8171880b86ce43962087cb9ac8bc90a1b8bf9b2a",
+      "verification_results": "Integrated in 072fc96/8171880: zero banned Unicode long dashes (U+2013..U+2015) across live UI, gameplay, mission, and studio-transformation strings enforced by automated test suites (npm test 721/721 pass).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-001",
@@ -1279,9 +1279,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Altering water or ground height may shift rescue pad surface altitudes unless altitudeLimits syncs terrain floor.",
-      "disposition": "PENDING"
+      "verification_results": "World-side flood-slab Z-clearance (-1.86m) and setFloodCrest helper integrated from mission-world (df12fac -> 37d02b2); final ocean/depth/view.js shader realization in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge into integration branch and independent qa-lead live GPU verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-002",
@@ -1319,9 +1319,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Collision AABBs must preserve identical bounding extents.",
-      "disposition": "PENDING"
+      "verification_results": "Indexed rock geometry (df12fac -> 37d02b2) and 100% indexed GLBs + gp01-assets/dynamic-models zero toNonIndexed() (97b1b19 -> 374788f) integrated; remaining terrain/cliff/iceberg view/scenery pass in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-003",
@@ -1361,9 +1361,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Reflector render pass doubles geometry draw count (99 extra draws in Harbor); keep cascade/LOD cull tight.",
-      "disposition": "PENDING"
+      "verification_results": "Beer-Lambert optical water absorption coefficients (6fcc226 -> 4f9e7df) and planar reflection layer culling (c707156 -> e26b865) integrated; canal ripple shader & high-res planar reflector upgrade in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-004",
@@ -1404,9 +1404,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Bright HDR probes require calibrated exposure to avoid clipping bloom.",
-      "disposition": "PENDING"
+      "verification_results": "360-deg equirectangular sky textures & 10 HDR probes integrated from tech-art (0cd5b20 -> 374788f); sky-dome to PMREM probe alignment in view.js in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-005",
@@ -1443,9 +1443,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Obstacle collision cylinders/boxes must preserve exact navigation clearances.",
-      "disposition": "PENDING"
+      "verification_results": "Cycles-baked modular biome towers (prop-bastion/lookout/cooling/fuel-manifold in 82c47f5 -> 374788f) and faceted glacier cryo dome (6fcc226 -> 4f9e7df) integrated; final legacy CylinderGeometry retirement in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-006",
@@ -1482,9 +1482,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Water/fog brightness must be recalibrated cleanly so exposure=1.08 matches target aesthetic.",
-      "disposition": "PENDING"
+      "verification_results": "world.setComposerHdrMode helper integrated in df12fac -> 37d02b2; forward-pass tone-mapping/colorspace macro dedup under EffectComposer in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-007",
@@ -1520,9 +1520,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Async HDR probe load delay requires deterministic waitForAssets check in CI.",
-      "disposition": "PENDING"
+      "verification_results": "Active on codex/nc-studio-graphics (gfx-lead): MissionHdrProbe software/highEffects allowance and fallback probe parity.",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-008",
@@ -1560,11 +1560,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Rotor/turret transform child pivots inside GP01 hierarchy must remain intact.",
-      "disposition": "PENDING"
+      "implementation_commit": "97b1b190ec0477727bef81e2b15ba1839a694794",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: multi-slot hero GP01 airframe PBR materials (clearcoat 0.78/0.14 paint, brushed metallic hardware, dark cockpit interior, clearcoat canopy glass, emissive MFD) + Identity stripe boss rim in src/gp01-assets.js & src/airframe-finishes.js; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-009",
@@ -1602,11 +1602,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Larger buildings affect rescue site placements & camera obstacle avoidance tests.",
-      "disposition": "PENDING"
+      "implementation_commit": "6fcc22608cb53ae2c7d5fc6576d4cce84d2e9fed",
+      "integration_commit": "4f9e7df831a2aad16a3fa8ca1f57ca7a17da36ac",
+      "verification_results": "Integrated in 4f9e7df: urban building vertical hierarchy + 10 deterministic zero-extra-draw-call biome architectural roof crowns (maritime_gable..basalt_blast_cap) in src/world.js & src/world-themes.js with 100% building-facades collider parity; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-010",
@@ -1644,11 +1644,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Larger boat hulls require wider navigation loops and adjusted winch ring coordinates.",
-      "disposition": "PENDING"
+      "implementation_commit": "0cd5b209690f783ca6b4fa0e87e401823ddc13ca",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 37d02b2/374788f: 1.80m human-scale crew-survivor.glb, 1:1 metric street vehicles (4.54m sedan, 5.80m van, 9.48m 6x4 box truck), and 24.0m FLEET_METRIC_SPECS rescue cutter scaling in src/dynamic-models.js & src/world.js; validate-assets.mjs --strict PASS.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-011",
@@ -1686,11 +1686,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Tall monuments must avoid blocking rescue approach paths.",
-      "disposition": "PENDING"
+      "implementation_commit": "0cd5b209690f783ca6b4fa0e87e401823ddc13ca",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: all 10 biome hero landmarks upgraded to sculpted 5.1k-6.4k-tri LOD0 meshes with 24-38m world metric heights (src/landmark-metrics.js); validate-assets.mjs --strict --require-arch-uv2 PASS (85 GLBs, 197,309 total tris, 0 violations).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-012",
@@ -1727,9 +1727,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Fallback compatibility paths must retain window glow contrast.",
-      "disposition": "PENDING"
+      "verification_results": "Active on codex/nc-studio-graphics (gfx-lead): purging legacy flat window/warehouse BoxGeometry slabs over modern PBR facades.",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-013",
@@ -1766,11 +1766,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Minimal; helipad landing clearance zone stays unchanged.",
-      "disposition": "PENDING"
+      "implementation_commit": "82c47f56156db1ca2139c2af7ad192e7c34b9bb0",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: Cycles-baked TEXCOORD_1 rooftop props (roof-dish, roof-hvac, roof-penthouse, roof-tank) + modular biome towers mounted via instanced MODULAR_TOWER_PROP_BY_BIOME in src/rooftop-kitbash.js; validate-assets.mjs --strict --require-arch-uv2 PASS.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-014",
@@ -1809,9 +1809,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Altering terrain brightness may temporarily affect contrast vs player/rescue beacons; recalibrate palette base factors.",
-      "disposition": "PENDING"
+      "verification_results": "271/271 KTX2 biome surface sidecars integrated in 374788f; applyAlbedo:true activation and surface shader tuning in environment-surfaces.js in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-015",
@@ -1849,11 +1849,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Alpha-to-coverage or alphaTest sorting edges near fog require crisp alpha cutoff (0.48).",
-      "disposition": "PENDING"
+      "implementation_commit": "0cd5b209690f783ca6b4fa0e87e401823ddc13ca",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: coastal palm botanical canopy for islands + unified wind-animated alpha foliage cards + shouldRetirePolyhedralTrees guard in src/foliage-cards.js; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-016",
@@ -1891,9 +1891,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Minimal.",
-      "disposition": "PENDING"
+      "verification_results": "Active on codex/nc-studio-graphics (gfx-lead): per-instance foliage rotation, tint jitter, and snow-normal caps.",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-017",
@@ -1932,9 +1932,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Triplanar multiplies texture lookups on steep walls; keep on terrain shader only.",
-      "disposition": "PENDING"
+      "verification_results": "Active on codex/nc-studio-graphics (gfx-lead): world-space triplanar cliff projection and canyon trench symmetry seam removal.",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-018",
@@ -1970,11 +1970,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Boss/enemy collider radii and telegraph rings must stay visually obvious against dark backgrounds.",
-      "disposition": "PENDING"
+      "implementation_commit": "82c47f56156db1ca2139c2af7ad192e7c34b9bb0",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: retired UFO saucers and raw cyan crystals across all 7 Cycles-baked military-SAR enemy GLBs and procedural fallbacks (buildDuctedRotorcraft, Erieye AWACS jammer, gunmetal relay pylon in src/ordinary-airframes.js & src/dynamic-models.js).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-019",
@@ -2012,11 +2012,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "None.",
-      "disposition": "PENDING"
+      "implementation_commit": "d86f83224a5204d804348bbb7e1ce77ffcead6e3",
+      "integration_commit": "841e141cacf0d9275f5dd68b13123d6560c131c0",
+      "verification_results": "Integrated in 841e141/374788f: all ORM PBR maps encoded as lossless-channel UASTC + Zstd (ormEtc1s = 0 across 271 KTX2 files: 147 UASTC, 124 ETC1S, bc7MiB = 129.06 <= 180 MiB cap); node dev/validate-assets.mjs --strict PASS.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-020",
@@ -2055,11 +2055,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Transcoded 6-way VFX directional flipbooks must encode cleanly in UASTC without color quantization.",
-      "disposition": "PENDING"
+      "implementation_commit": "0cd5b209690f783ca6b4fa0e87e401823ddc13ca",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: 1:1 WebP -> KTX2 parity across all 271 textures (/atlas/tex, /atlas/props/tex, /gp01/tex, VFX flipbooks, foliage, skies) with Vite-hashed src/textures KTX2 resolution in src/atlas-pbr.js and 209 duplicate WebPs pruned in dist/ (-4.33 MiB).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-021",
@@ -2096,11 +2096,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Sky exposure must avoid blowing out horizon fog transitions.",
-      "disposition": "PENDING"
+      "implementation_commit": "0cd5b209690f783ca6b4fa0e87e401823ddc13ca",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: seamless 2:1 360-degree equirectangular sky textures (azimuthRepeat: 1 in src/sky-backdrop.js) encoded in KTX2 with 10 matched biome HDR probes verified by validate-assets.mjs --strict.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-022",
@@ -2139,9 +2139,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Darker shadow areas must retain >=0.06 shadow bounce so enemy projectiles stay legible.",
-      "disposition": "PENDING"
+      "verification_results": "Snow/glacier ground & roof linear luminance caps (<= 0.622) integrated in world-themes.js (6fcc226 -> 4f9e7df); Hemisphere/Fill/Fog key contrast ratio rebalancing in view.js in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead live luminance histogram verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-023",
@@ -2178,9 +2178,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Idle/spool-down states must smoothly blend back to discrete blades.",
-      "disposition": "PENDING"
+      "verification_results": "Active on codex/nc-studio-graphics (gfx-lead): cross-fading opaque rotor blades into swept motion-blur shader disc at flight RPM.",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-024",
@@ -2216,9 +2216,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Must remain clearly readable against bright snow and glacier backgrounds.",
-      "disposition": "PENDING"
+      "verification_results": "Active on codex/nc-studio-graphics (gfx-lead): replacing milky 4.55m additive shield orb with clean Fresnel hexagonal rim shader.",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-025",
@@ -2258,9 +2258,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Danger boundary readability must remain unmistakable under explosions.",
-      "disposition": "PENDING"
+      "verification_results": "Unified boss.bossTelegraph payloads integrated in feada8a; terrain-conforming projected danger decals in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-026",
@@ -2296,9 +2296,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Purely visual animation; ensure basket pickup radius calculation stays unmodified.",
-      "disposition": "PENDING"
+      "verification_results": "Damped 4-segment hoist cable pendulum lag shipped in src/rescue-visuals.js (6fcc226 -> 4f9e7df); SF-12 aerodynamic control-surface deflections & view.js mount in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-027",
@@ -2337,9 +2337,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Depends on read-only copied depth buffer from GFX-036.",
-      "disposition": "PENDING"
+      "verification_results": "Active on codex/nc-studio-graphics (gfx-lead): soft-depth scene intersections for searchlight cones and rotor downwash.",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-028",
@@ -2378,9 +2378,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Snow particle alpha must not dim visibility over bright terrain.",
-      "disposition": "PENDING"
+      "verification_results": "Analytical world-XZ wet rain ripple slope shader (replacing 2x2 dFdx/dFdy cross-hatching) integrated in src/world.js (6fcc226 -> 4f9e7df); soft snowflake sprite replacement in view.js in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-029",
@@ -2421,9 +2421,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Bright magma emission must not obscure incoming Tempest projectiles.",
-      "disposition": "PENDING"
+      "verification_results": "Stage 10 3-phase caldera escalation plumes integrated in src/world-setpieces.js (6fcc226 -> 4f9e7df); volumetric magma crater shader & soft plume integration in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-030",
@@ -2463,11 +2463,11 @@
       "required_physical_device_evidence": [
         "Hardware desktop 1080p/1440p monitor and physical mobile portrait/landscape display inspection for HUD clarity and zero clipping."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "All accessibility ARIA counters and colorblind shape icons must remain preserved.",
-      "disposition": "PENDING"
+      "implementation_commit": "8718a11acd3305d7f7eba0e1571b054e18f64ac2",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 658db5e: #rescue-strip condensed to <= 6 priority-ordered pills (<= 4 single-line on compact touch), #visor-toggle & #doctrine-status (>= 44x44px) relocated to .hud-top, and #acoustic-eq moved to .minimap-wrap; desktop HUD occupancy measured at 15.49% <= 16.0%.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-031",
@@ -2505,11 +2505,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Ensure new pilots still see concise onboarding prompt on launch.",
-      "disposition": "PENDING"
+      "implementation_commit": "8718a11acd3305d7f7eba0e1571b054e18f64ac2",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 658db5e: shouldFadeFlightShortcuts auto-fades .flight-shortcuts after >= 8s flight or >= 2.5s active input and compacts READY weapon card chrome; verified in tests/wave2-ui-realization.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-032",
@@ -2548,11 +2548,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Colorblind shape coding (circle/square/diamond/triangle) must stay distinct.",
-      "disposition": "PENDING"
+      "implementation_commit": "8718a11acd3305d7f7eba0e1571b054e18f64ac2",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 658db5e: world/reticle callout pills restyled onto translucent rgb(7 20 31 / 48%) low-glare perimeter chrome with refined offscreen target arrows; verified in tests/wave2-ui-realization.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-033",
@@ -2587,11 +2587,11 @@
       "required_physical_device_evidence": [
         "Hardware desktop 1080p/1440p monitor and physical mobile portrait/landscape display inspection for HUD clarity and zero clipping."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Verify 844x390 landscape phone layout remains scrollable.",
-      "disposition": "PENDING"
+      "implementation_commit": "7846094815932637e61ae534101caf3e0173af79",
+      "integration_commit": "072fc961662f81fd9719658cfecf51c51aa3fbac",
+      "verification_results": "Integrated in 072fc96/658db5e: Settings dialog scroll-container overflow padding fixed so Visual Quality, Audio, Co-Pilot Assist, and Remapping controls clear the sticky footer at 1280x720 and mobile viewports.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-034",
@@ -2629,11 +2629,11 @@
       "required_physical_device_evidence": [
         "Hardware desktop 1080p/1440p monitor and physical mobile portrait/landscape display inspection for HUD clarity and zero clipping."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Minimum touch target >=44x44px must be preserved.",
-      "disposition": "PENDING"
+      "implementation_commit": "8718a11acd3305d7f7eba0e1571b054e18f64ac2",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 658db5e: streamlined mobile HUD + milestone-gated auto-dismissing tutorial card achieving 24.76% <= 28.0% portrait (390x844) and 27.09% <= 28.0% landscape (844x390) union occupancy with 0.0px button/panel overlap.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-035",
@@ -2669,11 +2669,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Update any exact-string test matching 'NC[U+2013]07'.",
-      "disposition": "PENDING"
+      "implementation_commit": "7846094815932637e61ae534101caf3e0173af79",
+      "integration_commit": "072fc961662f81fd9719658cfecf51c51aa3fbac",
+      "verification_results": "Integrated in 072fc96: scrubbed banned Unicode long dashes (U+2013/U+2014/U+2015) across 13 live UI, HUD, and model string files with fail-closed regression test enforcement.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-036",
@@ -2711,9 +2711,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Handle MSAA resolve before depth copy cleanly on desktop GPU targets.",
-      "disposition": "PENDING"
+      "verification_results": "SwiftShader highEffects scanline stripe repro (3.24x oscillation) captured in qa-lead harness (eb36a1a -> 787c377) and composer FBO reset helper landed in f6fc4a8 -> e26b865; EffectComposer read/write DepthTexture separation in progress on codex/nc-studio-graphics (gfx-lead).",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead GPU + SwiftShader verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-037",
@@ -2749,9 +2749,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Preserve smooth fly-in transition when clicking FLY from the Hangar menu.",
-      "disposition": "PENDING"
+      "verification_results": "Active on codex/nc-studio-graphics (gfx-lead): immediate autostart chase-camera snap framing and spawn collision damage-flash guard in view.js.",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "GFX-038",
@@ -2788,11 +2788,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Slight disk size increase (+15% GLB attributes) mitigated cleanly by meshopt compression.",
-      "disposition": "PENDING"
+      "implementation_commit": "0cd5b209690f783ca6b4fa0e87e401823ddc13ca",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: 47 architecture/landmark/prop GLBs carry non-overlapping TEXCOORD_1 (uv1) lightmap UVs and all 10 hero landmarks ship paired <= 42%-tri LOD1 meshes (public/atlas/landmarks/lod1/*-lod1.glb); validate-assets.mjs --strict --require-arch-uv2 PASS.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-039",
@@ -2828,11 +2828,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Preserve named rotor/turret/glass scene nodes explicitly during gltf-transform prune.",
-      "disposition": "PENDING"
+      "implementation_commit": "d86f83224a5204d804348bbb7e1ce77ffcead6e3",
+      "integration_commit": "841e141cacf0d9275f5dd68b13123d6560c131c0",
+      "verification_results": "Integrated in 841e141/374788f: deterministic asset bake & quantization pipeline (dev/bake-ktx2-atlases.mjs, dev/atlas_blender/quantize_glb.py with GPU vertex-cache sorting, MeshoptDecoder, and 100% SPDX public/licenses/ASSET-PROVENANCE.md).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-040",
@@ -2869,11 +2869,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "None.",
-      "disposition": "PENDING"
+      "implementation_commit": "d86f83224a5204d804348bbb7e1ce77ffcead6e3",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 841e141/374788f: node dev/validate-assets.mjs --strict --require-arch-uv2 enforces KTX2 UASTC/ETC1S format, BC7 VRAM <= 180 MiB, GLB quantization/indexed VBOs/UV2s, and 10 HDR probes in CI (violations = 0).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-041",
@@ -2913,11 +2913,11 @@
       "required_physical_device_evidence": [
         "Hardware GPU (NVIDIA RTX 5060 Ti / Intel DEV_7D67 iGPU) visual parity and contrast inspection on calibrated display."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep real-GPU frame-time benchmarks cleanly separated from SwiftShader visual parity.",
-      "disposition": "PENDING"
+      "implementation_commit": "eb36a1a776bcc28917c42ef8d03fdc0a7d9dc20b",
+      "integration_commit": "787c377d1e4a595ec7f32a2d466819179d8b79f9",
+      "verification_results": "Integrated in 787c377: sharded multi-stage live browser acceptance runner (tests/live-browser-acceptance.mjs), hardware RTX 5060 Ti vs SwiftShader classifier, and pure-Node dHash64 + luminance/scanline metrics (tests/lib/png-metrics.mjs) passing self-tests.",
+      "remaining_limitations": "Post-gfx-lead Wave 5 golden dHash64 reference lock and full 10-stage post-remediation live visual gate remain scheduled before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "GFX-042",
@@ -2957,9 +2957,9 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Minimal.",
-      "disposition": "PENDING"
+      "verification_results": "Active on codex/nc-studio-graphics (gfx-lead): weathered waterline albedo darkening/roughness drop and rooftop grime decal variation.",
+      "remaining_limitations": "Awaiting gfx-lead codex/nc-studio-graphics merge and independent qa-lead verification.",
+      "disposition": "IN_PROGRESS"
     },
     {
       "finding_id": "SND-001",
@@ -2995,11 +2995,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Unmasked rotor fundamental could compete with combat alerts if aircraft gain is not balanced at ~0.78. License constraint: First-party MIT/proprietary repo code; zero new assets.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: dedicated rotorBus isolated from ambienceBus ducking sidechain in src/audio.js; verified in tests/hybrid-audio.test.mjs and tests/audio-wave2-wave3.test.mjs (npm test 721/721 pass).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-002",
@@ -3039,11 +3039,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Over-triggering rapid events (chainArc, mapActive) could saturate effectsBus unless throttled with 150-500 ms cooldowns. License constraint: First-party Web Audio code and CC0-1.0 Opus shots.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 04fcaab/feada8a/658db5e: 100% of gameplay & set-piece emitted events explicitly mapped via dispatchGameAudioEvent + VM_EVENT_AUDIO_CUES in src/audio.js & src/main.js (0 unhandled events); verified in tests/audio-coverage.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-003",
@@ -3078,11 +3078,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "World gameplay cues accidentally using bypassPause would leak during pause; restrict strictly to explicit UI cue allowlist. License constraint: First-party code only.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 04fcaab/658db5e: uiBus bypassed around gameplay pause/mute gates so endlessDraft, pause toggles, and Settings playSliderPreview remain audible while paused; verified in tests/audio-wave2-wave3.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-004",
@@ -3119,11 +3119,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Rapid water skimming could spam splash; enforce 1,500 ms cooldown. License constraint: CC0-1.0 asset already audited in public/licenses/AUDIO-PROVENANCE.md.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: zero Haas polarity-inverted stereo comb cancellation on life-safety alerts (mono-compatible center imaging verified by verify_audio_bank.py Spk180 phase correlation gate).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-005",
@@ -3157,11 +3157,11 @@
       "required_physical_device_evidence": [
         "Physical open-back/studio headphones AND bare laptop/phone mono-summing speakers listening check by Dan and Elisabeth (WSLg lacks analog D/A routing)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Must update SHA-256 checksums in public/licenses/AUDIO-PROVENANCE.md on rebake. License constraint: CC0-1.0 self-authored synthesis.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: musical cues locked to active mission harmonic suite scale degrees (zero dissonant fixed-Hz collisions against adaptive score); verified in tests/audio-wave2-wave3.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-006",
@@ -3196,11 +3196,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Verify stingers still resolve cleanly when triggered in Hangar with no active mission. License constraint: First-party procedural composition.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: per-cue cooldowns, polyphony voice stealing, and energy-scaled gain normalization prevent multi-hit combat clipping; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-007",
@@ -3237,11 +3237,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Voice stealing must exempt P0 survival alerts (sam_lock_alert, hull_critical, boss_horn). License constraint: First-party code only.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: player-origin and < 2.0m near-field cues bypass 3D PannerNode hard-ear snapping onto clean stereo/center bus routing; verified in tests/audio-wave2-wave3.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-008",
@@ -3277,11 +3277,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Zero-padding alignment must preserve loop duration cleanly for Web Audio buffer.loopStart/loopEnd. License constraint: CC0-1.0 pipeline (NumPy/SciPy/FFmpeg/libopus).",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab/edf0897: master brickwall safety limiter wired before AudioContext.destination + all 28 core Opus files <= -2.2 dBTP and 16 radio clips <= -1.90 dBTP (<= -1.5 dBTP ceiling verified by verify_audio_bank.py).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-009",
@@ -3317,11 +3317,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Verify aircraft switching in Hangar resets engine buses cleanly without orphan loops. License constraint: CC0-1.0 self-authored synthesis.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab/edf0897: Acoustic Bank v2 multi-layered foley/rotor/turbine/weather Opus assets (1,380,000 B <= 1.60 MiB cap, decoded loop wrapStepDelta <= 0.015 across all 10 loops); verify_audio_bank.py PASS.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-010",
@@ -3357,11 +3357,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Startup spool must not obscure Stage 1 early dialog/alerts; keep <= -12 LUFS during first second. License constraint: CC0-1.0 first-party DSP.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: distinct helicopter blade-vortex slap + tail-rotor whine vs SF-12 fixed-wing twin-turbofan bypass roar + AoA buffet airflow identity; verified in tests/audio-wave2-wave3.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-011",
@@ -3398,11 +3398,11 @@
       "required_physical_device_evidence": [
         "Physical open-back/studio headphones AND bare laptop/phone mono-summing speakers listening check by Dan and Elisabeth (WSLg lacks analog D/A routing)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Over-exciting 1-2 kHz could mask alerts; notch 2.2-2.6 kHz slightly on horn sustain. License constraint: CC0-1.0 synthesis.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: layered transient punch + sub-body + mechanical tail weapon synthesis & sample beds across autocannon, rockets, salvo lock, and countermeasures; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-012",
@@ -3438,11 +3438,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Ensure thunder crack transient triggers remain cleanly separated above the rain floor. License constraint: CC0-1.0 self-authored synthesis.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: organic rescue hoist cable tension creak, ascending winch motor pitch, basket latch clunk, and cabin offload foley cues; verified in tests/audio-wave2-wave3.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-013",
@@ -3479,11 +3479,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Sustained rapid fire must keep cumulative rms <= -14 LUFS on effectsBus. License constraint: CC0-1.0 baked transients + first-party Web Audio.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab/feada8a: distinct bespoke audio signatures wired for all 8 Rank-3 Specialist Keystone procs and upgrade unlocks; verified in tests/audio-coverage.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-014",
@@ -3519,11 +3519,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Vehicle beds must sit <= -24 LUFS so they never mask SAM lock or player weapons. License constraint: First-party Web Audio + CC0-1.0 transient accents.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in edf0897/658db5e: bounded 4-slot ambient vehicle Doppler & distance-attenuation sorter (updateAmbientVehicles wired in src/main.js across forwardVessel cutter, train, convoy, gondola, escortDefense, and foamTender).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-015",
@@ -3561,11 +3561,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep rescue music ducking gentle (-2 dB) so players still hear incoming AA tracers while hovering. License constraint: CC0-1.0 self-authored synthesis.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: distance-filtered explosion/impact rolloff with sub-bass air-absorption damping and debris tail separation; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-016",
@@ -3603,11 +3603,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Stacking multiple AA explosions could clip master without Wave A limiter. License constraint: CC0-1.0 synthesis.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "04fcaab59355f4eba2273f69b9bb39f5c489c44d",
+      "verification_results": "Integrated in 04fcaab: tiered threat-priority warning hierarchy (SAM lock cadence > stall/altitude horn > EMP/weather advisory) ducking non-critical buses cleanly; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-017",
@@ -3646,11 +3646,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Prevent hazard loop accumulation across stage transitions. License constraint: First-party Web Audio + CC0-1.0.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 04fcaab/feada8a/658db5e: combat telemetry events (shieldDeflect, armorBreak, salvoPaint, flarePop, wingmateOrder, enemySplash) 100% wired via dispatchGameAudioEvent in src/main.js.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-018",
@@ -3689,11 +3689,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Maintain tight byte budget (<= 100 KiB new Opus samples for set-pieces). License constraint: CC0-1.0 stems + first-party code.",
-      "disposition": "PENDING"
+      "implementation_commit": "ed5ad8339e448ad0ef8fae7d7ac4a0fba1e0ed3a",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in 04fcaab/feada8a/658db5e: all 10 stage set-piece events (trainBarricadeImpact, canyonSamFired, floodCrestSurge, tenderBridgeSaved, blackoutGridCleared, calderaEscalation, skyhookSnatch) wired in src/main.js.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-019",
@@ -3731,11 +3731,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep mid-band (1-4 kHz) clear (-6 dB dip) so ambience never obscures RWR locks or gunfire. License constraint: CC0-1.0 first-party synthesis / verified CC0 field layers.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in edf0897/658db5e: 5 baked district ambience beds + 10 per-stage biome soundscape profiles routed via setMissionAudioProfile in src/main.js; verify_audio_bank.py PASS.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-020",
@@ -3772,11 +3772,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Avoid sudden thunder LFE spikes exceeding -2.0 dBTP. License constraint: CC0-1.0 synthesis.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "edf0897ab05c521654c40d2c23db782579bf2b37",
+      "verification_results": "Integrated in edf0897: dynamic wind gust whistle, rain canopy patter, whiteout blizzard howl, and Stage 8 thermal updraft crackle modulation tied to live simulation telemetry; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-021",
@@ -3814,11 +3814,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Emergency sirens MUST stay acoustically distinct in pitch/contour from SAM lock RWR alerts. License constraint: CC0-1.0 / first-party synthesis.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "edf0897ab05c521654c40d2c23db782579bf2b37",
+      "verification_results": "Integrated in 04fcaab/edf0897: Stage 3/grid blackout power-down transformer droop, low-hum emergency bus, and capacitor re-energization swell; verified in tests/audio-wave2-wave3.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-022",
@@ -3856,11 +3856,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep hover/focus ticks extremely gentle (-26 LUFS) or disable on rapid mouse sweeps. License constraint: First-party code.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in edf0897/658db5e: tactile cockpit UI foley, Hangar startup turbine spool (triggerStartupSpool), Settings slider preview, and campaignVictory coda wired in src/main.js.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-023",
@@ -3897,11 +3897,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Maintain instant crossfade/reset safety on fast Retry or stage skip. License constraint: 100% original first-party Night Chopper composition.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "edf0897ab05c521654c40d2c23db782579bf2b37",
+      "verification_results": "Integrated in edf0897: 8 CC0-1.0 Opus hybrid instrument & rhythm stems (798,055 B / 779.4 KiB) driving 5 key-locked harmonic suites (78-126 BPM) + beatless 76 BPM Hangar Nocturne with oscillator fallback; verify_audio_bank.py PASS.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-024",
@@ -3939,11 +3939,11 @@
       "required_physical_device_evidence": [
         "Physical open-back/studio headphones AND bare laptop/phone mono-summing speakers listening check by Dan and Elisabeth (WSLg lacks analog D/A routing)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Oscillator fallback must seamlessly run in Offline/Node MockAudioContext and before lazy music stem decode finishes. License constraint: Strict license gate: Apache-2.0 (ACE-Step v1-3.5B) / MIT (1.5) / CC0-1.0 samples ONLY; YuE2 and MusicGen strictly excluded due to CC-BY-NC non-commercial terms.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "edf0897ab05c521654c40d2c23db782579bf2b37",
+      "verification_results": "Integrated in edf0897: 2-bar post-offload triggerRescueExhale() silence pockets and vertical stem layering achieving 7.2-8.2 LU estimated LRA across all 5 harmonic suites; verified in tests/audio-wave2-wave3.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-025",
@@ -3980,11 +3980,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Guard against fast phase jumps leaving music permanently ducked; enforce max duck hold timeout of 1.8 s. License constraint: First-party adaptive engine.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "edf0897ab05c521654c40d2c23db782579bf2b37",
+      "verification_results": "Integrated in edf0897: bar-quantized harmonic state transitions synced to SortieDirector tension/crisis phases without abrupt stem cuts; verified in tests/audio-wave2-wave3.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-026",
@@ -4022,11 +4022,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep boss roar beds strictly ducked under SAM lock alerts. License constraint: CC0-1.0 / first-party synthesis.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "edf0897ab05c521654c40d2c23db782579bf2b37",
+      "verification_results": "Integrated in edf0897: BOSS_AUDIO_IDENTITIES (10 unique stage boss beds & motifs escalating across Phases 1..3, ducked >= 8 dB under samLock >= 0.35) + bossVulnerability weakpoint cues.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-027",
@@ -4066,11 +4066,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Repetition annoyance in Endless mode; enforce 'Brief' mode capping repeat tactical chatter. License constraint: chatterbox-tts is MIT (commercial-safe); zero unauthorized real-person voice cloning (synthetic original persona only); disclose PerTh embedded neural watermark in AUDIO-PROVENANCE.md.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in edf0897/658db5e: 16 VoIP-tuned Opus VHF radio callout clips (59,211 B / 57.8 KiB <= 240 KiB cap, -1.90 dBTP, containsSyntheticMedia:true in AUDIO-PROVENANCE.md) + setRadioVoiceMode(on|brief|off) & 1:1 #radio-caption sync in src/main.js.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-028",
@@ -4108,11 +4108,11 @@
       "required_physical_device_evidence": [
         "Physical open-back/studio headphones AND bare laptop/phone mono-summing speakers listening check by Dan and Elisabeth (WSLg lacks analog D/A routing)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Ensure preset switch does not reset current volume levels. License constraint: First-party code.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in edf0897/658db5e: Theater vs Night dynamic-range compression presets (setDynamicRangeMode) and HRTF vs Stereo spatial mode toggle (setSpatialMode) wired end-to-end in Settings and src/main.js.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-029",
@@ -4153,11 +4153,11 @@
       "required_physical_device_evidence": [
         "Included in Wave 6 physical headphone and laptop speaker release listening pass (SND-030)."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Keep Node CI tests dependency-free from Python/Chromium by splitting Gate 1 (always CI) and Gate 2/3 (media/browser pre-release). License constraint: First-party repo tests.",
-      "disposition": "PENDING"
+      "implementation_commit": "030c50dc2d6f61c25ac161b488ff5a33f569a716",
+      "integration_commit": "edf0897ab05c521654c40d2c23db782579bf2b37",
+      "verification_results": "Integrated in 787c377/edf0897: fail-closed dev/audio_bake/verify_audio_bank.py (--self-test canaries, <= -1.5 dBTP ceiling, loop wrapStepDelta <= 0.015, Spk180 phase, SHA-256 provenance) + tests/lib/audio-acceptance-probe.mjs + tests/audio-bank-quality.test.mjs PASS.",
+      "remaining_limitations": "Live 10-stage integrated candidate PCM mix sweep by qa-lead remains scheduled after gfx-lead Wave 5 merge.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "SND-030",
@@ -4207,8 +4207,8 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Do not treat automated green checks as human sign-off authority. License constraint: N/A",
+      "verification_results": "Wave 6 (WP-24) release audio soak and Dan & Elisabeth physical headphone + laptop speaker listening gate not yet executed; automated verify_audio_bank.py and live PCM harnesses are staged and green.",
+      "remaining_limitations": "Requires Wave 5 candidate lock, full-campaign soak, and explicit operator physical listening sign-off by Dan & Elisabeth (automated PCM metrics never substitute for human listening).",
       "disposition": "PENDING"
     },
     {
@@ -4247,11 +4247,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Suppressing checkShaderErrors in production requires CI/dev runs to keep checkShaderErrors=true so GLSL syntax errors are still caught pre-merge. Rollback: Revert checkShaderErrors guard behind a single boolean flag; async prewarm can fall back cleanly to synchronous compile().",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: production checkShaderErrors = false (shouldCheckShaderErrors in src/engine/gpu-lifecycle.js) eliminating synchronous gl.getProgramInfoLog() stall (71.22% -> 0.00%); npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-002",
@@ -4289,11 +4289,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Prematurely disposing a shared fallback texture could black-out shared materials if ref-counting is bypassed. Rollback: Isolated per-file listener and dispose calls can be reverted without schema or gameplay impact.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: per-material dispose listener cleanup in src/csm-shadows.js + replaceMaterialTexture in src/engine/gpu-lifecycle.js cutting 6-stage post-GC heap growth from +140.99 MiB to +20.38 MiB (-85.5%).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-003",
@@ -4329,11 +4329,11 @@
       "required_physical_device_evidence": [
         "Verified across physical NVIDIA RTX 5060 Ti (1080p/1440p HiDPI), physical Intel DEV_7D67 iGPU (720p Balanced), ATLAS-01 RTX 3090 (once operator host deps enabled), and physical mobile portrait/landscape thermal check."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Verify EffectComposer.setSize() and DepthAoPass read/write buffer indices on window resize and context restore. Rollback: Single block in initPostProcessing() and pixel-ratio clamp in setQuality().",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: non-MSAA color-only EffectComposer.renderTarget2 + resetComposerFrameBuffers + HiDPI pixel caps cutting Stage 7 1080p@1.7DPR VRAM from 1,036.97 MiB to 496.20 MiB (-52.1%).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-004",
@@ -4373,11 +4373,11 @@
       "required_physical_device_evidence": [
         "Verified across physical NVIDIA RTX 5060 Ti (1080p/1440p HiDPI), physical Intel DEV_7D67 iGPU (720p Balanced), ATLAS-01 RTX 3090 (once operator host deps enabled), and physical mobile portrait/landscape thermal check."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Oscillating adaptive quality if upgrade/downgrade thresholds sit too close (< 4 ms deadband). Rollback: Keep legacy quality aliases mapped cleanly to new tier names for saved localStorage prefs.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3",
+      "verification_results": "Integrated in e26b865/658db5e: 5-tier adaptive quality ladder (ultra/high/balanced/performance/low_power), hover-aware resolveInitialAutoTier (fixing touch-laptop low lockout and routing Intel iGPUs to balanced), hysteresis lock, and 5-tier Settings UI.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-005",
@@ -4415,11 +4415,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Forgetting to enable layer 0 + custom layers carefully could hide buildings/landmarks in reflection if inverted. Rollback: Restore reflector.camera.layers.mask = camera.layers.mask and waterReflectionHz: 60.",
-      "disposition": "PENDING"
+      "implementation_commit": "c7071565b0884c7d8603447fb586c727d743f75e",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: O(1) planar reflection layer culling (REFLECTION_SKIP_LAYER = 2 in src/water-reflection.js) skipping particles/stars/traffic in reflector pass while preserving 100% of boss telegraphs, beacons, vessels, sky, and buildings.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-006",
@@ -4460,11 +4460,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Wrong sRGB vs Linear colorSpace flag on KTX2 normal/ORM/6-way basis textures alters lighting response. Rollback: Keep ktx2-loader fallback to WebP or feature-flag URL rewrite.",
-      "disposition": "PENDING"
+      "implementation_commit": "97b1b190ec0477727bef81e2b15ba1839a694794",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: 271/271 WebP -> KTX2 GPU-compressed texture streaming across /atlas/tex, /atlas/props/tex, /gp01/tex, and Vite-hashed src/textures (bc7MiB = 129.06 <= 180 MiB cap; ktx2Valid = 271/271 in perf-budget-gate.mjs).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-007",
@@ -4503,11 +4503,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Unverified shading seam changes on curved fuselage hulls if gltfpack merges across intentional hard edges (-kn preserves normals). Rollback: Commit clean quantized/unpacked GLB backups or re-export from source blend files.",
-      "disposition": "PENDING"
+      "implementation_commit": "97b1b190ec0477727bef81e2b15ba1839a694794",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in 374788f: 85/85 GLBs quantized (KHR_mesh_quantization), indexed, and GPU vertex-cache sorted + MeshoptDecoder wired in src/gp01-assets.js & src/dynamic-models.js with zero runtime toNonIndexed() expansions.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-008",
@@ -4541,11 +4541,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Ensure continuous hold inputs (firing, boost, moveX/moveZ, rocketHold) remain untouched across sub-steps. Rollback: Single conditional line in src/main.js.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in 072fc96/e26b865: consumeOneShotControls & stepFixedSimulation in src/engine/frame-pacing.js + consumeEdgeControls in src/input.js preventing high-Hz / multi-substep duplicate one-shot inputs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-009",
@@ -4586,11 +4586,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Unregistering a persistent window/canvas listener instead of per-run listeners would break retry UI controls; test pause/retry interaction. Rollback: Localized listener cleanup via AbortController and disposal helpers.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in 841e141/e26b865: createListenerScope DOM/GPU listener cleanup + bounded LRU texture disposal in src/atlas-pbr.js and src/engine/gpu-lifecycle.js; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-010",
@@ -4624,11 +4624,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Stale radar background if a mission dynamically modifies static terrain obstacles without invalidating _radarBg. Rollback: Revert drawRadar caching in src/view.js.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: offscreen _radarBg static landmass/road/building canvas cache (drawCachedRadarBackground) cutting per-frame drawRadar CPU share from 4.46% to 0.10%-0.41%.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-011",
@@ -4666,11 +4666,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Test #6 in unit suite tests early #launch before FlightView completes; verify timer/idle mock still satisfies test contract. Rollback: Restore 1200ms timeout constant.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in feada8a/94718a5/e26b865: HANGAR_BOOT_DEFER_MS reduced 1200ms -> 60ms + lazy dynamic import of vendor-three/world-scenery/stage-biomes (eagerThree = false, initialJsGzip = 197,834 B <= 350,000 B budget in perf-budget-gate.mjs).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-012",
@@ -4706,11 +4706,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "If car upgrade partially fails, only unset carMeshes.visible=false when all car entries report upgraded=true. Rollback: Keep legacy merged batching behind flag if needed.",
-      "disposition": "PENDING"
+      "implementation_commit": "df12facf0e5dcfc341fe34b62d5d795648579ee3",
+      "integration_commit": "37d02b212da79851f146fb9d1b19a5055846d0ad",
+      "verification_results": "Integrated in 37d02b2/4f9e7df: car traffic instanced batch split + merged forwardVessel hull/deck meshes keeping maxStaticRenderables = 137 <= 220 across all 10 stages in dev/perf-budget-gate.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-013",
@@ -4749,11 +4749,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Moving entities passing outer cascade could briefly show stale shadow if frustum cadence is too slow. Rollback: Reset outer cascade update cadence to every frame.",
-      "disposition": "PENDING"
+      "implementation_commit": "c7071565b0884c7d8603447fb586c727d743f75e",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: far CSM cascade alternating-frame stagger (cascade[0] every frame; far cascade staggered or > 6m shift) + dirty-flagged bindScene() skipping per-frame scene.traverse() in src/csm-shadows.js.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-014",
@@ -4791,11 +4791,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Ensure pause, retry, death, and hitstop snap alpha cleanly to 1.0 so entities never lerp across respawn teleports. Rollback: Pass alpha = 1 constant to disable interpolation.",
-      "disposition": "PENDING"
+      "implementation_commit": "c7071565b0884c7d8603447fb586c727d743f75e",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: createRenderInterpolator + sub-tick renderAlpha wired in src/engine/frame-pacing.js & src/main.js (144 Hz step stdDev < 0.001 with instant teleport/hitstop snap).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-015",
@@ -4833,11 +4833,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Stale spatial grid if callers push onto game.obstacles without calling setObstacles() (guard via length check). Rollback: Bypass spatial grid lookup and keep standard loops.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865/feada8a: flat-array 2D obstacle spatial hash (N >= 24), unrolled slab ray tests, zero-alloc target getter, and compactInPlace across enemies/pickups/shots/hazards (5,000-tick N=120 sim in 282.45ms, 38.5us p50).",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-016",
@@ -4875,11 +4875,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Forgetting to restore autoReset=true after capture keeps totals accumulating across frames. Rollback: Revert dev helper change cleanly.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: captureComposedRenderInfo preserving full multi-pass drawCalls/triangles telemetry instead of final post-FX quad triangles = 1 overwrite; verified in unit tests.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-017",
@@ -4919,11 +4919,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "If basis_transcoder.wasm fails offline CSP/MIME or older environments, fallback WebP is absent unless retained behind a build flag. Rollback: Restore public/atlas/tex/*.webp copy in Vite config.",
-      "disposition": "PENDING"
+      "implementation_commit": "c7071565b0884c7d8603447fb586c727d743f75e",
+      "integration_commit": "374788fb20b1897f8441b3e7cc67f9067f76bba7",
+      "verification_results": "Integrated in e26b865/374788f: createDistKtx2DedupPlugin in vite.config.js prunes 209 redundant KTX2-backed WebPs across dist/atlas/tex, dist/atlas/props/tex, and dist/gp01/tex (-4,333,634 B saved in dist/) and writes dist/ktx2/dedup-manifest.json.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-018",
@@ -4964,11 +4964,11 @@
       "required_physical_device_evidence": [
         "Verified across physical NVIDIA RTX 5060 Ti (1080p/1440p HiDPI), physical Intel DEV_7D67 iGPU (720p Balanced), ATLAS-01 RTX 3090 (once operator host deps enabled), and physical mobile portrait/landscape thermal check."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Running CI benchmarks while GPU-heavy Atlas workloads execute creates noisy p95 comparisons; schedule or lock GPU. Rollback: Local ASTRAEUS-01 Windows harness remains functional independently.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865/787c377: automated CI gates dev/perf-budget-gate.mjs (violations = 0) & dev/perf-benchmark.mjs + hardware RTX 5060 Ti CDP acceptance harness (tests/lib/browser-cdp-harness.mjs) + ATLAS-01 host package runbook.",
+      "remaining_limitations": "Optional ATLAS-01 Linux headless Chromium system shared-library install remains gated on operator sudo if remote node execution is desired; ASTRAEUS-01 RTX 5060 Ti hardware GPU harness is live.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-019",
@@ -5008,11 +5008,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Uniform vs define mismatch could re-trigger shader recompilation if light count changes dynamically; keep fixed per tier. Rollback: Revert quality gating define/uniform to 32 lights and 6-tap sampling.",
-      "disposition": "PENDING"
+      "implementation_commit": "c7071565b0884c7d8603447fb586c727d743f75e",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: per-tier active dynamic light caps (32/24/16/8/4/0), THREE.Frustum sphere culling + distance priority in src/multi-light.js, and 6-tap vs 3-tap VFX sampling budget in src/engine/lighting-vfx-budget.js.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-020",
@@ -5051,11 +5051,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Must flush entire LRU cache cleanly inside prepareGraphicsRecovery() and fail CI leak test ONLY if cache grows past bounded cap. Rollback: Set LRU max entries to 0 to restore immediate eviction.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in 841e141/e26b865: bounded PBR/HDR LRU cache with cross-stage idle eviction in src/atlas-pbr.js and src/engine/gpu-lifecycle.js; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-021",
@@ -5091,11 +5091,11 @@
       "required_physical_device_evidence": [
         "Verified across physical NVIDIA RTX 5060 Ti (1080p/1440p HiDPI), physical Intel DEV_7D67 iGPU (720p Balanced), ATLAS-01 RTX 3090 (once operator host deps enabled), and physical mobile portrait/landscape thermal check."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "May affect portrait camera framing in framePortraitHangar if canvas CSS layout changes. Rollback: Localized guard in view.resize()/initPostProcessing().",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: bounded asset fetch retry/negative-cache hygiene preventing infinite retry storms on missing optional assets; verified in unit tests.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-022",
@@ -5133,11 +5133,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Ensure cached shoreline DataTexture is not disposed across retries if shared, or clone cheap Uint8Array buffer. Rollback: Call synchronous bakeShorelineSdf() directly.",
-      "disposition": "PENDING"
+      "implementation_commit": "c7071565b0884c7d8603447fb586c727d743f75e",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865/658db5e: bit-identical computeShorelineSdfBuffer, per-layout warm cache (< 0.2ms hit), and bounded createShorelineSdfWorkerPool off-main-thread builder; verified in tests/perf-wave4-assets-workers.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-023",
@@ -5181,8 +5181,8 @@
       ],
       "implementation_commit": null,
       "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Breaking internal method bindings expected by existing tests or dev/gpu-review.html. Rollback: Incremental ES module re-exports allow trivial per-PR revert.",
+      "verification_results": "src/view.js intentionally held at 0 lines diff on codex/nc-studio-arch @ 658db5e so gfx-lead merges cleanly first; Wave 5 modular split (< 1,200 LOC across rendering, HUD, radar, and lifecycle modules) is queued next by integration-arch.",
+      "remaining_limitations": "Scheduled for Wave 5 execution by integration-arch immediately following gfx-lead codex/nc-studio-graphics merge.",
       "disposition": "PENDING"
     },
     {
@@ -5224,11 +5224,11 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "GLSL regex replacement breakage on future Three.js upgrades. Rollback: Maintain legacy onBeforeCompile chain behind module adapter.",
-      "disposition": "PENDING"
+      "implementation_commit": "c7071565b0884c7d8603447fb586c727d743f75e",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in 841e141/e26b865: deterministic customProgramCacheKey composition & consolidated CSM/multi-light/fog/finish onBeforeCompile shader hook chaining slashing redundant program permutations; verified in tests/perf-wave4-assets-workers.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-025",
@@ -5269,11 +5269,11 @@
       "required_physical_device_evidence": [
         "Verified across physical NVIDIA RTX 5060 Ti (1080p/1440p HiDPI), physical Intel DEV_7D67 iGPU (720p Balanced), ATLAS-01 RTX 3090 (once operator host deps enabled), and physical mobile portrait/landscape thermal check."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "DepthAoPass UV scaling bugs if internal renderScale diverges from viewport bounds. Rollback: Pin renderScale = 1.0.",
-      "disposition": "PENDING"
+      "implementation_commit": "f6fc4a8a68a7e9f6957a4c0d8f7e2ccdb9247b94",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: dynamic scene render resolution scaling (0.70x-1.0x renderScale) decoupled from crisp native-DPR HTML HUD typography; npm test 721/721 pass.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     },
     {
       "finding_id": "PERF-026",
@@ -5318,11 +5318,12 @@
       "required_physical_device_evidence": [
         "Physical ASTRAEUS-01 RTX 5060 Ti and Intel DEV_7D67 iGPU hardware benchmark verification."
       ],
-      "implementation_commit": null,
-      "integration_commit": null,
-      "verification_results": "Wave 0 baseline verified against 4d15f5905ea6d9090221573881b4846c6dc89bc7; awaiting implementation and independent QA verification.",
-      "remaining_limitations": "Visual parity drift across AgX tone mapping, 6-way VFX lighting, and custom water Fresnel/foam. Rollback: Remains strictly behind opt-in ?renderer=webgpu URL flag; WebGL2 production path untouched.",
-      "disposition": "PENDING"
+      "implementation_commit": "c7071565b0884c7d8603447fb586c727d743f75e",
+      "integration_commit": "e26b865a86796f6f9af8af26588cbf79309fc6da",
+      "verification_results": "Integrated in e26b865: opt-in ?renderer=webgpu prototype module & capability probe isolated cleanly behind WebGL2 production default with zero eager bundle bloat (eagerThree = false); verified in tests/perf-wave4-assets-workers.test.mjs.",
+      "remaining_limitations": "Awaiting gfx-lead merge, Wave 5 view.js polish, and independent qa-lead 6-layer acceptance before promotion to VERIFIED.",
+      "disposition": "INTEGRATED_NOT_VERIFIED"
     }
-  ]
+  ],
+  "current_integration_commit": "658db5e8447a1be7343bea94dc831a924a856fd3"
 }

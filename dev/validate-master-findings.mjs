@@ -518,6 +518,15 @@ export function validateMasterFindings(options = {}) {
     }
   }
 
+  if (!Array.isArray(doc) && doc.counts_by_disposition) {
+    for (const d of PERMITTED_DISPOSITIONS) {
+      const actual = summary.byDisposition[d] || 0;
+      if (doc.counts_by_disposition[d] !== actual) {
+        errors.push(`counts_by_disposition.${d} (${doc.counts_by_disposition[d]}) !== computed (${actual})`);
+      }
+    }
+  }
+
   return {
     ok: errors.length === 0,
     errors,

@@ -77,6 +77,7 @@ test('validateMasterFindings fails closed on missing IDs, WP drift vs DEPENDENCY
 
   // 4. VERIFIED without integration_commit canary
   const unbackedVerifiedDoc = structuredClone(baseDoc);
+  unbackedVerifiedDoc.findings[5].integration_commit = null;
   unbackedVerifiedDoc.findings[5].disposition = 'VERIFIED';
   const resUnbacked = validateMasterFindings({
     rootDir: ROOT_DIR,
