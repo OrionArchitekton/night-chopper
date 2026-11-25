@@ -3,6 +3,8 @@ import { createDistKtx2DedupPlugin } from './src/engine/dist-asset-dedup.js';
 
 const STAGE_BIOMES_PATTERNS = [
   '/src/stage-biomes-bundle.js',
+  '/src/world-setpieces.js',
+  '/src/rescue-visuals.js',
   '/src/nc03-highlands.js',
   '/src/nc14-',
   '/src/nc17-',

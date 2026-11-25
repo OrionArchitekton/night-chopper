@@ -351,6 +351,12 @@ function finishFacade(material, kind, interiorUniforms) {
         facadeGrime=facadeWall*fade*(.35+.65*streak);
         diffuseColor.rgb*=1.-facadeGrime*${kind==='rain'?'.13':'.065'};
       }
+      float roofSootGrime=0.;
+      if(facadeId>3.8&&facadeId<5.8&&vFacadeFaceNormal.y>.55){
+        float sootNoise=.5+.5*sin(vFacadeWorld.x*.62+sin(vFacadeWorld.z*.48)*1.7)*cos(vFacadeWorld.z*.54-vFacadeWorld.x*.33);
+        roofSootGrime=smoothstep(.42,.92,sootNoise)*.22;
+        diffuseColor.rgb*=1.-roofSootGrime;
+      }
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
       float roughnessFactor=roughness;
@@ -361,7 +367,7 @@ function finishFacade(material, kind, interiorUniforms) {
         roughnessFactor*=facadeRough;
       #endif
       roughnessFactor=mix(roughnessFactor,.10,facadePane);
-      roughnessFactor=clamp(roughnessFactor+facadeCavity*.08${kind==='rain'?'-facadeGrime*.20-.08':kind==='harbor'||kind==='canal'?'-facadeContact*.08':''},.10,.98);
+      roughnessFactor=clamp(roughnessFactor+facadeCavity*.08+roofSootGrime*.18${kind==='rain'?'-facadeGrime*.20-.08':kind==='harbor'||kind==='canal'?'-facadeContact*.08':''},.10,.98);
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', `
       float metalnessFactor=metalness;

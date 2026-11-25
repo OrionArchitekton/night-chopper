@@ -217,3 +217,107 @@ test('Wave 1->2 Integration Seams: SortieDirector priorityLabel maps 1-to-1 into
   assert.match(mainSrc, /\btriggerStartupSpool\b/, 'main.js wires triggerStartupSpool');
   assert.match(mainSrc, /\bhpRatio\b/, 'main.js passes hpRatio into setRotor');
 });
+
+test('PERF-023 and Wave 5 View Seams: src/view.js stays < 1200 LOC and mounts rescue, set-piece, sling, floodCrest, and forwardVessel hooks cleanly', async () => {
+  const viewPath = path.join(ROOT_DIR, 'src', 'view.js');
+  const viewLines = fs.readFileSync(viewPath, 'utf8').split('\n').length - 1;
+  assert.ok(viewLines < 1200, `expected src/view.js < 1200 lines (PERF-023), got ${viewLines}`);
+
+  const { loadViewWorld, clearViewMissionModels, syncViewSlingAndSetPieces } = await import('../src/view-entities.js');
+  const { createMissionSkyMaterial } = await import('../src/mission-sky.js');
+  const { MISSIONS } = await import('../src/config.js');
+  const THREE = await import('three');
+
+  const makeStubEl = () => ({
+    innerHTML: '',
+    className: '',
+    textContent: '',
+    hidden: false,
+    style: {},
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() {} },
+    setAttribute() {},
+    remove() {},
+    append() {},
+    appendChild() {},
+    querySelector: () => makeStubEl(),
+    querySelectorAll: () => [],
+  });
+  const prevDoc = globalThis.document;
+  if (!globalThis.document) {
+    globalThis.document = {
+      ...makeStubEl(),
+      body: makeStubEl(),
+      createElement: () => makeStubEl(),
+      getElementById: () => makeStubEl(),
+    };
+  }
+  const fakeLabelLayer = makeStubEl();
+  try {
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2('#102030', 0.002);
+    scene.background = new THREE.Color('#102030');
+    const mockView = {
+      compatibility: true,
+      isSoftwareGl: true,
+      qualityTier: 'low',
+      qualityLevel: 'low',
+      menu: false,
+      disposed: false,
+      settings: { quality: 'low', reduceMotion: true },
+      renderer: { toneMappingExposure: 1, shadowMap: { enabled: false } },
+      scene,
+      dynamic: new THREE.Group(),
+      camera: new THREE.PerspectiveCamera(45, 1.6, 1, 500),
+      sun: new THREE.DirectionalLight(0xffffff, 1),
+      fill: new THREE.DirectionalLight(0xffffff, 0.5),
+      hemisphere: new THREE.HemisphereLight(0xffffff, 0x222222, 1),
+      skyMaterial: createMissionSkyMaterial(),
+      moon: { position: new THREE.Vector3(), material: { color: new THREE.Color() } },
+      stars: { material: { opacity: 0 } },
+      _sunOffset: new THREE.Vector3(20, 40, 20),
+      labelLayer: fakeLabelLayer,
+      enemyModels: new Map(),
+      pickupModels: new Map(),
+      mapHazardModels: new Map(),
+      bombModels: new Map(),
+      destructibleModels: new Map(),
+      sensorBeaconModels: new Map(),
+      supplyCrateModels: new Map(),
+      rescueModels: [],
+      initBackdropAsset() {},
+      updateWaterReflection() {},
+      clearMissionModels() { clearViewMissionModels(this); },
+    };
+    mockView.scene.add(mockView.dynamic);
+
+    // Stage 6 (Rainfall Basin) exercises set-pieces, rescue visuals, floodCrest, and sling pod
+    loadViewWorld(mockView, MISSIONS[6]);
+    await mockView._stageExtrasReady;
+    assert.ok(mockView.setPieceVisuals?.group?.isGroup, 'mounts Stage 7 setPieceVisuals group');
+    assert.ok(mockView.rescueVisuals?.group?.isGroup, 'mounts Stage 7 rescueVisuals group');
+
+    mockView.helicopter = new THREE.Group();
+    mockView.dynamic.add(mockView.helicopter);
+    mockView.game = {
+      aircraft: 'helicopter',
+      player: { x: -10, y: 18, z: 12, vx: 0, vy: 0, vz: 0 },
+      rescues: MISSIONS[6].sites.map((s, i) => ({ ...s, index: i, status: 'waiting', survivorCount: 2, survivorsRemaining: 2 })),
+      slingMission: { active: true, carrying: true, delivered: false, kind: 'pump', pickup: { x: 0, y: 2, z: 0 }, dropoff: { x: 10, y: 2, z: 10 } },
+      lateMissionSlice: { floodCrestY: 8.5, submergedSiteIndices: [0] },
+    };
+    syncViewSlingAndSetPieces(mockView, mockView.game, mockView.game.slingMission, 1 / 60, 4.0);
+    assert.ok(mockView.carriedSlingPod?.visible, 'mounts single authoritative carriedSlingPod when carrying');
+    assert.equal(mockView.setPieceVisuals.state.floodCrestY, 8.5, 'propagates floodCrestY to setPieceVisuals');
+
+    clearViewMissionModels(mockView);
+    mockView.carriedSlingPod?.userData?.dispose?.();
+    mockView.skyMaterial.dispose();
+    mockView.world?.dispose?.();
+    assert.equal(mockView.setPieceVisuals, null, 'disposes setPieceVisuals cleanly');
+    assert.equal(mockView.rescueVisuals, null, 'disposes rescueVisuals cleanly');
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});

@@ -507,19 +507,38 @@ export class GP01Assets {
       asset: key,
       status: 'loading',
       visual,
+      controlDeflection: { aileron: 0, elevator: 0, rudder: 0 },
+      setControlSurfaces(state = {}) {
+        const scale = state.reduced ? 0.35 : 1;
+        const clampD = (val, lim) => Math.max(-lim, Math.min(lim, val));
+        this.controlDeflection.aileron = clampD((Number(state.bank) || 0) * 0.72 * scale, 0.42);
+        this.controlDeflection.elevator = clampD(-(Number(state.pitch) || 0) * 0.9 * scale, 0.36);
+        this.controlDeflection.rudder = clampD((Number(state.yaw) || 0) * 0.55 * scale, 0.34);
+        if (!loaded) {
+          fallback.userData?.setControlSurfaces?.(state);
+          return;
+        }
+        if (root.userData.model && key.startsWith('airplane')) {
+          root.userData.model.rotation.set(
+            this.controlDeflection.elevator * 0.08,
+            this.controlDeflection.rudder * 0.06,
+            -this.controlDeflection.aileron * 0.09
+          );
+        }
+      },
       animate(time, reduced = false, damage = 0, boost = false) {
         if (!loaded) {
           if (fallback.userData.rotor) fallback.userData.rotor.rotation.y = time * (boost ? 72 : 54);
           if (fallback.userData.tailRotor) fallback.userData.tailRotor.rotation.x = time * 70;
           if (fallback.userData.propeller) fallback.userData.propeller.rotation.z = time * (boost ? 96 : 65);
-          for (const bm of fallback.userData.bladeMaterials || []) bm.opacity = reduced ? 1 : (boost ? .42 : .74);
+          for (const bm of fallback.userData.bladeMaterials || []) bm.opacity = reduced ? 1 : (boost ? .06 : .085);
           return;
         }
         for (const r of rotors) {
           spin.setFromAxisAngle(axis, time * (reduced ? 12 : r.speed * (boost ? 1.25 : 1)));
           r.node.quaternion.copy(r.rest).multiply(spin);
         }
-        for (const bm of bladeMats) bm.opacity = reduced ? 1 : (boost ? .44 : .78);
+        for (const bm of bladeMats) bm.opacity = reduced ? 1 : (boost ? .06 : .085);
         for (let i = 0; i < materials.length; i++) {
           const m = materials[i];
           if (m.emissive && saved[i]) {
@@ -561,7 +580,11 @@ export class GP01Assets {
           o.receiveShadow = true;
           const convert = m => {
             if (!clones.has(m)) {
-              const slot = classifyAirframeMaterialSlot(m);
+              const rawSlot = classifyAirframeMaterialSlot(m);
+              const nodeMetal = !isBoss && rawSlot === 'paint'
+                && (/skid|exhaust|hub|mast|strut|tail-rotor|main-rotor|propeller/i.test(o.name || '')
+                  || /main-rotor|tail-rotor|propeller/i.test(o.parent?.name || ''));
+              const slot = nodeMetal ? 'metal' : rawSlot;
               const isPaint = !isBoss && slot === 'paint' && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial;
               let n;
               if (isPaint) {
@@ -577,8 +600,8 @@ export class GP01Assets {
                   emissive: m.emissive,
                   emissiveMap: m.emissiveMap,
                   emissiveIntensity: m.emissiveIntensity,
-                  roughness: Math.max(0.18, m.roughness),
-                  metalness: Math.min(0.7, m.metalness),
+                  roughness: 0.28,
+                  metalness: 0.04,
                   transparent: m.transparent,
                   opacity: m.opacity,
                   side: m.side,
@@ -586,13 +609,16 @@ export class GP01Assets {
                   clearcoat: 0.78,
                   clearcoatRoughness: 0.14,
                   ior: 1.5,
-                  reflectivity: 0.65,
+                  reflectivity: 0.68,
                 });
                 n.name = m.name;
                 n.userData = { ...m.userData };
               } else {
                 n = m.clone();
-                if (slot !== 'metal' && slot !== 'avionics' && slot !== 'crew' && slot !== 'cockpitHardware') {
+                if (slot === 'metal') {
+                  n.metalness = Math.max(0.80, m.metalness || 0);
+                  n.roughness = Math.min(0.28, Math.max(0.18, m.roughness || 0.24));
+                } else if (slot !== 'avionics' && slot !== 'crew' && slot !== 'cockpitHardware') {
                   n.roughness = Math.max(0.18, n.roughness);
                   n.metalness = Math.min(0.7, n.metalness);
                 }
@@ -607,12 +633,20 @@ export class GP01Assets {
                 mfdMats.push(n);
               } else if (slot === 'glass') {
                 n.roughness = 0.16;
-                n.metalness = 0.35;
+                n.metalness = 0.38;
+                n.color?.multiplyScalar?.(0.62);
                 finishFlightGlass(n, this.reflection);
               } else if (slot === 'metal' || slot === 'cockpitHardware') {
                 finishAirframeHardware(n);
               } else if (slot !== 'crew' && slot !== 'emissive') {
-                if (finishAirframePaint(n)) paintMats.push(n);
+                if (finishAirframePaint(n)) {
+                  if (n.isMeshPhysicalMaterial) {
+                    n.clearcoat = 0.78;
+                    n.clearcoatRoughness = 0.14;
+                    n.roughness = 0.28;
+                  }
+                  paintMats.push(n);
+                }
               }
 
               if (n.transparent && n.side === THREE.DoubleSide) n.forceSinglePass = true;
@@ -704,8 +738,6 @@ export class GP01Assets {
           const isProp = r.node.name.startsWith('propeller');
           r.node.traverse(child => {
             if (!child.isMesh) return;
-            const slot = classifyAirframeMaterialSlot(child.material);
-            if (slot === 'metal') return;
             for (const mat of Array.isArray(child.material) ? child.material : [child.material]) {
               if (mat && !bladeMats.includes(mat)) {
                 mat.transparent = true;

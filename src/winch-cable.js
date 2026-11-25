@@ -355,8 +355,8 @@ export function createWinchCable(opts = {}) {
       const lineLen = clamp((py - ty) * (1 - progress * 0.72), 2.5, 16);
       const stiffness = 15.5 / lineLen;
       const damp = Math.exp(-3.1 * safeDt);
-      velX = (velX + (-stiffness * swayX - ax * 0.032 - airVx * 0.035 + windX * 0.14) * safeDt) * damp;
-      velZ = (velZ + (-stiffness * swayZ - az * 0.032 - airVz * 0.035 + windZ * 0.14) * safeDt) * damp;
+      velX = (velX + (-stiffness * swayX - ax * 0.032 - airVx * 0.075 + windX * 0.14) * safeDt) * damp;
+      velZ = (velZ + (-stiffness * swayZ - az * 0.032 - airVz * 0.075 + windZ * 0.14) * safeDt) * damp;
       swayX = clamp(swayX + velX * safeDt, -2.4, 2.4);
       swayZ = clamp(swayZ + velZ * safeDt, -2.4, 2.4);
     }
@@ -365,8 +365,8 @@ export function createWinchCable(opts = {}) {
     const extAngleZ = Number.isFinite(p.cableAngleZ) ? p.cableAngleZ * 3.2 : 0;
     const swayScale = reduceMotion ? 0 : (1 - progress * 0.82);
 
-    const endSwayX = clamp(swayX + extAngleX - vx * 0.025 + windX * 0.045 + (reduceMotion ? 0 : Math.sin(tNow * 2.5) * 0.12), -2.6, 2.6) * swayScale;
-    const endSwayZ = clamp(swayZ + extAngleZ - vz * 0.025 + windZ * 0.045 + (reduceMotion ? 0 : Math.cos(tNow * 2.1) * 0.12), -2.6, 2.6) * swayScale;
+    const endSwayX = clamp(swayX + extAngleX - vx * 0.045 + windX * 0.045 + (reduceMotion ? 0 : Math.sin(tNow * 2.5) * 0.12), -2.6, 2.6) * swayScale;
+    const endSwayZ = clamp(swayZ + extAngleZ - vz * 0.045 + windZ * 0.045 + (reduceMotion ? 0 : Math.cos(tNow * 2.1) * 0.12), -2.6, 2.6) * swayScale;
 
     const endX = lerp(tx, startX, progress) + endSwayX;
     const endZ = lerp(tz, startZ, progress) + endSwayZ;

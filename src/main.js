@@ -17,6 +17,8 @@ import { AdaptiveQuality } from './adaptive-quality.js';
 import { flightGuide } from './flight-guide.js';
 import { pickupNotice, rescueCue } from './rescue-feedback.js';
 import { stageTwistFor, activeUrgentRescue, chooseRadioOrder } from './mission-overhaul.js';
+import { getEarlyMissionHudState } from './missions/missions-early.js';
+import { getLateMissionHudState } from './missions/missions-late.js';
 import { createHudNotificationQueue } from './hud-notifications.js';
 import { sanitizeUiText, trapDialogFocus, DEFAULT_ASSIST_MODE, normalizeAssistMode, applyCoPilotAssistTick, REBINDABLE_ACTIONS, normalizeKeyMap, normalizeGamepadMap, assignKeyBinding, assignGamepadBinding, formatKeyCodeLabel, formatGamepadButtonLabel } from './accessibility.js';
 import { HANGAR_BOOT_DEFER_MS, computeRenderAlpha, consumeOneShotControls, createRenderInterpolator } from './engine/frame-pacing.js';
@@ -711,7 +713,7 @@ function startMission(){
     const stageUpgrades=loadoutForStage(campaign(),dailyInfo.stage);
     nextGame=attachProgressionState(new FlightGame({pilot,difficulty,aircraft,tacticalMod,riskMod,mutator:dailyInfo.mutatorId,dailyChallenge:true,dailyDateKey:dailyInfo.dateKey,hotExtraction:true,urgentRescues:true,missionOverhaul:true,stage:dailyInfo.stage,endless:false,reduceMotion:settings.reduceMotion,smartAltitude:settings.smartAltitude,upgrades:stageUpgrades,specializations:specs,assist:assistCfg}),stageUpgrades);
   }else if(patrolMode==='storm_surge'){
-    if(selectedMission>campaign().unlocked&&!isStormSurgeUnlocked(progress))return;
+    if(!isStormSurgeUnlocked(progress))return;
     audioUnlock();
     const stageUpgrades=loadoutForStage(campaign(),selectedMission);
     nextGame=attachProgressionState(new FlightGame({pilot,difficulty,aircraft,tacticalMod,riskMod,mutator:'dense_blizzard',hotExtraction:true,urgentRescues:true,missionOverhaul:true,stage:selectedMission,endless:false,reduceMotion:settings.reduceMotion,smartAltitude:settings.smartAltitude,upgrades:stageUpgrades,specializations:specs,stormSurge:true,assist:assistCfg}),stageUpgrades,{stormSurge:true});
@@ -1489,7 +1491,9 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   }
   updateWarningHUD();
   if(typeof renderMissionSliceHud==='function'){
-    renderMissionSliceHud(game,{card:$('mission-mechanic-card'),badge:$('mechanic-badge'),label:$('mechanic-label'),detail:$('mechanic-detail'),meter:$('mechanic-meter'),fill:$('mechanic-fill')});
+    const earlyHud=typeof getEarlyMissionHudState==='function'?getEarlyMissionHudState(game):null;
+    const lateHud=typeof getLateMissionHudState==='function'?getLateMissionHudState(game):null;
+    renderMissionSliceHud(game,{card:$('mission-mechanic-card'),badge:$('mechanic-badge'),label:$('mechanic-label'),detail:$('mechanic-detail'),meter:$('mechanic-meter'),fill:$('mechanic-fill')},{earlyHud,lateHud});
   }
   flightSchoolSeq?.step(game,nowMs(),prompt=>toast(prompt.title?`${prompt.title} · ${prompt.text}`:prompt.text,3200,'neutral','earlyFlightPrompt'));
   const bossVisible=!!boss||bossCountdown>0;$('boss-hud').hidden=!bossVisible;$('hud').classList.toggle('has-boss',bossVisible);
@@ -1849,9 +1853,9 @@ function handleEvents(){for(const e of game.drainEvents()){
   }else if(e.type==='earlyFlightPrompt'){
     if(flightSchoolSeq)flightSchoolSeq.ingest(e,game,nowMs());
     else if(e.text)toast(e.text,3200,'neutral','earlyFlightPrompt',e);
-  }else if(['cabinFull','zoneUnlocked','jammerDown','pylonsCleared','radioOrder','radioChoice','radioOrderComplete','urgentCall','firebreakSaved','farpCaptured','beaconHacked','dropshipIntercepted','wingmateActive','slingLoaded','slingDelivered','escortCleared','supplyCrate','streakBonus','spotterSaved','barricadeCleared','earlyRadarSuppressed','earlyShortcutUnlocked','flakCleared','lateMissionEmpCountered','lateMissionFloodCleared','lateMissionHotExfilUnlocked','lateMissionSmokeCleared','signalAcquired','tenderCrossing','blackoutGridCleared','tenderBridgeSaved','speedChain','assistRecovery','bulkheadGuard','shieldDeflect'].includes(e.type)){
+  }else if(['cabinFull','zoneUnlocked','jammerDown','pylonsCleared','radioOrder','radioChoice','radioOrderComplete','urgentCall','firebreakSaved','farpCaptured','beaconHacked','dropshipIntercepted','wingmateActive','slingLoaded','slingDelivered','escortCleared','supplyCrate','streakBonus','spotterSaved','barricadeCleared','earlyRadarSuppressed','earlyShortcutUnlocked','flakCleared','lateMissionEmpCountered','lateMissionFloodCleared','lateMissionHotExfilUnlocked','lateMissionSmokeCleared','signalAcquired','tenderCrossing','blackoutGridCleared','tenderBridgeSaved','speedChain','assistRecovery','bulkheadGuard','shieldDeflect','generatorDestroyed','perkApplied','rescueCelebration','siblingCallout','wingmatePrompt'].includes(e.type)){
     if(e.text)toast(e.text,e.type==='radioChoice'?4200:3000,e.type==='cabinFull'||e.type==='radioOrder'?'boss':e.type==='radioChoice'?'neutral':'perfect',e.type,e);
-  }else if(['bossPhaseShift','flakWarning','icingAlert','firebreakWarn','firebreakBurned','whiteoutPulse','seekerPod','actShift','dropshipInbound','alertLockdown','escortStarted','escortStalled','altWeatherShift','blackoutRing','canyonRadarLock','earlyBossPhaseChanged','frostlineWhiteout','lateMissionBreach','lateMissionCalderaPhase','lateMissionConvoyLost','lateMissionEmpDisrupted','lateMissionEmpPulse','lateMissionEmpTelegraph','lateMissionFloodCrest','lateMissionFloodWarning','lateMissionPylonsRestored','runawayTrainWarning','convoyTruckLost','trainBarricadeImpact'].includes(e.type)){
+  }else if(['bossPhaseShift','flakWarning','icingAlert','firebreakWarn','firebreakBurned','whiteoutPulse','seekerPod','actShift','dropshipInbound','alertLockdown','escortStarted','escortStalled','altWeatherShift','blackoutRing','canyonRadarLock','earlyBossPhaseChanged','frostlineWhiteout','lateMissionBreach','lateMissionCalderaPhase','lateMissionConvoyLost','lateMissionEmpDisrupted','lateMissionEmpPulse','lateMissionEmpTelegraph','lateMissionFloodCrest','lateMissionFloodWarning','lateMissionPylonsRestored','runawayTrainWarning','convoyTruckLost','trainBarricadeImpact','armorBreak','reactiveShockwave','thermobaricBlast'].includes(e.type)){
     if(e.text)toast(e.text,3000,'boss',e.type,e);
   }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue'&&e.type!=='radarDestroyed'&&e.type!=='salvoFire'&&e.type!=='crit'&&e.type!=='chainBlast'&&e.type!=='hardpointBreak')toast(e.text,3500,'neutral',e.type,e);
   if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
@@ -2223,7 +2227,7 @@ function init(){
     if(Number.isInteger(stageParam)&&stageParam>=0&&stageParam<MISSIONS.length)selectedMission=stageParam;
     if(params.has('aircraft')&&Object.hasOwn(AIRCRAFT,params.get('aircraft')))aircraft=params.get('aircraft');
     if(params.has('pilot')&&Object.hasOwn(PILOTS,params.get('pilot')))pilot=params.get('pilot');
-    highEffectsRequested=Boolean(import.meta.env.DEV&&params.get('highEffects')==='1');
+    highEffectsRequested=params.get('highEffects')==='1';
     syncMenu();applyAccessibilityAndBindings();audio.setAircraft(aircraft);audio.setMissionAudioProfile?.({mode:'hangar'});
     updateDeckReadiness('preparing');
     $('loading').hidden=true;$('menu').hidden=false;
