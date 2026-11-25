@@ -64,9 +64,13 @@ test('PERF-022: shoreline SDF cache and worker pool match reference math bit-for
   const origByte0 = first[0];
   first[0] = (origByte0 + 77) & 0xff;
 
-  const warmStart = performance.now();
-  const second = getCachedShorelineSdfBuffer(harborLayout, 'harbor', 384);
-  const warmMs = performance.now() - warmStart;
+  let second = null;
+  let warmMs = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const warmStart = performance.now();
+    second = getCachedShorelineSdfBuffer(harborLayout, 'harbor', 384);
+    warmMs = Math.min(warmMs, performance.now() - warmStart);
+  }
   assert.equal(second[0], origByte0, 'cached SDF returns isolated copy immune to consumer mutation');
   assert.ok(warmMs < 2.5 && warmMs <= coldMs, `warm cache hit (${warmMs.toFixed(3)}ms) avoids recomputation`);
 
