@@ -198,6 +198,7 @@ export function validateMasterFindings(options = {}) {
     'docs/studio-transformation/SWARM-OWNERSHIP.md',
     'docs/studio-transformation/MASTER-IMPLEMENTATION-PLAN.md',
     'docs/studio-transformation/DECISION-LOG.md',
+    'docs/studio-transformation/ACCEPTANCE-MATRIX.md',
     'docs/studio-transformation/evidence',
     'docs/studio-transformation/release'
   ];

@@ -72,6 +72,10 @@ export function validateAcceptanceMatrix({ repoRoot = REPO_ROOT } = {}) {
     }
   }
 
+  const verbatimExemptRelPaths = new Set([
+    'docs/studio-transformation/PROGRAM-DIRECTIVE.md',
+  ]);
+
   const filesToScanForDashes = [
     ...walkFiles(path.join(repoRoot, 'docs/studio-transformation')),
     path.join(repoRoot, 'tests/lib/production-autopilot.mjs'),
@@ -79,7 +83,11 @@ export function validateAcceptanceMatrix({ repoRoot = REPO_ROOT } = {}) {
     path.join(repoRoot, 'tests/campaign-production-smoke.mjs'),
     path.join(repoRoot, 'tests/qa-harness-selftest.test.mjs'),
     path.join(repoRoot, 'dev/validate-acceptance-matrix.mjs'),
-  ].filter((p) => fs.existsSync(p) && /\.(md|json|mjs|js)$/.test(p));
+  ].filter((p) => {
+    if (!fs.existsSync(p) || !/\.(md|json|mjs|js)$/.test(p)) return false;
+    const rel = path.relative(repoRoot, p).split(path.sep).join('/');
+    return !verbatimExemptRelPaths.has(rel);
+  });
 
   for (const f of filesToScanForDashes) {
     const content = fs.readFileSync(f, 'utf8');
