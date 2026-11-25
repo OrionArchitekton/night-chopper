@@ -288,7 +288,10 @@ export function resolveLoadoutEffects(inputOrUpgrades, specializationsArg, extra
     maxHp: 100 + upgrades.armor * 40 + effects.bonusHp,
     shieldCooldownMult: effects.shieldCooldownMult,
     shieldDurationBonus: effects.shieldDurationBonus,
-    cabinCapacity: Math.min(6, 4 + (tacticalMod === 'heavy_winch' ? 1 : 0) + effects.cabinCapacityBonus),
+    cabinCapacity: Math.min(
+      6,
+      4 + (upgrades.armor >= 2 ? 1 : 0) + (tacticalMod === 'heavy_winch' ? 1 : 0) + effects.cabinCapacityBonus
+    ),
     extractionRepairBonus: effects.extractionRepairBonus,
     twinBarrels: upgrades.guns >= 1,
     cannonDamageMult: Number(((1 + 0.35 * upgrades.guns) * effects.cannonDamageMult).toFixed(4)),

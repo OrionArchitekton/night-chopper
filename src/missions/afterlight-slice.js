@@ -310,3 +310,25 @@ export function updateAfterlightSlice(game, dt = 0) {
 
   return slice;
 }
+
+export function getAfterlightHudState(game) {
+  const slice = game?.afterlightSlice;
+  if (!slice?.active) return null;
+  const pct = Math.round((slice.blackoutLevel ?? 0) * 100);
+  return {
+    active: true,
+    stage: 2,
+    id: 'afterlight_blackout',
+    title: 'ISLAND BLACKOUT SURGE',
+    phase: slice.phase,
+    badge: slice.powerRestored ? 'GRID ONLINE' : `BLACKOUT ${pct}%`,
+    label: slice.searchlightsSuppressed ? 'SPOTLIGHTS DARK' : 'SPOTLIGHTS SWEEPING',
+    detail: slice.powerRestored
+      ? 'Substation restored - searchlights offline'
+      : 'Restore capacitor, deliver generator, or reach lifeboat',
+    alertLevel: !slice.powerRestored && pct >= 60 ? 'caution' : 'clear',
+    blackoutLevel: slice.blackoutLevel,
+    powerRestored: slice.powerRestored,
+    lifeboatReached: slice.lifeboatReached,
+  };
+}

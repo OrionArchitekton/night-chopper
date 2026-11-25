@@ -14,7 +14,7 @@ for (const aircraft of ['helicopter', 'airplane']) {
     Object.assign(game.player, { x: roof.x, z: roof.z, y: max + 6 });
     const above = rescueCue(game, null, false);
     assert.match(above.title, /Descend/);
-    assert.equal(above.detail, 'Hold F to reach ' + Math.ceil(min) + '–' + Math.floor(max) + ' m');
+    assert.equal(above.detail, 'Hold F to reach ' + Math.ceil(min) + '-' + Math.floor(max) + ' m');
     assert.match(rescueCue(game, null, true).detail, /Hold DOWN/);
     game.player.y = min - 1;
     assert.match(rescueCue(game, null, true).title, /Climb/);

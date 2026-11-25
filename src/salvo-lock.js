@@ -99,6 +99,7 @@ export function stepSalvoSystem(
   game.salvoHoldTime ??= 0;
 
   const ord = getOrdnanceProfile(plane);
+  const rocketDamageMult = game.loadoutEffects?.rocketDamageMult ?? 1;
 
   // 1. Drain any queued curving salvo rockets
   for (let i = game.salvoQueue.length - 1; i >= 0; i--) {
@@ -113,7 +114,7 @@ export function stepSalvoSystem(
     const shot = game.shoot(p, launchAngle, {
       pitch: launchPitch,
       rocket: true,
-      damage: ord.damage * glassScale,
+      damage: ord.damage * glassScale * rocketDamageMult,
       speed: ord.speed,
       homing: validTarget?.id ?? queued.lock?.id,
     });
@@ -160,11 +161,11 @@ export function stepSalvoSystem(
     if (p.rocketCd > 0) return;
     p.rockets--;
     p.rocketCd = rocketCdDuration;
-    const aimTarget = chosenTarget || target || game.nearestEnemy(ord.maxRange, plane, angle, 0.62);
+    const aimTarget = chosenTarget || target || game.nearestCombatTarget?.(ord.maxRange, plane, angle, 0.62) || game.nearestEnemy(ord.maxRange, plane, angle, 0.62);
     const shot = game.shoot(p, angle, {
       pitch: aimTarget ? elevationTo(p, aimTarget) : pitch,
       rocket: true,
-      damage: ord.damage * glassScale,
+      damage: ord.damage * glassScale * rocketDamageMult,
       speed: ord.speed,
       homing: aimTarget?.id,
     });

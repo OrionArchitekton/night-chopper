@@ -34,8 +34,8 @@ export const PILOTS = {
   kyrie: { name: 'Kyrie', callsign: 'BLUEJAY', color: '#7cd9e9', number: '02' }
 };
 export const AIRCRAFT = {
-  helicopter: { name: 'Helicopter', model: 'NC–07', tag: 'HOVER + WINCH', description: 'Fly in any direction. Hold steady over a beacon to rescue.' },
-  airplane: { name: 'Airplane', model: 'SF–12', tag: 'BANK + SKYHOOK', description: 'Keep flying. Bank into a green skyhook ring to rescue.' }
+  helicopter: { name: 'Helicopter', model: 'NC-07', tag: 'HOVER + WINCH', description: 'Fly in any direction. Hold steady over a beacon to rescue.' },
+  airplane: { name: 'Airplane', model: 'SF-12', tag: 'BANK + SKYHOOK', description: 'Keep flying. Bank into a green skyhook ring to rescue.' }
 };
 export const MISSIONS = [
   {

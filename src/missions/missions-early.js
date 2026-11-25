@@ -167,7 +167,10 @@ function updateHarborLights(game, slice) {
       'Lift clear of South Quay and sweep toward the harbor beacons.'
     );
   }
-  if (slice.hotLaunchReady && ((game.rescues?.length ?? 0) > 0 || slice.elapsed >= 2.0)) {
+  const departedQuay = Boolean(
+    game.player && game.mission?.base && dist(game.player, game.mission.base) >= 12
+  );
+  if (slice.hotLaunchReady && (departedQuay || (game.rescuedCount ?? 0) > 0 || slice.elapsed >= 6.5)) {
     maybeShowFlightPrompt(
       game,
       slice,
@@ -186,7 +189,7 @@ function updateHarborLights(game, slice) {
     });
   }
 
-  if (slice.bossPhase !== 'inactive' || (game.rescuedCount ?? 0) > 0 || slice.elapsed >= 3.5) {
+  if (slice.bossPhase !== 'inactive' || (game.rescuedCount ?? 0) > 0 || (game.cargo ?? 0) > 0 || slice.elapsed >= 18.0) {
     maybeShowFlightPrompt(
       game,
       slice,
