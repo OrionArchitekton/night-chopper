@@ -1,6 +1,7 @@
 import { fitFloodBoat } from './carrier-pump-art.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hasWorkingDeck, buildWorkingVehicle } from './moving-rescue-vehicles.js';
 import { createOrdinaryAirframe } from './ordinary-airframes.js';
@@ -14,6 +15,17 @@ const ATLAS_FLEET_KEYS = new Set(['fleet-cutter', 'fleet-train', 'fleet-tender',
 const ATLAS_ENEMY_KEYS = new Set(['enemy-interceptor', 'enemy-gunship', 'enemy-drone', 'enemy-flak', 'enemy-jammer', 'enemy-dropship', 'enemy-pylon']);
 const DEFAULT_FLEET_CACHE = new Map();
 const CUSTOM_FLEET_CACHES = new WeakMap();
+let sharedMeshoptLoader = null;
+
+export function getSharedMeshoptGltfLoader() {
+ if (!sharedMeshoptLoader) {
+  sharedMeshoptLoader = new GLTFLoader();
+  if (MeshoptDecoder) {
+   sharedMeshoptLoader.setMeshoptDecoder(MeshoptDecoder);
+  }
+ }
+ return sharedMeshoptLoader;
+}
 
 function getFleetCache(loader) {
  if (!loader) return DEFAULT_FLEET_CACHE;
@@ -64,7 +76,7 @@ export function attachAtlasFleetModel(group, fleetKey, { loader, quality = 'high
     if (typeof loader === 'function') return Promise.resolve(loader(url));
     if (typeof loader?.loadAsync === 'function') return Promise.resolve(loader.loadAsync(url));
     if (typeof loader?.load === 'function') return new Promise((resolve, reject) => loader.load(url, resolve, undefined, reject));
-    return new GLTFLoader().loadAsync(url);
+    return getSharedMeshoptGltfLoader().loadAsync(url);
    } catch (err) {
     return Promise.reject(err);
    }
@@ -224,10 +236,11 @@ function kit(name){
   for (const { list, useVertexColors } of buckets.values()) {
    if (list.length <= 1) continue;
    const first = list[0];
+   const allIndexed = list.every(o => Boolean(o.geometry?.index));
    const parts = [];
    for (const o of list) {
     o.updateMatrix();
-    const owned = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const owned = (!allIndexed && o.geometry.index) ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const attrName of Object.keys(owned.attributes)) {
      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
       owned.deleteAttribute(attrName);
