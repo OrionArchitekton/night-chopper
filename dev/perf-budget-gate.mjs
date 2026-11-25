@@ -136,7 +136,7 @@ async function auditBundleBudgets(rootDir, violations) {
   // Walk the static ESM import graph from Hangar boot (initialRefs) + Stage 1 FlightView (view-*.js)
   // so coreTransferGzipBytes measures physical Menu + Stage 1 transfer, while genuinely lazy
   // secondary chunks (import('./stage-biomes-...')) are counted in totalAppGzipBytes.
-  const STATIC_IMPORT_RE = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"](\.\/[^'"]+\.js)['"]/g;
+  const STATIC_IMPORT_RE = /\b(?:import|export)\s*(?!\()(?:[^'"();]*?\bfrom\s*)?['"](\.\/[^'"]+\.js)['"]/g;
   const coreJsSet = new Set();
   const queue = [];
   for (const ref of initialRefs) {

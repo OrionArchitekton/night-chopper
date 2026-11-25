@@ -92,6 +92,10 @@ test('runPerfBudgetGate validates dist chunks, KTX2/GLB assets, all-10-stage sta
   assert.equal(report.ok, true, `unexpected gate failures: ${JSON.stringify(report.violations)}`);
   assert.ok(report.bundle.initialJsGzipBytes > 0 && report.bundle.initialJsGzipBytes <= BUNDLE_BUDGETS.maxInitialJsGzipBytes);
   assert.equal(report.bundle.eagerVendorThree, false);
+  assert.ok(report.bundle.coreChunks.some((c) => c.startsWith('vendor-three-')), 'coreChunks must include vendor-three');
+  assert.ok(report.bundle.coreChunks.some((c) => c.startsWith('world-scenery-')), 'coreChunks must include world-scenery');
+  assert.equal(report.bundle.coreChunks.some((c) => c.startsWith('stage-biomes-')), false, 'stage-biomes must remain lazy');
+  assert.ok(report.bundle.totalAppGzipBytes > report.bundle.coreTransferGzipBytes, 'totalAppGzipBytes must exceed coreTransferGzipBytes');
   assert.equal(report.assets.ktx2ValidCount, report.assets.ktx2TotalCount);
   assert.ok(report.assets.ktx2ValidCount >= 251, `expected >= 251 valid KTX2s, found ${report.assets.ktx2ValidCount}`);
   assert.equal(report.assets.glbQuantizedCount, 70);
