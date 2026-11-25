@@ -71,7 +71,7 @@ export function northernLookout(art){
 }
 
 export function oreSpan(art) {
-  // This siding fits inside the deck's measured 5.6–7 m envelope. Three
+  // This siding fits inside the deck's measured 5.6-7 m envelope. Three
   // piers are visible through the open webs below the travelling belt.
   const x0=-37,x1=45,z=-16;
   for(const side of [-1,1]){

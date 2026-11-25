@@ -9,6 +9,69 @@ const BOSS_ALIASES = {
   Ironclad: 'Daybreak',
 };
 
+export const BOSS_SHIELD_BREAK_PROFILES = Object.freeze({
+  'Harbor Warden': Object.freeze({
+    archetype: 'flare_dazzle_emitters',
+    method: 'Pop Flare [X] during spotlight sweep or shatter twin emitters',
+    pylonCount: 0,
+    requiresPylons: false,
+  }),
+  Crosswind: Object.freeze({
+    archetype: 'flank_intake_ducts',
+    method: 'Bank outside gust corridor and strike side turbine ducts',
+    pylonCount: 0,
+    requiresPylons: false,
+  }),
+  Blackout: Object.freeze({
+    archetype: 'rocket_charge_interrupt',
+    method: 'Direct rocket during 0.75s EMP ring charge cracks core',
+    pylonCount: 2,
+    requiresPylons: false,
+  }),
+  Ridgekeeper: Object.freeze({
+    archetype: 'radar_link_and_mortar_reload',
+    method: 'Destroy canyon radar dome or punish mortar reload window',
+    pylonCount: 0,
+    requiresPylons: false,
+  }),
+  Whiteout: Object.freeze({
+    archetype: 'cryo_coolant_shatter',
+    method: 'Trigger Coolant [V] during frost nova tell to shatter cryo shell',
+    pylonCount: 2,
+    requiresPylons: false,
+  }),
+  Daybreak: Object.freeze({
+    archetype: 'capacitor_breach_armor_shift',
+    method: 'Breach outer capacitors (-35% armor) and punish post-shift lock',
+    pylonCount: 3,
+    requiresPylons: true,
+  }),
+  Downpour: Object.freeze({
+    archetype: 'hydro_capacitor_grounding',
+    method: 'Drain spillway arc capacitors or hold diagonal safe wedge',
+    pylonCount: 2,
+    requiresPylons: false,
+  }),
+  Firebrand: Object.freeze({
+    archetype: 'thermal_coolant_quench',
+    method: 'Quench magma intake with Coolant [V] or foam tender support',
+    pylonCount: 0,
+    requiresPylons: false,
+  }),
+  Borealis: Object.freeze({
+    archetype: 'low_shelf_prism_overload',
+    method: 'Hold low lagoon pocket (<=16.5m) through sweep then strike prism array',
+    pylonCount: 2,
+    requiresPylons: false,
+  }),
+  Tempest: Object.freeze({
+    archetype: 'tri_phase_caldera_finale',
+    method: 'Sequential emitter break, thermal vent coolant, then 3-pylon core shatter',
+    pylonCount: 3,
+    requiresPylons: true,
+  }),
+});
+
 const SIGNATURE_CONFIG = {
   'Harbor Warden': {
     stage: 0,
@@ -184,12 +247,12 @@ const SIGNATURE_CONFIG = {
     kind: 'aurora',
     color: '#9bf7ff',
     label: 'AURORA BEAM SWEEP',
-    instruction: 'Weave between the sweeping beams or climb/dive clear',
+    instruction: 'Drop into low lagoon pocket (<=16.5 m) or weave between beams - stay below 23 m icing',
     cooldown: 5.4,
     weakpoints: ['port_emitter', 'starboard_emitter', 'aurora_prism_array'],
-    safeLane: { mode: 'rotating_beams_or_altitude', halfWidth: 6.2, halfHeight: 10, escape: 'weave_or_altitude' },
+    safeLane: { mode: 'low_pocket_or_rotating_beams', halfWidth: 6.2, halfHeight: 10, lowSafeMaxY: 16.5, ceilingMaxY: 23.0, escape: 'dive_or_weave' },
     counterplay: {
-      primary: 'Weave between rotating beams or climb/dive 10 m clear of plane',
+      primary: 'Drop into low lagoon pocket (<=16.5 m) or weave between beams below 23 m icing ceiling',
       interruptibleBy: ['evade', 'capacitor_emp'],
       coreReason: 'PRISM EXPOSED',
       coreDuration: 2.4,
@@ -285,6 +348,9 @@ export function getBossSignatureConfig(bossOrName, options = {}) {
       ...cfg.counterplay,
       interruptibleBy: [...cfg.counterplay.interruptibleBy],
     },
+    shieldBreak: BOSS_SHIELD_BREAK_PROFILES[canonicalName]
+      ? { ...BOSS_SHIELD_BREAK_PROFILES[canonicalName] }
+      : null,
     phaseProfiles: cfg.phaseProfiles.map(entry => ({ ...entry })),
     hitstopMs: reduceMotion ? 0 : HITSTOP_BOSS_MS,
   };
@@ -383,6 +449,7 @@ export function isBossTelegraphSafe(boss, point) {
     );
   }
   if (t.kind === 'aurora') {
+    if (py <= (t.lowSafeMaxY ?? 16.5)) return true;
     if (Math.abs(py - boss.y) >= 10) return true;
     return !laneAnglesFor(t, phase).some(a => pointInBand(point.x, point.z, boss.x, boss.z, a, t.r || 58, 6.2));
   }
@@ -520,7 +587,7 @@ const STRIKE_HANDLERS = {
   aurora(game, boss, t, p, phase, { angleToPlayer, shotPitch }) {
     game.triggerBossSignature?.(boss, angleToPlayer, shotPitch, p);
     const hitBeam = laneAnglesFor(t, phase).some(a => pointInBand(p.x, p.z, boss.x, boss.z, a, t.r, 6.2));
-    if (hitBeam && (p.evadeTimer ?? 0) <= 0 && Math.abs(p.y - boss.y) < 10) {
+    if (hitBeam && (p.evadeTimer ?? 0) <= 0 && p.y > (t.lowSafeMaxY ?? 16.5) && Math.abs(p.y - boss.y) < 10) {
       game.damage(18, { x: boss.x, z: boss.z });
     }
     openBossCoreWindow(boss, game, phase >= 2 ? 2.5 : 2.4, 'PRISM EXPOSED');
@@ -706,4 +773,242 @@ export function biomeBossCue(boss) {
     label: `${t.label} · ${t.remaining.toFixed(1)}s`,
     instruction: t.instruction,
   };
+}
+
+/**
+ * Bridge nc27-boss-encounters state (Stages 1, 6, 10) into boss.bossTelegraph so
+ * 3D ground projections and safe-lane queries match laneContains(encounter.lane).
+ */
+export function syncBossEncounterTelegraph(boss, game = null) {
+  const rawName = boss?.name || game?.bossName;
+  const name = resolveBossName(rawName);
+  const cfg = name ? SIGNATURE_CONFIG[name] : null;
+  const e = boss?.encounter;
+  if (!boss || !cfg || !e) return null;
+
+  const phase = resolveEffectivePhase(boss);
+  if (e.phase === 'tell' && e.lane) {
+    const lane = e.lane;
+    const fx = Math.sin(lane.angle);
+    const fz = -Math.cos(lane.angle);
+    const ox = lane.x - fx * (lane.halfLength - 6);
+    const oz = lane.z - fz * (lane.halfLength - 6);
+    const r = Math.max(12, lane.halfLength * 2 - 18);
+    boss.abilityTell = true;
+    boss.bossTelegraph = {
+      kind: cfg.kind,
+      color: cfg.color,
+      x: ox,
+      y: lane.y,
+      z: oz,
+      laneCenterX: lane.x,
+      laneCenterZ: lane.z,
+      halfLength: lane.halfLength,
+      r,
+      halfWidth: lane.halfWidth,
+      halfHeight: lane.halfHeight,
+      escape: lane.escape,
+      angle: lane.angle,
+      phase: 'tell',
+      bossPhase: phase,
+      remaining: Math.max(0, e.remaining ?? 0),
+      duration: Math.max(0.1, e.duration || e.remaining || 1.5),
+      label: cfg.label,
+      instruction: cfg.instruction,
+      syncedFromEncounter: true,
+    };
+    return boss.bossTelegraph;
+  }
+
+  if ((e.phase === 'recovery' || e.phase === 'vulnerable') && e.coreOpen) {
+    const rem = Math.max(0, e.phase === 'vulnerable' ? (e.timer ?? 0) : (e.remaining ?? 0));
+    const dur = Math.max(0.1, e.duration || rem || 2.4);
+    if (game && Number.isFinite(game.time)) {
+      boss.exposedUntil = Math.max(boss.exposedUntil ?? 0, game.time + rem);
+    }
+    boss.abilityTell = false;
+    boss.bossTelegraph = {
+      kind: 'open',
+      color: '#9dffe5',
+      x: boss.x,
+      y: boss.y,
+      z: boss.z,
+      r: 12,
+      angle: boss.angle,
+      phase: 'open',
+      bossPhase: phase,
+      remaining: rem,
+      duration: dur,
+      label: `${cfg.counterplay.coreReason} · +60% DMG`,
+      instruction: 'Fire pulse cannons and rockets now!',
+      syncedFromEncounter: true,
+    };
+    return boss.bossTelegraph;
+  }
+
+  if (boss.bossTelegraph?.syncedFromEncounter) {
+    boss.bossTelegraph = null;
+    boss.abilityTell = false;
+  }
+  return boss.bossTelegraph ?? null;
+}
+
+/**
+ * Build exact 3D ground telegraph projection descriptors (bands & rings) for all 10
+ * bosses across Phases 1..3 so view.js renders every twin corridor, multi-mortar,
+ * and 3-beam sweep accurately.
+ */
+export function buildBossTelegraphDescriptors(boss) {
+  const t = boss?.bossTelegraph;
+  if (!t) return null;
+  const phase = t.bossPhase ?? resolveEffectivePhase(boss);
+  const progress = clamp(1 - (t.remaining ?? 0) / Math.max(0.1, t.duration || 1.2), 0, 1);
+  const bands = [];
+  const rings = [];
+
+  if (t.phase === 'open' || t.kind === 'open') {
+    rings.push({ x: t.x, z: t.z, radius: t.r || 12, fillScale: 1 });
+  } else if (t.kind === 'spotlight_sweep' || t.kind === 'armor_shift' || t.kind === 'caldera_multi') {
+    const alongMax = (t.r || 48) + 12;
+    const totalLen = alongMax + 6;
+    const midOffset = (alongMax - 6) * 0.5;
+    const fx = Math.sin(t.angle);
+    const fz = -Math.cos(t.angle);
+    bands.push({
+      x: t.x + fx * midOffset,
+      z: t.z + fz * midOffset,
+      width: (t.halfWidth ?? 8.0) * 2,
+      length: totalLen,
+      rotationY: -t.angle,
+    });
+    rings.push({ x: boss.x ?? t.x, z: boss.z ?? t.z, radius: 10, fillScale: 0 });
+  } else if (t.kind === 'corridor' || t.kind === 'thermal') {
+    const alongMax = (t.r || 48) + 12;
+    const totalLen = alongMax + 6;
+    const midOffset = (alongMax - 6) * 0.5;
+    for (const a of laneAnglesFor(t, phase)) {
+      const fx = Math.sin(a);
+      const fz = -Math.cos(a);
+      bands.push({
+        x: t.x + fx * midOffset,
+        z: t.z + fz * midOffset,
+        width: (t.halfWidth ?? 8.5) * 2,
+        length: totalLen,
+        rotationY: -a,
+      });
+    }
+  } else if (t.kind === 'mortar') {
+    for (const pos of mortarPositions(t, phase)) {
+      rings.push({ x: pos.x, z: pos.z, radius: 9.5, fillScale: Math.max(0.15, progress) });
+    }
+  } else if (t.kind === 'lightning') {
+    rings.push({ x: t.x, z: t.z, radius: 34, fillScale: Math.max(0.1, progress) });
+    for (const a of laneAnglesFor(t, phase)) {
+      bands.push({ x: t.x, z: t.z, width: 13.6, length: 68, rotationY: -a });
+    }
+  } else if (t.kind === 'aurora') {
+    const bx = boss.x ?? t.x;
+    const bz = boss.z ?? t.z;
+    const reach = t.r || 58;
+    const totalLen = reach + 6;
+    const midOffset = (reach - 6) * 0.5;
+    rings.push({ x: bx, z: bz, radius: 10, fillScale: 0 });
+    for (const a of laneAnglesFor(t, phase)) {
+      const fx = Math.sin(a);
+      const fz = -Math.cos(a);
+      bands.push({
+        x: bx + fx * midOffset,
+        z: bz + fz * midOffset,
+        width: 12.4,
+        length: totalLen,
+        rotationY: -a,
+      });
+    }
+  } else {
+    const rad = t.r || 36;
+    rings.push({ x: t.x, z: t.z, radius: rad, fillScale: Math.max(0.05, progress) });
+  }
+
+  return {
+    phase: t.phase,
+    kind: t.kind,
+    color: t.color || '#ff9d54',
+    progress,
+    escape: t.escape ?? null,
+    bands,
+    rings,
+  };
+}
+
+const STAGE_MAP_KINDS = Object.freeze([
+  'harbor', 'canal', 'islands', 'canyon', 'snow',
+  'citadel', 'rain', 'wildfire', 'glacier', 'volcano',
+]);
+
+/**
+ * Authoritative 10-stage vertical flight corridor contract (GAME-03).
+ * Guarantees every stage 0..9 across every operational phase maintains a continuous
+ * >= 5.0m hazard-free altitude band [safeMinY, safeMaxY], eliminating the Stage 9
+ * Polar Crown EMP/icing/flak triple-stack trap.
+ */
+export function computeStageAltitudeEnvelope(stage, state = {}) {
+  const s = clamp(Math.floor(Number(stage) || 0), 0, 9);
+  const mapKind = STAGE_MAP_KINDS[s];
+  const phase = state.phase || 'patrol';
+  const radarSuppressed = Boolean(state.radarSuppressed);
+  const floodgateCleared = Boolean(state.floodgateCleared);
+
+  const flakCeilingY = s === 0 ? null : 24.0;
+  const icingCeilingY = (s === 4 || s === 8) ? 23.0 : null;
+  const samCeilingY = (s === 3 && !radarSuppressed) ? 22.0 : null;
+
+  let safeMinY = 5.0;
+  let safeMaxY = 36.0;
+  if (flakCeilingY !== null) safeMaxY = Math.min(safeMaxY, flakCeilingY);
+  if (icingCeilingY !== null) safeMaxY = Math.min(safeMaxY, icingCeilingY);
+  if (samCeilingY !== null) safeMaxY = Math.min(safeMaxY, samCeilingY);
+
+  // Stage 7 Rainfall Basin: active flood surge raises safe floor above 9.5m crest + 1.8m clearance
+  if (s === 6 && phase === 'flood_crest' && !floodgateCleared) {
+    safeMinY = 11.3;
+  }
+  // Stage 9 Polar Crown: EMP / Borealis aurora sweep preserves a guaranteed 11.5m low-lagoon pocket [5.0, 16.5]
+  if (s === 8 && (phase === 'emp_wave' || phase === 'boss_phase_2')) {
+    safeMinY = 5.0;
+    safeMaxY = 16.5;
+  }
+  // Stage 10 Stormbreak Caldera: inner crater rim thermal phase requires clearing 10.1m rim + clearance
+  if (s === 9 && phase === 'set_piece') {
+    safeMinY = 11.9;
+  }
+
+  const bandHeight = Number((safeMaxY - safeMinY).toFixed(3));
+  return {
+    stage: s,
+    mapKind,
+    phase,
+    safeMinY,
+    safeMaxY,
+    bandHeight,
+    flakCeilingY,
+    icingCeilingY,
+    samCeilingY,
+    valid: bandHeight >= 5.0,
+  };
+}
+
+export function validateAllStageAltitudeEnvelopes() {
+  const phases = ['patrol', 'set_piece', 'boss_phase_1', 'boss_phase_2', 'emp_wave', 'flood_crest'];
+  const envelopes = [];
+  let minBandHeight = Infinity;
+  let valid = true;
+  for (let stage = 0; stage < 10; stage++) {
+    for (const phase of phases) {
+      const env = computeStageAltitudeEnvelope(stage, { phase });
+      envelopes.push(env);
+      if (env.bandHeight < minBandHeight) minBandHeight = env.bandHeight;
+      if (!env.valid) valid = false;
+    }
+  }
+  return { valid, minBandHeight, envelopes };
 }

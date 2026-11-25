@@ -38,14 +38,18 @@ export function configureWorldTheme(kind,materials){
     materials.road.roughness=.22;materials.road.metalness=.35;
   }
   if(kind==='wildfire'){
-    materials.strata=make('#a59a7a');materials.valley=make('#8a8171');materials.ember=new THREE.MeshBasicMaterial({color:'#ed9553'});materials.emberCore=new THREE.MeshBasicMaterial({color:'#ffd695'});
+    materials.strata=make('#a59a7a');materials.valley=make('#8a8171');
+    materials.ember=new THREE.MeshStandardMaterial({color:'#4a2116',emissive:'#eb6a2a',emissiveIntensity:1.55,roughness:.82,metalness:.05});
+    materials.emberCore=new THREE.MeshStandardMaterial({color:'#ffd996',emissive:'#ffaa44',emissiveIntensity:2.35,roughness:.45,metalness:.02});
   }
   if(kind==='glacier'){
     materials.ice=makeIce('#a8e0ef','#1e607a',.22,.2);materials.deepIce=makeIce('#4b92b6','#11415a',.28,.22);materials.frozen=new THREE.MeshStandardMaterial({color:'#7ec3d8',roughness:.28,metalness:.2,emissive:'#14445a',emissiveIntensity:.14});
   }
   if(kind==='volcano'){
     materials.strata=make('#8a665c');materials.basalt=make('#58616b');materials.basalt.side=THREE.DoubleSide;
-    materials.lava=new THREE.MeshBasicMaterial({color:'#d85930'});materials.lavaCore=new THREE.MeshBasicMaterial({color:'#ffc66f'});materials.lavaCrust=make('#4c464b');
+    materials.lava=new THREE.MeshStandardMaterial({color:'#c84b24',emissive:'#e25822',emissiveIntensity:1.45,roughness:.62,metalness:.08});
+    materials.lavaCore=new THREE.MeshStandardMaterial({color:'#ffcf75',emissive:'#ff9d3b',emissiveIntensity:2.25,roughness:.38,metalness:.04});
+    materials.lavaCrust=make('#4c464b');
   }
 
 }
@@ -177,9 +181,25 @@ export function buildThemeScenery(kind,api){
       obstacles.push({x,z,w:2.7,d:5.2,h:8.55});
     }
     for(const [x,z] of [[-69,-54],[69,-54],[69,47],[-62,39]]){
-      cylinder('stone',x,5.7,z,4.6,9.3);cylinder('roof',x,10.5,z,5,.4);cylinder('stone',x,11.2,z,4.1,1);
-      for(let i=0;i<8;i++){const a=i*Math.PI/4;box('stone',x+Math.sin(a)*3.9,12.05,z+Math.cos(a)*3.9,1.3,1,1.3,a);}
-      box('orange',x,8.1,z+4.65,1.6,3.6,.15);obstacles.push({x,z,w:10,d:10,h:12.6});
+      // Stepped chamfered ashlar bastion keep replacing raw cylinder cans
+      box('stone',x,2.15,z,9.4,2.2,9.4);
+      box('stone',x,2.15,z,8.8,2.2,8.8,Math.PI/4);
+      box('stone',x,6.25,z,7.8,6.2,7.8);
+      box('stone',x,6.25,z,7.5,6.2,7.5,Math.PI/4);
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        box('stone',x+sx*3.65,5.65,z+sz*3.65,1.45,7.4,1.45);
+        box('roof',x+sx*3.65,9.5,z+sz*3.65,1.65,.32,1.65);
+      }
+      for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+        box('black',x+Math.sin(a)*3.96,6.8,z+Math.cos(a)*3.96,.34,2.15,.16,a);
+        box('warm',x+Math.sin(a)*3.92,6.8,z+Math.cos(a)*3.92,.18,1.55,.12,a);
+      }
+      box('roof',x,9.65,z,8.9,.42,8.9);
+      box('roof',x,9.65,z,8.5,.42,8.5,Math.PI/4);
+      box('stone',x,10.65,z,8.2,1.55,8.2);
+      box('stone',x,10.65,z,7.9,1.55,7.9,Math.PI/4);
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;box('stone',x+Math.sin(a)*3.9,11.95,z+Math.cos(a)*3.9,1.45,1.15,1.1,a);box('roof',x+Math.sin(a)*3.9,12.56,z+Math.cos(a)*3.9,1.55,.12,1.2,a);}
+      box('orange',x,8.1,z+4.12,1.5,3.4,.14);obstacles.push({x,z,w:10,d:10,h:12.6});
     }
     for(let i=0;i<52;i++){
       const x=-85+rand()*170,z=-72+rand()*141;if(!available(x,z,4,4,0))continue;
@@ -192,8 +212,8 @@ export function buildThemeScenery(kind,api){
 function buildRainScenery(api){
   const {box,part,cylinder,line,layout,obstacles,available,rand}=api;
   // This ordinary surface remains visible in the compatibility renderer; the
-  // animated water shader sits just above it in WebGL.
-  box('flood',0,-.82,-5,800,.08,800);
+  // animated water shader sits well above it in WebGL so deep storm troughs never Z-clip.
+  box('flood',0,-1.92,-5,800,.12,800);
   for(const r of layout.land){
     for(const side of [-1,1]){
       for(let x=r.x-r.w/2+3;x<r.x+r.w/2;x+=13)box('metal',x,.35,r.z+side*r.d/2,.65,1.6,.7);
@@ -264,8 +284,13 @@ function buildGlacierScenery(api){
   }
   obstacles.push({x:rail.x,z:rail.z,w:rail.length,d:rail.width,bottom:rail.y-.6,h:rail.y+.19});
   for(let i=0;i<55;i++){
-    const x=-96+rand()*191,z=-79+rand()*151;if(!available(x,z,5,5,0))continue;
-    const h=4+rand()*5;part('cone','ice',x,1.05+h/2,z,2.6,h,1.6,rand()*Math.PI);part('cone','white',x,1.05+h*.8,z,1.05,h*.4,.68);
+    const x=-96+rand()*191,z=-79+rand()*151;
+    const clearOfBlocks=!layout.blocks.some(b=>Math.abs(x-b.x)<b.w*.5+3.0&&Math.abs(z-b.z)<b.d*.5+3.0);
+    if(!clearOfBlocks||!available(x,z,5.4,5.4,1.6))continue;
+    const h=4+rand()*5,yaw=rand()*Math.PI;
+    part('cylinder','deepIce',x,1.32,z,2.55,.54,1.95,yaw);
+    part('cone','ice',x,1.05+h/2,z,2.45,h,1.65,yaw);
+    part('cone','white',x,1.05+h*.8,z,1.05,h*.4,.72,yaw);
   }
   for(const [x,z] of [[-52,24],[51,23],[-91,-14]]){
     if(!available(x,z,10,10,1))continue;
