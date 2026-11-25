@@ -5,7 +5,7 @@
  * Call unlock() directly in a pointer/key gesture; update() advances a short audio
  * lookahead while the game is visible. Every one-shot owns and cleans its nodes.
  */
-import { AcousticSampleBank } from './audio-samples.js';
+import { AcousticSampleBank, RADIO_VOICE_FILES } from './audio-samples.js';
 import { getMissionDefinition } from './missions/registry.js';
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
@@ -127,18 +127,73 @@ export function degreeToMidi(harmony, degree = 0, octaveOffset = 0) {
   return ctx.rootMidi + oct * 12 + scale[idx];
 }
 
-export const BOSS_SIGNATURE_MOTIFS = Object.freeze([
-  { stage: 0, name: 'Harbor Warden', freqA: 520, freqB: 390, type: 'sawtooth', cutoff: 1450 },
-  { stage: 1, name: 'Crosswind', freqA: 740, freqB: 555, type: 'triangle', cutoff: 2100 },
-  { stage: 2, name: 'Blackout', freqA: 880, freqB: 440, type: 'sawtooth', cutoff: 2400 },
-  { stage: 3, name: 'Ridgekeeper', freqA: 410, freqB: 275, type: 'sawtooth', cutoff: 1250 },
-  { stage: 4, name: 'Whiteout', freqA: 1180, freqB: 885, type: 'sine', cutoff: 2800 },
-  { stage: 5, name: 'Daybreak', freqA: 660, freqB: 495, type: 'sawtooth', cutoff: 1850 },
-  { stage: 6, name: 'Downpour', freqA: 960, freqB: 640, type: 'triangle', cutoff: 2500 },
-  { stage: 7, name: 'Firebrand', freqA: 480, freqB: 320, type: 'sawtooth', cutoff: 1600 },
-  { stage: 8, name: 'Borealis', freqA: 1320, freqB: 990, type: 'sine', cutoff: 3100 },
-  { stage: 9, name: 'Tempest', freqA: 350, freqB: 1050, type: 'sawtooth', cutoff: 2200 }
+const SUITE_VERTICAL_DYNAMICS_DB = Object.freeze({
+  coastal: [-19.8, -20.6, -17.4, -15.0, -13.6],
+  afterlight: [-20.2, -21.0, -17.6, -14.9, -13.4],
+  canyon: [-19.4, -20.2, -17.0, -14.6, -13.2],
+  cold: [-20.4, -21.2, -17.8, -15.4, -13.8],
+  inferno: [-19.2, -20.2, -16.8, -14.2, -12.6]
+});
+
+/**
+ * Compute modeled EBU R128 vertical Loudness Range (LRA in LU, p95 - p10 short-term window)
+ * across a full Recon -> Rescue Exhale -> Patrol -> Combat -> Boss Phase 3 suite cycle (SND-023, SND-024).
+ */
+export function estimateSuiteVerticalLraLu(suiteKey = 'coastal') {
+  const tiers = SUITE_VERTICAL_DYNAMICS_DB[suiteKey] || SUITE_VERTICAL_DYNAMICS_DB.coastal;
+  const windows = [];
+  for (let i = 0; i < tiers.length; i++) {
+    for (let bar = 0; bar < 8; bar++) {
+      const phraseSwellDb = 0.85 * Math.sin((bar / 8) * Math.PI * 2 - Math.PI * 0.5);
+      windows.push(tiers[i] + phraseSwellDb);
+    }
+  }
+  windows.sort((a, b) => a - b);
+  const p10 = windows[Math.floor(windows.length * 0.10)];
+  const p95 = windows[Math.floor(windows.length * 0.95)];
+  return Number((p95 - p10).toFixed(2));
+}
+
+export const BOSS_AUDIO_IDENTITIES = Object.freeze([
+  { stage: 0, name: 'Harbor Warden', freqA: 520, freqB: 390, type: 'sawtooth', cutoff: 1450, bedHz: 62, bedType: 'sawtooth', pulseHz: 1.8, noiseHz: 480, vulnChord: [0, 4, 7, 9] },
+  { stage: 1, name: 'Crosswind', freqA: 740, freqB: 555, type: 'triangle', cutoff: 2100, bedHz: 92, bedType: 'triangle', pulseHz: 3.4, noiseHz: 1380, vulnChord: [0, 2, 4, 7] },
+  { stage: 2, name: 'Blackout', freqA: 880, freqB: 440, type: 'sawtooth', cutoff: 2400, bedHz: 60, bedType: 'sawtooth', pulseHz: 4.2, noiseHz: 1850, vulnChord: [0, 4, 7, 11] },
+  { stage: 3, name: 'Ridgekeeper', freqA: 410, freqB: 275, type: 'sawtooth', cutoff: 1250, bedHz: 54, bedType: 'sawtooth', pulseHz: 2.2, noiseHz: 620, vulnChord: [0, 3, 7, 10] },
+  { stage: 4, name: 'Whiteout', freqA: 1180, freqB: 885, type: 'sine', cutoff: 2800, bedHz: 108, bedType: 'sine', pulseHz: 2.8, noiseHz: 2100, vulnChord: [0, 4, 6, 9] },
+  { stage: 5, name: 'Daybreak', freqA: 660, freqB: 495, type: 'sawtooth', cutoff: 1850, bedHz: 78, bedType: 'sawtooth', pulseHz: 2.5, noiseHz: 940, vulnChord: [0, 4, 7, 11] },
+  { stage: 6, name: 'Downpour', freqA: 960, freqB: 640, type: 'triangle', cutoff: 2500, bedHz: 84, bedType: 'triangle', pulseHz: 3.8, noiseHz: 1640, vulnChord: [0, 2, 6, 9] },
+  { stage: 7, name: 'Firebrand', freqA: 480, freqB: 320, type: 'sawtooth', cutoff: 1600, bedHz: 68, bedType: 'sawtooth', pulseHz: 3.1, noiseHz: 1120, vulnChord: [0, 4, 7, 8] },
+  { stage: 8, name: 'Borealis', freqA: 1320, freqB: 990, type: 'sine', cutoff: 3100, bedHz: 118, bedType: 'sine', pulseHz: 4.6, noiseHz: 2450, vulnChord: [0, 4, 7, 11] },
+  { stage: 9, name: 'Tempest', freqA: 350, freqB: 1050, type: 'sawtooth', cutoff: 2200, bedHz: 48, bedType: 'sawtooth', pulseHz: 3.6, noiseHz: 820, vulnChord: [0, 4, 7, 11, 14] }
 ]);
+
+export const BOSS_SIGNATURE_MOTIFS = BOSS_AUDIO_IDENTITIES;
+
+export const RADIO_CALLOUT_CATALOG = Object.freeze({
+  rad_cabin_full: { id: 'rad_cabin_full', file: 'rad_cabin_full.ogg', priority: 'critical', durationSec: 1.45, captionText: 'Cabin full. Return to base.', events: ['cabinFull'] },
+  rad_all_aboard: { id: 'rad_all_aboard', file: 'rad_all_aboard.ogg', priority: 'tactical', durationSec: 1.35, captionText: 'All survivors safe.', events: ['delivery', 'offload'] },
+  rad_radar_dark: { id: 'rad_radar_dark', file: 'rad_radar_dark.ogg', priority: 'tactical', durationSec: 1.50, captionText: 'Radar dark. Airspace clear.', events: ['radarDestroyed', 'earlyRadarSuppressed', 'jammerDown'] },
+  rad_sam_spike: { id: 'rad_sam_spike', file: 'rad_sam_spike.ogg', priority: 'critical', durationSec: 1.30, captionText: 'Missile launch! Break!', events: ['samLaunch'] },
+  rad_blackout: { id: 'rad_blackout', file: 'rad_blackout.ogg', priority: 'critical', durationSec: 1.55, captionText: 'Grid blackout! Watch altitude.', events: ['blackoutSurge'] },
+  rad_boss_inbound: { id: 'rad_boss_inbound', file: 'rad_boss_inbound.ogg', priority: 'critical', durationSec: 1.45, captionText: 'Heavy contact inbound!', events: ['bossIncoming'] },
+  rad_shield_down: { id: 'rad_shield_down', file: 'rad_shield_down.ogg', priority: 'critical', durationSec: 1.50, captionText: 'Target shield down! Engage!', events: ['bossVulnerability'] },
+  rad_hot_exfil: { id: 'rad_hot_exfil', file: 'rad_hot_exfil.ogg', priority: 'critical', durationSec: 1.55, captionText: 'Hot extraction open. Move now!', events: ['hotExfil', 'lateMissionHotExfilUnlocked'] },
+  rad_wingmate: { id: 'rad_wingmate', file: 'rad_wingmate.ogg', priority: 'tactical', durationSec: 1.35, captionText: 'Wingmate on station.', events: ['wingmateJoined', 'wingmateRelay'] },
+  rad_farp_ready: { id: 'rad_farp_ready', file: 'rad_farp_ready.ogg', priority: 'tactical', durationSec: 1.35, captionText: 'Forward pad secured.', events: ['farpCaptured'] },
+  rad_train_alert: { id: 'rad_train_alert', file: 'rad_train_alert.ogg', priority: 'critical', durationSec: 1.65, captionText: 'Runaway express on the viaduct!', events: ['runawayTrainWarning'] },
+  rad_flood_surge: { id: 'rad_flood_surge', file: 'rad_flood_surge.ogg', priority: 'critical', durationSec: 1.40, captionText: 'Spillway surge rising!', events: ['lateMissionFloodWarning', 'lateMissionFloodCrest'] },
+  rad_fireline: { id: 'rad_fireline', file: 'rad_fireline.ogg', priority: 'critical', durationSec: 1.65, captionText: 'Fireline advancing! Drop retardant.', events: ['firebreakWarn'] },
+  rad_whiteout: { id: 'rad_whiteout', file: 'rad_whiteout.ogg', priority: 'critical', durationSec: 1.65, captionText: 'Whiteout squall! Instruments only.', events: ['frostlineWhiteout', 'whiteoutPulse'] },
+  rad_emp_warn: { id: 'rad_emp_warn', file: 'rad_emp_warn.ogg', priority: 'critical', durationSec: 1.40, captionText: 'EMP charge detected!', events: ['lateMissionEmpTelegraph'] },
+  rad_mission_win: { id: 'rad_mission_win', file: 'rad_mission_win.ogg', priority: 'tactical', durationSec: 1.50, captionText: 'Sector clear. Good flying.', events: ['win', 'campaignVictory'] }
+});
+
+const EVENT_TO_RADIO_CALLOUT = Object.freeze(
+  Object.values(RADIO_CALLOUT_CATALOG).reduce((acc, spec) => {
+    for (const ev of spec.events) acc[ev] = spec.id;
+    return acc;
+  }, {})
+);
 
 /**
  * Intentional silent-by-design simulation events (Gate 2 allowlist, SND-002 / SND-029).
@@ -332,12 +387,16 @@ export function dispatchGameAudioEvent(audio, event, context = {}) {
     waterImpact: event.waterImpact,
     overWater: event.overWater,
     seat: event.seat,
+    closingSpeed: event.closingSpeed,
     stage: Number.isInteger(event.stage) ? event.stage : (Number.isInteger(game?.stage) ? game.stage : undefined),
     bossName: event.bossName || game?.bossName
   });
 
   if (event.type === 'rescue' && event.hotZone) {
     audio.play('hotZone', baseCue);
+  }
+  if (typeof audio.playRadioCallout === 'function' && EVENT_TO_RADIO_CALLOUT[event.type]) {
+    audio.playRadioCallout(event.type);
   }
   return played;
 }
@@ -348,7 +407,7 @@ export function computeDistanceGain(distance) {
   return clamp(1 / (1 + (distance - 2) / 38), 0.14, 1);
 }
 
-/** Compute a unified spatial cue payload (pan, angle, distance, volume, doppler) from listener and source poses. */
+/** Compute a unified spatial cue payload (pan, angle, distance, volume, doppler, closingSpeed) from listener and source poses. */
 export function computeSpatialCue(listener, source, extra = {}) {
   const hasListener = Boolean(listener && Number.isFinite(listener.x) && Number.isFinite(listener.z));
   const sx = Number.isFinite(source?.x) ? source.x : (Number.isFinite(source?.x1) ? source.x1 : NaN);
@@ -361,6 +420,7 @@ export function computeSpatialCue(listener, source, extra = {}) {
       distance: 0,
       volume: 1,
       doppler: 1,
+      closingSpeed: 0,
       preAttenuated: true,
       ...extra
     };
@@ -375,6 +435,7 @@ export function computeSpatialCue(listener, source, extra = {}) {
       distance: 0,
       volume: 1,
       doppler: 1,
+      closingSpeed: 0,
       preAttenuated: true,
       ...extra
     };
@@ -393,18 +454,82 @@ export function computeSpatialCue(listener, source, extra = {}) {
     distance,
     volume: computeDistanceGain(distance),
     doppler,
+    closingSpeed: closing,
     preAttenuated: true,
     ...extra
   };
 }
+
+export const VEHICLE_EMITTER_PROFILES = Object.freeze({
+  train: { oscHz: 146, oscType: 'sawtooth', pulseHz: 8.6, pulseDepth: 0.014, noiseHz: 1180, noiseQ: 1.5, baseGain: 0.056 },
+  cutter: { oscHz: 62, oscType: 'triangle', pulseHz: 4.8, pulseDepth: 0.011, noiseHz: 520, noiseQ: 0.9, baseGain: 0.052 },
+  tender: { oscHz: 84, oscType: 'sawtooth', pulseHz: 5.8, pulseDepth: 0.010, noiseHz: 680, noiseQ: 1.2, baseGain: 0.050 },
+  convoy: { oscHz: 74, oscType: 'triangle', pulseHz: 5.2, pulseDepth: 0.010, noiseHz: 420, noiseQ: 1.0, baseGain: 0.048 },
+  gondola: { oscHz: 196, oscType: 'sine', pulseHz: 2.4, pulseDepth: 0.006, noiseHz: 940, noiseQ: 1.8, baseGain: 0.044 }
+});
+
+/**
+ * Select at most 2 nearest ambient world vehicle emitters within range with velocity Doppler (SND-014).
+ * Keeps vehicle bed strictly <= -24 LUFS (gain <= 0.058) so it never masks SAM locks or gunfire.
+ */
+export function selectNearestVehicleEmitters(listener, candidates = [], { maxSlots = 2, maxDistance = 52 } = {}) {
+  if (!listener || !Number.isFinite(listener.x) || !Number.isFinite(listener.z) || !Array.isArray(candidates) || candidates.length === 0) {
+    return [];
+  }
+  const slotCap = clamp(Math.floor(Number.isFinite(maxSlots) ? maxSlots : 2), 1, 2);
+  const rangeCap = Math.max(4, Number.isFinite(maxDistance) ? maxDistance : 52);
+  const scored = [];
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i];
+    if (!c || c.active === false || !Number.isFinite(c.x) || !Number.isFinite(c.z)) continue;
+    const dx = c.x - listener.x;
+    const dz = c.z - listener.z;
+    const dy = Number.isFinite(c.y) && Number.isFinite(listener.y) ? (c.y - listener.y) * 0.45 : 0;
+    const dist3d = Math.hypot(dx, dz, dy);
+    if (dist3d > rangeCap) continue;
+    const rawKind = String(c.kind || 'convoy').toLowerCase();
+    const kind = Object.hasOwn(VEHICLE_EMITTER_PROFILES, rawKind)
+      ? rawKind
+      : (rawKind.includes('train') || rawKind.includes('rail') ? 'train'
+        : rawKind.includes('boat') || rawKind.includes('lifeboat') || rawKind.includes('cutter') || rawKind.includes('vessel') ? 'cutter'
+        : rawKind.includes('tender') ? 'tender'
+        : rawKind.includes('gondola') || rawKind.includes('cable') ? 'gondola'
+        : 'convoy');
+    const profile = VEHICLE_EMITTER_PROFILES[kind];
+    const cue = computeSpatialCue(listener, c);
+    const atten = Math.pow(clamp(1 - dist3d / rangeCap, 0, 1), 1.15);
+    const gain = clamp(profile.baseGain * (0.22 + 0.78 * atten), 0, 0.058);
+    scored.push({
+      id: c.id ?? `${kind}-${i}`,
+      kind,
+      distance: dist3d,
+      pan: cue.pan,
+      doppler: cue.doppler,
+      closingSpeed: cue.closingSpeed,
+      gain
+    });
+  }
+  scored.sort((a, b) => a.distance - b.distance);
+  return scored.slice(0, slotCap);
+}
 // Quiet effects-layer textures. Snow is mostly soft wind; fire adds sparse,
 // filtered crackles. These fixed profiles never schedule per-frame one-shots.
 const WEATHER_PROFILES = {
-  rain: { wind: 0.11, cutoff: 700, detail: 0.12, detailHz: 3600, crackle: 0, gust: 0.015, rate: 0.13 },
-  snow: { wind: 0.20, cutoff: 480, detail: 0.018, detailHz: 1200, crackle: 0, gust: 0.034, rate: 0.065 },
-  embers: { wind: 0.15, cutoff: 260, detail: 0.01, detailHz: 1400, crackle: 0.17, gust: 0.02, rate: 0.1 },
-  ash: { wind: 0.18, cutoff: 330, detail: 0.045, detailHz: 1550, crackle: 0.06, gust: 0.032, rate: 0.085 }
+  rain: { wind: 0.13, cutoff: 700, detail: 0.13, detailHz: 3400, crackle: 0, gust: 0.028, rate: 0.13, gustCycleHz: 0.16 },
+  snow: { wind: 0.20, cutoff: 480, detail: 0.026, detailHz: 1250, crackle: 0, gust: 0.038, rate: 0.085, gustCycleHz: 0.14 },
+  embers: { wind: 0.16, cutoff: 280, detail: 0.022, detailHz: 1400, crackle: 0.17, gust: 0.026, rate: 0.11, gustCycleHz: 0.15 },
+  ash: { wind: 0.18, cutoff: 340, detail: 0.050, detailHz: 1550, crackle: 0.07, gust: 0.034, rate: 0.095, gustCycleHz: 0.13 }
 };
+
+export const DISTRICT_AMBIENCE_PROFILES = Object.freeze({
+  harbor: { id: 'harbor', sampleCue: 'amb_harbor_loop', busGain: 0.42, wind: 0.095, cutoff: 360, detail: 0.048, detailHz: 860, crackle: 0, rate: 0.075, accent: 'buoyBell' },
+  canal: { id: 'canal', sampleCue: 'amb_canal_loop', busGain: 0.40, wind: 0.088, cutoff: 330, detail: 0.054, detailHz: 740, crackle: 0, rate: 0.085, accent: 'railHum' },
+  islands: { id: 'islands', sampleCue: 'amb_islands_loop', busGain: 0.42, wind: 0.096, cutoff: 390, detail: 0.050, detailHz: 620, crackle: 0, rate: 0.070, accent: 'substationHum' },
+  canyon: { id: 'canyon', sampleCue: 'amb_canyon_loop', busGain: 0.40, wind: 0.105, cutoff: 450, detail: 0.058, detailHz: 1120, crackle: 0.015, rate: 0.095, accent: 'canyonWhistle' },
+  citadel: { id: 'citadel', sampleCue: 'amb_citadel_loop', busGain: 0.41, wind: 0.098, cutoff: 380, detail: 0.052, detailHz: 820, crackle: 0, rate: 0.080, accent: 'coastalSurf' },
+  glacier: { id: 'glacier', sampleCue: null, busGain: 0.40, wind: 0.125, cutoff: 440, detail: 0.034, detailHz: 1180, crackle: 0, rate: 0.085, accent: 'polarIceCreak' },
+  snow: { id: 'snow', sampleCue: null, busGain: 0.40, wind: 0.120, cutoff: 430, detail: 0.030, detailHz: 1150, crackle: 0, rate: 0.080, accent: 'polarIceCreak' }
+});
 
 export class AudioEngine {
   constructor() {
@@ -422,8 +547,12 @@ export class AudioEngine {
     this._suiteMode = 'mission';
     this._harmony = getHarmonicContext('harbor', null, 'mission');
     this._silencePocketRemaining = 0;
+    this._rescueExhaleRemaining = 0;
     this._bossActive = false;
     this._bossPhase = 0;
+    this._bossVulnerableRemaining = 0;
+    this._bossBed = null;
+    this._bossNodes = [];
     this._overdrive = false;
     this._hotExfil = false;
     this._threat = { boss: false, samLock: 0, criticalHull: false, spotted: false, missileDist: Infinity };
@@ -455,8 +584,15 @@ export class AudioEngine {
     this._lastImpulseTime = new Map();
     this._clock = 0;
     this._weatherState = { kind: 'none', intensity: 0, active: false };
+    this._flightAmbienceActive = false;
+    this._districtAccentTimer = 3.2;
+    this._pendingBlackoutSirenTimer = 0;
+    this._blackoutGridDark = false;
     this._frontIntensity = 0;
     this._weatherNodes = [];
+    this._vehicleSlots = [];
+    this._vehicleNodes = [];
+    this._activeVehicleEmitters = [];
     this._fxNodes = [];
     this._weatherBuffer = null;
     this._canopyBuffer = null;
@@ -493,7 +629,14 @@ export class AudioEngine {
       releaseSec: 0.25
     };
     this.samples = new AcousticSampleBank();
+    this.radioSamples = new AcousticSampleBank({ baseUrl: './audio/radio', cues: RADIO_VOICE_FILES, maxOneShots: 4 });
     this._sampleUnlockPromise = null;
+    this._radioUnlockPromise = null;
+    this._radioVoiceMode = 'off';
+    this._activeRadioLine = null;
+    this._lastTacticalRadioTime = -Infinity;
+    this._sortieRadioSpoken = new Set();
+    this._radioCaptionListeners = new Set();
     this._sampleLoops = {};
     this._voices = new Set();
     this._lastSound = new Map();
@@ -539,6 +682,10 @@ export class AudioEngine {
       if (this.unlocked) {
         this._sampleUnlockPromise = this.samples.unlock(ctx);
         this._sampleUnlockPromise.catch(() => false);
+        if (this._radioVoiceMode !== 'off') {
+          this._radioUnlockPromise = this.radioSamples.unlock(ctx);
+          this._radioUnlockPromise.catch(() => false);
+        }
       }
       this._resetMusicClock();
       this._syncOutput();
@@ -811,6 +958,8 @@ export class AudioEngine {
     for (let i = 0; i < length; i++) channel[i] *= norm;
     this._createRotor();
     this._createWeather();
+    this._createVehiclePool();
+    this._createBossBed();
     ctx.onstatechange = () => {
       if (this._disposed) return;
       if (ctx.state === 'running') {
@@ -1093,17 +1242,188 @@ export class AudioEngine {
     };
   }
 
+  _createVehiclePool() {
+    const ctx = this.context;
+    this._vehicleSlots = [];
+    this._vehicleNodes = [];
+    for (let i = 0; i < 2; i++) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 96;
+      const oscFilter = ctx.createBiquadFilter();
+      oscFilter.type = 'lowpass';
+      oscFilter.frequency.value = 540;
+      const oscGain = ctx.createGain();
+      oscGain.gain.value = 0.45;
+
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 6.0;
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = 0;
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(oscGain.gain);
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = this._noiseBuffer;
+      noise.loop = true;
+      const noiseFilter = ctx.createBiquadFilter();
+      noiseFilter.type = 'bandpass';
+      noiseFilter.frequency.value = 720;
+      noiseFilter.Q.value = 1.2;
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.value = 0.55;
+
+      const slotGain = ctx.createGain();
+      slotGain.gain.value = 0;
+      osc.connect(oscFilter).connect(oscGain).connect(slotGain);
+      noise.connect(noiseFilter).connect(noiseGain).connect(slotGain);
+
+      let panner = null;
+      if (typeof ctx.createStereoPanner === 'function') {
+        panner = ctx.createStereoPanner();
+        panner.pan.value = 0;
+        slotGain.connect(panner).connect(this.effectsBus);
+        this._vehicleNodes.push(panner);
+      } else {
+        slotGain.connect(this.effectsBus);
+      }
+      osc.start();
+      lfo.start();
+      noise.start(0, i * 0.37);
+      this._vehicleNodes.push(osc, oscFilter, oscGain, lfo, lfoDepth, noise, noiseFilter, noiseGain, slotGain);
+      this._vehicleSlots.push({ osc, oscFilter, oscGain, lfo, lfoDepth, noiseFilter, noiseGain, slotGain, panner, activeId: null });
+    }
+  }
+
+  /** Update the 2-slot ambient vehicle proximity & Doppler pool (train, cutter, tender, convoy, gondola, SND-014). */
+  updateAmbientVehicles(listener, candidates = [], opts = {}) {
+    const selected = selectNearestVehicleEmitters(listener, candidates, opts);
+    this._activeVehicleEmitters = selected;
+    if (!this.context || this._disposed || this.context.state === 'closed' || this._vehicleSlots.length === 0) {
+      return selected;
+    }
+    const live = this._canPlay();
+    for (let i = 0; i < this._vehicleSlots.length; i++) {
+      const slot = this._vehicleSlots[i];
+      const emitter = live ? selected[i] : null;
+      if (!emitter) {
+        slot.activeId = null;
+        this._target(slot.slotGain.gain, 0, 0.08);
+        this._target(slot.lfoDepth.gain, 0, 0.08);
+        continue;
+      }
+      const profile = VEHICLE_EMITTER_PROFILES[emitter.kind] || VEHICLE_EMITTER_PROFILES.convoy;
+      slot.activeId = emitter.id;
+      slot.osc.type = profile.oscType;
+      this._target(slot.osc.frequency, profile.oscHz * emitter.doppler, 0.09);
+      this._target(slot.oscFilter.frequency, clamp((420 + profile.oscHz * 2.2) * emitter.doppler, 220, 1800), 0.1);
+      this._target(slot.lfo.frequency, profile.pulseHz * emitter.doppler, 0.1);
+      this._target(slot.lfoDepth.gain, profile.pulseDepth, 0.1);
+      slot.noiseFilter.Q.value = profile.noiseQ;
+      this._target(slot.noiseFilter.frequency, clamp(profile.noiseHz * emitter.doppler, 260, 2600), 0.09);
+      this._target(slot.slotGain.gain, emitter.gain, 0.1);
+      if (slot.panner?.pan) {
+        this._target(slot.panner.pan, emitter.pan, 0.08);
+      }
+    }
+    return selected;
+  }
+
+  getActiveVehicleEmitterCount() {
+    return this._activeVehicleEmitters.length;
+  }
+
+  getVehicleEmitters() {
+    return this._activeVehicleEmitters.map((e) => ({ ...e }));
+  }
+
+  _createBossBed() {
+    const ctx = this.context;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 62;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 540;
+    filter.Q.value = 1.4;
+    const oscGain = ctx.createGain();
+    oscGain.gain.value = 0.55;
+
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 2.4;
+    const lfoDepth = ctx.createGain();
+    lfoDepth.gain.value = 0;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(oscGain.gain);
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this._noiseBuffer;
+    noise.loop = true;
+    const noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = 'bandpass';
+    noiseFilter.frequency.value = 820;
+    noiseFilter.Q.value = 1.6;
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.value = 0.35;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    osc.connect(filter).connect(oscGain).connect(gain);
+    noise.connect(noiseFilter).connect(noiseGain).connect(gain);
+    gain.connect(this.effectsBus);
+
+    osc.start();
+    lfo.start();
+    noise.start(0, 1.15);
+    this._bossNodes = [osc, filter, oscGain, lfo, lfoDepth, noise, noiseFilter, noiseGain, gain];
+    this._bossBed = { osc, filter, oscGain, lfo, lfoDepth, noiseFilter, noiseGain, gain };
+  }
+
+  _updateBossBed(delta) {
+    if (this._bossVulnerableRemaining > 0) {
+      this._bossVulnerableRemaining = Math.max(0, this._bossVulnerableRemaining - delta);
+    }
+    if (!this._bossBed || !this.context || this._disposed || this.context.state === 'closed') return;
+    if (!this._canPlay() || !this._bossActive) {
+      this._target(this._bossBed.gain.gain, 0, 0.06);
+      this._target(this._bossBed.lfoDepth.gain, 0, 0.06);
+      return;
+    }
+    const stageIdx = clamp(this._stageIndex ?? 0, 0, 9);
+    const id = BOSS_AUDIO_IDENTITIES[stageIdx] || BOSS_AUDIO_IDENTITIES[0];
+    const phase = Math.max(1, this._bossPhase || 1);
+    const pitchMult = phase >= 3 ? 1.26 : (phase === 2 ? 1.13 : 1.0);
+    const pulseMult = phase >= 3 ? 1.95 : (phase === 2 ? 1.42 : 1.0);
+    const cutoffMult = (phase >= 3 ? 1.75 : (phase === 2 ? 1.35 : 1.0)) * (this._bossVulnerableRemaining > 0 ? 1.32 : 1.0);
+    const samLock = this._threat?.samLock ?? 0;
+    const samDuck = samLock >= 0.35 ? 0.25 : 1.0;
+    const baseGain = (phase >= 3 ? 0.062 : (phase === 2 ? 0.050 : 0.040)) * samDuck;
+
+    this._bossBed.osc.type = id.bedType;
+    this._target(this._bossBed.osc.frequency, id.bedHz * pitchMult, 0.12);
+    this._target(this._bossBed.filter.frequency, clamp((380 + id.bedHz * 3.2) * cutoffMult, 240, 2600), 0.12);
+    this._target(this._bossBed.lfo.frequency, id.pulseHz * pulseMult, 0.12);
+    this._target(this._bossBed.lfoDepth.gain, 0.18, 0.12);
+    this._target(this._bossBed.noiseFilter.frequency, clamp(id.noiseHz * (0.9 + 0.15 * phase), 320, 3200), 0.12);
+    this._target(this._bossBed.gain.gain, baseGain, 0.10);
+  }
+
   /**
    * Pass mission.weather and whether a flight is active. null clears ambience.
    * Weather is an effect: music-off leaves it on, while mute/pause/hidden gates
    * silence it. Setting a profile never unlocks or creates an audio context.
    */
   setWeather(weather = null, active = true) {
+    const flightActive = weather && typeof weather.active === 'boolean' ? weather.active : Boolean(active);
     const kind = Object.hasOwn(WEATHER_PROFILES, weather?.kind) ? weather.kind : 'none';
     const intensity = kind === 'none' ? 0 : clamp(weather?.intensity ?? 0.65);
-    const enabled = Boolean(active) && kind !== 'none' && intensity > 0;
+    const enabled = flightActive && kind !== 'none' && intensity > 0;
     const previous = this._weatherState;
-    if (previous.kind === kind && previous.intensity === intensity && previous.active === enabled) return;
+    const prevFlight = this._flightAmbienceActive;
+    this._flightAmbienceActive = flightActive;
+    if (previous.kind === kind && previous.intensity === intensity && previous.active === enabled && prevFlight === flightActive) return;
     this._weatherState = { kind, intensity, active: enabled };
     this._syncWeather();
   }
@@ -1115,32 +1435,71 @@ export class AudioEngine {
     this._syncWeather();
   }
 
-  _syncWeather() {
+  _syncWeather(immediateMod = false) {
     if (!this._weather || this._disposed || this.context.state === 'closed') return;
-    const state = this._weatherState, profile = WEATHER_PROFILES[state.kind] || WEATHER_PROFILES.snow;
+    const state = this._weatherState;
     const front = this._frontIntensity || 0;
-    const audible = this._canPlay() && (state.active || front > 0.02);
-    const baseGain = state.active ? state.intensity * 0.65 : 0;
-    const frontGain = front * (state.active ? 0.28 : 0.36);
-    // This bus sits below the effects/master/compressor chain. Slow arrivals
-    // and quick exits keep a mission change or pause from producing a surge.
-    this._target(this.weatherBus.gain, audible ? clamp(baseGain + frontGain, 0, 0.95) : 0, audible ? 0.7 : 0.035);
-    this._target(this._weather.wind.filter.frequency, profile.cutoff * (1 + front * 0.35), 0.55);
-    const windTarget = profile.wind * (1 + front * 0.45);
-    this._target(this._weather.wind.gain.gain, windTarget, 0.55);
-    this._target(this._weather.detail.filter.frequency, profile.detailHz, 0.55);
-    this._target(this._weather.detail.gain.gain, profile.detail * (1 + front * 0.35), 0.55);
-    this._target(this._weather.crackle.gain.gain, profile.crackle * (1 + front * 0.3), 0.55);
-    this._target(this._weather.gust.frequency, profile.rate * (1 + front * 0.5), 0.6);
-    this._target(this._weather.gustDepth.gain, Math.min(profile.gust * (1 + front * 0.85), windTarget * 0.82), 0.55);
+    const altitude = Number.isFinite(this._rotorState?.altitude) ? this._rotorState.altitude : 18;
+    const climb = Number.isFinite(this._rotorState?.climb) ? this._rotorState.climb : 0;
+    const altNorm = clamp((altitude - 14) / 40, 0, 1);
+    const climbShear = clamp(Math.max(0, climb) / 10, 0, 1);
+    const districtProfile = DISTRICT_AMBIENCE_PROFILES[this._biome] || DISTRICT_AMBIENCE_PROFILES.harbor;
+    const clearDistrictActive = !state.active && this._flightAmbienceActive && this._suiteMode !== 'hangar';
+    const audible = this._canPlay() && (state.active || clearDistrictActive || front > 0.02);
+
+    const tc = immediateMod ? 0.12 : 0.45;
+    if (state.active) {
+      const profile = WEATHER_PROFILES[state.kind] || WEATHER_PROFILES.snow;
+      const gustHz = profile.gustCycleHz || 0.14;
+      const gustEnv = clamp(
+        0.74 + 0.28 * Math.sin(this._clock * gustHz * Math.PI * 2) + 0.16 * Math.sin(this._clock * gustHz * 0.43 * Math.PI * 2 + 1.1),
+        0.46,
+        1.22
+      );
+      const baseGain = state.intensity * 0.62 * gustEnv * (0.94 + altNorm * 0.16);
+      const frontGain = front * 0.28;
+      this._target(this.weatherBus.gain, audible ? clamp(baseGain + frontGain, 0, 0.95) : 0, audible ? tc : 0.035);
+      this._target(this._weather.wind.filter.frequency, profile.cutoff * (1 + front * 0.35 + altNorm * 0.68 + climbShear * 0.30) * (0.88 + 0.24 * gustEnv), tc);
+      const windTarget = profile.wind * (1 + front * 0.45 + altNorm * 0.22) * (0.85 + 0.25 * gustEnv);
+      this._target(this._weather.wind.gain.gain, windTarget, tc);
+      this._target(this._weather.detail.filter.frequency, profile.detailHz * (1 + altNorm * 0.22 + climbShear * 0.15), tc);
+      this._target(this._weather.detail.gain.gain, profile.detail * (1 + front * 0.35 + altNorm * 0.30) * gustEnv, tc);
+      this._target(this._weather.crackle.gain.gain, profile.crackle * (1 + front * 0.3) * (1 - altNorm * 0.35), tc);
+      this._target(this._weather.gust.frequency, profile.rate * (1 + front * 0.5 + altNorm * 0.35), tc);
+      this._target(this._weather.gustDepth.gain, Math.min(profile.gust * (1 + front * 0.85), windTarget * 0.82), tc);
+    } else if (clearDistrictActive) {
+      // SND-019: Clear-weather district bed attenuates smoothly above high altitude while wind-shear rises.
+      const altAtten = clamp(1 - Math.max(0, altitude - 20) / 52, 0.42, 1);
+      const breathe = 0.86 + 0.18 * Math.sin(this._clock * 0.11 * Math.PI * 2);
+      const blackoutCut = this._blackoutGridDark && this._biome === 'islands' ? 0.58 : 1.0;
+      const baseGain = districtProfile.busGain * altAtten * breathe * blackoutCut;
+      const frontGain = front * 0.34;
+      this._target(this.weatherBus.gain, audible ? clamp(baseGain + frontGain, 0, 0.90) : 0, audible ? tc : 0.035);
+      this._target(this._weather.wind.filter.frequency, districtProfile.cutoff * (1 + front * 0.35 + altNorm * 0.72 + climbShear * 0.28), tc);
+      const windTarget = districtProfile.wind * (0.85 + altNorm * 0.35 + front * 0.4);
+      this._target(this._weather.wind.gain.gain, windTarget, tc);
+      this._target(this._weather.detail.filter.frequency, districtProfile.detailHz * (1 + altNorm * 0.18), tc);
+      this._target(this._weather.detail.gain.gain, districtProfile.detail * altAtten * blackoutCut, tc);
+      this._target(this._weather.crackle.gain.gain, (districtProfile.crackle || 0) * altAtten, tc);
+      this._target(this._weather.gust.frequency, districtProfile.rate * (1 + altNorm * 0.3), tc);
+      this._target(this._weather.gustDepth.gain, Math.min(0.018, windTarget * 0.75), tc);
+    } else {
+      const profile = WEATHER_PROFILES.snow;
+      const frontGain = front * 0.36;
+      this._target(this.weatherBus.gain, audible ? clamp(frontGain, 0, 0.95) : 0, audible ? 0.45 : 0.035);
+      const windTarget = profile.wind * (1 + front * 0.45);
+      this._target(this._weather.wind.gain.gain, audible ? windTarget : 0, 0.25);
+      this._target(this._weather.gustDepth.gain, audible ? Math.min(profile.gust, windTarget * 0.82) : 0, 0.25);
+    }
+
     if (this._weather.canopyPatter) {
       const rainActive = state.active && state.kind === 'rain' ? state.intensity : 0;
       const hailScale = state.active && state.kind === 'snow' ? 0.65 : 1.0;
       const patterTarget = audible && (rainActive > 0 || front > 0.05)
         ? clamp(rainActive * 0.14 + front * 0.18 * hailScale, 0, 0.26)
         : 0;
-      this._target(this._weather.canopyPatter.gain.gain, patterTarget, audible ? 0.45 : 0.035);
-      this._target(this._weather.canopyPatter.bandpass.frequency, 2850 + front * 1650 + rainActive * 650, 0.5);
+      this._target(this._weather.canopyPatter.gain.gain, patterTarget, audible ? 0.35 : 0.035);
+      this._target(this._weather.canopyPatter.bandpass.frequency, 2850 + front * 1650 + rainActive * 650, 0.4);
     }
   }
 
@@ -1203,6 +1562,125 @@ export class AudioEngine {
     return this._spatialMode;
   }
 
+  /** Set VHF radio dispatch voice mode: 'on' | 'brief' | 'off' (SND-027). 'off' skips fetching ./audio/radio/. */
+  setRadioVoiceMode(mode = 'brief') {
+    const normalized = mode === 'on' ? 'on' : (mode === 'brief' ? 'brief' : 'off');
+    this._radioVoiceMode = normalized;
+    if (normalized === 'off') {
+      this.radioSamples?.stopAll();
+      if (this._activeRadioLine) {
+        this._activeRadioLine = null;
+        this._emitRadioCaption(null);
+      }
+    } else if (this.unlocked && this.context && this.context.state === 'running') {
+      this._radioUnlockPromise = this.radioSamples.unlock(this.context);
+      this._radioUnlockPromise.catch(() => false);
+    }
+    return this._radioVoiceMode;
+  }
+
+  getRadioVoiceMode() {
+    return this._radioVoiceMode;
+  }
+
+  resetSortieRadioHistory() {
+    this._sortieRadioSpoken.clear();
+  }
+
+  onRadioCaption(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this._radioCaptionListeners.add(listener);
+    return () => this._radioCaptionListeners.delete(listener);
+  }
+
+  _emitRadioCaption(payload) {
+    for (const fn of this._radioCaptionListeners) {
+      try { fn(payload); } catch { /* Listener errors never break audio. */ }
+    }
+  }
+
+  getActiveRadioCaption() {
+    if (!this._activeRadioLine) return null;
+    const now = this.context?.currentTime ?? 0;
+    if (now >= this._activeRadioLine.endsAt) {
+      this._activeRadioLine = null;
+      return null;
+    }
+    return { ...this._activeRadioLine };
+  }
+
+  /**
+   * Queue-disciplined VHF radio dispatch callout paired 1:1 with HUD #radio-caption metadata (SND-027).
+   * Enforces max 1 active voice line, >= 4.0s tactical cooldown, and Brief-mode repeat suppression.
+   */
+  playRadioCallout(idOrEvent, opts = {}) {
+    if (this._radioVoiceMode === 'off' || !this._canPlay()) return null;
+    const resolvedId = RADIO_CALLOUT_CATALOG[idOrEvent] ? idOrEvent : EVENT_TO_RADIO_CALLOUT[idOrEvent];
+    const spec = resolvedId ? RADIO_CALLOUT_CATALOG[resolvedId] : null;
+    if (!spec) return null;
+
+    const now = this.context.currentTime;
+    if (this._activeRadioLine && now < this._activeRadioLine.endsAt) {
+      return null;
+    }
+    if (spec.priority !== 'critical') {
+      if (now - this._lastTacticalRadioTime < 4.0) return null;
+      if (this._radioVoiceMode === 'brief' && this._sortieRadioSpoken.has(spec.id)) return null;
+    }
+
+    if (!this._radioUnlockPromise && this.context.state === 'running') {
+      this._radioUnlockPromise = this.radioSamples.unlock(this.context);
+      this._radioUnlockPromise.catch(() => false);
+    }
+
+    this._triggerDuck({ hold: Math.min(1.6, spec.durationSec), musicDb: -3.5, ambienceDb: -5.5 });
+    let playedSample = null;
+    if (this.radioSamples?.has(spec.id)) {
+      playedSample = this.radioSamples.playOneShot(spec.id, this.effectsBus, {
+        time: now,
+        volume: clamp(opts.volume ?? 0.62, 0.1, 1.0),
+        playbackRate: 1.0,
+        pitchJitter: 0,
+        priority: spec.priority === 'critical' ? 2 : 1
+      });
+    }
+    if (!playedSample) {
+      // Studio VHF formant cadence fallback when offline in Node or while async radio pack finishes decoding
+      this._squelch(now, 0, 0.75);
+      const syllables = spec.priority === 'critical' ? [680, 860, 740] : [560, 690];
+      syllables.forEach((f, idx) => {
+        this._tone({
+          time: now + 0.05 + idx * 0.14,
+          duration: 0.11,
+          frequency: f,
+          endFrequency: f * 0.92,
+          type: 'sawtooth',
+          gain: 0.055,
+          cutoff: 1950,
+          attack: 0.008,
+          release: 0.08
+        });
+      });
+    }
+
+    if (spec.priority !== 'critical') {
+      this._lastTacticalRadioTime = now;
+    }
+    this._sortieRadioSpoken.add(spec.id);
+    const payload = {
+      id: spec.id,
+      priority: spec.priority,
+      captionText: spec.captionText,
+      startTime: now,
+      durationSec: spec.durationSec,
+      endsAt: now + spec.durationSec,
+      containsSyntheticMedia: true
+    };
+    this._activeRadioLine = payload;
+    this._emitRadioCaption({ ...payload });
+    return { ...payload };
+  }
+
   setIntensity(value) {
     this.intensity = clamp(value);
   }
@@ -1224,6 +1702,7 @@ export class AudioEngine {
       return this._harmony;
     }
     this._suiteMode = 'mission';
+    this.resetSortieRadioHistory();
     this._stageIndex = Number.isInteger(stage) ? stage : null;
     const def = this._stageIndex != null ? getMissionDefinition(this._stageIndex) : null;
     const nextBiome = String(biome || def?.mapKind || this._biome || 'harbor');
@@ -1245,9 +1724,22 @@ export class AudioEngine {
     return safeHold;
   }
 
+  /** Trigger a warm 2-bar solo pad + felt-mallet exhale after survivor offload (SND-025). */
+  triggerRescueExhale(seconds = 3.2) {
+    const safeSec = clamp(seconds, 0.5, 6.0);
+    this._rescueExhaleRemaining = Math.max(this._rescueExhaleRemaining, safeSec);
+    return safeSec;
+  }
+
   setBossActive(active = false) {
     this._bossActive = Boolean(active);
-    if (!this._bossActive) this._bossPhase = 0;
+    if (!this._bossActive) {
+      this._bossPhase = 0;
+      this._bossVulnerableRemaining = 0;
+      if (this._bossBed && this.context && !this._disposed && this.context.state !== 'closed') {
+        this._target(this._bossBed.gain.gain, 0, 0.05);
+      }
+    }
   }
 
   setBossPhase(phase = 0) {
@@ -1535,6 +2027,10 @@ export class AudioEngine {
     this._syncBusVolumes();
     if (!worldLive) {
       this._target(this.rotorBus.gain, 0, 0.025);
+      if (this._bossBed) this._target(this._bossBed.gain.gain, 0, 0.025);
+      for (const slot of this._vehicleSlots) {
+        this._target(slot.slotGain.gain, 0, 0.025);
+      }
       for (const handle of Object.values(this._sampleLoops)) {
         handle?.setVolume?.(0, 0.025);
       }
@@ -1637,8 +2133,23 @@ export class AudioEngine {
     if (rainAmbience) {
       const wState = this._weatherState;
       const front = this._frontIntensity || 0;
-      const rainGain = wState.active && wState.kind === 'rain' ? 0.48 : (front > 0.05 ? 0.28 : 0);
+      const rainGain = wState.active && wState.kind === 'rain' ? 0.46 : (front > 0.05 ? 0.26 : 0);
       rainAmbience.setVolume(rainGain, 0.4);
+    }
+    const activeDistrictCue = (!this._weatherState.active && this._flightAmbienceActive && this._suiteMode !== 'hangar')
+      ? (DISTRICT_AMBIENCE_PROFILES[this._biome]?.sampleCue || null)
+      : null;
+    for (const cueId of ['amb_harbor_loop', 'amb_canal_loop', 'amb_islands_loop', 'amb_canyon_loop', 'amb_citadel_loop']) {
+      if (cueId === activeDistrictCue) {
+        const handle = ensureLoop(`district:${cueId}`, cueId, this.weatherBus);
+        if (handle) {
+          const alt = Number.isFinite(this._rotorState?.altitude) ? this._rotorState.altitude : 18;
+          const altScale = clamp(1 - Math.max(0, alt - 22) / 56, 0.42, 1);
+          handle.setVolume(0.38 * altScale, 0.45);
+        }
+      } else if (this._sampleLoops[`district:${cueId}`]) {
+        this._sampleLoops[`district:${cueId}`].setVolume(0, 0.25);
+      }
     }
   }
 
@@ -1682,6 +2193,31 @@ export class AudioEngine {
     return true;
   }
 
+  _updateDistrictAccents(delta) {
+    if (!this._flightAmbienceActive || this._suiteMode === 'hangar' || this._silencePocketRemaining > 0.05) return;
+    this._districtAccentTimer -= delta;
+    if (this._districtAccentTimer > 0) return;
+    const profile = DISTRICT_AMBIENCE_PROFILES[this._biome];
+    this._districtAccentTimer = 4.6 + Math.random() * 2.8;
+    if (!profile || !this.weatherBus) return;
+    const t = this.context.currentTime;
+    const pan = (Math.random() * 2 - 1) * 0.65;
+    if (profile.accent === 'buoyBell') {
+      this._tone({ time: t, duration: 0.95, frequency: 622.25, type: 'sine', gain: 0.024, attack: 0.015, release: 0.82, cutoff: 1320, pan, targetBusOverride: this.weatherBus });
+    } else if (profile.accent === 'railHum') {
+      this._tone({ time: t, duration: 0.72, frequency: 220, endFrequency: 185, type: 'triangle', gain: 0.022, attack: 0.08, release: 0.52, cutoff: 820, pan, targetBusOverride: this.weatherBus });
+    } else if (profile.accent === 'substationHum' && !this._blackoutGridDark) {
+      this._tone({ time: t, duration: 0.85, frequency: 120, endFrequency: 118, type: 'triangle', gain: 0.022, attack: 0.12, release: 0.62, cutoff: 580, pan, targetBusOverride: this.weatherBus });
+    } else if (profile.accent === 'canyonWhistle') {
+      this._noise({ time: t, duration: 0.90, frequency: 580, endFrequency: 390, gain: 0.024, filterType: 'bandpass', q: 3.0, attack: 0.18, release: 0.62, pan, targetBusOverride: this.weatherBus });
+    } else if (profile.accent === 'coastalSurf') {
+      this._noise({ time: t, duration: 1.15, frequency: 280, endFrequency: 145, gain: 0.028, filterType: 'lowpass', attack: 0.22, release: 0.82, pan, targetBusOverride: this.weatherBus });
+    } else if (profile.accent === 'polarIceCreak') {
+      this._tone({ time: t, duration: 0.68, frequency: 158, endFrequency: 86, type: 'sawtooth', gain: 0.024, attack: 0.05, release: 0.52, cutoff: 640, pan, targetBusOverride: this.weatherBus });
+      this._tone({ time: t + 0.08, duration: 0.34, frequency: 1240, endFrequency: 780, type: 'sine', gain: 0.016, attack: 0.01, release: 0.28, cutoff: 1450, pan: -pan * 0.6, targetBusOverride: this.weatherBus });
+    }
+  }
+
   _resetMusicClock() {
     if (this.context) this._nextStepTime = this.context.currentTime + 0.06;
   }
@@ -1715,7 +2251,23 @@ export class AudioEngine {
     if (this._silencePocketRemaining > 0) {
       this._silencePocketRemaining = Math.max(0, this._silencePocketRemaining - delta);
     }
+    if (this._rescueExhaleRemaining > 0) {
+      this._rescueExhaleRemaining = Math.max(0, this._rescueExhaleRemaining - delta);
+    }
+    if (this._pendingBlackoutSirenTimer > 0) {
+      this._pendingBlackoutSirenTimer = Math.max(0, this._pendingBlackoutSirenTimer - delta);
+      if (this._pendingBlackoutSirenTimer === 0) {
+        this.play('distantSiren', { pan: -0.52, distance: 64 });
+      }
+    }
+    if (this._activeRadioLine && this.context.currentTime >= this._activeRadioLine.endsAt) {
+      this._activeRadioLine = null;
+      this._emitRadioCaption(null);
+    }
     this._updateDucking(delta);
+    this._syncWeather(true);
+    this._updateDistrictAccents(delta);
+    this._updateBossBed(delta);
     this._intensity += (this.intensity - this._intensity) * (1 - Math.exp(-delta * 2.5));
     const targetBlend = this.aircraft === 'airplane' ? 1 : 0;
     this._aircraftBlend += (targetBlend - this._aircraftBlend) * (1 - Math.exp(-delta * 6));
@@ -1851,23 +2403,45 @@ export class AudioEngine {
     }
   }
 
+  _playMusicSample(cueId, { time, volume = 0.22, rate = 1, offset = 0, duration = null, pan = 0, cutoff = null } = {}) {
+    if (!this.samples?.ready || !this.samples.has(cueId) || !this.musicBus) return null;
+    return this.samples.playOneShot(cueId, this.musicBus, {
+      time,
+      volume,
+      playbackRate: clamp(rate, 0.45, 2.2),
+      pitchJitter: 0.004,
+      offset,
+      duration: duration ?? undefined,
+      pan,
+      cutoff: cutoff ?? undefined,
+      priority: 0
+    });
+  }
+
   _scoreStep(step, time) {
     const harmony = this._harmony || getHarmonicContext(this._biome, this._stageIndex, this._suiteMode);
     const stepDur = this._currentNoteStep();
     const progression = harmony.chords || HARMONIC_SUITES.coastal.chords;
-    const chord = progression[Math.floor(step / 16) % progression.length];
+    const barIndex = Math.floor(step / 16);
+    const chord = progression[barIndex % progression.length];
     const beat = step % 16;
+    const hasSamples = Boolean(this.samples?.ready);
 
-    // Hangar Nocturne: warm detuned pad + sparse nocturnal bell ping, zero harsh percussion (SND-023)
+    // Hangar Nocturne: warm glacial pad + sparse felt-piano bell ping, zero harsh percussion (SND-023, SND-024)
     if (harmony.beatless || this._suiteMode === 'hangar') {
       if (beat === 0) {
+        const padRate = 2 ** ((chord[0] - 52) / 12);
+        const playedPad = this._playMusicSample('mus_pad_glacial', { time, volume: 0.24, rate: padRate, duration: stepDur * 15.8, cutoff: 1450 });
+        const oscScale = playedPad ? 0.45 : 1;
         for (let i = 1; i < 5; i++) {
-          this._tone({ time, duration: stepDur * 15.8, frequency: midi(chord[i]), type: 'sine', gain: 0.032, attack: 0.65, release: 0.95, cutoff: 820, pan: (i - 2.5) * 0.28, group: 'music', detune: i % 2 ? -3 : 3 });
+          this._tone({ time, duration: stepDur * 15.8, frequency: midi(chord[i]), type: 'sine', gain: 0.032 * oscScale, attack: 0.65, release: 0.95, cutoff: 820, pan: (i - 2.5) * 0.28, group: 'music', detune: i % 2 ? -3 : 3 });
         }
       }
       if (beat === 0 || beat === 10) {
         const bellNote = chord[beat === 0 ? 4 : 2] + 12;
-        this._tone({ time, duration: 0.85, frequency: midi(bellNote), type: 'triangle', gain: 0.028, attack: 0.015, release: 0.72, cutoff: 1600, pan: beat === 0 ? -0.25 : 0.25, group: 'music' });
+        const feltRate = 2 ** ((bellNote - 60) / 12);
+        const playedFelt = this._playMusicSample('mus_felt_piano', { time, volume: 0.19, rate: feltRate, offset: 0.0, duration: 1.45, pan: beat === 0 ? -0.25 : 0.25, cutoff: 2100 });
+        this._tone({ time, duration: 0.85, frequency: midi(bellNote), type: 'triangle', gain: 0.028 * (playedFelt ? 0.42 : 1), attack: 0.015, release: 0.72, cutoff: 1600, pan: beat === 0 ? -0.25 : 0.25, group: 'music' });
       }
       return;
     }
@@ -1879,50 +2453,141 @@ export class AudioEngine {
     const tension = clamp((threat.samLock || 0) * 0.6 + (threat.criticalHull ? 0.5 : 0) + (threat.spotted ? 0.35 : 0));
     const exfilBoost = this._hotExfil ? 0.28 : 0;
     const bossOrThreat = this._bossActive || threat.boss || this._hotExfil;
-    const intensity = clamp(this._intensity + (bossOrThreat ? 0.22 : 0) + tension * 0.2 + exfilBoost);
-    // Stem 1: Pad (sustains gently even across negative-space breathers)
+    const inExhale = this._rescueExhaleRemaining > 0.05 && !bossOrThreat;
+    const rawIntensity = clamp(this._intensity + (bossOrThreat ? 0.24 : 0) + tension * 0.22 + exfilBoost);
+    const intensity = inExhale ? Math.min(0.20, rawIntensity * 0.45) : rawIntensity;
+
+    // Dynamic 8-bar phrase swell + 4-tier vertical dynamic range (5.5-9.0 LU LRA, SND-024)
+    const phraseWave = 0.90 + 0.14 * Math.sin(((barIndex % 8) / 8) * Math.PI * 2 - Math.PI * 0.5);
+    const verticalScale = inExhale ? 0.52 : (0.54 + 0.62 * Math.pow(intensity, 1.15)) * phraseWave;
+
+    // Stem 1: Hybrid Opus Pad + Warm Oscillator Support
     if (beat === 0) {
+      const padCue = (harmony.id === 'cold' || harmony.id === 'afterlight')
+        ? 'mus_pad_glacial'
+        : (harmony.id === 'inferno' || harmony.id === 'canyon' || this._bossPhase >= 2)
+          ? 'mus_pad_inferno'
+          : 'mus_pad_coastal';
+      const padRoot = padCue === 'mus_pad_glacial' ? 52 : (padCue === 'mus_pad_inferno' ? 45 : 50);
+      const padRate = 2 ** ((chord[0] - padRoot) / 12);
+      const playedPad = this._playMusicSample(padCue, {
+        time,
+        volume: clamp((inExhale ? 0.26 : 0.18 + intensity * 0.14) * phraseWave, 0.12, 0.38),
+        rate: padRate,
+        duration: stepDur * 15.7,
+        cutoff: 1100 + intensity * 1400 + tension * 450
+      });
+      const oscPadScale = playedPad ? 0.46 : 1;
       for (let i = 1; i < 5; i++) {
-        this._tone({ time, duration: stepDur * 15.7, frequency: midi(chord[i]), type: family === 'cold' ? 'sine' : 'triangle', gain: 0.036, attack: 0.45, release: 0.75, cutoff: 780 + intensity * 650 + tension * 260, pan: (i - 2.5) * 0.3, group: 'music', detune: i % 2 ? -4 : 4 });
+        this._tone({ time, duration: stepDur * 15.7, frequency: midi(chord[i]), type: family === 'cold' ? 'sine' : 'triangle', gain: 0.034 * oscPadScale * verticalScale, attack: 0.45, release: 0.75, cutoff: 780 + intensity * 650 + tension * 260, pan: (i - 2.5) * 0.3, group: 'music', detune: i % 2 ? -4 : 4 });
       }
     }
+
     // Intentional silence pocket drops rhythmic bass, arp, and drums for dramatic contrast (SND-025)
     if (this._silencePocketRemaining > 0.05) return;
-    // Stem 2: Bass
-    if (beat % 4 === 0 || (intensity > 0.5 && beat % 4 === 2) || ((bossOrThreat || tension > 0.45) && beat % 2 === 0)) {
-      this._tone({ time, duration: bossOrThreat || tension > 0.45 ? 0.26 : 0.46, frequency: midi(chord[0] - 12), type: bossOrThreat || tension > 0.55 ? 'sawtooth' : 'triangle', gain: bossOrThreat ? 0.13 : 0.15, attack: 0.012, release: 0.22, cutoff: 340 + intensity * 320 + tension * 220, group: 'music' });
+
+    // Post-rescue exhale features gentle felt-mallet harmonic breath without heavy bass/drums
+    if (inExhale) {
+      if (beat % 4 === 0) {
+        const exhaleNote = chord[(beat / 4 + 1) % chord.length] + 12;
+        this._playMusicSample('mus_felt_piano', { time, volume: 0.22, rate: 2 ** ((exhaleNote - 60) / 12), offset: 0.0, duration: 1.35, pan: beat === 0 ? -0.22 : 0.22, cutoff: 2400 });
+        this._tone({ time, duration: 0.65, frequency: midi(exhaleNote), type: 'sine', gain: 0.038, attack: 0.015, release: 0.52, group: 'music' });
+      }
+      return;
     }
-    // Stem 3: Arp/Lead
+
+    // Stem 2: Hybrid Analog Bass Pluck
+    if (beat % 4 === 0 || (intensity > 0.48 && beat % 4 === 2) || ((bossOrThreat || tension > 0.45) && beat % 2 === 0)) {
+      const bassMidi = chord[0] - 12;
+      const bassDriven = bossOrThreat || intensity > 0.62;
+      const playedBass = hasSamples && (beat % 4 === 0 || bassDriven)
+        ? this._playMusicSample('mus_bass_analog', {
+          time,
+          volume: clamp((0.18 + intensity * 0.16) * verticalScale, 0.08, 0.36),
+          rate: 2 ** ((bassMidi - 36) / 12),
+          offset: bassDriven ? 1.8 : 0.0,
+          duration: bassDriven ? 0.34 : 0.58,
+          cutoff: 480 + intensity * 720
+        })
+        : null;
+      this._tone({ time, duration: bossOrThreat || tension > 0.45 ? 0.26 : 0.46, frequency: midi(bassMidi), type: bossOrThreat || tension > 0.55 ? 'sawtooth' : 'triangle', gain: (bossOrThreat ? 0.12 : 0.14) * (playedBass ? 0.48 : 1) * verticalScale, attack: 0.012, release: 0.22, cutoff: 340 + intensity * 320 + tension * 220, group: 'music' });
+    }
+
+    // Stem 3: Hybrid Felt-Mallet / Rhodes Arp & Motif
     if (beat % 2 === 0 || intensity > 0.6 || this._hotExfil) {
       const pattern = [1, 3, 2, 4, 3, 2, 4, 2];
       const note = chord[pattern[Math.floor(beat / (intensity > 0.6 || this._hotExfil ? 1 : 2)) % pattern.length]] + 12;
-      this._tone({ time, duration: 0.5, frequency: midi(note), type: family === 'cold' ? 'triangle' : 'sine', gain: 0.073 + intensity * 0.025, attack: 0.008, release: 0.38, pan: beat % 4 ? 0.36 : -0.36, group: 'music' });
+      const playedFelt = hasSamples && (beat % 4 === 0 || (intensity < 0.55 && beat % 4 === 2))
+        ? this._playMusicSample('mus_felt_piano', {
+          time,
+          volume: clamp((0.15 + intensity * 0.10) * verticalScale, 0.06, 0.28),
+          rate: 2 ** ((note - 60) / 12),
+          offset: intensity > 0.58 ? 2.2 : 0.0,
+          duration: 0.72,
+          pan: beat % 4 ? 0.32 : -0.32,
+          cutoff: 1800 + intensity * 1800
+        })
+        : null;
+      this._tone({ time, duration: 0.5, frequency: midi(note), type: family === 'cold' ? 'triangle' : 'sine', gain: (0.068 + intensity * 0.028) * (playedFelt ? 0.52 : 1) * verticalScale, attack: 0.008, release: 0.38, pan: beat % 4 ? 0.36 : -0.36, group: 'music' });
     }
     if (family === 'cold' && (beat === 6 || beat === 14)) {
-      this._tone({ time, duration: 0.42, frequency: midi(chord[4] + 24), type: 'sine', gain: 0.032, attack: 0.004, release: 0.36, pan: beat === 6 ? -0.45 : 0.45, group: 'music' });
+      this._tone({ time, duration: 0.42, frequency: midi(chord[4] + 24), type: 'sine', gain: 0.032 * verticalScale, attack: 0.004, release: 0.36, pan: beat === 6 ? -0.45 : 0.45, group: 'music' });
     }
     if ((tension > 0.25 || bossOrThreat) && beat % 4 === 2) {
-      this._tone({ time, duration: 0.16, frequency: midi(chord[2] + 12), type: 'triangle', gain: 0.032 + tension * 0.036, attack: 0.004, release: 0.12, cutoff: 1450 + tension * 900, pan: beat % 8 === 2 ? -0.45 : 0.45, group: 'music' });
+      this._tone({ time, duration: 0.16, frequency: midi(chord[2] + 12), type: 'triangle', gain: (0.032 + tension * 0.036) * verticalScale, attack: 0.004, release: 0.12, cutoff: 1450 + tension * 900, pan: beat % 8 === 2 ? -0.45 : 0.45, group: 'music' });
     }
-    // Stem 4: Percussion
+
+    // Stem 4: Hybrid Taiko & Industrial Snare / Brush Percussion
     if (threat.criticalHull && step % 8 === 0) {
       this._tone({ time, duration: 0.11, frequency: 66, endFrequency: 38, gain: 0.11, attack: 0.004, release: 0.09, group: 'music' });
       this._tone({ time: time + 0.13, duration: 0.1, frequency: 60, endFrequency: 34, gain: 0.085, attack: 0.004, release: 0.08, group: 'music' });
     }
-    if (intensity > 0.23 && (beat % 4 === 0 || (bossOrThreat && beat === 14) || (family === 'hot' && beat % 4 === 3))) {
-      this._tone({ time, duration: 0.14, frequency: family === 'hot' ? 104 : 94, endFrequency: 42, gain: 0.17 * intensity, attack: 0.002, release: 0.115, group: 'music' });
+    if (intensity > 0.28 && (beat % 4 === 0 || (bossOrThreat && beat === 14) || (family === 'hot' && beat % 4 === 3))) {
+      const taikoOffset = beat === 0 ? 0.0 : (beat === 14 ? 3.2 : 1.6);
+      const playedTaiko = this._playMusicSample('mus_taiko_kit', {
+        time,
+        volume: clamp(0.24 * intensity * verticalScale, 0.08, 0.38),
+        rate: family === 'hot' ? 1.04 : 0.98,
+        offset: taikoOffset,
+        duration: 0.48
+      });
+      this._tone({ time, duration: 0.14, frequency: family === 'hot' ? 104 : 94, endFrequency: 42, gain: 0.16 * intensity * (playedTaiko ? 0.45 : 1) * verticalScale, attack: 0.002, release: 0.115, group: 'music' });
     }
-    if (intensity > 0.4 && (beat % 2 === 1 || bossOrThreat)) {
-      this._noise({ time, duration: 0.055, gain: 0.026 * intensity, frequency: bossOrThreat ? 5400 : 6500, filterType: 'highpass', attack: 0.001, release: 0.04, pan: beat % 2 ? 0.2 : -0.2, group: 'music' });
+    if (intensity > 0.42 && (beat % 2 === 1 || bossOrThreat)) {
+      const isBackbeat = beat === 4 || beat === 12;
+      const playedSnare = (isBackbeat || (bossOrThreat && beat % 4 === 2))
+        ? this._playMusicSample('mus_snare_brush', {
+          time,
+          volume: clamp((isBackbeat ? 0.20 : 0.12) * intensity * verticalScale, 0.05, 0.30),
+          rate: bossOrThreat ? 1.02 : 0.96,
+          offset: (bossOrThreat || intensity > 0.68) && isBackbeat ? 2.0 : 0.0,
+          duration: 0.36,
+          pan: beat % 2 ? 0.18 : -0.18
+        })
+        : null;
+      this._noise({ time, duration: 0.055, gain: 0.025 * intensity * (playedSnare ? 0.45 : 1) * verticalScale, frequency: bossOrThreat ? 5400 : 6500, filterType: 'highpass', attack: 0.001, release: 0.04, pan: beat % 2 ? 0.2 : -0.2, group: 'music' });
     }
-    // Wave 14 Adaptive Stem 5: Overdrive octave shimmer lead (combo >= 6)
+
+    // Stem 5: Overdrive octave shimmer lead (combo >= 6)
     if (this._overdrive && (beat % 2 === 1 || beat === 0 || beat === 6 || beat === 12)) {
       const leadNote = chord[(beat % 4) + 1] + 24;
-      this._tone({ time, duration: 0.22, frequency: midi(leadNote), type: 'triangle', gain: 0.044, attack: 0.005, release: 0.17, cutoff: 3200, pan: beat % 4 < 2 ? -0.32 : 0.32, group: 'music' });
+      this._tone({ time, duration: 0.22, frequency: midi(leadNote), type: 'triangle', gain: 0.044 * verticalScale, attack: 0.005, release: 0.17, cutoff: 3200, pan: beat % 4 < 2 ? -0.32 : 0.32, group: 'music' });
     }
-    // Wave 14 Adaptive Stem 6: Boss Phase 2/3 syncopated low brass ostinato
-    if (this._bossPhase >= 2 && (beat === 0 || beat === 3 || beat === 6 || beat === 10 || beat === 12 || beat === 14)) {
-      this._tone({ time, duration: 0.19, frequency: midi(chord[0] - 12), type: 'sawtooth', gain: this._bossPhase >= 3 ? 0.105 : 0.082, attack: 0.006, release: 0.14, cutoff: this._bossPhase >= 3 ? 980 : 720, group: 'music' });
+
+    // Stem 6: Boss Phase 2/3 & Citadel Dawn Hybrid Brass Swell Ostinato
+    if ((this._bossPhase >= 2 || (this._biome === 'citadel' && intensity > 0.65 && beat === 0)) && (beat === 0 || beat === 3 || beat === 6 || beat === 10 || beat === 12 || beat === 14)) {
+      const brassMidi = chord[0];
+      const useSwell = beat === 0 && this._bossPhase >= 2;
+      const playedBrass = (beat === 0 || beat === 6 || beat === 12)
+        ? this._playMusicSample('mus_brass_swell', {
+          time,
+          volume: this._bossPhase >= 3 ? 0.28 : 0.21,
+          rate: 2 ** ((brassMidi - 48) / 12),
+          offset: useSwell ? 2.2 : 0.0,
+          duration: useSwell ? stepDur * 7.5 : 0.42
+        })
+        : null;
+      this._tone({ time, duration: 0.19, frequency: midi(chord[0] - 12), type: 'sawtooth', gain: (this._bossPhase >= 3 ? 0.105 : 0.082) * (playedBrass ? 0.5 : 1), attack: 0.006, release: 0.14, cutoff: this._bossPhase >= 3 ? 980 : 720, group: 'music' });
       if (this._bossPhase >= 3 && (beat === 6 || beat === 10)) {
         this._tone({ time, duration: 0.12, frequency: 112, endFrequency: 40, gain: 0.14, attack: 0.002, release: 0.095, group: 'music' });
       }
@@ -1940,7 +2605,7 @@ export class AudioEngine {
     if (isPauseSafeUi ? !this._canPlayUi() : !this._canPlay()) return false;
     const defaultGroup = isPauseSafeUi ? 'ui' : 'effects';
     const time = this.context.currentTime;
-    const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.06, salvoLock: 0.06, salvoFire: 0.25, gpws: 0.6, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, chainArc: 0.09, crashImpact: 0.18, hit: 0.08, shieldHit: 0.10, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, wingmateRelay: 0.3, wingmateJoined: 0.5, crit: 0.12, missileIntercept: 0.08, interceptorNearMiss: 0.35, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, skyhookSnatch: 0.25, bossIncoming: 0.8, bossSpawn: 0.8, bossTell: 0.45, bossSignature: 0.35, bossPhaseShift: 0.7, bossDown: 0.8, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, mapActive: 0.32, mapImpact: 0.28, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, uiHover: 0.04, uiSelect: 0.05, uiBack: 0.05, uiLaunch: 0.18, sliderPreview: 0.2, cabinFull: 0.45, radioChoice: 0.15, radioOrder: 0.4, radioOrderComplete: 0.4, radioDrop: 0.4, urgentCall: 0.6, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, jammerDown: 0.4, flakCleared: 0.4, barricadeCleared: 0.4, pylonsCleared: 0.4, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6, radioComms: 0.5, wingmateDoctrine: 0.25, endlessDraft: 0.6, perkPicked: 0.35, visorToggle: 0.18, radarDestroyed: 0.4, farpCaptured: 0.5, beaconHacked: 0.4, dropshipInbound: 0.7, dropshipDeployed: 0.5, dropshipIntercepted: 0.4, alertLockdown: 0.7, wingmateActive: 0.3, slingLoaded: 0.4, slingDelivered: 0.4, escortStarted: 0.6, escortCleared: 0.5, escortStalled: 0.5, supplyCrate: 0.4, pickupDrop: 0.25, contractComplete: 0.4, contractReset: 0.4, signalAcquired: 0.35, respawn: 0.5, tenderCrossing: 0.6, zoneUnlocked: 0.35, actShift: 0.6, flakWarning: 0.6, icingAlert: 0.65, firebreakWarn: 0.6, firebreakBurned: 0.6, firebreakSaved: 0.45, whiteoutPulse: 0.65, seekerPod: 0.5, afterlightLifeboat: 0.5, afterlightPhase: 0.5, afterlightPowerRestored: 0.5, earlyFlightPrompt: 0.5, earlyHotLaunchReady: 0.5, earlyShortcutUnlocked: 0.45, earlyRadarSuppressed: 0.45, runawayTrainWarning: 0.7, canyonRadarLock: 0.5, frostlineWhiteout: 0.7, lateMissionBreach: 0.6, lateMissionFloodWarning: 0.65, lateMissionFloodCrest: 0.65, lateMissionFloodReceding: 0.65, lateMissionFloodCleared: 0.5, lateMissionSmokeCleared: 0.5, lateMissionPylonsRestored: 0.5, lateMissionEmpTelegraph: 0.6, lateMissionEmpCountered: 0.45, lateMissionEmpPulse: 0.6, lateMissionEmpDisrupted: 0.5, lateMissionConvoyLost: 0.6, lateMissionCalderaPhase: 0.7, lateMissionHotExfilUnlocked: 0.6, altWeatherShift: 0.6, streakBonus: 0.4, spotterSaved: 0.5, waterSplash: 0.2, splash: 0.2, cabinBoard: 0.18, offload: 0.3, offloadChime: 0.3, campaignVictory: 1.0, radioSquelch: 0.25, blackoutSurge: 0.5, blackoutRing: 0.35, bossHorn: 0.7 };
+    const intervals = { fire: 0.055, enemyFire: 0.075, rocket: 0.06, salvoLock: 0.06, salvoFire: 0.25, gpws: 0.6, dryFire: 0.28, explosion: 0.045, chainBlast: 0.06, chainArc: 0.09, crashImpact: 0.18, hit: 0.08, shieldHit: 0.10, scrape: 0.24, evade: 0.4, flare: 0.25, suppress: 0.35, samLock: 0.36, samLaunch: 0.4, hardpointBreak: 0.2, wingmateOrder: 0.35, wingmateRelay: 0.3, wingmateJoined: 0.5, crit: 0.12, missileIntercept: 0.08, interceptorNearMiss: 0.35, ambushKill: 0.25, flyby: 0.35, winchLatch: 0.25, skyhookSnatch: 0.25, bossIncoming: 0.8, bossSpawn: 0.8, bossTell: 0.45, bossSignature: 0.35, bossVulnerability: 0.35, bossPhaseShift: 0.7, bossDown: 0.8, distantSiren: 2.2, winchTick: 0.32, approachGate: 0.25, warning: 0.7, hazardWarning: 0.8, mapActive: 0.32, mapImpact: 0.28, thunder: 1.1, shieldBlock: 0.12, perfectRescue: 0.2, boost: 0.45, ui: 0.05, uiHover: 0.04, uiSelect: 0.05, uiBack: 0.05, uiLaunch: 0.18, sliderPreview: 0.2, cabinFull: 0.45, radioChoice: 0.15, radioOrder: 0.4, radioOrderComplete: 0.4, radioDrop: 0.4, urgentCall: 0.6, levelUp: 0.45, spotted: 0.9, radarJam: 0.9, jammerDown: 0.4, flakCleared: 0.4, barricadeCleared: 0.4, pylonsCleared: 0.4, hotZone: 0.35, endlessWave: 0.8, hotExfil: 1.0, hotExfilComplete: 1.0, rookieGuard: 0.6, radioComms: 0.5, wingmateDoctrine: 0.25, endlessDraft: 0.6, perkPicked: 0.35, visorToggle: 0.18, radarDestroyed: 0.4, farpCaptured: 0.5, beaconHacked: 0.4, dropshipInbound: 0.7, dropshipDeployed: 0.5, dropshipIntercepted: 0.4, alertLockdown: 0.7, wingmateActive: 0.3, slingLoaded: 0.4, slingDelivered: 0.4, escortStarted: 0.6, escortCleared: 0.5, escortStalled: 0.5, supplyCrate: 0.4, pickupDrop: 0.25, contractComplete: 0.4, contractReset: 0.4, signalAcquired: 0.35, respawn: 0.5, tenderCrossing: 0.6, zoneUnlocked: 0.35, actShift: 0.6, flakWarning: 0.6, icingAlert: 0.65, firebreakWarn: 0.6, firebreakBurned: 0.6, firebreakSaved: 0.45, whiteoutPulse: 0.65, seekerPod: 0.5, afterlightLifeboat: 0.5, afterlightPhase: 0.5, afterlightPowerRestored: 0.5, earlyFlightPrompt: 0.5, earlyHotLaunchReady: 0.5, earlyShortcutUnlocked: 0.45, earlyRadarSuppressed: 0.45, runawayTrainWarning: 0.7, canyonRadarLock: 0.5, frostlineWhiteout: 0.7, lateMissionBreach: 0.6, lateMissionFloodWarning: 0.65, lateMissionFloodCrest: 0.65, lateMissionFloodReceding: 0.65, lateMissionFloodCleared: 0.5, lateMissionSmokeCleared: 0.5, lateMissionPylonsRestored: 0.5, lateMissionEmpTelegraph: 0.6, lateMissionEmpCountered: 0.45, lateMissionEmpPulse: 0.6, lateMissionEmpDisrupted: 0.5, lateMissionConvoyLost: 0.6, lateMissionCalderaPhase: 0.7, lateMissionHotExfilUnlocked: 0.6, altWeatherShift: 0.6, streakBonus: 0.4, spotterSaved: 0.5, waterSplash: 0.2, splash: 0.2, cabinBoard: 0.18, offload: 0.3, offloadChime: 0.3, campaignVictory: 1.0, radioSquelch: 0.25, blackoutSurge: 0.5, blackoutRing: 0.35, bossHorn: 0.7 };
     if (name === 'crashImpact') {
       const isWater = opts.waterImpact === true || opts.overWater === true || (opts.waterImpact == null && opts.overWater == null && ['harbor', 'canal', 'islands', 'rain'].includes(this._biome));
       const cooldownKey = isWater ? 'crashImpact:water' : 'crashImpact:land';
@@ -2168,10 +2833,13 @@ export class AudioEngine {
       case 'ambushKill':
         melody([78, 85], 0.045, 0.15, 0.075, 'sine');
         break;
-      case 'flyby':
-        noise({ frequency: 2100, endFrequency: 310, duration: 0.3, gain: 0.13, filterType: 'bandpass', q: 1.3, attack: 0.03, release: 0.22 });
-        tone({ frequency: 580, endFrequency: 145, duration: 0.28, gain: 0.09, type: 'sawtooth', cutoff: 1650, attack: 0.025, release: 0.2 });
+      case 'flyby': {
+        const cSpeed = Number.isFinite(opts.closingSpeed) ? opts.closingSpeed : (doppler - 1) * 92;
+        const passBoost = cSpeed >= 35 ? clamp(1 + (cSpeed - 35) / 85, 1.12, 1.55) : 1.0;
+        noise({ frequency: 2150 * passBoost, endFrequency: 300 / passBoost, duration: 0.32, gain: 0.13, filterType: 'bandpass', q: 1.35, attack: 0.03, release: 0.23 });
+        tone({ frequency: (610 * passBoost) / doppler, endFrequency: (140 / passBoost) / doppler, duration: 0.3, gain: 0.095, type: 'sawtooth', cutoff: 1750, attack: 0.025, release: 0.21 });
         break;
+      }
       case 'winchLatch':
         playSample('cabin_board', { gain: 0.30, pitchJitter: 0.03 });
         tone({ frequency: 640, endFrequency: 920, duration: 0.09, gain: 0.085, type: 'triangle', attack: 0.002, release: 0.07 });
@@ -2211,6 +2879,7 @@ export class AudioEngine {
         break;
       case 'bossSignature':
         if (opts.interrupted) {
+          this._bossVulnerableRemaining = 3.5;
           this._squelch(time, pan, volume, spatial, airCutoff);
           noise({ frequency: 3400, endFrequency: 720, duration: 0.22, gain: 0.15, filterType: 'bandpass', q: 1.4, attack: 0.002, release: 0.17 });
           scaleMelody([0, 4, 7], 0.045, 0.2, 0.11, 'triangle', 1);
@@ -2220,14 +2889,27 @@ export class AudioEngine {
           noise({ frequency: 2200, endFrequency: 620, duration: 0.24, gain: 0.1, filterType: 'bandpass', q: 1.2, attack: 0.006, release: 0.18 });
         }
         break;
-      case 'bossPhaseShift':
-        this._squelch(time, pan, volume, spatial, airCutoff);
-        playSample('boss_horn', { gain: 0.46, pitchJitter: 0.02, group: 'punch' });
-        this._triggerDuck({ hold: 0.55, musicDb: -3.0, ambienceDb: -5.0 });
-        tone({ frequency: 92, endFrequency: 34, duration: 0.34, gain: 0.22, type: 'sine', attack: 0.004, release: 0.28, group: 'punch' });
-        tone({ time: time + 0.02, frequency: 540, endFrequency: 410, duration: 0.14, gain: 0.11, type: 'sawtooth', cutoff: 1700, attack: 0.004, release: 0.10 });
-        tone({ time: time + 0.18, frequency: 720, endFrequency: 540, duration: 0.16, gain: 0.11, type: 'sawtooth', cutoff: 2100, attack: 0.004, release: 0.12 });
+      case 'bossVulnerability': {
+        this._bossVulnerableRemaining = 3.5;
+        const stageIdx = clamp(Number.isInteger(opts.stage) ? opts.stage : (this._stageIndex ?? 0), 0, 9);
+        const bossId = BOSS_AUDIO_IDENTITIES[stageIdx] || BOSS_AUDIO_IDENTITIES[0];
+        this._triggerDuck({ hold: 0.28, musicDb: -2.5, ambienceDb: -4.0 });
+        noise({ frequency: 3900, endFrequency: 680, duration: 0.24, gain: 0.14, filterType: 'bandpass', q: 1.5, attack: 0.002, release: 0.18 });
+        tone({ frequency: 940, endFrequency: 210, duration: 0.22, gain: 0.12, type: 'sawtooth', cutoff: 2100, attack: 0.003, release: 0.17 });
+        scaleMelody(bossId.vulnChord || [0, 4, 7, 11], 0.048, 0.26, 0.115, 'triangle', 1);
         break;
+      }
+      case 'bossPhaseShift': {
+        const stageIdx = clamp(Number.isInteger(opts.stage) ? opts.stage : (this._stageIndex ?? 0), 0, 9);
+        const bossId = BOSS_AUDIO_IDENTITIES[stageIdx] || BOSS_AUDIO_IDENTITIES[0];
+        this._squelch(time, pan, volume, spatial, airCutoff);
+        playSample('boss_horn', { gain: 0.36, rate: clamp(0.95 + stageIdx * 0.018, 0.88, 1.18), pitchJitter: 0.02, group: 'punch' });
+        this._triggerDuck({ hold: 0.55, musicDb: -3.0, ambienceDb: -5.0 });
+        tone({ frequency: 92, endFrequency: 34, duration: 0.34, gain: 0.17, type: 'sine', attack: 0.004, release: 0.28, group: 'punch' });
+        tone({ time: time + 0.02, frequency: bossId.freqA, endFrequency: bossId.freqB, duration: 0.15, gain: 0.095, type: bossId.type, cutoff: bossId.cutoff, attack: 0.004, release: 0.11 });
+        tone({ time: time + 0.18, frequency: bossId.freqA * 1.18, endFrequency: bossId.freqB * 1.18, duration: 0.17, gain: 0.095, type: bossId.type, cutoff: bossId.cutoff, attack: 0.004, release: 0.12 });
+        break;
+      }
       case 'bossHorn':
         playSample('boss_horn', { gain: 0.48, pitchJitter: 0.02, group: 'punch' });
         this._triggerDuck({ hold: 0.55, musicDb: -3.0, ambienceDb: -5.0 });
@@ -2272,6 +2954,7 @@ export class AudioEngine {
       case 'delivery':
       case 'offload':
       case 'offloadChime':
+        this.triggerRescueExhale(3.2);
         playSample('offload_chime', { gain: 0.42, pitchJitter: 0.01 });
         this._triggerDuck({ hold: 0.34, musicDb: -3.0, ambienceDb: -5.0 });
         this._tone({ time, pan, spatial, group: defaultGroup, frequency: midi(scaleNote(0, -1)), endFrequency: midi(scaleNote(0, -2)), duration: 0.16, gain: 0.13 * volume, type: 'sine', attack: 0.003, release: 0.13 });
@@ -2320,6 +3003,8 @@ export class AudioEngine {
         break;
       case 'campaignVictory':
         playSample('offload_chime', { gain: 0.46, pitchJitter: 0.005 });
+        this._playMusicSample('mus_brass_swell', { time, volume: 0.34, rate: 2 ** ((scaleNote(0, -1) - 48) / 12), offset: 2.2, duration: 2.4 });
+        this._playMusicSample('mus_taiko_kit', { time, volume: 0.30, rate: 0.96, offset: 0.0, duration: 0.85 });
         this._triggerDuck({ hold: 1.2, musicDb: -8.0, ambienceDb: -8.0 });
         scaleMelody([0, 4, 7, 9, 11, 14, 16, 14], 0.115, 0.72, 0.15, 'triangle', 0);
         [0, 2, 4, 7, 11].forEach((deg, idx) => this._tone({ time: time + 0.92, pan: (idx - 2) * 0.22, group: defaultGroup, frequency: midi(scaleNote(deg, 0)), duration: 1.8, gain: 0.068 * volume, attack: 0.08, release: 1.4, type: 'sine' }));
@@ -2338,9 +3023,15 @@ export class AudioEngine {
         [520, 780].forEach((frequency, i) => tone({ time: time + i * 0.18, frequency, duration: 0.14, gain: 0.1, type: 'triangle', attack: 0.012, release: 0.1 }));
         break;
       case 'shieldBlock':
+        if (opts.broken && this._bossActive) {
+          this._bossVulnerableRemaining = 3.5;
+        }
         tone({ frequency: 760, endFrequency: opts.broken ? 420 : 1580, duration: 0.13, gain: 0.09, type: 'sine', attack: 0.003, release: 0.1 });
         tone({ frequency: 1320, endFrequency: opts.broken ? 680 : 2180, duration: 0.14, gain: 0.065, type: 'triangle', attack: 0.001, release: 0.11 });
         noise({ frequency: opts.broken ? 4200 : 3100, endFrequency: opts.broken ? 780 : 1450, duration: opts.broken ? 0.18 : 0.085, gain: opts.broken ? 0.12 : 0.05, filterType: 'bandpass', q: opts.broken ? 1.2 : 2.2, attack: 0.002, release: opts.broken ? 0.14 : 0.065 });
+        if (opts.broken) {
+          scaleMelody([0, 4, 7], 0.045, 0.22, 0.095, 'triangle', 1);
+        }
         break;
       case 'spotted':
         this._triggerDuck({ hold: 0.26, musicDb: -3.0, ambienceDb: -5.0 });
@@ -2354,20 +3045,30 @@ export class AudioEngine {
         noise({ frequency: 3400, endFrequency: 420, duration: 0.38, gain: 0.12, filterType: 'bandpass', q: 1.4, attack: 0.01, release: 0.3 });
         break;
       case 'blackoutSurge':
+        this._blackoutGridDark = true;
+        this._pendingBlackoutSirenTimer = 1.32;
         playSample('blackout_surge', { gain: 0.44, pitchJitter: 0.02, group: 'punch', priority: 2 });
         this.triggerSilencePocket({ duration: 1.2, musicDb: -14.5, ambienceDb: -15.0 });
         tone({ frequency: 124, endFrequency: 28, duration: 0.48, gain: 0.16, type: 'sawtooth', cutoff: 1400, attack: 0.008, release: 0.38, group: 'punch' });
         noise({ frequency: 3400, endFrequency: 420, duration: 0.38, gain: 0.12, filterType: 'bandpass', q: 1.4, attack: 0.01, release: 0.3 });
+        break;
+      case 'distantSiren':
+        // SND-021: Distant Doppler-muted civil siren strictly <= 1.6 kHz LPF and <= -26 LUFS, never confused with RWR alerts.
+        this._tone({ time, duration: 0.85, frequency: 385, endFrequency: 545, type: 'triangle', gain: 0.036 * volume, attack: 0.16, release: 0.52, cutoff: 1380, pan: pan || -0.52, targetBusOverride: this.weatherBus });
+        this._tone({ time: time + 0.78, duration: 0.95, frequency: 545, endFrequency: 392, type: 'triangle', gain: 0.032 * volume, attack: 0.12, release: 0.72, cutoff: 1320, pan: pan || -0.52, targetBusOverride: this.weatherBus });
         break;
       case 'blackoutRing':
         if (opts.phase === 'charging') {
           tone({ frequency: 180, endFrequency: 620, duration: 0.65, gain: 0.12, type: 'sawtooth', cutoff: 1650, attack: 0.04, release: 0.42 });
           noise({ frequency: 1200, endFrequency: 3100, duration: 0.55, gain: 0.07, filterType: 'bandpass', q: 1.8, attack: 0.05, release: 0.35 });
         } else if (opts.phase === 'interrupted') {
+          this._blackoutGridDark = false;
           this._squelch(time, pan, volume, spatial, airCutoff);
           noise({ frequency: 3800, endFrequency: 920, duration: 0.24, gain: 0.16, filterType: 'bandpass', q: 1.5, attack: 0.002, release: 0.18 });
           scaleMelody([0, 4, 7], 0.045, 0.22, 0.12, 'triangle', 1);
         } else {
+          this._blackoutGridDark = true;
+          this._pendingBlackoutSirenTimer = 1.32;
           playSample('blackout_surge', { gain: 0.42, pitchJitter: 0.03, group: 'punch', priority: 2 });
           this._triggerDuck({ hold: 0.45, musicDb: -6.0, ambienceDb: -6.0 });
           tone({ frequency: 132, endFrequency: 30, duration: 0.42, gain: 0.16, type: 'sawtooth', cutoff: 1450, attack: 0.005, release: 0.34, group: 'punch' });
@@ -2463,10 +3164,13 @@ export class AudioEngine {
         tone({ frequency: 1420 * jitter, endFrequency: 2880 * jitter, duration: 0.09, gain: 0.095, type: 'sawtooth', cutoff: 4200, attack: 0.001, release: 0.07 });
         noise({ frequency: 3200 * jitter, endFrequency: 1400, duration: 0.085, gain: 0.09, filterType: 'bandpass', q: 1.8, attack: 0.001, release: 0.065 });
         break;
-      case 'interceptorNearMiss':
-        noise({ frequency: 2350, endFrequency: 340, duration: 0.28, gain: 0.15, filterType: 'bandpass', q: 1.4, attack: 0.02, release: 0.2 });
-        tone({ frequency: 640, endFrequency: 150, duration: 0.26, gain: 0.1, type: 'sawtooth', cutoff: 1800, attack: 0.015, release: 0.19 });
+      case 'interceptorNearMiss': {
+        const cSpeed = Number.isFinite(opts.closingSpeed) ? opts.closingSpeed : (doppler - 1) * 92;
+        const passBoost = cSpeed >= 35 ? clamp(1.18 + (cSpeed - 35) / 75, 1.18, 1.62) : 1.0;
+        noise({ frequency: 2450 * passBoost, endFrequency: 310 / passBoost, duration: 0.30, gain: 0.15, filterType: 'bandpass', q: 1.45, attack: 0.02, release: 0.21 });
+        tone({ frequency: (690 * passBoost) / doppler, endFrequency: (142 / passBoost) / doppler, duration: 0.28, gain: 0.105, type: 'sawtooth', cutoff: 1950, attack: 0.015, release: 0.20 });
         break;
+      }
       case 'wingmateRelay':
         this._squelch(time, pan, volume, spatial, airCutoff);
         playSample('cabin_board', { gain: 0.34, rate: 1.08, pitchJitter: 0.02 });
@@ -2579,6 +3283,7 @@ export class AudioEngine {
         tone({ frequency: name === 'firebreakBurned' ? 420 : 640, endFrequency: 280, duration: 0.22, gain: 0.105, type: 'sawtooth', cutoff: 1650, attack: 0.004, release: 0.17 });
         break;
       case 'afterlightPowerRestored':
+        this._blackoutGridDark = false;
         this._squelch(time, pan, volume, spatial, airCutoff);
         tone({ frequency: 95, endFrequency: 220, duration: 0.36, gain: 0.11, type: 'sawtooth', cutoff: 1400, attack: 0.02, release: 0.28 });
         scaleMelody([0, 4, 7, 11], 0.055, 0.28, 0.115, 'triangle', 1);
@@ -2840,6 +3545,8 @@ export class AudioEngine {
     }
     if ((!group || group === 'world') && this.samples) {
       this.samples.stopAll();
+      this.radioSamples?.stopAll();
+      this._activeRadioLine = null;
       this._sampleLoops = {};
     }
   }
@@ -2850,13 +3557,21 @@ export class AudioEngine {
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this._visibilityHandler);
     this._stopVoices();
     this.samples?.dispose();
+    this.radioSamples?.dispose();
+    this._radioCaptionListeners.clear();
+    this._activeRadioLine = null;
     this._sampleLoops = {};
-    for (const node of [...this._rotorNodes, ...this._weatherNodes, ...this._fxNodes]) {
+    for (const node of [...this._rotorNodes, ...this._weatherNodes, ...this._vehicleNodes, ...this._bossNodes, ...this._fxNodes]) {
       try { if (typeof node.stop === 'function') node.stop(); } catch { /* Already stopped. */ }
       try { node.disconnect(); } catch { /* Already disconnected. */ }
     }
     this._rotorNodes = [];
     this._weatherNodes = [];
+    this._vehicleNodes = [];
+    this._vehicleSlots = [];
+    this._activeVehicleEmitters = [];
+    this._bossNodes = [];
+    this._bossBed = null;
     this._fxNodes = [];
     this._weather = null;
     this.analyser = null;

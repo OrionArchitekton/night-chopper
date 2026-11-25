@@ -45,5 +45,8 @@ test('Gate 1 (SND-005, SND-008, SND-011, SND-012, SND-029): Acoustic Bank v2 man
     );
     const parsed = JSON.parse(run.stdout);
     assert.equal(parsed.ok, true);
+    assert.equal(parsed.canarySelfTestPassed, true, 'Gate 1 fail-closed canary self-test must pass');
+    assert.equal(parsed.radioPack?.present, true, 'Gate 1 must verify optional VHF radio pack');
+    assert.ok(parsed.radioPack.totalBytes > 0 && parsed.radioPack.totalBytes <= 240 * 1024);
   }
 });

@@ -514,11 +514,333 @@ def _synth_boss_horn() -> tuple[np.ndarray, bool, int, float]:
     return _smooth_fade(stereo, 6.0, 80.0), False, 128, -2.6
 
 
+def _synth_amb_harbor_loop() -> tuple[np.ndarray, bool, int, float]:
+    """Stage 1 Harbor Lights clear-weather bed: lapping quay swells, distant buoy bell, soft maritime night air (SND-019)."""
+    dur = 4.0
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1020)
+
+    swell = _band_noise_fft(n, rng, 45.0, 260.0, roll=2.4) * (0.72 + 0.28 * np.sin(2.0 * math.pi * (1.0 / dur) * t))
+    lap_mid = _band_noise_fft(n, rng, 260.0, 920.0, roll=2.2) * (0.55 + 0.45 * np.sin(2.0 * math.pi * (2.0 / dur) * t + 0.6))
+    air_side = _band_noise_fft(n, rng, 420.0, 1800.0, roll=2.4) * 0.18
+    bt = np.maximum(0.0, t - 1.1)
+    bm = (t >= 1.1).astype(np.float64)
+    bell = bm * (0.14 * np.sin(2.0 * math.pi * 622.25 * bt) * np.exp(-bt * 3.0) + 0.06 * np.sin(2.0 * math.pi * 932.33 * bt) * np.exp(-bt * 4.5))
+
+    l = swell * 0.56 + lap_mid * 0.34 + air_side + bell * 0.85
+    r = swell * 0.52 + lap_mid * 0.34 - air_side + bell * 0.55
+    stereo = _prepare_opus_seamless_loop(np.stack([l, r], axis=1), highpass_hz=38.0, fade_samples=2600)
+    return stereo, True, 96, -4.2
+
+
+def _synth_amb_canal_loop() -> tuple[np.ndarray, bool, int, float]:
+    """Stage 2 Neon Crossing clear-weather bed: urban neon 120/240 Hz hum, distant viaduct rail, canal water lap (SND-019)."""
+    dur = 4.0
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1021)
+
+    hum = 0.24 * np.sin(2.0 * math.pi * 120.0 * t) + 0.14 * np.sin(2.0 * math.pi * 240.0 * t + 0.4)
+    rail = _band_noise_fft(n, rng, 180.0, 780.0, roll=2.2) * (0.62 + 0.38 * np.sin(2.0 * math.pi * (2.0 / dur) * t))
+    water_side = _band_noise_fft(n, rng, 340.0, 1500.0, roll=2.4) * 0.20
+    l = hum * 0.45 + rail * 0.48 + water_side
+    r = hum * 0.45 + rail * 0.46 - water_side
+    stereo = _prepare_opus_seamless_loop(np.stack([l, r], axis=1), highpass_hz=42.0, fade_samples=2600)
+    return stereo, True, 96, -4.2
+
+
+def _synth_amb_islands_loop() -> tuple[np.ndarray, bool, int, float]:
+    """Stage 3 Afterlight clear-weather bed: open island surf + 60/180 Hz substation grid hum (SND-019)."""
+    dur = 4.0
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1022)
+
+    grid = 0.26 * np.sin(2.0 * math.pi * 60.0 * t) + 0.18 * np.sin(2.0 * math.pi * 180.0 * t + 0.2)
+    surf = _band_noise_fft(n, rng, 50.0, 420.0, roll=2.3) * (0.68 + 0.32 * np.sin(2.0 * math.pi * (1.0 / dur) * t + 0.4))
+    breeze_side = _band_noise_fft(n, rng, 360.0, 1650.0, roll=2.4) * 0.18
+    l = grid * 0.42 + surf * 0.54 + breeze_side
+    r = grid * 0.42 + surf * 0.50 - breeze_side
+    stereo = _prepare_opus_seamless_loop(np.stack([l, r], axis=1), highpass_hz=36.0, fade_samples=2600)
+    return stereo, True, 96, -4.2
+
+
+def _synth_amb_canyon_loop() -> tuple[np.ndarray, bool, int, float]:
+    """Stage 4 Ember Ridge clear-weather bed: dry desert gorge wind & resonant cliff whistle (SND-019)."""
+    dur = 3.8
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1023)
+
+    gorge = _band_noise_fft(n, rng, 75.0, 520.0, roll=2.2) * (0.66 + 0.34 * np.sin(2.0 * math.pi * (1.0 / dur) * t))
+    whistle = _band_noise_fft(n, rng, 460.0, 960.0, roll=3.2) * (0.45 + 0.55 * np.sin(2.0 * math.pi * (2.0 / dur) * t + 1.0))
+    air_side = _band_noise_fft(n, rng, 380.0, 1750.0, roll=2.4) * 0.22
+    l = gorge * 0.56 + whistle * 0.32 + air_side
+    r = gorge * 0.54 + whistle * 0.28 - air_side
+    stereo = _prepare_opus_seamless_loop(np.stack([l, r], axis=1), highpass_hz=45.0, fade_samples=2400)
+    return stereo, True, 96, -4.2
+
+
+def _synth_amb_citadel_loop() -> tuple[np.ndarray, bool, int, float]:
+    """Stage 6 Dawn Citadel clear-weather bed: coastal cliff surf rollers & stone rampart sub-resonance (SND-019)."""
+    dur = 4.0
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1024)
+
+    rollers = _band_noise_fft(n, rng, 42.0, 320.0, roll=2.5) * (0.64 + 0.36 * np.sin(2.0 * math.pi * (1.0 / dur) * t))
+    stone_air = _band_noise_fft(n, rng, 240.0, 880.0, roll=2.4) * 0.38
+    drone = 0.18 * np.sin(2.0 * math.pi * 87.31 * t) + 0.10 * np.sin(2.0 * math.pi * 174.61 * t)
+    side = _band_noise_fft(n, rng, 380.0, 1600.0, roll=2.4) * 0.20
+    l = rollers * 0.54 + stone_air + drone * 0.35 + side
+    r = rollers * 0.50 + stone_air + drone * 0.35 - side
+    stereo = _prepare_opus_seamless_loop(np.stack([l, r], axis=1), highpass_hz=35.0, fade_samples=2600)
+    return stereo, True, 96, -4.2
+
+
+def _synth_mus_pad_coastal() -> tuple[np.ndarray, bool, int, float]:
+    """Warm Juno/tape-chorus fifth/ninth synthwave pad grain rooted at D3 = 146.83 Hz (SND-024)."""
+    dur = 8.0
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1030)
+
+    # D3 (146.83), A3 (220.00), D4 (293.66), E4 (329.63) - neutral fifth+ninth modal voicing pitch-shiftable to any mode
+    notes = [(146.83, 0.38), (220.00, 0.32), (293.66, 0.24), (329.63, 0.16)]
+    l = np.zeros(n, dtype=np.float64)
+    r = np.zeros(n, dtype=np.float64)
+    swell = (1.0 - np.exp(-t * 1.8)) * np.exp(-np.maximum(0.0, t - 5.2) * 0.95)
+    for idx, (f, amp) in enumerate(notes):
+        chorus_l = 0.0025 * np.sin(2.0 * math.pi * (0.38 + idx * 0.09) * t)
+        chorus_r = 0.0025 * np.cos(2.0 * math.pi * (0.41 + idx * 0.09) * t)
+        p_l = 2.0 * math.pi * np.cumsum(f * (1.0 + chorus_l)) / SAMPLE_RATE
+        p_r = 2.0 * math.pi * np.cumsum(f * (1.0 - chorus_r)) / SAMPLE_RATE
+        voice_l = amp * (0.62 * np.sin(p_l) + 0.26 * np.sin(2.0 * p_l + 0.3) + 0.12 * np.sin(3.0 * p_l))
+        voice_r = amp * (0.62 * np.sin(p_r) + 0.26 * np.sin(2.0 * p_r + 0.8) + 0.12 * np.sin(3.0 * p_r))
+        l += voice_l * swell
+        r += voice_r * swell
+    tape_air = _band_noise_fft(n, rng, 420.0, 2200.0, roll=2.8) * swell * 0.045
+    stereo = _zero_phase_filter(np.stack([l + tape_air, r - tape_air], axis=1), highpass_hz=55.0, lowpass_hz=2600.0)
+    return _smooth_fade(stereo, 45.0, 180.0), False, 128, -3.0
+
+
+def _synth_mus_pad_glacial() -> tuple[np.ndarray, bool, int, float]:
+    """Crystalline bowed-glass & nocturnal shimmer pad rooted at E3 = 164.81 Hz for Hangar/Cold/Afterlight (SND-024)."""
+    dur = 8.0
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1031)
+
+    notes = [(164.81, 0.36), (246.94, 0.30), (329.63, 0.24), (493.88, 0.14)]
+    l = np.zeros(n, dtype=np.float64)
+    r = np.zeros(n, dtype=np.float64)
+    swell = (1.0 - np.exp(-t * 1.4)) * np.exp(-np.maximum(0.0, t - 5.0) * 0.88)
+    for idx, (f, amp) in enumerate(notes):
+        vib = 1.0 + 0.0018 * np.sin(2.0 * math.pi * (0.29 + idx * 0.07) * t)
+        p = 2.0 * math.pi * np.cumsum(f * vib) / SAMPLE_RATE
+        shimmer = 0.5 + 0.5 * np.sin(2.0 * math.pi * (0.22 + idx * 0.11) * t + idx)
+        sig = amp * (0.68 * np.sin(p) + 0.22 * shimmer * np.sin(2.0 * p) + 0.10 * np.sin(4.0 * p)) * swell
+        pan = (idx - 1.5) * 0.26
+        l += sig * (0.78 - 0.22 * pan)
+        r += sig * (0.78 + 0.22 * pan)
+    frost_air = _band_noise_fft(n, rng, 900.0, 3800.0, roll=2.8) * swell * 0.038
+    stereo = _zero_phase_filter(np.stack([l + frost_air, r - frost_air], axis=1), highpass_hz=65.0, lowpass_hz=4200.0)
+    return _smooth_fade(stereo, 55.0, 190.0), False, 128, -3.0
+
+
+def _synth_mus_pad_inferno() -> tuple[np.ndarray, bool, int, float]:
+    """Dark low-string & analog brass tension pad rooted at A2 = 110.00 Hz for Canyon/Inferno/Boss (SND-024)."""
+    dur = 8.0
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1032)
+
+    notes = [(110.00, 0.40), (164.81, 0.34), (220.00, 0.28), (329.63, 0.18)]
+    l = np.zeros(n, dtype=np.float64)
+    r = np.zeros(n, dtype=np.float64)
+    swell = (1.0 - np.exp(-t * 2.1)) * np.exp(-np.maximum(0.0, t - 5.3) * 0.95)
+    for idx, (f, amp) in enumerate(notes):
+        det_l = f * (1.0 - 0.0022 * (idx + 1) * 0.4)
+        det_r = f * (1.0 + 0.0022 * (idx + 1) * 0.4)
+        voice_l = np.zeros(n, dtype=np.float64)
+        voice_r = np.zeros(n, dtype=np.float64)
+        for h in range(1, 7):
+            voice_l += (amp / (h**1.15)) * np.sin(2.0 * math.pi * (det_l * h) * t + h * 0.2)
+            voice_r += (amp / (h**1.15)) * np.sin(2.0 * math.pi * (det_r * h) * t + h * 0.5)
+        l += np.tanh(voice_l * 1.2) * swell
+        r += np.tanh(voice_r * 1.2) * swell
+    bow_rosin = _band_noise_fft(n, rng, 300.0, 1900.0, roll=2.5) * swell * 0.048
+    stereo = _zero_phase_filter(np.stack([l + bow_rosin, r - bow_rosin], axis=1), highpass_hz=42.0, lowpass_hz=2400.0)
+    return _smooth_fade(stereo, 40.0, 180.0), False, 128, -2.8
+
+
+def _synth_mus_bass_analog() -> tuple[np.ndarray, bool, int, float]:
+    """2-velocity Moog/Prophet resonant analog bass multi-sample rooted at C2 = 65.41 Hz (0.0s warm, 1.8s driven) (SND-024)."""
+    dur = 3.6
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    f0 = 65.4064
+    l = np.zeros(n, dtype=np.float64)
+    r = np.zeros(n, dtype=np.float64)
+
+    for start, drive, bright in [(0.0, 1.15, 4), (1.8, 1.85, 8)]:
+        ts = np.maximum(0.0, t - start)
+        m = ((t >= start) & (t < start + 1.65)).astype(np.float64)
+        amp_env = m * (1.0 - np.exp(-ts * 220.0)) * np.exp(-ts * 3.4)
+        filt_env = np.exp(-ts * 11.0)
+        sig_l = np.zeros(n, dtype=np.float64)
+        sig_r = np.zeros(n, dtype=np.float64)
+        for h in range(1, bright + 1):
+            w = (1.0 / (h**0.95)) * (0.25 + 0.75 * filt_env if h >= 3 else 1.0)
+            sig_l += w * np.sin(2.0 * math.pi * (f0 * h * 0.999) * ts)
+            sig_r += w * np.sin(2.0 * math.pi * (f0 * h * 1.001) * ts + 0.15 * (h - 1))
+        l += np.tanh(sig_l * drive) * amp_env
+        r += np.tanh(sig_r * drive) * amp_env
+
+    stereo = _zero_phase_filter(np.stack([l, r], axis=1), highpass_hz=32.0, lowpass_hz=1850.0)
+    return _smooth_fade(stereo, 2.0, 35.0), False, 128, -2.6
+
+
+def _synth_mus_felt_piano() -> tuple[np.ndarray, bool, int, float]:
+    """2-velocity warm felt-piano / Rhodes tine multi-sample rooted at C4 = 261.63 Hz (0.0s intimate, 2.2s bright) (SND-024)."""
+    dur = 4.4
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1034)
+    f0 = 261.6256
+    l = np.zeros(n, dtype=np.float64)
+    r = np.zeros(n, dtype=np.float64)
+
+    hammer_noise = _band_noise_fft(n, rng, 380.0, 2600.0, roll=2.4)
+    for start, vel, tine_amt in [(0.0, 0.72, 0.12), (2.2, 1.0, 0.28)]:
+        ts = np.maximum(0.0, t - start)
+        m = ((t >= start) & (t < start + 2.05)).astype(np.float64)
+        felt_thud = m * hammer_noise * np.exp(-ts * 85.0) * 0.16 * vel
+        body = m * (
+            0.66 * np.sin(2.0 * math.pi * f0 * ts) * np.exp(-ts * 2.1)
+            + 0.24 * np.sin(2.0 * math.pi * (f0 * 2.0) * ts + 0.2) * np.exp(-ts * 3.4)
+            + tine_amt * np.sin(2.0 * math.pi * (f0 * 3.0) * ts + 0.5) * np.exp(-ts * 5.2)
+            + (tine_amt * 0.45) * np.sin(2.0 * math.pi * (f0 * 5.0) * ts) * np.exp(-ts * 8.5)
+        ) * (1.0 - np.exp(-ts * 190.0)) * vel
+        l += body * 0.94 + felt_thud
+        r += body * 1.02 + felt_thud * 0.9
+
+    stereo = _zero_phase_filter(np.stack([l, r], axis=1), highpass_hz=90.0, lowpass_hz=4200.0)
+    return _smooth_fade(stereo, 2.0, 50.0), False, 128, -2.8
+
+
+def _synth_mus_brass_swell() -> tuple[np.ndarray, bool, int, float]:
+    """2-articulation muted French horn & low-brass swell rooted at C3 = 130.81 Hz (0.0s staccato ostinato, 2.2s heroic swell) (SND-024)."""
+    dur = 5.4
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1035)
+    f0 = 130.8128
+    l = np.zeros(n, dtype=np.float64)
+    r = np.zeros(n, dtype=np.float64)
+    breath = _band_noise_fft(n, rng, 500.0, 2400.0, roll=2.5)
+
+    # Slice A (0.0..2.0s): punchy brass ostinato stab
+    t_a = np.maximum(0.0, t)
+    m_a = (t < 2.0).astype(np.float64)
+    env_a = m_a * (1.0 - np.exp(-t_a * 48.0)) * np.exp(-t_a * 3.2)
+    # Slice B (2.2..5.4s): warm crescendo horn fifth swell
+    t_b = np.maximum(0.0, t - 2.2)
+    m_b = (t >= 2.2).astype(np.float64)
+    env_b = m_b * (1.0 - np.exp(-t_b * 2.8)) * np.exp(-np.maximum(0.0, t_b - 1.6) * 2.0)
+
+    for h in range(1, 10):
+        hf = f0 * h
+        formant = 1.45 if 380.0 <= hf <= 1550.0 else (0.5 if hf > 2000.0 else 1.0)
+        w = formant / (h**0.95)
+        l += w * np.sin(2.0 * math.pi * (hf * 0.999) * t_a + h * 0.15) * env_a
+        r += w * np.sin(2.0 * math.pi * (hf * 1.001) * t_a + h * 0.35) * env_a
+        l += w * np.sin(2.0 * math.pi * (hf * 0.9985) * t_b + h * 0.2) * env_b * 0.92
+        r += w * np.sin(2.0 * math.pi * (hf * 1.0015) * t_b + h * 0.5) * env_b * 0.92
+
+    stereo = _zero_phase_filter(
+        np.stack([np.tanh(l * 1.25) + breath * (env_a + env_b) * 0.05, np.tanh(r * 1.25) - breath * (env_a + env_b) * 0.05], axis=1),
+        highpass_hz=55.0,
+        lowpass_hz=2600.0,
+    )
+    return _smooth_fade(stereo, 4.0, 70.0), False, 144, -2.6
+
+
+def _synth_mus_taiko_kit() -> tuple[np.ndarray, bool, int, float]:
+    """3-articulation cinematic taiko percussion bank (0.0s deep o-daiko, 1.6s mid tom, 3.2s woody kashira rim) (SND-024)."""
+    dur = 4.6
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1036)
+    l = np.zeros(n, dtype=np.float64)
+    r = np.zeros(n, dtype=np.float64)
+
+    skin_noise = _band_noise_fft(n, rng, 180.0, 3200.0, roll=2.0)
+    side_room = _band_noise_fft(n, rng, 260.0, 1800.0, roll=2.4) * 0.16
+
+    for start, f_hi, f_lo, decay, rim_amt in [
+        (0.0, 128.0, 46.0, 4.8, 0.32),
+        (1.6, 168.0, 68.0, 6.2, 0.42),
+        (3.2, 260.0, 118.0, 11.0, 0.78),
+    ]:
+        ts = np.maximum(0.0, t - start)
+        m = ((t >= start) & (t < start + 1.38)).astype(np.float64)
+        f_sweep = (f_hi - f_lo) * np.exp(-ts * 24.0) + f_lo
+        p = 2.0 * math.pi * np.cumsum(f_sweep) / SAMPLE_RATE
+        drum = m * (0.68 * np.sin(p) + 0.34 * np.sin(1.58 * p) + 0.22 * np.sin(2.14 * p)) * np.exp(-ts * decay)
+        slap = m * skin_noise * np.exp(-ts * 38.0) * rim_amt
+        hit = np.tanh((drum + slap) * 1.45)
+        l += hit + m * side_room * np.exp(-ts * (decay * 1.2))
+        r += hit - m * side_room * np.exp(-ts * (decay * 1.2))
+
+    stereo = _zero_phase_filter(np.stack([l, r], axis=1), highpass_hz=34.0, lowpass_hz=4600.0)
+    return _smooth_fade(stereo, 1.5, 45.0), False, 144, -2.5
+
+
+def _synth_mus_snare_brush() -> tuple[np.ndarray, bool, int, float]:
+    """2-articulation nocturnal percussion bank (0.0s soft brushed shaker, 2.0s crisp industrial snare) (SND-024)."""
+    dur = 4.0
+    n = int(SAMPLE_RATE * dur)
+    t = np.arange(n) / SAMPLE_RATE
+    rng = np.random.default_rng(1037)
+    l = np.zeros(n, dtype=np.float64)
+    r = np.zeros(n, dtype=np.float64)
+
+    brush_mid = _band_noise_fft(n, rng, 1800.0, 8200.0, roll=2.0)
+    brush_side = _band_noise_fft(n, rng, 2400.0, 8600.0, roll=2.2) * 0.24
+    snare_wires = _band_noise_fft(n, rng, 950.0, 6800.0, roll=1.8)
+
+    # Slice A (0.0..1.8s): brushed nocturnal groove pulse
+    t_a = np.maximum(0.0, t)
+    m_a = (t < 1.8).astype(np.float64)
+    env_a = m_a * (1.0 - np.exp(-t_a * 95.0)) * np.exp(-t_a * 14.0)
+    l += (brush_mid + brush_side) * env_a * 0.72
+    r += (brush_mid - brush_side) * env_a * 0.72
+
+    # Slice B (2.0..4.0s): punchy industrial snare (195 Hz body + crisp wires)
+    t_b = np.maximum(0.0, t - 2.0)
+    m_b = (t >= 2.0).astype(np.float64)
+    shell = m_b * np.sin(2.0 * math.pi * np.cumsum(245.0 * np.exp(-t_b * 32.0) + 148.0) / SAMPLE_RATE) * np.exp(-t_b * 22.0)
+    wires = m_b * snare_wires * np.exp(-t_b * 16.5)
+    hit = np.tanh((shell * 0.65 + wires * 0.85) * 1.4)
+    l += hit + m_b * brush_side * np.exp(-t_b * 20.0)
+    r += hit - m_b * brush_side * np.exp(-t_b * 20.0)
+
+    stereo = _zero_phase_filter(np.stack([l, r], axis=1), highpass_hz=110.0, lowpass_hz=8800.0)
+    return _smooth_fade(stereo, 1.5, 40.0), False, 128, -2.6
+
+
 CUE_SPECS: list[tuple[str, Callable[[], tuple[np.ndarray, bool, int, float]]]] = [
     ("rotor_main_loop", _synth_rotor_main_loop),
     ("rotor_turbine_loop", _synth_rotor_turbine_loop),
     ("prop_engine_loop", _synth_prop_engine_loop),
     ("rain_ambience_loop", _synth_rain_ambience_loop),
+    ("amb_harbor_loop", _synth_amb_harbor_loop),
+    ("amb_canal_loop", _synth_amb_canal_loop),
+    ("amb_islands_loop", _synth_amb_islands_loop),
+    ("amb_canyon_loop", _synth_amb_canyon_loop),
+    ("amb_citadel_loop", _synth_amb_citadel_loop),
     ("cannon_shot", _synth_cannon_shot),
     ("missile_launch", _synth_missile_launch),
     ("explosion_sub", _synth_explosion_sub),
@@ -530,6 +852,14 @@ CUE_SPECS: list[tuple[str, Callable[[], tuple[np.ndarray, bool, int, float]]]] =
     ("sam_lock_alert", _synth_sam_lock_alert),
     ("blackout_surge", _synth_blackout_surge),
     ("boss_horn", _synth_boss_horn),
+    ("mus_pad_coastal", _synth_mus_pad_coastal),
+    ("mus_pad_glacial", _synth_mus_pad_glacial),
+    ("mus_pad_inferno", _synth_mus_pad_inferno),
+    ("mus_bass_analog", _synth_mus_bass_analog),
+    ("mus_felt_piano", _synth_mus_felt_piano),
+    ("mus_brass_swell", _synth_mus_brass_swell),
+    ("mus_taiko_kit", _synth_mus_taiko_kit),
+    ("mus_snare_brush", _synth_mus_snare_brush),
 ]
 
 

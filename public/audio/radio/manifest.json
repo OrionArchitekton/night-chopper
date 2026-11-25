@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "license": "CC0-1.0",
+  "generator": "dev/audio_bake/build_radio_pack.py",
+  "ttsEngine": "first-party Rosenberg-Klatt VHF formant dispatch synthesizer (--mode chatterbox supported)",
+  "containsSyntheticMedia": true,
+  "watermark": "procedural-vhf-formant (Resemble-PerTh-Implicit retained when baked with --mode chatterbox)",
+  "sampleRate": 48000,
+  "codec": "libopus",
+  "totalBytes": 59211,
+  "maxTruePeakDbtp": -1.9,
+  "clips": [
+    {
+      "id": "rad_cabin_full",
+      "file": "rad_cabin_full.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "cabinFull"
+      ],
+      "captionText": "Cabin full. Return to base.",
+      "durationSec": 1.568,
+      "bytes": 4070,
+      "integratedLufs": -21.9,
+      "truePeakDbtp": -3.3,
+      "sha256": "b3f9c5d010c2190979d11f9a7eafd853cc0499d1163f920fb322a79a25b86ccd"
+    },
+    {
+      "id": "rad_all_aboard",
+      "file": "rad_all_aboard.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "delivery",
+        "offload"
+      ],
+      "captionText": "All survivors safe.",
+      "durationSec": 1.222,
+      "bytes": 3115,
+      "integratedLufs": -23.3,
+      "truePeakDbtp": -3.2,
+      "sha256": "57af9d8edd0b00260b299b5ad393d15048735cc9cee2d51fae7a3d808e29c886"
+    },
+    {
+      "id": "rad_radar_dark",
+      "file": "rad_radar_dark.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "radarDestroyed",
+        "earlyRadarSuppressed",
+        "jammerDown"
+      ],
+      "captionText": "Radar dark. Airspace clear.",
+      "durationSec": 1.444,
+      "bytes": 3576,
+      "integratedLufs": -22.7,
+      "truePeakDbtp": -4.3,
+      "sha256": "94d512dcb497073058e7aa45816a68b13e029c07b4c5ca54c8f6e5bb7b9b6768"
+    },
+    {
+      "id": "rad_sam_spike",
+      "file": "rad_sam_spike.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "samLaunch"
+      ],
+      "captionText": "Missile launch! Break!",
+      "durationSec": 1.112,
+      "bytes": 2894,
+      "integratedLufs": -22.5,
+      "truePeakDbtp": -3.9,
+      "sha256": "bb96cb2fadba96fe6272ae86d88bdfac78631e40eb3cd6ffd2520a5237dc653b"
+    },
+    {
+      "id": "rad_blackout",
+      "file": "rad_blackout.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "blackoutSurge"
+      ],
+      "captionText": "Grid blackout! Watch altitude.",
+      "durationSec": 1.624,
+      "bytes": 4230,
+      "integratedLufs": -21.0,
+      "truePeakDbtp": -3.0,
+      "sha256": "dd6a65f1ad0a03b520720952d69f88fa8cc31d60cdfbc8a7abefb2149bd4a6f4"
+    },
+    {
+      "id": "rad_boss_inbound",
+      "file": "rad_boss_inbound.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "bossIncoming"
+      ],
+      "captionText": "Heavy contact inbound!",
+      "durationSec": 1.264,
+      "bytes": 3323,
+      "integratedLufs": -23.4,
+      "truePeakDbtp": -3.1,
+      "sha256": "4d7fac97ae799ca350beaf9aca059b2b48df7bfa3de1260326b69c02761b1057"
+    },
+    {
+      "id": "rad_shield_down",
+      "file": "rad_shield_down.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "bossVulnerability"
+      ],
+      "captionText": "Target shield down! Engage!",
+      "durationSec": 1.444,
+      "bytes": 3752,
+      "integratedLufs": -23.5,
+      "truePeakDbtp": -2.4,
+      "sha256": "3b28a91cb78a9e872965c4f4ea3630ca079ee44f5678dc30f83dca9e3069eb37"
+    },
+    {
+      "id": "rad_hot_exfil",
+      "file": "rad_hot_exfil.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "hotExfil",
+        "lateMissionHotExfilUnlocked"
+      ],
+      "captionText": "Hot extraction open. Move now!",
+      "durationSec": 1.74,
+      "bytes": 4523,
+      "integratedLufs": -23.3,
+      "truePeakDbtp": -3.5,
+      "sha256": "fa226937303ee709978097a4a47902bb68e9e0e4b5de510e3abed44182d0e5d1"
+    },
+    {
+      "id": "rad_wingmate",
+      "file": "rad_wingmate.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "wingmateJoined",
+        "wingmateRelay"
+      ],
+      "captionText": "Wingmate on station.",
+      "durationSec": 1.236,
+      "bytes": 3233,
+      "integratedLufs": -22.5,
+      "truePeakDbtp": -2.3,
+      "sha256": "30c1a0f435c43bd2f42290c00541e1625a0eeff16345ced62838185ebce04965"
+    },
+    {
+      "id": "rad_farp_ready",
+      "file": "rad_farp_ready.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "farpCaptured"
+      ],
+      "captionText": "Forward pad secured.",
+      "durationSec": 1.236,
+      "bytes": 3218,
+      "integratedLufs": -24.6,
+      "truePeakDbtp": -1.9,
+      "sha256": "15a3e1cb8c455c05ca936bba1eb9f4ffee72381fd746735bbf55f7c229d19db5"
+    },
+    {
+      "id": "rad_train_alert",
+      "file": "rad_train_alert.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "runawayTrainWarning"
+      ],
+      "captionText": "Runaway express on the viaduct!",
+      "durationSec": 1.74,
+      "bytes": 4576,
+      "integratedLufs": -22.2,
+      "truePeakDbtp": -2.6,
+      "sha256": "5c4024275b923994ec210cc4188fe05a96a8d467568279801d8945122ce60e9b"
+    },
+    {
+      "id": "rad_flood_surge",
+      "file": "rad_flood_surge.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "lateMissionFloodWarning",
+        "lateMissionFloodCrest"
+      ],
+      "captionText": "Spillway surge rising!",
+      "durationSec": 1.264,
+      "bytes": 3386,
+      "integratedLufs": -20.7,
+      "truePeakDbtp": -2.5,
+      "sha256": "21e039751722fbc573589395c0da69c9b26927cb76f761f9d82bc6fb1e53f611"
+    },
+    {
+      "id": "rad_fireline",
+      "file": "rad_fireline.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "firebreakWarn"
+      ],
+      "captionText": "Fireline advancing! Drop retardant.",
+      "durationSec": 1.74,
+      "bytes": 4559,
+      "integratedLufs": -23.7,
+      "truePeakDbtp": -2.2,
+      "sha256": "664a7b741ed04317dab6e3132b9712348ead7d2baef5e8c9abf715904fea717c"
+    },
+    {
+      "id": "rad_whiteout",
+      "file": "rad_whiteout.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "frostlineWhiteout",
+        "whiteoutPulse"
+      ],
+      "captionText": "Whiteout squall! Instruments only.",
+      "durationSec": 1.68,
+      "bytes": 4437,
+      "integratedLufs": -21.1,
+      "truePeakDbtp": -2.8,
+      "sha256": "975ddde43600f51330afa96d012bd20b4d773e080b98f590e9ddc320a1c5cefc"
+    },
+    {
+      "id": "rad_emp_warn",
+      "file": "rad_emp_warn.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "lateMissionEmpTelegraph"
+      ],
+      "captionText": "EMP charge detected!",
+      "durationSec": 1.236,
+      "bytes": 3256,
+      "integratedLufs": -20.9,
+      "truePeakDbtp": -2.0,
+      "sha256": "9af9fc785b06789c74cebe2231b0909dce839d384e8812ddcb96aa89d11096a9"
+    },
+    {
+      "id": "rad_mission_win",
+      "file": "rad_mission_win.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "win",
+        "campaignVictory"
+      ],
+      "captionText": "Sector clear. Good flying.",
+      "durationSec": 1.154,
+      "bytes": 3063,
+      "integratedLufs": -23.4,
+      "truePeakDbtp": -2.5,
+      "sha256": "cdc12316744a7bc2e5297e4f497577cfb2721c62aa406876040bb36a33004997"
+    }
+  ]
+}

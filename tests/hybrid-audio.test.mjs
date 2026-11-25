@@ -214,6 +214,7 @@ test('Hybrid Audio manifest, Ogg Opus bank, SHA-256 checksums, size budget, peak
   // Verify zero banned long dashes across all audio modules, scripts, manifests, tests, and Wave 0/1 evidence
   const wp07Files = [
     'dev/audio_bake/build_acoustic_bank.py',
+    'dev/audio_bake/build_radio_pack.py',
     'dev/audio_bake/verify_audio_bank.py',
     'dev/audio_bake/verify_live_mix.py',
     'docs/studio-transformation/evidence/wave0-audio-verification.md',
@@ -223,6 +224,7 @@ test('Hybrid Audio manifest, Ogg Opus bank, SHA-256 checksums, size budget, peak
     'src/audio.js',
     'tests/audio-bank-quality.test.mjs',
     'tests/audio-coverage.test.mjs',
+    'tests/audio-wave2-wave3.test.mjs',
     'tests/hybrid-audio.test.mjs'
   ];
   for (const rel of wp07Files) {

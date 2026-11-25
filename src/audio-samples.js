@@ -27,6 +27,11 @@ export const ACOUSTIC_CUE_FILES = Object.freeze({
   rotor_turbine_loop: 'rotor_turbine_loop.ogg',
   prop_engine_loop: 'prop_engine_loop.ogg',
   rain_ambience_loop: 'rain_ambience_loop.ogg',
+  amb_harbor_loop: 'amb_harbor_loop.ogg',
+  amb_canal_loop: 'amb_canal_loop.ogg',
+  amb_islands_loop: 'amb_islands_loop.ogg',
+  amb_canyon_loop: 'amb_canyon_loop.ogg',
+  amb_citadel_loop: 'amb_citadel_loop.ogg',
   cannon_shot: 'cannon_shot.ogg',
   missile_launch: 'missile_launch.ogg',
   explosion_sub: 'explosion_sub.ogg',
@@ -37,7 +42,34 @@ export const ACOUSTIC_CUE_FILES = Object.freeze({
   radio_squelch: 'radio_squelch.ogg',
   sam_lock_alert: 'sam_lock_alert.ogg',
   blackout_surge: 'blackout_surge.ogg',
-  boss_horn: 'boss_horn.ogg'
+  boss_horn: 'boss_horn.ogg',
+  mus_pad_coastal: 'mus_pad_coastal.ogg',
+  mus_pad_glacial: 'mus_pad_glacial.ogg',
+  mus_pad_inferno: 'mus_pad_inferno.ogg',
+  mus_bass_analog: 'mus_bass_analog.ogg',
+  mus_felt_piano: 'mus_felt_piano.ogg',
+  mus_brass_swell: 'mus_brass_swell.ogg',
+  mus_taiko_kit: 'mus_taiko_kit.ogg',
+  mus_snare_brush: 'mus_snare_brush.ogg'
+});
+
+export const RADIO_VOICE_FILES = Object.freeze({
+  rad_cabin_full: 'rad_cabin_full.ogg',
+  rad_all_aboard: 'rad_all_aboard.ogg',
+  rad_radar_dark: 'rad_radar_dark.ogg',
+  rad_sam_spike: 'rad_sam_spike.ogg',
+  rad_blackout: 'rad_blackout.ogg',
+  rad_boss_inbound: 'rad_boss_inbound.ogg',
+  rad_shield_down: 'rad_shield_down.ogg',
+  rad_hot_exfil: 'rad_hot_exfil.ogg',
+  rad_wingmate: 'rad_wingmate.ogg',
+  rad_farp_ready: 'rad_farp_ready.ogg',
+  rad_train_alert: 'rad_train_alert.ogg',
+  rad_flood_surge: 'rad_flood_surge.ogg',
+  rad_fireline: 'rad_fireline.ogg',
+  rad_whiteout: 'rad_whiteout.ogg',
+  rad_emp_warn: 'rad_emp_warn.ogg',
+  rad_mission_win: 'rad_mission_win.ogg'
 });
 
 function decodeAudioBuffer(ctx, arrayBuffer) {

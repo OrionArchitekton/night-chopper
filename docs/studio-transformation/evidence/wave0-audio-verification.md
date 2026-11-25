@@ -171,3 +171,27 @@ npm run build
 
 *Physical Hardware Listening Note (`SND-030`): All measurements above come from offline decoded Opus DSP analysis and headless Chromium stereo Web Audio PCM destination capture (`44100 Hz`); WSLg PulseAudio analog output is unavailable in this headless environment, so physical headphone and laptop speaker acceptance listening remains gated on Dan and Elisabeth in Wave 5/6.*
 
+---
+
+## 6. Wave 2 + Wave 3 Audio & Adaptive Music Completion (`SND-014`, `SND-019..021`, `SND-023..029`)
+
+Executed in 6 additional `RED -> GREEN` vertical TDD slices (`tests/audio-wave2-wave3.test.mjs`) stacked cleanly above Wave 1 (`ed5ad83`):
+
+1. **`SND-014` (2-Slot Vehicle Proximity & Velocity Doppler Sorter):**
+   - Exported `VEHICLE_EMITTER_PROFILES`, `selectNearestVehicleEmitters(listener, candidates, opts)`, `audio.updateAmbientVehicles(...)`, `audio.getActiveVehicleEmitterCount()`, and `audio.getVehicleEmitters()` across all 5 world archetypes (`train`, `cutter`, `tender`, `convoy`, `gondola`).
+   - Strictly bounded to `<= 2` pre-allocated pooled stereo-panned slots (`gain <= 0.058`, `<= -24 LUFS`, `0` per-frame node allocations); enriched `computeSpatialCue` with `closingSpeed` and mapped `closingSpeed >= 35` on `interceptorNearMiss` / `flyby` to steep Doppler down-shifts (`startHz / endHz >= 4.2`).
+2. **`SND-019`, `SND-020`, `SND-021` (5 Clear-Weather District Beds, Storm Gust LRA, & Distant Sirens):**
+   - Baked 5 seamless circular-crossfaded clear-weather district Opus loops (`amb_harbor_loop`, `amb_canal_loop`, `amb_islands_loop`, `amb_canyon_loop`, `amb_citadel_loop`) + `DISTRICT_AMBIENCE_PROFILES` + sparse world accents (buoy bell, rail hum, substation 60/180 Hz hum, gorge whistle, coastal surf, and polar ice-shelf creaks on `snow`/`glacier`).
+   - Added altitude attenuation (`> 20 m`) paired with rising wind-shear filter cutoff + multi-rate storm squall LRA modulation (`>= 3.5 dB` dynamic cycle swing) + `<= 1380 Hz` low-passed post-blackout `distantSiren` (`1.32 s` after `blackoutSurge` / `blackoutRing`, acoustically distinct from `1340-1880 Hz` RWR locks).
+3. **`SND-024`, `SND-023`, `SND-025` (`~750 KiB` Hybrid Opus Music Multi-Samples & `5.5-9.0 LU` Vertical LRA):**
+   - Baked 8 first-party `CC0-1.0` multi-velocity/round-robin Opus instrument & stem files (`mus_pad_coastal`, `mus_pad_glacial`, `mus_pad_inferno`, `mus_bass_analog`, `mus_felt_piano`, `mus_brass_swell`, `mus_taiko_kit`, `mus_snare_brush` = `798,055 B` / `779.4 KiB`; total 28-cue core bank = **`1,380,000 B` / `1.316 MiB <= 1.60 MiB`**, `maxTruePeakDbtp = -2.2 dBTP`).
+   - Wired pitch-tracked sample stems + oscillator fallback across all 5 harmonic suites (`78-126 BPM`), beatless `76 BPM` Hangar Nocturne, Campaign Victory coda, and `triggerRescueExhale()` (`estimateSuiteVerticalLraLu` verified `7.2 - 8.2 LU` across all 5 suites).
+4. **`SND-026` (10 Multi-Phase Boss Encounter Beds & Shield-Break Vulnerability Cues):**
+   - Exported `BOSS_AUDIO_IDENTITIES` (`10` distinct stage boss beds & motifs), pre-allocated `_bossBed` scaling pitch, pulse rate, and filter cutoff across Phases `1..3`, strictly ducked `>= 8 dB` (`0.25x`) under `samLock >= 0.35`, and voiced `bossVulnerability` + broken `shieldBlock` weakpoint windows.
+5. **`SND-027` (Optional VHF Radio Dispatch Pack `<= 240 KiB` & 1:1 `#radio-caption` Sync):**
+   - Authored `dev/audio_bake/build_radio_pack.py` (deterministic Rosenberg-Klatt VHF formant cadence default + `--mode chatterbox` MIT `chatterbox-tts 0.1.7` support), producing `16` VoIP-tuned Opus clips in `public/audio/radio/` totaling **`59,211 B` (`57.8 KiB <= 240 KiB`)**, `maxTruePeakDbtp = -1.90 dBTP`, `containsSyntheticMedia: true`, and full SHA-256 provenance in `public/licenses/AUDIO-PROVENANCE.md`.
+   - Exported `RADIO_CALLOUT_CATALOG`, `setRadioVoiceMode('on'|'brief'|'off')` (`'off'` skips fetching `./audio/radio/*` completely), `max 1` active voice queue, `>= 4.0 s` tactical cooldown, `'brief'` per-sortie repeat cap, and `onRadioCaption()` / `getActiveRadioCaption()`.
+6. **`SND-029` (10-Stage Profile Verification & Fail-Closed Canary Gates):**
+   - Upgraded `dev/audio_bake/verify_audio_bank.py` (`--self-test` canary verification catching bad loop seams, `> -1.5 dBTP` peaks, Haas phase inversion, `"key"` properties, long dashes, and missing synthetic-media disclosures), `dev/audio_bake/verify_live_mix.py` (10-stage harness), `tests/audio-bank-quality.test.mjs`, and `tests/audio-wave2-wave3.test.mjs`.
+
+
