@@ -57,7 +57,7 @@ function navigation(game, goal, plane) {
           point.x < WORLD.maxX - 5 &&
           point.z > WORLD.minZ + 5 &&
           point.z < WORLD.maxZ - 5 &&
-          !game.isBlocked(point.x, point.z, r)
+          !game.isBlocked(point.x, point.z, r, clearanceY)
         ) {
           nodes.push(point);
         }
@@ -244,7 +244,7 @@ export function runSingleSortieSmoke(game, { maxSeconds = 320 } = {}) {
       if (offloading && dist(p, offloadPad) < 4.8) {
         moveX = 0;
         moveZ = 0;
-      } else if (target && dist(p, target) < 5.5) {
+      } else if (!offloading && target && dist(p, target) < 5.5) {
         if (target.platform) {
           moveX = clamp((target.vx || 0) / Math.max(18, game.speed), -1, 1);
           moveZ = clamp((target.vz || 0) / Math.max(18, game.speed), -1, 1);

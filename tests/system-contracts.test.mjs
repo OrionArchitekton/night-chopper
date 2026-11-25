@@ -171,3 +171,49 @@ test('Wave 0 Control-Plane Contract: architecture documents cover all 124 canoni
     assert.ok(masterPlan.includes(id), `MASTER-IMPLEMENTATION-PLAN.md schedules ${id}`);
   }
 });
+
+test('Wave 1->2 Integration Seams: SortieDirector priorityLabel maps 1-to-1 into HudNotificationQueue and main.js wires dispatchGameAudioEvent', async () => {
+  const { createHudNotificationQueue, NOTIFICATION_PRIORITY } = await import('../src/hud-notifications.js');
+  const { AUDIO_EVENT_CONTRACT, dispatchGameAudioEvent } = await import('../src/audio.js');
+
+  const game = new FlightGame({ stage: 3, aircraft: 'helicopter', difficulty: 'pilot', missionOverhaul: true });
+  game.start();
+  game.drainEvents();
+
+  game.emit('bossIncoming', { bossName: game.bossName, text: 'CRITICAL BOSS INBOUND' });
+  game.emit('pickupDrop', { text: 'BLUEJAY: Supply drop near shelter!' });
+  game.emit('farpCaptured', { text: 'FORWARD FARP CAPTURED' });
+
+  const drained = game.drainEvents();
+  const q = createHudNotificationQueue();
+  for (const ev of drained) {
+    if (ev.text) {
+      q.push({
+        text: ev.text,
+        duration: Math.max(3000, ev.minDwellMs || 0),
+        category: ev.type,
+        tier: ev.priorityLabel,
+        key: `${ev.channel}:${ev.type}`,
+        now: 1000,
+      });
+    }
+  }
+  assert.equal(q.active?.priority, NOTIFICATION_PRIORITY.CRITICAL, 'P0_CRITICAL maps to CRITICAL (4)');
+  assert.equal(q.active?.category, 'bossIncoming', 'P0 alert is not overwritten by P2/P3 chatter');
+  assert.equal(q.queue.length, 1, 'P2 tactical alert queued while P3 chatter dropped');
+  assert.equal(q.queue[0].priority, NOTIFICATION_PRIORITY.TACTICAL);
+
+  assert.ok(Object.hasOwn(AUDIO_EVENT_CONTRACT, 'canyonSamFired'), 'canyonSamFired mapped in AUDIO_EVENT_CONTRACT');
+  assert.ok(Object.hasOwn(AUDIO_EVENT_CONTRACT, 'blackoutRing'), 'blackoutRing mapped in AUDIO_EVENT_CONTRACT');
+
+  const played = [];
+  const mockAudio = { play(name, opts) { played.push({ name, opts }); return true; } };
+  dispatchGameAudioEvent(mockAudio, { type: 'canyonSamFired', x: 10, y: 20, z: -15 }, { game });
+  assert.equal(played[0]?.name, 'samLaunch');
+
+  const mainSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'main.js'), 'utf8');
+  assert.match(mainSrc, /\bdispatchGameAudioEvent\b/, 'main.js wires dispatchGameAudioEvent');
+  assert.match(mainSrc, /\bsetMissionAudioProfile\b/, 'main.js wires setMissionAudioProfile');
+  assert.match(mainSrc, /\btriggerStartupSpool\b/, 'main.js wires triggerStartupSpool');
+  assert.match(mainSrc, /\bhpRatio\b/, 'main.js passes hpRatio into setRotor');
+});
