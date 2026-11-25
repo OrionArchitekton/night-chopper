@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
+import { bindMaterialDisposeCleanup } from './engine/gpu-lifecycle.js';
 
 const ORIGINAL_LIGHTS_FRAGMENT_BEGIN = THREE.ShaderChunk.lights_fragment_begin;
 const ORIGINAL_LIGHTS_PARS_BEGIN = THREE.ShaderChunk.lights_pars_begin;
@@ -42,14 +43,33 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
   let active = false;
   let disposed = false;
   const bound = new Set();
+  const disposeUnbinders = new Map();
   const savedHooks = new WeakMap();
   const lastSize = { value: shadowMapSize };
   const tmpDir = new THREE.Vector3();
+
+  function detachDisposedMaterial(material) {
+    if (!material) return;
+    const unbind = disposeUnbinders.get(material);
+    if (unbind) {
+      disposeUnbinders.delete(material);
+      unbind();
+    }
+    bound.delete(material);
+    csm.shaders.delete(material);
+    const hooks = savedHooks.get(material);
+    if (hooks) {
+      material.onBeforeCompile = hooks.prevOnBeforeCompile;
+      material.customProgramCacheKey = hooks.prevCacheKey;
+      savedHooks.delete(material);
+    }
+  }
 
   function setupMaterial(material) {
     if (!material || bound.has(material)) return;
     if (!(material.isMeshStandardMaterial || material.isMeshPhysicalMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial)) return;
     bound.add(material);
+    disposeUnbinders.set(material, bindMaterialDisposeCleanup(material, detachDisposedMaterial));
 
     const prevOnBeforeCompile = material.onBeforeCompile;
     const prevCacheKey = material.customProgramCacheKey;
@@ -171,6 +191,8 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
     if (disposed) return;
     disposed = true;
     setEnabled(false);
+    for (const unbind of disposeUnbinders.values()) unbind();
+    disposeUnbinders.clear();
     for (const material of bound) {
       const hooks = savedHooks.get(material);
       if (hooks) {
@@ -191,6 +213,7 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
   return {
     get lights() { return csm.lights; },
     get active() { return active; },
+    get boundMaterialCount() { return bound.size; },
     sync,
     setEnabled,
     bindScene,

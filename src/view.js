@@ -44,6 +44,14 @@ import { updateWater } from './district-water.js';
 import { MISSIONS, PILOTS, clamp, lerp, dist } from './config.js';
 import { getRegisteredAtlasRenderer, registerAtlasRenderer } from './atlas-pbr.js';
 import { disposeSharedKtx2Loader } from './ktx2-loader.js';
+import { getStudioTierBudget } from './perf-budget.js';
+import {
+  shouldCheckShaderErrors,
+  computeCappedPixelRatio,
+  optimizeComposerRenderTarget2,
+  resetComposerFrameBuffers,
+  drawCachedRadarBackground,
+} from './engine/gpu-lifecycle.js';
 
 let heightFogInstalled = false;
 function installHeightFog() {
@@ -133,6 +141,7 @@ function drawFlightFrame(view) {
     const pr = view.renderer?.getPixelRatio?.() || 1;
     syncSharedDepth(view.mainDepthTexture ?? null, view.camera, view.width || 1280, view.height || 720, pr);
     view.contactShadowPass?.setSunDirection?.(view._sunOffset, view.camera);
+    resetComposerFrameBuffers(view.composer);
     view.composer.render();
   } else {
     syncSharedDepth(null);
@@ -600,6 +609,7 @@ export class FlightView {
       const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
       if(!context)throw new Error('WebGL 2 unavailable');
       this.renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
+      if(this.renderer.debug)this.renderer.debug.checkShaderErrors=shouldCheckShaderErrors({isDev:import.meta.env?.DEV});
       this.compatibility=false;
       registerAtlasRenderer(this.renderer);
     } catch {
@@ -898,6 +908,7 @@ export class FlightView {
       }
       target=new THREE.WebGLRenderTarget(w,h,targetOpts);
       this.composer=new EffectComposer(this.renderer,target);
+      optimizeComposerRenderTarget2(this.composer,w,h,THREE);
       this.renderPass=new RenderPass(this.scene,this.camera);
       this.bloomPass=new UnrealBloomPass(new THREE.Vector2(w,h),.38,.48,1.08);
       // A non-finite scene texel can spread across the entire view as the
@@ -953,14 +964,16 @@ export class FlightView {
     const positions=[];for(let i=0;i<200;i++){const angle=i*2.399;const y=70+(i*31%230);positions.push(Math.cos(angle)*380,y,Math.sin(angle)*380);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));this.stars=new THREE.Points(g,new THREE.PointsMaterial({color:'#a6d4ec',size:.55,sizeAttenuation:true,transparent:true,opacity:.55}));this.scene.add(this.stars);
   }
   setQuality(level='high'){
-    const resolvedTier=['low','reduced','medium','high'].includes(level)?level:'high';
+    const mapped=level==='performance'?'reduced':(level==='low-power'||level==='low_power')?'low':level;
+    const resolvedTier=['low','reduced','medium','balanced','high','ultra'].includes(mapped)?mapped:'high';
     this.qualityTier=resolvedTier;
     this.qualityLevel=resolvedTier==='low'?'low':'high';
-    this.assets?.setQualityTier?.(resolvedTier);
+    this.assets?.setQualityTier?.(resolvedTier==='balanced'?'medium':resolvedTier==='ultra'?'high':resolvedTier);
     const budget=getRenderQuality(resolvedTier);
     this.renderSettings.quality=this.qualityLevel;
-    if(this.skyMaterial?.uniforms?.skyDetail)this.skyMaterial.uniforms.skyDetail.value=resolvedTier==='high'?1:0;
-    this.renderer.setPixelRatio(this.compatibility?budget.compatibilityPixelRatio:this.isSoftwareGl?1:Math.min(globalThis.devicePixelRatio||1,budget.pixelRatio));
+    if(this.skyMaterial?.uniforms?.skyDetail)this.skyMaterial.uniforms.skyDetail.value=(resolvedTier==='high'||resolvedTier==='ultra')?1:0;
+    const maxPx=getStudioTierBudget(resolvedTier).maxInternalPixels;
+    this.renderer.setPixelRatio(computeCappedPixelRatio({devicePixelRatio:globalThis.devicePixelRatio||1,width:this.width||(globalThis.innerWidth||1280),height:this.height||(globalThis.innerHeight||720),tierMaxDpr:budget.pixelRatio,maxInternalPixels:maxPx,compatibility:this.compatibility,compatibilityPixelRatio:budget.compatibilityPixelRatio,isSoftwareGl:this.isSoftwareGl}));
     const shadows=budget.shadows&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));this.renderer.shadowMap.enabled=shadows;this.sun.castShadow=shadows;
     if(!shadows){this.sun.shadow.map?.dispose();this.sun.shadow.map=null;this.sun.shadow.mapPass?.dispose();this.sun.shadow.mapPass=null;}
     else{
@@ -991,7 +1004,7 @@ export class FlightView {
     }
     if(this.searchlightCone)this.searchlightCone.visible=budget.shadows&&!this.compatibility&&this.selectedAircraft==='helicopter';
     if(this.bloomPass)this.bloomPass.enabled=this.qualityLevel==='high'&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
-    if(this.depthAoPass)this.depthAoPass.enabled=(resolvedTier==='high'||resolvedTier==='medium')&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
+    if(this.depthAoPass)this.depthAoPass.enabled=(resolvedTier==='high'||resolvedTier==='ultra'||resolvedTier==='medium')&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
     if(this.contactShadowPass)this.contactShadowPass.enabled=Boolean(budget.contactShadows&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this)));
     if(this.smaaPass)this.smaaPass.enabled=this.qualityLevel==='high'&&!this.compatibility&&!this.isSoftwareGl;
     if(this.gradePass)this.gradePass.enabled=this.qualityLevel==='high'&&!this.compatibility&&(!this.isSoftwareGl||reviewsHighEffects(this));
@@ -1046,7 +1059,11 @@ export class FlightView {
     return this.highEffectsReview;
   }
   resize(){
-    this.width=innerWidth;this.height=innerHeight;this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();
+    this.width=Math.max(1,innerWidth||1);this.height=Math.max(1,innerHeight||1);this.camera.aspect=this.width/this.height;this.camera.updateProjectionMatrix();
+    if(this.qualityTier&&typeof this.renderer?.setPixelRatio==='function'){
+      const budget=getRenderQuality(this.qualityTier);
+      this.renderer.setPixelRatio(computeCappedPixelRatio({devicePixelRatio:globalThis.devicePixelRatio||1,width:this.width,height:this.height,tierMaxDpr:budget.pixelRatio,maxInternalPixels:getStudioTierBudget(this.qualityTier).maxInternalPixels,compatibility:this.compatibility,compatibilityPixelRatio:budget.compatibilityPixelRatio,isSoftwareGl:this.isSoftwareGl}));
+    }
     this.renderer.setSize(this.width,this.height,false);
     if(this.composer){
       const pr=this.renderer.getPixelRatio?.()||1;
@@ -2958,11 +2975,8 @@ export class FlightView {
     }
   }
   drawRadar(){
-    const c=this.rctx,w=this.radar.width,h=this.radar.height,g=this.game;const X=x=>(x+113)/226*w,Z=z=>(z+95)/184*h;c.clearRect(0,0,w,h);c.fillStyle='#0d2535';
-    const land=this.world.radarLand||[{x:0,z:-5,w:200,d:160}];for(const r of land)c.fillRect(X(r.x-r.w/2),Z(r.z-r.d/2),r.w/226*w,r.d/184*h);
-    c.strokeStyle='#86c7d22c';c.lineWidth=1;
-    for(const r of this.world.roads?.segments||[]){c.beginPath();c.moveTo(X(r.x1),Z(r.z1));c.lineTo(X(r.x2),Z(r.z2));c.stroke();}
-    for(const b of this.world.obstacles){if(b.h>18){c.fillStyle='#a1bac43c';c.fillRect(X(b.x-b.w/2),Z(b.z-b.d/2),b.w/226*w,b.d/184*h);}}
+    const c=this.rctx,w=this.radar.width,h=this.radar.height,g=this.game;const X=x=>(x+113)/226*w,Z=z=>(z+95)/184*h;
+    drawCachedRadarBackground(this,c,this.world,w,h);
     const p=g.player;
     c.save();
     c.strokeStyle='#6ec4d81c';c.lineWidth=1;

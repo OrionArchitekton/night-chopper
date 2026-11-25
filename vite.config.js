@@ -43,6 +43,9 @@ export default defineConfig({
             normalized.includes('/src/config.js')
             || normalized.includes('/src/map-layouts.js')
             || normalized.includes('/src/progression-tree.js')
+            || normalized.includes('/src/engine/spatial-hash.js')
+            || normalized.includes('/src/engine/object-pool.js')
+            || normalized.includes('/src/engine/frame-pacing.js')
           ) {
             return 'game-shared';
           }

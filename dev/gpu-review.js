@@ -4,6 +4,7 @@ import '../src/flight-update.css';
 import '../src/mobile-polish.css';
 import { FlightView } from '../src/view.js';
 import { FlightGame } from '../src/game.js';
+import { captureComposedRenderInfo } from '../src/engine/gpu-lifecycle.js';
 
 const $ = id => document.getElementById(id);
 $('loading').hidden = true;
@@ -33,10 +34,10 @@ async function configure({stage=0,aircraft='helicopter',pilot='niko',quality='hi
   Object.assign(game.player,anchor);view.setGame(game);game.start();
   game.spawnEnemy(game.player.x+10,game.player.z-15,'boss');game.pause();
   await view.assets?.preload();await view.helicopter.userData.ready;
-  view.update(1/60,0);await Promise.all([...view.enemyModels.values()].map(m=>m.userData.ready));
+  captureComposedRenderInfo(view.renderer,()=>view.update(1/60,0));await Promise.all([...view.enemyModels.values()].map(m=>m.userData.ready));
   gl=view.renderer.getContext?.();ext=gl?.getExtension('EXT_disjoint_timer_query_webgl2');
   $('district-label').textContent=`${game.stage+1} / ${game.mission.name} / ${baseline?'BASELINE':'GP01'} / ${quality.toUpperCase()}`;
-  $('objective').textContent='GRAPHICS REVIEW FIXTURE — scripted placement, no saves';
+  $('objective').textContent='GRAPHICS REVIEW FIXTURE - scripted placement, no saves';
   $('aircraft-status').textContent=`${pilot.toUpperCase()} / ${aircraft.toUpperCase()}`;
   busy=false;last=0;return snapshot();
 }
@@ -55,7 +56,7 @@ function tick(t) {
   }
   let query;
   if(measurements&&ext&&frame%30===0){query=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,query);}
-  view.update(dt,t/1000);
+  captureComposedRenderInfo(view.renderer,()=>view.update(dt,t/1000));
   if(query){gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push(query);}
   if(measurements){
     if(elapsed)measurements.intervals.push(elapsed);measurements.cpu.push(performance.now()-start);
