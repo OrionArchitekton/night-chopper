@@ -23,7 +23,7 @@ import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import init_cycles_optix
+from common import ensure_lightmap_uv2, init_cycles_optix
 
 TEX_SIZE = 512
 LANDMARK_KINDS = (
@@ -508,6 +508,56 @@ def _enforce_tri_budget(obj, min_tris, max_tris, target_tris):
 # ---------------------------------------------------------------------------
 # 10 Biome Hero Landmarks (High + Low Builders)
 # ---------------------------------------------------------------------------
+
+def _add_landmark_architectural_detail(b, kind, mats):
+    """Add grounded monumental terrace plinth, radial buttresses, stairways, bollards, and floodlights."""
+    m_base = 0
+    m_struct = min(1, len(mats) - 1)
+    m_trim = min(2, max(0, len(mats) - 2))
+    m_emit = len(mats) - 1
+
+    # 16-sided stepped architectural foundation terrace apron + coping rim (strictly z >= 0.0)
+    b.cyl((0.0, 0.0, 0.0), (0.0, 0.0, 0.24), 2.76, 2.66, segs=16, high_segs=32, mat=m_base, bevel=0.025)
+    b.cyl((0.0, 0.0, 0.24), (0.0, 0.0, 0.44), 2.52, 2.44, segs=16, high_segs=32, mat=m_base, bevel=0.02)
+    b.torus_ring((0.0, 0.0, 0.44), 2.46, 0.055, maj_segs=24, min_segs=6, high_maj=36, high_min=10, mat=m_trim)
+
+    # 8 radial battered buttress piers, perimeter bollards, up-lighting floodlight drums, and structural flute ribs
+    for i in range(8):
+        ang = (i / 8.0) * math.tau + (math.pi / 8.0)
+        ca, sa = math.cos(ang), math.sin(ang)
+        # Buttress pier & gusset collar
+        b.box((ca * 2.18, sa * 2.18, 0.68), (0.34, 0.48, 0.92), (0.0, 0.0, ang), mat=m_base, bevel=0.02)
+        b.box((ca * 1.92, sa * 1.92, 1.32), (0.24, 0.32, 0.64), (0.0, 0.0, ang), mat=m_struct, bevel=0.015)
+        # Perimeter bollard post + domed cap at terrace edge
+        bx, by = ca * 2.58, sa * 2.58
+        b.cyl((bx, by, 0.24), (bx, by, 0.72), 0.075, 0.068, segs=10, high_segs=16, mat=m_trim)
+        b.sphere((bx, by, 0.74), (0.075, 0.075, 0.065), u_segs=10, v_segs=6, high_u=16, high_v=10, mat=m_trim)
+        # Architectural floodlight housing aimed upward at monument core
+        fx, fy = ca * 2.28, sa * 2.28
+        b.cyl((fx, fy, 0.46), (fx * 0.94, fy * 0.94, 0.66), 0.09, 0.11, segs=10, high_segs=16, mat=m_struct)
+        b.sphere((fx * 0.93, fy * 0.93, 0.68), (0.08, 0.08, 0.05), u_segs=8, v_segs=5, high_u=12, high_v=8, mat=m_emit)
+        # Vertical tower/monument structural flute rib
+        b.beam((ca * 1.32, sa * 1.32, 0.85), (ca * 1.02, sa * 1.02, 3.85), 0.048, segs=8, high_segs=12, mat=m_trim)
+
+    # Opposing north/south 5-step approach staircases with twin tubular handrails
+    for sy in (-1.0, 1.0):
+        for step in range(5):
+            sz = 0.045 + step * 0.085
+            ry = sy * (2.78 - step * 0.12)
+            b.box((0.0, ry, sz), (0.96, 0.16, 0.09), mat=m_base, bevel=0.01)
+        for sx in (-0.52, 0.52):
+            b.beam((sx, sy * 2.80, 0.42), (sx, sy * 2.24, 0.86), 0.028, segs=8, high_segs=12, mat=m_trim)
+            b.cyl((sx, sy * 2.78, 0.04), (sx, sy * 2.78, 0.44), 0.026, 0.026, segs=6, high_segs=10, mat=m_trim)
+            b.cyl((sx, sy * 2.26, 0.42), (sx, sy * 2.26, 0.88), 0.026, 0.026, segs=6, high_segs=10, mat=m_trim)
+
+    # Mid-elevation architectural inspection gallery ring + 12 safety stanchions
+    b.torus_ring((0.0, 0.0, 2.95), 1.62, 0.055, maj_segs=28, min_segs=8, high_maj=40, high_min=12, mat=m_struct)
+    b.torus_ring((0.0, 0.0, 3.38), 1.64, 0.032, maj_segs=28, min_segs=6, high_maj=40, high_min=10, mat=m_trim)
+    for i in range(12):
+        ang = (i / 12.0) * math.tau
+        gx, gy = math.cos(ang) * 1.63, math.sin(ang) * 1.63
+        b.cyl((gx, gy, 2.95), (gx, gy, 3.40), 0.028, 0.028, segs=6, high_segs=10, mat=m_trim)
+
 
 def _build_landmark_harbor(b, mats):
     """Harbor: steel harbor crane winch & lighthouse radar cupola."""
@@ -1209,12 +1259,14 @@ def bake_all_landmarks(out_dir, samples=32):
 
             b_high = DualBuilder(high_mode=True)
             builder_fn(b_high, src_mats)
+            _add_landmark_architectural_detail(b_high, kind, src_mats)
             high_obj = b_high.to_mesh_object(f'{kind}-high', src_mats)
 
             b_low = DualBuilder(high_mode=False)
             builder_fn(b_low, src_mats)
+            _add_landmark_architectural_detail(b_low, kind, src_mats)
             low_obj = b_low.to_mesh_object(
-                f'{kind}-hero', src_mats, target_tris=1700, min_tris=1250, max_tris=2150,
+                f'{kind}-hero', src_mats, target_tris=5400, min_tris=5050, max_tris=6400,
             )
 
             sx, sy, sz = _center_and_ground_pair(high_obj, low_obj)
@@ -1235,13 +1287,32 @@ def bake_all_landmarks(out_dir, samples=32):
             low_obj.data.materials.clear()
             low_obj.data.materials.append(pbr_mat)
 
+            ensure_lightmap_uv2(low_obj, island_margin=0.022)
             tris = _tri_count(low_obj)
             out_path = landmarks_dir / f'{kind}-hero.glb'
             _export_glb([low_obj], out_path)
+
+            # Build and export decimated LOD1 (<= 45% of LOD0 triangles) sharing LOD0 PBR sidecar material
+            lod1_obj = low_obj.copy()
+            lod1_obj.data = low_obj.data.copy()
+            lod1_obj.name = f'{kind}-hero-lod1'
+            scene.collection.objects.link(lod1_obj)
+            _enforce_tri_budget(
+                lod1_obj,
+                min_tris=1200,
+                max_tris=int(tris * 0.42),
+                target_tris=int(tris * 0.34),
+            )
+            ensure_lightmap_uv2(lod1_obj, island_margin=0.025)
+            lod1_tris = _tri_count(lod1_obj)
+            lod1_path = landmarks_dir / 'lod1' / f'{kind}-hero-lod1.glb'
+            _export_glb([lod1_obj], lod1_path)
+
             results.append((kind, tris, sx, sy, sz, out_path.stat().st_size))
             print(
-                f'[B5] {kind}-hero.glb: {tris} tris, footprint=({sx:.2f}m x {sy:.2f}m x {sz:.2f}m), '
-                f'emissive={has_emt}, {out_path.stat().st_size} bytes'
+                f'[B5] {kind}-hero.glb: lod0={tris} tris ({out_path.stat().st_size}B), '
+                f'lod1={lod1_tris} tris ({lod1_path.stat().st_size}B), '
+                f'footprint=({sx:.2f}m x {sy:.2f}m x {sz:.2f}m), emissive={has_emt}'
             )
     return results
 
@@ -1271,53 +1342,53 @@ def _build_survivor_body(b, mats):
         b.cyl((x * 0.95, 0.0, 0.71), (x * 0.95, 0.0, 0.76), 0.124, 0.124, segs=8, high_segs=16, mat=4)
 
     # Torso uniform, high-vis safety vest, reflective waist band, belt
-    b.cyl((0, 0.0, 0.80), (0, 0.0, 1.24), 0.205, 0.255, segs=10, high_segs=20, mat=0, bevel=0.012)
-    b.cyl((0, 0.005, 0.86), (0, 0.005, 1.21), 0.222, 0.264, segs=10, high_segs=20, mat=1, bevel=0.012)
-    b.cyl((0, 0.005, 0.94), (0, 0.005, 0.995), 0.244, 0.244, segs=10, high_segs=18, mat=2)
+    b.cyl((0, 0.0, 0.80), (0, 0.0, 1.28), 0.205, 0.255, segs=10, high_segs=20, mat=0, bevel=0.012)
+    b.cyl((0, 0.005, 0.86), (0, 0.005, 1.25), 0.222, 0.264, segs=10, high_segs=20, mat=1, bevel=0.012)
+    b.cyl((0, 0.005, 0.95), (0, 0.005, 1.01), 0.244, 0.244, segs=10, high_segs=18, mat=2)
     b.cyl((0, 0.0, 0.79), (0, 0.0, 0.86), 0.215, 0.215, segs=10, high_segs=18, mat=4)
 
     # Diagonal chest & back harness straps + front alloy buckles (+Y front, -Y back)
     for side in (-1.0, 1.0):
-        b.box((side * 0.130, 0.184, 1.11), (0.052, 0.028, 0.18), (0, side * 0.14, 0), mat=2, bevel=0.005)
-        b.box((side * 0.115, -0.168, 1.105), (0.056, 0.028, 0.185), (0, side * -0.42, 0), mat=2, bevel=0.005)
-        b.box((side * 0.084, 0.194, 1.055), (0.042, 0.020, 0.36), (0, side * -0.52, 0), mat=4)
-        b.box((side * 0.084, -0.175, 1.055), (0.042, 0.020, 0.36), (0, side * 0.52, 0), mat=4)
-    b.box((0.0, 0.204, 1.04), (0.058, 0.026, 0.066), mat=5, bevel=0.005)
+        b.box((side * 0.130, 0.184, 1.13), (0.052, 0.028, 0.19), (0, side * 0.14, 0), mat=2, bevel=0.005)
+        b.box((side * 0.115, -0.168, 1.125), (0.056, 0.028, 0.195), (0, side * -0.42, 0), mat=2, bevel=0.005)
+        b.box((side * 0.084, 0.194, 1.07), (0.042, 0.020, 0.38), (0, side * -0.52, 0), mat=4)
+        b.box((side * 0.084, -0.175, 1.07), (0.042, 0.020, 0.38), (0, side * 0.52, 0), mat=4)
+    b.box((0.0, 0.204, 1.06), (0.058, 0.026, 0.066), mat=5, bevel=0.005)
     b.box((0.0, 0.184, 0.83), (0.068, 0.028, 0.056), mat=5, bevel=0.005)
 
     # Back-mounted rescue radio pack (-Y back) + whip antenna (below helmet crown) + front shoulder mic
-    b.box((-0.075, -0.195, 1.04), (0.135, 0.078, 0.21), (-0.06, 0, 0), mat=3, bevel=0.008)
-    b.box((-0.075, -0.236, 1.06), (0.095, 0.014, 0.055), (-0.06, 0, 0), mat=2)
-    b.cyl((-0.145, -0.220, 1.13), (-0.172, -0.245, 1.46), 0.010, 0.005, segs=6, high_segs=10, mat=3)
-    b.sphere((-0.172, -0.245, 1.47), (0.013, 0.013, 0.013), u_segs=6, v_segs=4, high_u=10, high_v=6, mat=13)
-    b.box((-0.155, 0.176, 1.17), (0.046, 0.026, 0.068), (0, -0.18, -0.25), mat=3, bevel=0.005)
+    b.box((-0.075, -0.195, 1.06), (0.135, 0.078, 0.22), (-0.06, 0, 0), mat=3, bevel=0.008)
+    b.box((-0.075, -0.236, 1.08), (0.095, 0.014, 0.055), (-0.06, 0, 0), mat=2)
+    b.cyl((-0.145, -0.220, 1.15), (-0.172, -0.245, 1.54), 0.010, 0.005, segs=6, high_segs=10, mat=3)
+    b.sphere((-0.172, -0.245, 1.55), (0.013, 0.013, 0.013), u_segs=6, v_segs=4, high_u=10, high_v=6, mat=13)
+    b.box((-0.155, 0.176, 1.19), (0.046, 0.026, 0.068), (0, -0.18, -0.25), mat=3, bevel=0.005)
 
-    # Collar, neck, sculpted head (jaw, nose, brow, ears, hair nape)
-    b.cyl((0, 0, 1.23), (0, 0, 1.32), 0.145, 0.112, segs=10, high_segs=18, mat=0)
-    b.cyl((0, 0, 1.29), (0, 0, 1.38), 0.082, 0.078, segs=8, high_segs=14, mat=6)
-    b.sphere((0, 0.010, 1.485), (0.126, 0.134, 0.148), u_segs=12, v_segs=7, high_u=24, high_v=14, mat=6)
+    # Collar, neck, sculpted head (jaw, nose, brow, ears, hair nape) calibrated to 1.80m human height
+    b.cyl((0, 0, 1.26), (0, 0, 1.37), 0.145, 0.112, segs=10, high_segs=18, mat=0)
+    b.cyl((0, 0, 1.34), (0, 0, 1.46), 0.084, 0.079, segs=8, high_segs=14, mat=6)
+    b.sphere((0, 0.010, 1.585), (0.128, 0.136, 0.152), u_segs=12, v_segs=7, high_u=24, high_v=14, mat=6)
     # Jawline taper, nose bridge (+Y), lips, hair nape (-Y), ears
-    b.sphere((0, 0.032, 1.415), (0.092, 0.105, 0.072), u_segs=10, v_segs=5, high_u=18, high_v=10, mat=6)
-    b.sphere((0, 0.142, 1.488), (0.022, 0.026, 0.044), u_segs=8, v_segs=5, high_u=14, high_v=8, mat=6)
-    b.sphere((0, 0.132, 1.432), (0.036, 0.010, 0.009), u_segs=8, v_segs=4, high_u=12, high_v=6, mat=8)
-    b.sphere((0, -0.048, 1.535), (0.130, 0.088, 0.118), u_segs=10, v_segs=5, high_u=18, high_v=10, mat=7)
+    b.sphere((0, 0.032, 1.505), (0.094, 0.106, 0.074), u_segs=10, v_segs=5, high_u=18, high_v=10, mat=6)
+    b.sphere((0, 0.144, 1.588), (0.022, 0.026, 0.045), u_segs=8, v_segs=5, high_u=14, high_v=8, mat=6)
+    b.sphere((0, 0.134, 1.528), (0.036, 0.010, 0.009), u_segs=8, v_segs=4, high_u=12, high_v=6, mat=8)
+    b.sphere((0, -0.048, 1.638), (0.132, 0.088, 0.120), u_segs=10, v_segs=5, high_u=18, high_v=10, mat=7)
     for side in (-1.0, 1.0):
-        b.sphere((side * 0.128, 0.006, 1.475), (0.022, 0.024, 0.038), u_segs=6, v_segs=4, high_u=10, high_v=6, mat=6)
-        b.box((side * 0.054, 0.126, 1.538), (0.056, 0.016, 0.014), mat=7)
+        b.sphere((side * 0.130, 0.006, 1.575), (0.022, 0.024, 0.038), u_segs=6, v_segs=4, high_u=10, high_v=6, mat=6)
+        b.box((side * 0.054, 0.128, 1.640), (0.056, 0.016, 0.014), mat=7)
 
-    # SAR safety helmet (max_z cleanly at 1.68m!) + wraparound visor (+Y front) + temple hinges
-    b.cyl((0, 0, 1.555), (0, 0, 1.608), 0.154, 0.142, segs=12, high_segs=24, mat=9)
-    b.dome((0, -0.004, 1.592), 0.148, 0.088, u_segs=12, v_segs=5, high_u=24, high_v=10, mat=9)
+    # SAR safety helmet (max_z cleanly at 1.800m!) + wraparound visor (+Y front) + temple hinges
+    b.cyl((0, 0, 1.662), (0, 0, 1.718), 0.156, 0.144, segs=12, high_segs=24, mat=9)
+    b.dome((0, -0.004, 1.706), 0.150, 0.094, u_segs=12, v_segs=5, high_u=24, high_v=10, mat=9)
     # Helmet front peak brim & wraparound visor
-    b.sphere((0, 0.068, 1.584), (0.160, 0.115, 0.018), u_segs=12, v_segs=4, high_u=20, high_v=6, mat=9)
-    b.cyl((0, 0.018, 1.522), (0, 0.016, 1.576), 0.144, 0.148, segs=12, high_segs=22, mat=10)
-    b.box((0, 0.142, 1.615), (0.062, 0.020, 0.034), mat=2)
+    b.sphere((0, 0.070, 1.692), (0.162, 0.116, 0.018), u_segs=12, v_segs=4, high_u=20, high_v=6, mat=9)
+    b.cyl((0, 0.018, 1.628), (0, 0.016, 1.684), 0.146, 0.150, segs=12, high_segs=22, mat=10)
+    b.box((0, 0.144, 1.724), (0.062, 0.020, 0.034), mat=2)
     for side in (-1.0, 1.0):
-        b.sphere((side * 0.146, 0.022, 1.568), (0.018, 0.024, 0.024), u_segs=6, v_segs=4, high_u=10, high_v=6, mat=5)
+        b.sphere((side * 0.148, 0.022, 1.676), (0.018, 0.024, 0.024), u_segs=6, v_segs=4, high_u=10, high_v=6, mat=5)
 
     # Left resting arm & gloved hand (-X side)
-    b.cyl((-0.245, 0.0, 1.19), (-0.295, 0.005, 0.99), 0.070, 0.058, segs=8, high_segs=14, mat=0)
-    b.cyl((-0.295, 0.005, 0.99), (-0.312, 0.068, 0.83), 0.056, 0.048, segs=8, high_segs=14, mat=0)
+    b.cyl((-0.245, 0.0, 1.21), (-0.295, 0.005, 1.00), 0.070, 0.058, segs=8, high_segs=14, mat=0)
+    b.cyl((-0.295, 0.005, 1.00), (-0.312, 0.068, 0.83), 0.056, 0.048, segs=8, high_segs=14, mat=0)
     b.sphere((-0.305, 0.085, 0.80), (0.056, 0.062, 0.072), u_segs=8, v_segs=5, high_u=14, high_v=8, mat=11)
 
 
@@ -1325,22 +1396,22 @@ def _build_survivor_arm(b, mats):
     """Build articulated signal arm + gripped rescue flare around shoulder origin (0, 0, 0).
 
     Note: Object placed at Blender (0.244, 0.0, 1.22) -> glTF (0.244, 1.22, 0.0).
-    Reaches local z ~ 0.67m (world z ~ 1.89m > 1.68m + 0.06m head clearance).
+    Reaches local z ~ 0.75m (world z ~ 1.97m > 1.80m helmet clearance).
     """
     # Shoulder joint sphere & raised upper sleeve
     b.sphere((0.0, 0.0, 0.0), (0.074, 0.068, 0.068), u_segs=8, v_segs=5, high_u=14, high_v=8, mat=0)
-    b.cyl((0.0, 0.0, 0.0), (0.118, 0.0, 0.215), 0.070, 0.056, segs=8, high_segs=16, mat=0)
-    b.cyl((0.084, 0.0, 0.145), (0.116, 0.0, 0.205), 0.066, 0.062, segs=8, high_segs=16, mat=1)
+    b.cyl((0.0, 0.0, 0.0), (0.122, 0.0, 0.235), 0.070, 0.056, segs=8, high_segs=16, mat=0)
+    b.cyl((0.086, 0.0, 0.160), (0.120, 0.0, 0.222), 0.066, 0.062, segs=8, high_segs=16, mat=1)
     # Raised forearm & reflective wrist band
-    b.cyl((0.118, 0.0, 0.215), (0.192, 0.010, 0.445), 0.056, 0.045, segs=8, high_segs=16, mat=0)
-    b.cyl((0.172, 0.007, 0.382), (0.186, 0.009, 0.425), 0.050, 0.048, segs=8, high_segs=16, mat=2)
+    b.cyl((0.122, 0.0, 0.235), (0.198, 0.010, 0.485), 0.056, 0.045, segs=8, high_segs=16, mat=0)
+    b.cyl((0.178, 0.007, 0.420), (0.192, 0.009, 0.465), 0.050, 0.048, segs=8, high_segs=16, mat=2)
     # Gloved fist & thumb gripping flare
-    b.sphere((0.202, 0.012, 0.495), (0.062, 0.046, 0.088), u_segs=8, v_segs=5, high_u=14, high_v=8, mat=11)
-    b.sphere((0.152, 0.012, 0.488), (0.028, 0.032, 0.044), u_segs=6, v_segs=4, high_u=10, high_v=6, mat=11)
-    # Cylindrical rescue flare stick & glowing ember cap (local z up to ~0.68m -> world 1.90m)
-    b.cyl((0.194, 0.014, 0.455), (0.238, 0.014, 0.655), 0.021, 0.023, segs=8, high_segs=14, mat=12)
-    b.cyl((0.190, 0.014, 0.445), (0.198, 0.014, 0.478), 0.025, 0.025, segs=8, high_segs=14, mat=3)
-    b.sphere((0.242, 0.014, 0.665), (0.034, 0.034, 0.044), u_segs=8, v_segs=5, high_u=14, high_v=8, mat=13)
+    b.sphere((0.208, 0.012, 0.535), (0.062, 0.046, 0.088), u_segs=8, v_segs=5, high_u=14, high_v=8, mat=11)
+    b.sphere((0.158, 0.012, 0.528), (0.028, 0.032, 0.044), u_segs=6, v_segs=4, high_u=10, high_v=6, mat=11)
+    # Cylindrical rescue flare stick & glowing ember cap (local z up to ~0.75m -> world 1.97m)
+    b.cyl((0.200, 0.014, 0.495), (0.244, 0.014, 0.695), 0.021, 0.023, segs=8, high_segs=14, mat=12)
+    b.cyl((0.196, 0.014, 0.485), (0.204, 0.014, 0.518), 0.025, 0.025, segs=8, high_segs=14, mat=3)
+    b.sphere((0.248, 0.014, 0.705), (0.034, 0.034, 0.044), u_segs=8, v_segs=5, high_u=14, high_v=8, mat=13)
 
 
 def bake_survivor_glb(out_dir, samples=32):
@@ -1409,6 +1480,7 @@ def bake_survivor_glb(out_dir, samples=32):
         for obj in (low_body, low_arm):
             obj.data.materials.clear()
             obj.data.materials.append(pbr_mat)
+            ensure_lightmap_uv2(obj, island_margin=0.025)
 
         root = bpy.data.objects.new('survivor-root', None)
         scene.collection.objects.link(root)

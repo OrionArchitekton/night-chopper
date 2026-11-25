@@ -166,6 +166,15 @@ def _extract_image_bytes(gltf, bin_bytes, image_index):
     return raw
 
 
+def _optimize_sidecar_webp(raw_bytes, slot_name):
+    im = Image.open(io.BytesIO(raw_bytes))
+    quality = 80 if slot_name in ("normal", "orm") else 76
+    buf = io.BytesIO()
+    im.save(buf, format="WEBP", quality=quality, method=6)
+    opt = buf.getvalue()
+    return opt if len(opt) < len(raw_bytes) else raw_bytes
+
+
 def _webp_mean_rgb(raw_bytes):
     arr = np.asarray(Image.open(io.BytesIO(raw_bytes)).convert("RGB"), dtype=np.float32) / 255.0
     means = arr.mean(axis=(0, 1))
@@ -213,7 +222,7 @@ def process_glb(repo_root, glb_path):
                 continue
             out_webp = target["tex_dir"] / f"{target['key']}-{slot_name}.webp"
             if not target["is_lod1"] or not out_webp.exists():
-                out_webp.write_bytes(raw_webp)
+                out_webp.write_bytes(_optimize_sidecar_webp(raw_webp, slot_name))
             sidecars.append(out_webp)
             atlas_pbr[slot_name] = f"{target['url_prefix']}-{slot_name}.webp"
 

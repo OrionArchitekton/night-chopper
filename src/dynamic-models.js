@@ -13,6 +13,12 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 const ATLAS_FLEET_KEYS = new Set(['fleet-cutter', 'fleet-train', 'fleet-tender', 'fleet-telar']);
 const ATLAS_ENEMY_KEYS = new Set(['enemy-interceptor', 'enemy-gunship', 'enemy-drone', 'enemy-flak', 'enemy-jammer', 'enemy-dropship', 'enemy-pylon']);
+export const FLEET_METRIC_SPECS = Object.freeze({
+ 'fleet-cutter': Object.freeze({ targetLengthM: 24.0 }),
+ 'fleet-train': Object.freeze({ targetLengthM: 18.0 }),
+ 'fleet-tender': Object.freeze({ targetLengthM: 11.5 }),
+ 'fleet-telar': Object.freeze({ targetLengthM: 9.2 }),
+});
 const DEFAULT_FLEET_CACHE = new Map();
 const CUSTOM_FLEET_CACHES = new WeakMap();
 let sharedMeshoptLoader = null;
@@ -55,7 +61,7 @@ function disposeFleetTree(root) {
  materials.forEach(m => m.dispose());
 }
 
-export function attachAtlasFleetModel(group, fleetKey, { loader, quality = 'high', preserve = [], basePath = '/atlas/fleet' } = {}) {
+export function attachAtlasFleetModel(group, fleetKey, { loader, quality = 'high', preserve = [], basePath = '/atlas/fleet', metricScale = false } = {}) {
  const validKey = basePath === '/atlas/enemies' ? ATLAS_ENEMY_KEYS.has(fleetKey) : ATLAS_FLEET_KEYS.has(fleetKey);
  if (!group || !validKey || quality === 'low') {
   return Promise.resolve(false);
@@ -177,6 +183,14 @@ export function attachAtlasFleetModel(group, fleetKey, { loader, quality = 'high
    }
    savedVisibility = proceduralChildren.map(c => [c, c.visible]);
    for (const [child] of savedVisibility) child.visible = false;
+   if (metricScale && FLEET_METRIC_SPECS[fleetKey]) {
+    model.updateMatrixWorld(true);
+    const rawSize = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+    const rawLen = Math.max(rawSize.x, rawSize.z);
+    if (rawLen > 0.05) {
+     model.scale.multiplyScalar(FLEET_METRIC_SPECS[fleetKey].targetLengthM / rawLen);
+    }
+   }
    group.add(model);
    mountedModel = model;
    group.userData.atlasModel = model;

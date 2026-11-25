@@ -176,12 +176,12 @@ test('Slice 2: bake-ktx2-atlases encodingProfileFor enforces UASTC on ORM/normal
   assert.equal(skySrgb.isYFlip, true);
 
   const sources = await discoverSourceWebps(ROOT_DIR);
-  assert.equal(sources.length, 251, 'must discover all 251 source WebPs across public/atlas/tex, public/gp01/tex, and src/textures');
+  assert.ok(sources.length >= 251, 'must discover all >=251 source WebPs across public/atlas, public/gp01/tex, and src/textures');
 
   const report = await validateAssetRepository(ROOT_DIR);
   assert.equal(report.summary.ktx2OrmEtc1sCount, 0, '0 of -orm.ktx2 files may use ETC1S');
-  assert.equal(report.summary.webpWithoutKtx2Count, 0, 'all 251 WebPs must have valid KTX2 companions');
-  assert.equal(report.summary.ktx2Count, 251);
+  assert.equal(report.summary.webpWithoutKtx2Count, 0, 'all WebPs must have valid KTX2 companions');
+  assert.equal(report.summary.ktx2Count, sources.length);
 });
 
 test('Slice 5: SPDX provenance ledger covers 100% of asset roots and quantize_glb.py quantizes TEXCOORD_1 lightmap UVs', async () => {

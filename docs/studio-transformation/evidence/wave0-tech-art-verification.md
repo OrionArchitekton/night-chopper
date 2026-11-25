@@ -170,14 +170,16 @@ Every asset, material, texture, geometry, and pipeline finding across Audit B (`
 3. **`src/view.js` (`PERF-002` / `PERF-020` Wave 2 Wiring)**:
    - Once `PERF-002` / `PERF-009` transition leak sweeps pass with `maxIdleEntries = 0`, call `configureAtlasPbrCache({ maxIdleEntries: 48, maxIdleBytes: 96 * 1024 * 1024 })` on `FlightView` boot and `flushAtlasPbrCache()` inside `prepareGraphicsRecovery()` / `dispose()`.
 
-### 6.2 Wave 2 & Wave 3 Blender `5.2.2 LTS` (`atlas-01` RTX 3090) Asset Production Batches
-All remote `atlas-01` Cycles OptiX runs execute through `python3 dev/atlas_blender/run_atlas.py --wait-gpu0` (`flock` + `>= 8192 MiB` free VRAM guard), followed locally by `extract_sidecar_pbr.py` -> `quantize_glb.py` -> `node dev/bake-ktx2-atlases.mjs` -> `node dev/validate-assets.mjs --strict`:
+### 6.2 Wave 2 & Wave 3 Blender `5.2.2 LTS` (`atlas-01` RTX 3090) Completed Production Receipt
+All remote `atlas-01` Cycles OptiX runs executed through `python3 dev/atlas_blender/run_atlas.py` (`flock` + GPU quiet probes), followed locally by `extract_sidecar_pbr.py` -> `quantize_glb.py` -> `node dev/bake-ktx2-atlases.mjs` -> `node dev/validate-assets.mjs --strict --require-arch-uv2`:
 
-1. **Batch W2-A: Grounded Military-SAR Adversary Silhouettes (`GFX-018`, P1 BLOCKING)**:
-   - Update `dev/atlas_blender/bake_enemies_pbr.py` and `bake_special_enemies_pbr.py` on `atlas-01` to retire flying-saucer UFO discs and unlit cyan cones, exporting armored twin-ducted EW tiltrotors, coaxial recon UAVs, and gunmetal gunships (`1.8k-3.2k` tris LOD0, titanium + hazard amber/magenta emitters).
-2. **Batch W2-B: Modular Architectural Towers & Industrial Manifolds (`GFX-005`, P0 BLOCKING)**:
-   - Expand `dev/atlas_blender/bake_rooftops_pbr.py` with Cycles-baked Gothic stone bastion towers (Stage 06), timber/steel wildfire lookout towers (Stage 08), weathered hyperboloid cooling towers & pressurized tank manifolds (Stage 10) with `ensure_uv2=True` (`TEXCOORD_1` lightmap UVs).
-3. **Batch W3-A: Monumental 10-Stage Hero Landmarks + `TEXCOORD_1` Lightmaps (`GFX-011`, `GFX-038`)**:
-   - Upgrade `dev/atlas_blender/bake_landmarks_crew.py` from the flat `1,258`-tri / `6-8m` cap to `6,000-12,000`-tri (`LOD0`) + `35%` `LOD1` iconic biome monuments (`24-45m` tall in world metric scale `1 WU = 1.0 m`, grounded plinth aprons, `ensure_uv2=True` `TEXCOORD_1` + baked cavity/bounce lightmaps).
-4. **Batch W3-B: Metric Vessel & Vehicle Proportions (`GFX-010`) + Botanical Expansion (`GFX-015`)**:
-   - Re-author `fleet-cutter.glb` (`24m` hull length, stern helideck clearance) and `prop-vehicle-*` (`4.5m` sedan, `5.8m` van, `9.5m` tender) to true `1:1` metric scale vs `7.95m` `NC-07`, and expand `bake_interiors_foliage.py` with coastal palm, alpine spruce, and charred wildfire snag cards.
+| Metric / Gate | Baseline (`4d15f59`) | Wave 1 (`d86f832`) | Wave 2 + Wave 3 (`codex/nc-studio-tech-art`) |
+| :--- | :--- | :--- | :--- |
+| **Total Validated GLBs (`KHR_mesh_quantization` + `TANGENT`)** | `70` (`136,254` tris) | `70` (`136,254` tris) | **`85` (`197,309` tris; `100%` indexed & quantized)** |
+| **GLBs Carrying `TEXCOORD_1` (`uv1`) Lightmap UVs (`GFX-038`)** | `0 / 70` | `0 / 70` | **`47 / 85` (`100%` of landmarks `LOD0+LOD1`, rooftops, towers, props, enemies, survivor)** |
+| **WebP -> KTX2 `1:1` Companion Parity (`GFX-019`, `GFX-020`, `PERF-006`)** | `138 / 251` (`36` broken `ETC1S` ORMs) | `251 / 251` (`0` `ETC1S` ORMs) | **`271 / 271` (`147` `UASTC` + Zstd, `124` `ETC1S`, `0` `ETC1S` ORMs)** |
+| **Full-Library BC7 KTX2 GPU VRAM (`<= 180 MiB` cap)** | `508.20 MiB` (RGBA8+mips) | `127.05 MiB` (BC7+mips) | **`129.06 MiB` (`50.94 MiB` below budget cap)** |
+| **Hero GP01 Runtime (`src/gp01-assets.js`, `GFX-008`, `PERF-007`)** | `toNonIndexed()` single-paint merge; raw WebP maps | Finish helpers ready | **Multi-slot `paint`/`metal`/`cockpitHardware`/`glass`/`avionics` PBR + `100%` indexed VBOs + `MeshoptDecoder` + KTX2 streaming + `airframe-upgrades-visual.js` (`GAME-24`)** |
+| **Adversaries & Modular Towers (`GFX-018`, `GFX-005`, `GFX-013`)** | UFO saucers, cyan crystals, untextured cylinders | UASTC KTX2 ready | **7 grounded military-SAR enemy GLBs + ducted rotorcraft/Erieye AWACS/relay mast + 4 modular biome tower GLBs (`prop-bastion-tower`, `prop-lookout-tower`, `prop-cooling-tower`, `prop-fuel-manifold`) + UV2 rooftop kitbash** |
+| **Hero Landmarks, Metric Props & Sling Pod (`GFX-011`, `GFX-010`, `GFX-015`, `GFX-021`, `GAME-02`)** | `1,258`-tri `6-8m` landmarks; `3.0m` cars; `1.68m` survivor; `azimuthRepeat=2` canal | Validator & provenance ready | **10 sculpted `5.1k-6.4k`-tri `LOD0` + `<=42%` `LOD1` landmarks (`24-38m` via `src/landmark-metrics.js`), `4.54m/5.80m/9.48m` 1:1 vehicles, `1.80m` survivor, `24.0m` `fleet-cutter` metric scale, `prop-sling-pod.glb` + `src/sling-pod-visual.js`, coastal `'palm'` cards, `azimuthRepeat=1` 360-deg skies** |
+| **`validate-assets.mjs --strict --require-arch-uv2`** | `150` violations | `0` violations | **`ok=true, violations=0`** |

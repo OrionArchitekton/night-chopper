@@ -25,9 +25,8 @@ export function getSkyBackdropSpec(kind = 'harbor', quality = 'high') {
     kind: mapKind, tier, key: `${mapKind}:${tier}`,
     url: (tier === 'high' ? full : low).href,
     label, exposure: 1, yaw: 0, horizonFade: .055,
-    // Neon uses a 180° panel twice around the horizon. Its fine cloud forms
-    // otherwise stretch across 360° in a 2:1 raster; this is artistic tiling.
-    azimuthRepeat: mapKind === 'canal' ? 2 : 1
+    // All 10 biomes use seamless 360-degree 2:1 equirectangular sky panoramas.
+    azimuthRepeat: 1
   });
 }
 
