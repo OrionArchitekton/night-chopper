@@ -359,6 +359,7 @@ export function initLateMissionSlice(game) {
       empWavesCount: 0,
       empCounteredCount: 0,
       empPulseHit: false,
+      empSafeUntil: 0,
       empOrigin: { x: 0, z: -40 },
     };
   } else if (stage === 9) {
@@ -725,21 +726,25 @@ function updateStage9Polar(game, slice, dt) {
       slice.empCycle = 'telegraph';
       slice.empCycleTimer = slice.empTelegraphSeconds;
       slice.empPulseHit = false;
+      slice.empSafeUntil = Math.max(slice.empSafeUntil || 0, (game.time || 0) + slice.empTelegraphSeconds + slice.empPulseSeconds + 4.0);
       game.emit?.('lateMissionEmpTelegraph', {
         stage: 8,
         empCycle: 'telegraph',
         radius: slice.empRadius,
         countdown: slice.empTelegraphSeconds,
         safeCeilingY: slice.empSafeCeilingY,
+        safeLowCoverMaxY: 13.5,
         origin: { ...slice.empOrigin },
-        text: 'BOREALIS EMP WAVE CHARGING - SHIELD [Q], FLARE [X], OR CLIMB >27 M',
+        text: 'BOREALIS EMP WAVE CHARGING - SHIELD [Q], FLARE [X], HUG ICE (<13.5 M), OR CLIMB >27 M',
       });
     }
   } else if (slice.empCycle === 'telegraph') {
+    slice.empSafeUntil = Math.max(slice.empSafeUntil || 0, (game.time || 0) + slice.empCycleTimer + slice.empPulseSeconds + 4.0);
     slice.empCycleTimer = Math.max(0, slice.empCycleTimer - dt);
     if (slice.empCycleTimer <= 0) {
       slice.empCycle = 'pulse';
       slice.empCycleTimer = slice.empPulseSeconds;
+      slice.empSafeUntil = Math.max(slice.empSafeUntil || 0, (game.time || 0) + slice.empPulseSeconds + 4.0);
       slice.empWavesCount += 1;
 
       const d = p ? Math.hypot((p.x ?? 0) - slice.empOrigin.x, (p.z ?? 0) - slice.empOrigin.z) : Infinity;
@@ -747,7 +752,8 @@ function updateStage9Polar(game, slice, dt) {
       const shieldCounter = Boolean(p && (p.shield ?? 0) > 0);
       const flareCounter = Boolean(p && (p.flareActive ?? 0) > 0);
       const altitudeCounter = Boolean(p && (p.y ?? 18) >= slice.empSafeCeilingY);
-      const countered = !inRadius || shieldCounter || flareCounter || altitudeCounter;
+      const lowCoverCounter = Boolean(p && (p.lowCover || (p.y ?? 18) <= 13.5));
+      const countered = !inRadius || shieldCounter || flareCounter || altitudeCounter || lowCoverCounter;
 
       if (countered) {
         slice.empPulseHit = false;
@@ -759,7 +765,7 @@ function updateStage9Polar(game, slice, dt) {
           stage: 8,
           empCycle: 'pulse',
           inRadius,
-          counter: shieldCounter ? 'shield' : flareCounter ? 'flare' : altitudeCounter ? 'altitude' : 'range',
+          counter: shieldCounter ? 'shield' : flareCounter ? 'flare' : altitudeCounter ? 'altitude' : lowCoverCounter ? 'low_cover' : 'range',
           text: inRadius ? 'BOREALIS EMP COUNTERED (+150)' : 'BOREALIS EMP PULSE EVADED',
         });
       } else {
@@ -782,12 +788,20 @@ function updateStage9Polar(game, slice, dt) {
       }
     }
   } else if (slice.empCycle === 'pulse') {
+    slice.empSafeUntil = Math.max(slice.empSafeUntil || 0, (game.time || 0) + 4.0);
     slice.empCycleTimer = Math.max(0, slice.empCycleTimer - dt);
     if (slice.empCycleTimer <= 0) {
       slice.empCycle = 'idle';
       slice.empCycleTimer = 0;
     }
   }
+}
+
+export function isBorealisEmpClimbWindow(game) {
+  const slice = game?.lateMissionSlice;
+  if (!slice?.active || slice.stage !== 8) return false;
+  if (slice.empCycle === 'telegraph' || slice.empCycle === 'pulse') return true;
+  return Number.isFinite(slice.empSafeUntil) && slice.empSafeUntil > (game?.time ?? 0);
 }
 
 function updateStage10Caldera(game, slice) {

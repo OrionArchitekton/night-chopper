@@ -1,7 +1,8 @@
-import { WORLD, clamp, dist } from './config.js';
+import { WORLD, clamp, dist, resolveLoadoutEffects } from './config.js';
 import { airDistance } from './air-combat.js';
 import { createSarMissionState } from './gameplay-state.js';
 import { applyRadioBranchExpansion } from './mission-expansion.js';
+import { canStartOptionalCrisis, markOptionalCrisisStarted } from './sortie-director.js';
 
 export const STAGE_TWISTS = [
   {
@@ -176,8 +177,8 @@ export function stageTwistFor(stage = 0) {
   return STAGE_TWISTS[index];
 }
 
-export function cabinCapacityFor(aircraft = 'helicopter', upgrades = {}, tacticalMod = 'standard') {
-  return createSarMissionState(0, { aircraft, upgrades, tacticalMod }).cabinCapacity;
+export function cabinCapacityFor(aircraft = 'helicopter', upgrades = {}, tacticalMod = 'standard', specializations = {}) {
+  return resolveLoadoutEffects({ aircraft, upgrades, tacticalMod, specializations }).cabinCapacity;
 }
 
 export function activeUrgentRescue(game) {
@@ -450,6 +451,8 @@ function triggerDynamicUrgentCall(game) {
   if (!game.urgentRescuesEnabled || game.endless) return;
   const maxCalls = game.totalRescues >= 6 ? 2 : 1;
   if ((game.midSortieUrgentCount || 0) >= maxCalls) return;
+  if (activeUrgentRescue(game)) return;
+  if (!canStartOptionalCrisis(game, 'mid_sortie_urgent')) return;
 
   const nextCallNum = (game.midSortieUrgentCount || 0) + 1;
   const minTime = nextCallNum === 1 ? 24 : 58;
@@ -468,6 +471,7 @@ function triggerDynamicUrgentCall(game) {
   const duration = 40;
   game.urgentSiteIndex = pick.index;
   pick.urgentUntil = game.time + duration;
+  markOptionalCrisisStarted(game, 'mid_sortie_urgent');
   const num = String(pick.index + 1).padStart(2, '0');
   const lines = URGENT_CALLOUTS[game.mission.mapKind] || URGENT_CALLOUTS.harbor;
   const flavor = lines[(nextCallNum - 1) % lines.length];
@@ -536,6 +540,7 @@ function maybeTriggerRadioOrder(game) {
   }
   if (game.radioOrderTriggered) return;
   if (game.time < 22 && game.rescuedCount < 1) return;
+  if (!canStartOptionalCrisis(game, 'radio_choice')) return;
   game.radioOrderTriggered = true;
 
   const options = buildRadioBranches(game);
@@ -544,6 +549,7 @@ function maybeTriggerRadioOrder(game) {
     expiresAt: game.time + 7.5,
     resolved: false
   };
+  markOptionalCrisisStarted(game, 'radio_choice');
   game.emit('radioChoice', {
     options,
     text: `RADIO DISPATCH · [1] ${options[0].short.toUpperCase()} (+${options[0].reward}) OR [2] ${options[1].short.toUpperCase()} (+${options[1].reward})`
@@ -603,8 +609,8 @@ export function updateStageOverhaul(game, dt) {
 
   clearExpiredZoneLocks(game);
   updateJammerEffects(game);
-  triggerDynamicUrgentCall(game);
   maybeTriggerRadioOrder(game);
+  triggerDynamicUrgentCall(game);
 
   // Stage 2 (Afterlight) searchlight corridor restore: flying briefly inside a searchlight illuminates a blacked-out capacitor lock if still locked
   // Stage 4 (Frostline) Rotor / Wing Icing buildup at sustained high/exposed altitude
