@@ -267,6 +267,193 @@ export function createBeacon(color='#7de9e9',radius=4){
   group.traverse(o=>{o.castShadow=false;o.receiveShadow=false;});group.userData={ring,column,innerPlume,pot,flareCore,diamond,dispose:()=>disposeGroup(group)};return group;
 }
 
+const FORWARD_VESSEL_SPECS_BY_KIND = Object.freeze({
+  harbor: Object.freeze({ id: 'forward-vessel', label: 'Coast Guard Cutter', kind: 'cutter', x: 92, y: 2.0, z: 54, radius: 11 }),
+  canal: Object.freeze({ id: 'forward-vessel', label: 'Canal Command Launch', kind: 'cutter', x: 52, y: 1.8, z: 0, radius: 10 }),
+  islands: Object.freeze({ id: 'forward-vessel', label: 'Afterlight Lifeboat Cutter', kind: 'lifeboat', x: 32, y: 1.8, z: -8, radius: 11 }),
+  snow: Object.freeze({ id: 'forward-vessel', label: 'Fjord Support Cutter', kind: 'cutter', x: -20, y: 1.8, z: -10, radius: 10 }),
+  rain: Object.freeze({ id: 'forward-vessel', label: 'Delta Response Barge', kind: 'cutter', x: -33, y: 1.8, z: -40, radius: 10 }),
+});
+
+const FORWARD_VESSEL_PROFILES = {
+  harbor: { length: 23.2, beam: 7.0, ry: -0.15, hull: '#eef3f6', stripe: '#e45c2b', deck: '#324856', bridge: '#f5f8fa', trim: '#19354f', padGlow: '#5ff2dc' },
+  canal: { length: 22.4, beam: 6.8, ry: Math.PI / 2, hull: '#1d354f', stripe: '#4de1d7', deck: '#2a4457', bridge: '#dbe6ec', trim: '#12263a', padGlow: '#61ded8' },
+  islands: { length: 23.4, beam: 7.2, ry: 0.35, hull: '#17314b', stripe: '#ef6e2e', deck: '#2b4355', bridge: '#ef6e2e', trim: '#f4efe2', padGlow: '#ffd36b' },
+  snow: { length: 23.0, beam: 7.0, ry: 0.0, hull: '#b63b2d', stripe: '#edf5f8', deck: '#364d59', bridge: '#e8f1f5', trim: '#233b4d', padGlow: '#7be6f2' },
+  rain: { length: 22.6, beam: 6.8, ry: 0.0, hull: '#284351', stripe: '#df8c3b', deck: '#3e5660', bridge: '#dce4de', trim: '#1f343f', padGlow: '#9ef0d6' },
+};
+
+export function createForwardExtractionVessel(vesselSpec, { mapKind = 'harbor', waterY = -0.75 } = {}) {
+  if (!vesselSpec || !Number.isFinite(vesselSpec.x) || !Number.isFinite(vesselSpec.z)) return null;
+  const profile = FORWARD_VESSEL_PROFILES[mapKind] ?? FORWARD_VESSEL_PROFILES.harbor;
+  const length = vesselSpec.length ?? profile.length;
+  const beam = vesselSpec.beam ?? profile.beam;
+  const ry = vesselSpec.ry ?? profile.ry;
+  const hw = beam * 0.5;
+  const hl = length * 0.5;
+
+  const group = new THREE.Group();
+  group.name = `Forward extraction vessel (${vesselSpec.label ?? vesselSpec.id ?? 'cutter'})`;
+  let currentWaterY = waterY;
+  group.position.set(vesselSpec.x, currentWaterY, vesselSpec.z);
+  group.rotation.y = ry;
+
+  const hullMat = solid(profile.hull, 0.44, 0.28);
+  const stripeMat = solid(profile.stripe, 0.42, 0.24);
+  const deckMat = solid(profile.deck, 0.68, 0.22);
+  const bridgeMat = solid(profile.bridge, 0.46, 0.22);
+  const trimMat = solid(profile.trim, 0.5, 0.42);
+  const metalMat = solid('#7a909b', 0.38, 0.68);
+  const glassMat = new THREE.MeshStandardMaterial({ color: '#7ad5e6', emissive: '#143846', emissiveIntensity: 0.55, metalness: 0.76, roughness: 0.16 });
+  const padMat = solid('#1d2c36', 0.75, 0.15);
+  const markMat = solid('#f5fafc', 0.5, 0.1);
+  const padGlowMat = glow(profile.padGlow, 2.0);
+  const lampGlowMat = glow('#fff3ce', 2.8);
+  const portGlowMat = glow('#ff5b62', 2.2);
+  const stbdGlowMat = glow('#63f5c4', 2.2);
+  const beamConeMat = new THREE.MeshBasicMaterial({ color: '#dff8ff', transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 16);
+
+  // Flared 1:1 ship hull with sharp raked bow (-Z) and broad squared stern flight deck (+Z)
+  const hullPts = [
+    [0, -hl],
+    [hw * 0.62, -hl * 0.68],
+    [hw * 0.96, -hl * 0.22],
+    [hw, hl * 0.86],
+    [hw * 0.88, hl],
+    [-hw * 0.88, hl],
+    [-hw, hl * 0.86],
+    [-hw * 0.96, -hl * 0.22],
+    [-hw * 0.62, -hl * 0.68],
+  ];
+  const hullShape = new THREE.Shape();
+  hullShape.moveTo(hullPts[0][0], hullPts[0][1]);
+  for (let i = 1; i < hullPts.length; i++) hullShape.lineTo(hullPts[i][0], hullPts[i][1]);
+  hullShape.closePath();
+
+  const hullGeo = new THREE.ExtrudeGeometry(hullShape, {
+    depth: 2.35,
+    bevelEnabled: true,
+    bevelThickness: 0.18,
+    bevelSize: 0.14,
+    bevelSegments: 2,
+  });
+  hullGeo.rotateX(Math.PI / 2);
+  addMesh(group, hullGeo, hullMat, [0, 1.72, 0]);
+
+  const deckGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.22, bevelEnabled: false });
+  deckGeo.rotateX(Math.PI / 2);
+  addMesh(group, deckGeo, deckMat, [0, 1.98, 0], [0.95, 1, 0.96]);
+
+  // High-visibility rescue livery band along port & starboard freeboard
+  for (const side of [-1, 1]) {
+    addMesh(group, boxGeo, stripeMat, [side * (hw * 0.97), 1.38, -hl * 0.08], [0.14, 0.44, length * 0.56]);
+    addMesh(group, boxGeo, trimMat, [side * (hw * 0.92), 2.18, hl * 0.44], [0.12, 0.36, length * 0.42]);
+  }
+
+  // Forward bridge superstructure (-Z half) leaving aft (+Z half) clear for [H] landings
+  const bridgeZ = -hl * 0.28;
+  addMesh(group, boxGeo, bridgeMat, [0, 2.82, bridgeZ], [beam * 0.62, 1.68, length * 0.24]);
+  addMesh(group, boxGeo, trimMat, [0, 3.74, bridgeZ - 0.15], [beam * 0.66, 0.18, length * 0.26]);
+  addMesh(group, boxGeo, glassMat, [0, 3.12, bridgeZ - length * 0.122], [beam * 0.54, 0.58, 0.1]);
+  for (const side of [-1, 1]) {
+    addMesh(group, boxGeo, glassMat, [side * beam * 0.315, 3.12, bridgeZ - 0.2], [0.08, 0.52, length * 0.15]);
+    addMesh(group, cylGeo, side < 0 ? portGlowMat : stbdGlowMat, [side * beam * 0.34, 3.78, bridgeZ - 0.3], [0.14, 0.18, 0.14]);
+  }
+  // Mast & radar crossbar
+  addMesh(group, cylGeo, metalMat, [0, 4.55, bridgeZ + 0.2], [0.14, 1.55, 0.14]);
+  addMesh(group, boxGeo, padGlowMat, [0, 4.95, bridgeZ + 0.2], [1.85, 0.12, 0.18]);
+  addMesh(group, cylGeo, trimMat, [0, 4.05, bridgeZ + length * 0.11], [0.34, 1.25, 0.34]);
+  addMesh(group, cylGeo, stripeMat, [0, 4.48, bridgeZ + length * 0.11], [0.36, 0.28, 0.36]);
+
+  // Stern [H] Extraction Helipad (+Z aft flight deck)
+  const helipad = new THREE.Group();
+  helipad.name = 'forward-vessel-helipad';
+  const padZ = hl * 0.44;
+  const padY = 2.08;
+  const padR = Math.min(beam * 0.41, 2.85);
+  helipad.position.set(0, padY, padZ);
+  group.add(helipad);
+
+  addMesh(helipad, cylGeo, padMat, [0, 0.04, 0], [padR, 0.08, padR]);
+  const padRingGeo = new THREE.RingGeometry(padR * 0.84, padR * 0.94, 36);
+  padRingGeo.rotateX(-Math.PI / 2);
+  const padRing = addMesh(helipad, padRingGeo, padGlowMat, [0, 0.095, 0]);
+  padRing.castShadow = false;
+  addMesh(helipad, boxGeo, markMat, [-padR * 0.28, 0.098, 0], [padR * 0.16, 0.03, padR * 0.82]);
+  addMesh(helipad, boxGeo, markMat, [padR * 0.28, 0.098, 0], [padR * 0.16, 0.03, padR * 0.82]);
+  addMesh(helipad, boxGeo, markMat, [0, 0.098, 0], [padR * 0.62, 0.03, padR * 0.16]);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * TAU) / 8;
+    addMesh(helipad, cylGeo, padGlowMat, [Math.cos(a) * (padR + 0.22), 0.11, Math.sin(a) * (padR + 0.22)], [0.11, 0.14, 0.11]);
+  }
+
+  // Animated bridge searchlight sweeping the extraction approach
+  const searchlight = new THREE.Group();
+  searchlight.name = 'forward-vessel-searchlight';
+  searchlight.position.set(0, 5.38, bridgeZ + 0.2);
+  group.add(searchlight);
+  addMesh(searchlight, cylGeo, trimMat, [0, 0.12, 0], [0.22, 0.28, 0.22], [Math.PI / 2, 0, 0]);
+  addMesh(searchlight, cylGeo, lampGlowMat, [0, 0.12, -0.15], [0.18, 0.06, 0.18], [Math.PI / 2, 0, 0]);
+  const beamConeGeo = new THREE.ConeGeometry(1.75, 15.5, 16, 1, true);
+  beamConeGeo.translate(0, -7.75, 0);
+  beamConeGeo.rotateX(Math.PI * 0.42);
+  const beamCone = new THREE.Mesh(beamConeGeo, beamConeMat);
+  beamCone.name = 'forward-vessel-beam-cone';
+  beamCone.position.set(0, 0.12, -0.2);
+  beamCone.castShadow = false;
+  beamCone.receiveShadow = false;
+  searchlight.add(beamCone);
+
+  let vesselDisposed = false;
+  function dispose() {
+    if (vesselDisposed) return;
+    vesselDisposed = true;
+    disposeGroup(group, [
+      hullMat, stripeMat, deckMat, bridgeMat, trimMat, metalMat, glassMat,
+      padMat, markMat, padGlowMat, lampGlowMat, portGlowMat, stbdGlowMat, beamConeMat,
+      boxGeo, cylGeo, hullGeo, deckGeo, padRingGeo, beamConeGeo,
+    ]);
+  }
+  group.userData = { vesselSpec: { ...vesselSpec }, helipad, searchlight, dispose };
+
+  return {
+    id: vesselSpec.id ?? 'forward-vessel',
+    label: vesselSpec.label ?? 'Forward Extraction Vessel',
+    kind: vesselSpec.kind ?? 'cutter',
+    x: vesselSpec.x,
+    y: vesselSpec.y ?? 1.8,
+    z: vesselSpec.z,
+    radius: vesselSpec.radius ?? 10,
+    length,
+    beam,
+    group,
+    helipad,
+    searchlight,
+    setWaterLevel(wy) {
+      if (Number.isFinite(wy)) {
+        currentWaterY = wy;
+        group.position.y = currentWaterY;
+      }
+    },
+    update(time, reduceMotion = false) {
+      if (vesselDisposed) return;
+      if (reduceMotion) {
+        group.position.y = currentWaterY;
+        group.rotation.z = 0;
+        searchlight.rotation.y = 0.25;
+        return;
+      }
+      group.position.y = currentWaterY + Math.sin(time * 0.78) * 0.065;
+      group.rotation.z = Math.sin(time * 0.54) * 0.014;
+      searchlight.rotation.y = Math.sin(time * 0.85) * 0.92;
+    },
+    dispose,
+  };
+}
+
 export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=null,propLoader=null}={}){
   const group=new THREE.Group();group.name=`Afterlight city ${mission.index??0}`;scene.add(group);
   const rand=random(mission.seed??47),obstacles=[],rescueSites=[],base={...(mission.base??{x:-68,z:52,y:1.5})};
@@ -276,7 +463,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   const roadRect=r=>({x:r.x,z:r.z,w:r.axis==='x'?r.length:r.width,d:r.axis==='z'?r.length:r.width});
   const inLand=(x,z,w=0,d=0,plantable=false)=>layout.land.some(r=>(!plantable||!['carrier','platform'].includes(r.style))&&Math.abs(x-r.x)+w/2<=r.w/2&&Math.abs(z-r.z)+d/2<=r.d/2);
   group.name=`${mission.name??'Afterlight'} / ${kind}`;
-  const geom={box:new THREE.BoxGeometry(1,1,1),cylinder:new THREE.CylinderGeometry(1,1,1,14),cone:new THREE.ConeGeometry(1,1,12),sphere:new THREE.SphereGeometry(1,14,10)};
+  const geom={box:new THREE.BoxGeometry(1,1,1),cylinder:new THREE.CylinderGeometry(1,1,1,24),cone:new THREE.ConeGeometry(1,1,24),sphere:new THREE.SphereGeometry(1,16,12)};
   if(kind==='volcano')geom.crater=new THREE.CylinderGeometry(.72,1,1,24,1,true);
   const mat={ground:solid('#243f4e'),edge:solid('#193344'),road:solid('#142937'),sidewalk:solid('#3a535c'),paint:solid('#84908c'),building:solid('#496375'),roof:solid('#334c5d'),utility:solid('#263f52'),glass:solid('#193f53',.22,.55),window:glow('#a5e7ed',.95),warm:glow('#ffcf8d',1.25),orange:solid('#dc8052'),teal:solid('#386c75'),navy:solid('#253c5a'),white:solid('#d8e5dd'),metal:solid('#5d7480',.44,.62),black:solid('#112b3c'),tree:solid('#2e6868'),trunk:solid('#345258'),neon:glow('#61ded8',2.1),red:glow('#ff5972',2.1),yellow:glow('#ffc881',1.8)};
   configureWorldTheme(kind,mat);
@@ -468,7 +655,9 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         float pulse=0.88+0.12*sin(uTime*1.9+lp.x*1.5+lp.y*1.2);
         vec3 crust=vec3(0.11,0.09,0.10);
         vec3 magma=mix(vec3(0.95,0.26,0.05),vec3(1.0,0.82,0.34),pow(fissure,1.8));
-        diffuseColor.rgb=mix(crust,magma*pulse,smoothstep(0.05,0.75,fissure));`);
+        diffuseColor.rgb=mix(crust,magma*pulse,smoothstep(0.05,0.75,fissure));`)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        totalEmissiveRadiance*=smoothstep(0.08,0.78,fissure)*pulse*1.35;`);
     };
   }
   const walkPbr=createSurfacePbrMaps('stone',128,10);
@@ -547,24 +736,30 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
       uHasDepth:sharedDepthUniforms.uHasDepth,
       uDynLightPos:multiLightRig?.uniforms?.uDynLightPos??{value:Array.from({length:MAX_DYNAMIC_LIGHTS},()=>new THREE.Vector4())},
       uDynLightCol:multiLightRig?.uniforms?.uDynLightCol??{value:Array.from({length:MAX_DYNAMIC_LIGHTS},()=>new THREE.Vector4())},
-      uDynLightCount:multiLightRig?.uniforms?.uDynLightCount??{value:0}
+      uDynLightCount:multiLightRig?.uniforms?.uDynLightCount??{value:0},
+      uComposerLinear:{value:0}
     },
     vertexShader:`
       varying vec3 vPos;
       varying vec3 vWorldPos;
       varying float vWaveCrest;
       uniform float uTime;
+      uniform sampler2D uShoreTex;
       uniform mat4 uReflectionMatrix;
       varying vec4 vReflectionCoord;
       void main(){
         vec3 pos=position;
-        // Real Gerstner-inspired multi-directional swell + steepened chop
+        // Real Gerstner-inspired multi-directional swell + steepened chop with shallow shoreline trough damping
         float distFade=1.0-smoothstep(140.0,360.0,length(pos.xy));
+        vec2 vSuv=vec2((pos.x+140.0)/280.0,(-pos.y+120.0)/240.0);
+        float vInMap=step(0.0,vSuv.x)*step(vSuv.x,1.0)*step(0.0,vSuv.y)*step(vSuv.y,1.0);
+        float vShore=mix(1.0,texture2D(uShoreTex,clamp(vSuv,0.0,1.0)).r,vInMap);
+        float shoreWaveScale=mix(0.28,1.0,smoothstep(0.02,0.28,vShore));
         float g1=sin(pos.x*0.095+pos.y*0.045+uTime*0.92);
         float g2=cos(pos.y*0.13-pos.x*0.065-uTime*0.78);
         float g3=sin((pos.x*0.72-pos.y*0.69)*0.22+uTime*1.38);
         float g4=cos((pos.x*0.41+pos.y*0.88)*0.34-uTime*1.74);
-        float swell=(g1*0.20+g2*0.15+g3*0.09+g4*0.05)*distFade;
+        float swell=(g1*0.20+g2*0.15+g3*0.09+g4*0.05)*distFade*shoreWaveScale;
         pos.z+=swell;
         vWaveCrest=clamp(swell*2.35+0.5,0.0,1.0);
         vPos=pos;
@@ -596,6 +791,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
       uniform vec4 uDynLightPos[${MAX_DYNAMIC_LIGHTS}];
       uniform vec4 uDynLightCol[${MAX_DYNAMIC_LIGHTS}];
       uniform int uDynLightCount;
+      uniform float uComposerLinear;
       varying vec3 vPos;
       varying vec3 vWorldPos;
       varying float vWaveCrest;
@@ -792,13 +988,17 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         float farMist=smoothstep(105.,265.,length(cameraPosition.xz-vWorldPos.xz));
         col=mix(col,uHorizonColor,farMist*.9);
         gl_FragColor=vec4(col,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+        if(uComposerLinear<0.5){
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
       }`,
     side:THREE.DoubleSide
   });
-  const waterSegs=texturedFacades?96:1;
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000,waterSegs,waterSegs),waterMaterial);water.rotation.x=-Math.PI/2;water.position.y=layout.waterY??-.75;water.name=['dry','lava'].includes(layout.terrain)?'Hidden water beneath terrain':'Animated open water';water.visible=!['dry','lava'].includes(layout.terrain);group.add(water);
+  const baseWaterY=layout.waterY??-.75;
+  let activeWaterY=baseWaterY;
+  const waterSegs=texturedFacades?160:1;
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000,waterSegs,waterSegs),waterMaterial);water.rotation.x=-Math.PI/2;water.position.y=baseWaterY;water.name=['dry','lava'].includes(layout.terrain)?'Hidden water beneath terrain':'Animated open water';water.visible=!['dry','lava'].includes(layout.terrain);group.add(water);
   if(water.visible)enhanceDistrictWater(waterMaterial,kind,{quality:texturedFacades?'high':'low'});
   if(kind==='snow'){waterMaterial.uniforms.uDeep.value.set('#244859');waterMaterial.uniforms.uLight.value.set('#709caa');}else if(kind==='citadel'){waterMaterial.uniforms.uDeep.value.set('#253f4b');waterMaterial.uniforms.uLight.value.set('#61938c');}
   if(kind==='rain'){waterMaterial.uniforms.uDeep.value.set('#243e4c');waterMaterial.uniforms.uLight.value.set('#527d80');}else if(kind==='glacier'){waterMaterial.uniforms.uDeep.value.set('#23465e');waterMaterial.uniforms.uLight.value.set('#76becf');}
@@ -832,13 +1032,13 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
       for(let xx=-w/2+1.25;xx<w/2-.6;xx+=2.05){
         if(rand()>.24){
           const material=rand()>.18?'window':'warm';
-          if(!(clad&4))box(material,x+xx,y,z-d/2-.025,.75,.8,.04);
+          if(!texturedFacades&&!(clad&4))box(material,x+xx,y,z-d/2-.025,.75,.8,.04);
         }
-        if(rand()>.32 && !(clad&1))box('window',x+xx,y,z+d/2+.025,.75,.8,.04);
+        if(rand()>.32 && !texturedFacades && !(clad&1))box('window',x+xx,y,z+d/2+.025,.75,.8,.04);
       }
       for(let zz=-d/2+1.3;zz<d/2-.7;zz+=2.1){
-        if(rand()>.25 && !(clad&8))box('warm',x-w/2-.025,y,z+zz,.04,.75,.85);
-        if(rand()>.29 && !(clad&2))box('window',x+w/2+.025,y,z+zz,.04,.75,.85);
+        if(rand()>.25 && !texturedFacades && !(clad&8))box('warm',x-w/2-.025,y,z+zz,.04,.75,.85);
+        if(rand()>.29 && !texturedFacades && !(clad&2))box('window',x+w/2+.025,y,z+zz,.04,.75,.85);
       }
     }
     if(!hero){
@@ -964,7 +1164,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   }else if(kind==='canal'){
     for(const x of [-16,16])for(let z=-79;z<74;z+=10){if(layout.roads.some(r=>r.bridge&&rectOverlap(x,z,1,1,roadRect(r),1)))continue;cylinder('metal',x,1.55,z,.13,1.1);box('neon',x,2.15,z,.27,.16,.27);}
     for(const a of [-1,1]){box('teal',a*13.5,-.08,-5,2.7,.6,158);box('neon',a*14.1,.26,-5,.14,.05,157);}
-    for(const [x,z,ry] of [[-4,-37,0],[5,59,Math.PI],[48,0,Math.PI/2]])registerBoat(x,z,ry,3.8,9.4,false);
+    for(const [x,z,ry] of [[-4,-37,0],[5,59,Math.PI],[28,0,Math.PI/2]])registerBoat(x,z,ry,3.8,9.4,false);
     const rail=layout.rail;box('navy',rail.x,rail.y-.3,rail.z,rail.length,.6,3.3);for(const a of [-1,1])box('metal',rail.x,rail.y+.12,rail.z+a*1.08,rail.length,.13,.12);
     for(let x=-88;x<=88;x+=16){box('metal',x,4.5,rail.z,.75,8.8,1.9);box('navy',x,rail.y-.6,rail.z,3.2,.5,4);obstacles.push({x,z:rail.z,w:.75,d:1.9,h:rail.y});}for(let x=-89;x<92;x+=4)box('white',x,rail.y+.03,rail.z,.15,.1,2.7);
     for(const x of [-69,54]){box('roof',x,rail.y+.15,rail.z,17,.4,6.3);for(const a of [-1,1])for(const b of [-1,1])box('metal',x+a*6,10.65,rail.z+b*2.4,.2,3,.2);box('teal',x,12.2,rail.z,18,.3,6.8);box('neon',x,12.25,rail.z+3.45,15,.16,.09);
@@ -999,7 +1199,12 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   if(['harbor','canal','islands'].includes(kind))for(let i=0;i<62;i++){const x=-95+rand()*188,z=-79+rand()*150;if(!inLand(x,z,4,4,true)||reserved.some(r=>rectOverlap(x,z,3,3,r,0))||roadXs.some(v=>Math.abs(v-x)<5)||roadZs.some(v=>Math.abs(v-z)<5)||obstacles.some(o=>rectOverlap(x,z,3,3,o,1)))continue;cylinder('trunk',x,2.3,z,.22,2.5);part('sphere','tree',x,4.3,z,1.65,2.25,1.65,rand()*TAU,'#'+new THREE.Color().setHSL(.45,.29,.19+rand()*.09).getHexString());}
   if(kind==='harbor')for(let z=-79;z<73;z+=14){box('black',-97,1.6,z,.4,1,.4);box('neon',-97,2.16,z,.25,.14,.25);}
   const carEntries=[],trafficRoads=layout.roads.filter(r=>r.axis==='x'&&!r.bridge&&r.length>40);
-  for(let i=0;i<(layout.trafficCount??(kind==='islands'?0:14));i++){const r=trafficRoads[i%trafficRoads.length],x=r.x+(rand()-.5)*(r.length-5),z=r.z+(i%2?1.5:-1.5),direction=i%2?1:-1,color=['#db926a','#78a6ac','#9ab7bb','#526e80'][i%4];const bodyIndex=box('white',x,1.76,z,2.7,.66,1.3,0,color);const cabinIndex=box('glass',x-.18*direction,2.18,z,1.32,.42,1.12);const lampIndex=box('warm',x+direction*1.38,1.72,z,.07,.14,1.04);const tailIndex=box('red',x-direction*1.38,1.74,z,.07,.13,.98);carEntries.push({x,z,direction,speed:3+rand()*3,color,bodyIndex,cabinIndex,lampIndex,tailIndex,min:r.x-r.length/2+2,max:r.x+r.length/2-2});}
+  function carPart(slot,material,x,y,z,w,h,d,color=null){
+    const key='car:'+slot;let batch=batches.get(key);
+    if(!batch){batch={geometry:geom.box,material:mat[material],items:[]};batches.set(key,batch);}
+    batch.items.push({x,y,z,w,h,d,ry:0,color});return batch.items.length-1;
+  }
+  for(let i=0;i<(layout.trafficCount??(kind==='islands'?0:14));i++){const r=trafficRoads[i%trafficRoads.length],x=r.x+(rand()-.5)*(r.length-5),z=r.z+(i%2?1.5:-1.5),direction=i%2?1:-1,color=['#db926a','#78a6ac','#9ab7bb','#526e80'][i%4];const bodyIndex=carPart('body','white',x,1.76,z,2.7,.66,1.3,color);const cabinIndex=carPart('cabin','glass',x-.18*direction,2.18,z,1.32,.42,1.12);const lampIndex=carPart('lamp','warm',x+direction*1.38,1.72,z,.07,.14,1.04);const tailIndex=carPart('tail','red',x-direction*1.38,1.74,z,.07,.13,.98);carEntries.push({x,z,direction,speed:3+rand()*3,color,bodyIndex,cabinIndex,lampIndex,tailIndex,min:r.x-r.length/2+2,max:r.x+r.length/2-2});}
   if(kind==='canyon')addEmberShoulder(group,obstacles);
   if(kind==='glacier'){
     const train=sites.find(site=>site.platform?.type==='train');
@@ -1055,22 +1260,25 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   }
   // Freeze static matrices; keep car batches dynamic.
   const meshByKey=new Map();
-  for(const [key,batch] of batches){const mesh=new THREE.InstancedMesh(batch.geometry,batch.material,batch.items.length);mesh.name=key;mesh.castShadow=!['warm','window','neon','red','yellow','ember','emberCore','lava','lavaCore'].includes(key.split(':')[1]);mesh.receiveShadow=true;
+  for(const [key,batch] of batches){const mesh=new THREE.InstancedMesh(batch.geometry,batch.material,batch.items.length);mesh.name=key;mesh.castShadow=!['warm','window','neon','red','yellow','ember','emberCore','lava','lavaCore','lamp','tail'].includes(key.split(':')[1]);mesh.receiveShadow=true;
     batch.items.forEach((v,i)=>{dummy.position.set(v.x,v.y,v.z);dummy.scale.set(v.w,v.h,v.d);dummy.rotation.set(0,v.ry,0);if(v.q)dummy.quaternion.copy(v.q);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,new THREE.Color(v.color??'#ffffff'));});
     mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);meshByKey.set(key,mesh);}
   const foundationPlinths=createFoundationPlinths({group,obstacles,mapKind:kind,base,rescueSites},mission,null,{texturedFacades});
   if(foundationPlinths?.group)group.add(foundationPlinths.group);
-  const boatWakes=(water.visible&&boatRecords.length)?createVesselWakeQuads(boatRecords,{waterY:(layout.waterY??-.75)+.04,opacity:.36}):null;
+  const vesselSpec=mission?.forwardVessel!==undefined?mission.forwardVessel:(FORWARD_VESSEL_SPECS_BY_KIND[kind]??null);
+  const forwardVessel=vesselSpec?createForwardExtractionVessel(vesselSpec,{mapKind:kind,waterY:baseWaterY}):null;
+  if(forwardVessel?.group)group.add(forwardVessel.group);
+  const boatWakes=(water.visible&&boatRecords.length)?createVesselWakeQuads(boatRecords,{waterY:baseWaterY+.04,opacity:.36}):null;
   if(boatWakes?.group)group.add(boatWakes.group);
   if(multiLightRig)setMultiLightRig(multiLightRig);
-  const carMeshes={body:meshByKey.get('box:white'),cabin:meshByKey.get('box:glass'),lamp:meshByKey.get('box:warm'),tail:meshByKey.get('box:red')};
-  // These batches also contain static markings; disable bounds culling so moving cars stay visible.
+  const carMeshes={body:meshByKey.get('car:body'),cabin:meshByKey.get('car:cabin'),lamp:meshByKey.get('car:lamp'),tail:meshByKey.get('car:tail')};
+  // Dedicated dynamic car batches keep static building/road batches frustum-culled.
   Object.values(carMeshes).filter(Boolean).forEach(m=>{m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);});
   function updateCar(mesh,id,x,y,z,w,h,d){dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.set(w,h,d);dummy.updateMatrix();mesh.setMatrixAt(id,dummy.matrix);}
   const strobeMesh=meshByKey.get('box:red');
   const strobeColor=new THREE.Color();
   const roads={x:roadXs,z:roadZs,width:5.3,segments:layout.roads.map(r=>({x1:r.x-(r.axis==='x'?r.length/2:0),z1:r.z-(r.axis==='z'?r.length/2:0),x2:r.x+(r.axis==='x'?r.length/2:0),z2:r.z+(r.axis==='z'?r.length/2:0),width:r.width,bridge:!!r.bridge})).concat((layout.paths??[]).map(p=>({...p,bridge:false})))};
-  group.userData={roads,radarLand,mapKind:kind,base,rescueSites,landBounds:{minX:-100,maxX:100,minZ:-85,maxZ:78},seed:mission.seed};
+  group.userData={roads,radarLand,mapKind:kind,base,rescueSites,forwardVessel:vesselSpec?{...vesselSpec}:null,landBounds:{minX:-100,maxX:100,minZ:-85,maxZ:78},seed:mission.seed};
   let disposed=false;
   const propCleanups=[];
   let activeRig=multiLightRig||null;
@@ -1081,13 +1289,14 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   const boatsReady=upgradeHarborBoats(boatRecords,propOpts);
   const containersReady=upgradeHarborContainers(group,containerSpecs,meshByKey,propOpts);
   const livingWorldReady=Promise.all([trafficUpgrade.ready,boatsReady,containersReady]);
-  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},foundationPlinths,boatWakes,livingWorldReady,setMultiLightRig:setMultiLightRigWrapped,setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
-    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);updateWater(waterMaterial,time,{quality:texturedFacades?'high':'low'});boatWakes?.update(time);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;roadWetUniform.value=Math.min(1,baseRoadWet+(Number.isFinite(frontWet)?Math.max(0,frontWet)*.65:0));
+  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},foundationPlinths,forwardVessel,boatWakes,livingWorldReady,setMultiLightRig:setMultiLightRigWrapped,setComposerHdrMode(enabled){const linear=Boolean(enabled);waterMaterial.toneMapped=!linear;waterMaterial.uniforms.uComposerLinear.value=linear?1:0;},setFloodCrest(floodCrestY,floodBaseY=1.5){if(!Number.isFinite(floodCrestY)||floodCrestY<=floodBaseY+1e-4){activeWaterY=baseWaterY;}else{const rise=floodCrestY-floodBaseY;const t=Math.min(1,Math.max(0,rise/1.2));activeWaterY=baseWaterY*(1-t)+(floodCrestY-.08)*t;}water.position.y=activeWaterY;if(boatWakes?.group)boatWakes.group.position.y=activeWaterY-baseWaterY;forwardVessel?.setWaterLevel(activeWaterY);},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
+    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);updateWater(waterMaterial,time,{quality:texturedFacades?'high':'low'});boatWakes?.update(time);forwardVessel?.update(time);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;roadWetUniform.value=Math.min(1,baseRoadWet+(Number.isFinite(frontWet)?Math.max(0,frontWet)*.65:0));
     if(strobeMesh&&towerStrobes.length){for(const s of towerStrobes){const pulse=Math.pow(.5+.5*Math.sin(time*4.2+s.phase),5);strobeColor.setRGB(.25+pulse*2.2,.08+pulse*.35,.1+pulse*.35);strobeMesh.setColorAt(s.id,strobeColor);}if(strobeMesh.instanceColor)strobeMesh.instanceColor.needsUpdate=true;}
-    for(const boat of boats){boat.rotation.z=Math.sin(time*.6)*.018;boat.position.y=-.05+Math.sin(time*.85)*.08;}if(railTrain)railTrain.position.x=-68+(time*5%138);
+    for(const boat of boats){boat.rotation.z=Math.sin(time*.6)*.018;boat.position.y=(activeWaterY-baseWaterY)-.05+Math.sin(time*.85)*.08;}if(railTrain)railTrain.position.x=-68+(time*5%138);
     let anyPrimitiveCar=false;
     for(const c of carEntries){c.x+=c.direction*c.speed*dt;if(c.x>c.max)c.x=c.min;if(c.x<c.min)c.x=c.max;if(c.upgraded)continue;anyPrimitiveCar=true;updateCar(carMeshes.body,c.bodyIndex,c.x,1.76,c.z,2.7,.66,1.3);updateCar(carMeshes.cabin,c.cabinIndex,c.x-.18*c.direction,2.18,c.z,1.32,.42,1.12);updateCar(carMeshes.lamp,c.lampIndex,c.x+c.direction*1.38,1.72,c.z,.07,.14,1.04);if(carMeshes.tail)updateCar(carMeshes.tail,c.tailIndex,c.x-c.direction*1.38,1.74,c.z,.07,.13,.98);}
-    if(anyPrimitiveCar)Object.values(carMeshes).filter(Boolean).forEach(m=>m.instanceMatrix.needsUpdate=true);
+    if(anyPrimitiveCar){Object.values(carMeshes).filter(Boolean).forEach(m=>{m.visible=true;m.instanceMatrix.needsUpdate=true;});}
+    else if(carEntries.length>0){Object.values(carMeshes).filter(Boolean).forEach(m=>{m.visible=false;});}
     trafficUpgrade.update();
-  },dispose(){if(disposed)return;disposed=true;for(const fn of propCleanups.splice(0)){try{fn();}catch{}}foundationPlinths?.dispose();boatWakes?.dispose();disposeGroup(group,[...Object.values(geom),...Object.values(mat),...extraOwned]);}};
+  },dispose(){if(disposed)return;disposed=true;for(const fn of propCleanups.splice(0)){try{fn();}catch{}}forwardVessel?.dispose();foundationPlinths?.dispose();boatWakes?.dispose();disposeGroup(group,[...Object.values(geom),...Object.values(mat),...extraOwned]);}};
 }
