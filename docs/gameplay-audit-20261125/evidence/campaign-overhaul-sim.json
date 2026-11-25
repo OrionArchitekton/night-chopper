@@ -1,0 +1,1241 @@
+{
+  "auditedCommit": "4d15f5905ea6d9090221573881b4846c6dc89bc7",
+  "timestamp": "2026-11-25T17:38:00.070Z",
+  "stage1ToastTimeline": [
+    {
+      "t": 0,
+      "type": "start"
+    },
+    {
+      "t": 0.42,
+      "type": "earlyFlightPrompt",
+      "text": "Lift clear of South Quay and sweep toward the harbor beacons."
+    },
+    {
+      "t": 1.82,
+      "type": "earlyFlightPrompt",
+      "text": "Hold steady above survivors to hoist them aboard before patrol arrives."
+    },
+    {
+      "t": 3.52,
+      "type": "earlyFlightPrompt",
+      "text": "Drop rescued crew at the Coast Guard Cutter once the patrol threat clears."
+    }
+  ],
+  "frame1SlingLoadStages": [
+    {
+      "stage": 1,
+      "name": "Harbor Lights",
+      "slingLoadedOnFrame1": false,
+      "slingTargetSiteIndex": null,
+      "slingKind": null,
+      "slingLoadedEventText": null,
+      "allFrame1TextEvents": []
+    },
+    {
+      "stage": 2,
+      "name": "Neon Crossing",
+      "slingLoadedOnFrame1": true,
+      "slingTargetSiteIndex": 2,
+      "slingKind": "generator",
+      "slingLoadedEventText": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 03",
+      "allFrame1TextEvents": [
+        {
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 03"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "name": "Afterlight",
+      "slingLoadedOnFrame1": true,
+      "slingTargetSiteIndex": 1,
+      "slingKind": "generator",
+      "slingLoadedEventText": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02",
+      "allFrame1TextEvents": [
+        {
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "name": "Ember Ridge",
+      "slingLoadedOnFrame1": true,
+      "slingTargetSiteIndex": 1,
+      "slingKind": "generator",
+      "slingLoadedEventText": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02",
+      "allFrame1TextEvents": [
+        {
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "name": "Frostline",
+      "slingLoadedOnFrame1": true,
+      "slingTargetSiteIndex": 2,
+      "slingKind": "cryo",
+      "slingLoadedEventText": "SLING POD LOADED (CRYO) · DELIVER TO RESCUE 03",
+      "allFrame1TextEvents": [
+        {
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (CRYO) · DELIVER TO RESCUE 03"
+        }
+      ]
+    },
+    {
+      "stage": 6,
+      "name": "Dawn Citadel",
+      "slingLoadedOnFrame1": true,
+      "slingTargetSiteIndex": 1,
+      "slingKind": "generator",
+      "slingLoadedEventText": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02",
+      "allFrame1TextEvents": [
+        {
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        }
+      ]
+    },
+    {
+      "stage": 7,
+      "name": "Rainfall Basin",
+      "slingLoadedOnFrame1": true,
+      "slingTargetSiteIndex": 1,
+      "slingKind": "generator",
+      "slingLoadedEventText": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02",
+      "allFrame1TextEvents": [
+        {
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        }
+      ]
+    },
+    {
+      "stage": 8,
+      "name": "Wildfire Reach",
+      "slingLoadedOnFrame1": true,
+      "slingTargetSiteIndex": 1,
+      "slingKind": "retardant",
+      "slingLoadedEventText": "SLING POD LOADED (RETARDANT) · DELIVER TO RESCUE 02",
+      "allFrame1TextEvents": [
+        {
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (RETARDANT) · DELIVER TO RESCUE 02"
+        }
+      ]
+    },
+    {
+      "stage": 9,
+      "name": "Polar Crown",
+      "slingLoadedOnFrame1": true,
+      "slingTargetSiteIndex": 1,
+      "slingKind": "cryo",
+      "slingLoadedEventText": "SLING POD LOADED (CRYO) · DELIVER TO RESCUE 02",
+      "allFrame1TextEvents": [
+        {
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (CRYO) · DELIVER TO RESCUE 02"
+        }
+      ]
+    },
+    {
+      "stage": 10,
+      "name": "Stormbreak Caldera",
+      "slingLoadedOnFrame1": true,
+      "slingTargetSiteIndex": 1,
+      "slingKind": "retardant",
+      "slingLoadedEventText": "SLING POD LOADED (RETARDANT) · DELIVER TO RESCUE 02",
+      "allFrame1TextEvents": [
+        {
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (RETARDANT) · DELIVER TO RESCUE 02"
+        }
+      ]
+    }
+  ],
+  "stage2RunawayTrainProbe": {
+    "before": {
+      "x": -76,
+      "z": -21,
+      "phase": "rail_barricade_breach",
+      "trainSpeedMult": 1
+    },
+    "hasEarlyHud": null,
+    "sampleEvery5s": [
+      {
+        "t": 0,
+        "x": -75.9,
+        "z": -21,
+        "phase": "rail_barricade_breach",
+        "trainSpeedMult": 1
+      },
+      {
+        "t": 5,
+        "x": -45.9,
+        "z": -21,
+        "phase": "rail_barricade_breach",
+        "trainSpeedMult": 1
+      },
+      {
+        "t": 10,
+        "x": -15.9,
+        "z": -21,
+        "phase": "rail_barricade_breach",
+        "trainSpeedMult": 1
+      },
+      {
+        "t": 15,
+        "x": 14.1,
+        "z": -21,
+        "phase": "rail_barricade_breach",
+        "trainSpeedMult": 1
+      },
+      {
+        "t": 20,
+        "x": 44.1,
+        "z": -21,
+        "phase": "train_intercept",
+        "trainSpeedMult": 1.45
+      },
+      {
+        "t": 25,
+        "x": 74.1,
+        "z": -21,
+        "phase": "train_intercept",
+        "trainSpeedMult": 1.45
+      },
+      {
+        "t": 30,
+        "x": 47.9,
+        "z": -21,
+        "phase": "train_intercept",
+        "trainSpeedMult": 1.45
+      },
+      {
+        "t": 35,
+        "x": 27,
+        "z": -21,
+        "phase": "train_intercept",
+        "trainSpeedMult": 1.45
+      },
+      {
+        "t": 40,
+        "x": 27,
+        "z": -21,
+        "phase": "train_intercept",
+        "trainSpeedMult": 1.45
+      },
+      {
+        "t": 45,
+        "x": -42.1,
+        "z": -21,
+        "phase": "train_intercept",
+        "trainSpeedMult": 1.45
+      }
+    ]
+  },
+  "stage4CanyonSamOverwriteProbe": {
+    "maxSliceLock": 1,
+    "maxGameSamLock": 0,
+    "canyonRadarLockEmitted": true,
+    "trace": [
+      {
+        "t": 0,
+        "playerY": 18.03,
+        "sliceLock": 0,
+        "gameSamLock": 0
+      },
+      {
+        "t": 1,
+        "playerY": 24.1,
+        "sliceLock": 0.288,
+        "gameSamLock": 0
+      },
+      {
+        "t": 2,
+        "playerY": 24.06,
+        "sliceLock": 0.742,
+        "gameSamLock": 0
+      },
+      {
+        "t": 3,
+        "playerY": 24.01,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 4,
+        "playerY": 24.03,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 5,
+        "playerY": 24.01,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 6,
+        "playerY": 24.07,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 7,
+        "playerY": 24.01,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 8,
+        "playerY": 24.1,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 9,
+        "playerY": 24.03,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 10,
+        "playerY": 24.03,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 11,
+        "playerY": 24.01,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 12,
+        "playerY": 24.07,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 13,
+        "playerY": 24.01,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      },
+      {
+        "t": 14,
+        "playerY": 24.1,
+        "sliceLock": 1,
+        "gameSamLock": 0
+      }
+    ]
+  },
+  "stage5GondolaProbe": {
+    "defaultGondolaActive": false,
+    "cableOptInGondolaActive": true,
+    "earlySlicePendulumOffset": {
+      "x": -0.17933897434730428,
+      "z": 0.0010295301959207138
+    },
+    "earlySliceWindForce": 8.9149,
+    "gondolaPosAfter35s": {
+      "x": -30,
+      "y": 26.65,
+      "z": 14.96
+    }
+  },
+  "stage7FloodCrestProbe": {
+    "time": 50,
+    "floodCrestY": 3.5000000000003864,
+    "submergedAfter50s": [
+      {
+        "x": -72,
+        "z": -61,
+        "y": 9,
+        "submerged": false
+      },
+      {
+        "x": 3,
+        "z": -64,
+        "y": 11,
+        "submerged": false
+      },
+      {
+        "x": 73,
+        "z": -65,
+        "y": 9,
+        "submerged": false
+      },
+      {
+        "x": 5,
+        "z": -4,
+        "y": 8,
+        "submerged": false
+      },
+      {
+        "x": 76,
+        "z": 55,
+        "y": 10,
+        "submerged": false
+      },
+      {
+        "x": -18.999999999992497,
+        "z": 25,
+        "y": 2.3,
+        "submerged": false
+      }
+    ],
+    "lateHudStateComputedButUnusedInMain": null,
+    "initialSiteHeights": [
+      {
+        "idx": 0,
+        "y": 9,
+        "x": -72,
+        "z": -61,
+        "submergedAtStart": false
+      },
+      {
+        "idx": 1,
+        "y": 11,
+        "x": 3,
+        "z": -64,
+        "submergedAtStart": false
+      },
+      {
+        "idx": 2,
+        "y": 9,
+        "x": 73,
+        "z": -65,
+        "submergedAtStart": false
+      },
+      {
+        "idx": 3,
+        "y": 8,
+        "x": 5,
+        "z": -4,
+        "submergedAtStart": false
+      },
+      {
+        "idx": 4,
+        "y": 10,
+        "x": 76,
+        "z": 55,
+        "submergedAtStart": false
+      },
+      {
+        "idx": 5,
+        "y": 2.3,
+        "x": -31,
+        "z": 25,
+        "submergedAtStart": false
+      }
+    ]
+  },
+  "stage9AltitudeTrapProbe": {
+    "bossName": "Borealis",
+    "bossPhase": 1,
+    "playerY": 21.14,
+    "playerIcingAfter6sAt28m": 0,
+    "flakTurretsOnMap": 2,
+    "flakEmittedAt28m": 0,
+    "lateSliceHud": null
+  },
+  "rank3KeystoneLiveBug": {
+    "reactiveShieldAndMicroSalvo": {
+      "expectedMaxHp": 255,
+      "actualPlayerMaxHp": 220,
+      "expectedMaxRockets": 20,
+      "actualStartingRockets": 18
+    },
+    "rescueBulkheadAndThermobaric": {
+      "expectedCabinFromResolver": 5,
+      "noteArmorRank2AddsCabinInSarState": true,
+      "actualCabinBeforeBulkheadBug": 6,
+      "actualCabinWithBulkheadPostAttach": 6,
+      "expectedThermobaricMult": 1.3,
+      "actualFiredRocketDamage": 95,
+      "expectedRocketDamageIfThermoApplied": 123.5
+    }
+  },
+  "stormSurgeDeadMultipliers": {
+    "configuredMultipliers": {
+      "id": "storm_surge",
+      "name": "Storm Surge",
+      "short": "Storm Surge",
+      "tag": "ELITE REMIX · +35% SCORE",
+      "unlockCondition": "campaign_victory",
+      "scoreMult": 1.35,
+      "enemyHealthMult": 1.25,
+      "enemyFireRateMult": 1.2,
+      "windForceMult": 1.4,
+      "bossHealthMult": 1.25,
+      "description": "Post-campaign storm remix with intensified crosswinds, denser SAM corridors, armored bosses, and +35% score bonus."
+    },
+    "actualBaseBossHp": 320,
+    "actualStormSurgeBossHp": 320,
+    "actualBaseDroneHp": 64,
+    "actualStormSurgeDroneHp": 64,
+    "scoreMultApplied": 1.62
+  },
+  "bossTelegraphSplit": [
+    {
+      "stage": 1,
+      "mission": "Harbor Lights",
+      "bossName": "Harbor Warden",
+      "bossHp": 320,
+      "usesNc27Encounter": true,
+      "bossTelegraphActivatedAfter15sCombat": false
+    },
+    {
+      "stage": 2,
+      "mission": "Neon Crossing",
+      "bossName": "Crosswind",
+      "bossHp": 448.00000000000006,
+      "usesNc27Encounter": false,
+      "bossTelegraphActivatedAfter15sCombat": true
+    },
+    {
+      "stage": 3,
+      "mission": "Afterlight",
+      "bossName": "Blackout",
+      "bossHp": 595.2,
+      "usesNc27Encounter": false,
+      "bossTelegraphActivatedAfter15sCombat": true
+    },
+    {
+      "stage": 4,
+      "mission": "Ember Ridge",
+      "bossName": "Ridgekeeper",
+      "bossHp": 761.5999999999999,
+      "usesNc27Encounter": false,
+      "bossTelegraphActivatedAfter15sCombat": true
+    },
+    {
+      "stage": 5,
+      "mission": "Frostline",
+      "bossName": "Whiteout",
+      "bossHp": 947.2,
+      "usesNc27Encounter": false,
+      "bossTelegraphActivatedAfter15sCombat": true
+    },
+    {
+      "stage": 6,
+      "mission": "Dawn Citadel",
+      "bossName": "Daybreak",
+      "bossHp": 1152,
+      "usesNc27Encounter": true,
+      "bossTelegraphActivatedAfter15sCombat": false
+    },
+    {
+      "stage": 7,
+      "mission": "Rainfall Basin",
+      "bossName": "Downpour",
+      "bossHp": 1376,
+      "usesNc27Encounter": false,
+      "bossTelegraphActivatedAfter15sCombat": true
+    },
+    {
+      "stage": 8,
+      "mission": "Wildfire Reach",
+      "bossName": "Firebrand",
+      "bossHp": 1619.1999999999998,
+      "usesNc27Encounter": false,
+      "bossTelegraphActivatedAfter15sCombat": true
+    },
+    {
+      "stage": 9,
+      "mission": "Polar Crown",
+      "bossName": "Borealis",
+      "bossHp": 1881.6,
+      "usesNc27Encounter": false,
+      "bossTelegraphActivatedAfter15sCombat": true
+    },
+    {
+      "stage": 10,
+      "mission": "Stormbreak Caldera",
+      "bossName": "Tempest",
+      "bossHp": 2163.2000000000003,
+      "usesNc27Encounter": true,
+      "bossTelegraphActivatedAfter15sCombat": false
+    }
+  ],
+  "full10StageMatrix": [
+    {
+      "stage": 1,
+      "name": "Harbor Lights",
+      "requiredRescues": 3,
+      "mapRescueSites": 3,
+      "evacueeTotal": 3,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Harbor Warden",
+      "bossHp": 320,
+      "textEventsInFirst45s": 11,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0.4,
+          "type": "earlyFlightPrompt",
+          "text": "Lift clear of South Quay and sweep toward the harbor beacons."
+        },
+        {
+          "t": 1.8,
+          "type": "earlyFlightPrompt",
+          "text": "Hold steady above survivors to hoist them aboard before patrol arrives."
+        },
+        {
+          "t": 3.5,
+          "type": "earlyFlightPrompt",
+          "text": "Drop rescued crew at the Coast Guard Cutter once the patrol threat clears."
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 03 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] DROP JAMMER (+350) OR [2] BLAST DEPOT (+325)"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · CRANE COLLAPSING ON QUAY AT RESCUE 01 (40s · +300)"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "COASTAL SQUALL INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · SILENCE EW JAMMER · +350 +1 ROCKET"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "COASTAL SQUALL · CROSSWIND RISING"
+        },
+        {
+          "t": 33.7,
+          "type": "escortStalled",
+          "text": "ESCORT VEHICLE DISABLED · 10S REPAIR STALL"
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "name": "Neon Crossing",
+      "requiredRescues": 4,
+      "mapRescueSites": 4,
+      "evacueeTotal": 4,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Crosswind",
+      "bossHp": 400,
+      "textEventsInFirst45s": 9,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0,
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 03"
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 02 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] CLEAR FLAK (+350) OR [2] SPOTTER (+600)"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · BARGE BREAKING MOORING AT RESCUE 03 (40s · +300)"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "STORM FRONT INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · NEUTRALIZE FLAK AA · +350 +1 ROCKET"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "STORM FRONT · HEAVY RAIN & GUSTS"
+        },
+        {
+          "t": 33.5,
+          "type": "escortStalled",
+          "text": "ESCORT VEHICLE DISABLED · 10S REPAIR STALL"
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "name": "Afterlight",
+      "requiredRescues": 5,
+      "mapRescueSites": 5,
+      "evacueeTotal": 5,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Blackout",
+      "bossHp": 480,
+      "textEventsInFirst45s": 10,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0,
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        },
+        {
+          "t": 18,
+          "type": "blackoutSurge",
+          "text": "GRID BLACKOUT · DESTROY CAPACITOR, RESTORE POWER, OR EXFIL AT LIFEBOAT"
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 01 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] DROP JAMMER (+350) OR [2] SPOTTER (+600)"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · STORM SURGE RISING AT RESCUE 02 (40s · +300)"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "SEA SQUALL INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · SILENCE EW JAMMER · +350 +1 ROCKET"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "SEA SQUALL · STEER INTO THE CROSSWIND"
+        },
+        {
+          "t": 31.2,
+          "type": "escortStalled",
+          "text": "ESCORT VEHICLE DISABLED · 10S REPAIR STALL"
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "name": "Ember Ridge",
+      "requiredRescues": 6,
+      "mapRescueSites": 6,
+      "evacueeTotal": 6,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Ridgekeeper",
+      "bossHp": 560,
+      "textEventsInFirst45s": 9,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0,
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 01 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] CLEAR FLAK (+350) OR [2] SPOTTER (+600)"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · QUARRY RIG SLIPPING AT RESCUE 03 (40s · +300)"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "CANYON GUST INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · NEUTRALIZE FLAK AA · +350 +1 ROCKET"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "CANYON GUST · DUST FRONT SWEEPING THROUGH"
+        },
+        {
+          "t": 32.3,
+          "type": "escortStalled",
+          "text": "ESCORT VEHICLE DISABLED · 10S REPAIR STALL"
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "name": "Frostline",
+      "requiredRescues": 7,
+      "mapRescueSites": 7,
+      "evacueeTotal": 7,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Whiteout",
+      "bossHp": 640,
+      "textEventsInFirst45s": 10,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0,
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (CRYO) · DELIVER TO RESCUE 03"
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 02 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] DROP JAMMER (+350) OR [2] SPOTTER (+600)"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · ICE SHELF CRACKING AT RESCUE 04 (40s · +300)"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "WHITEOUT SQUALL INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · SILENCE EW JAMMER · +350 +1 ROCKET"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "WHITEOUT SQUALL · REDUCED VISIBILITY"
+        },
+        {
+          "t": 39.7,
+          "type": "chainBlast",
+          "text": "HAZARD TAKEDOWN · +200"
+        },
+        {
+          "t": 39.8,
+          "type": "escortStalled",
+          "text": "ESCORT VEHICLE DISABLED · 10S REPAIR STALL"
+        }
+      ]
+    },
+    {
+      "stage": 6,
+      "name": "Dawn Citadel",
+      "requiredRescues": 8,
+      "mapRescueSites": 8,
+      "evacueeTotal": 8,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Daybreak",
+      "bossHp": 720,
+      "textEventsInFirst45s": 12,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0,
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        },
+        {
+          "t": 17.7,
+          "type": "crit",
+          "text": "FLANK CRIT"
+        },
+        {
+          "t": 17.7,
+          "type": "chainBlast",
+          "text": "HAZARD TAKEDOWN · +200"
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 05 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] DROP JAMMER (+350) OR [2] SPOTTER (+600)"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · CROWN TOWER COLLAPSING AT RESCUE 03 (40s · +300)"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "DESERT GALE INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · SILENCE EW JAMMER · +350 +1 ROCKET"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "DESERT GALE · HIGH CROSSWIND"
+        },
+        {
+          "t": 36.5,
+          "type": "escortStalled",
+          "text": "ESCORT VEHICLE DISABLED · 10S REPAIR STALL"
+        },
+        {
+          "t": 44.3,
+          "type": "chainBlast",
+          "text": "HAZARD TAKEDOWN · +200"
+        }
+      ]
+    },
+    {
+      "stage": 7,
+      "name": "Rainfall Basin",
+      "requiredRescues": 9,
+      "mapRescueSites": 9,
+      "evacueeTotal": 9,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Downpour",
+      "bossHp": 800,
+      "textEventsInFirst45s": 14,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0,
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        },
+        {
+          "t": 12,
+          "type": "lateMissionFloodWarning",
+          "text": "SPILLWAY SURGE SIREN - FLOODWATERS RISING IN 8S"
+        },
+        {
+          "t": 20,
+          "type": "lateMissionFloodCrest",
+          "text": "FLOOD CREST - LOW PADS SUBMERGED UNLESS CAPACITOR CLEARED"
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 06 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] DROP JAMMER (+350) OR [2] SPOTTER (+600)"
+        },
+        {
+          "t": 22.4,
+          "type": "chainBlast",
+          "text": "HAZARD TAKEDOWN · +200"
+        },
+        {
+          "t": 23.1,
+          "type": "chainBlast",
+          "text": "HAZARD TAKEDOWN · +200"
+        },
+        {
+          "t": 23.1,
+          "type": "escortCleared",
+          "text": "ESCORT DEFENDED · +450 · +1 ROCKET"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · SPILLWAY OVERFLOWING AT RESCUE 02 (40s · +300)"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "MONSOON SURGE INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · SILENCE EW JAMMER · +350 +1 ROCKET"
+        },
+        {
+          "t": 30,
+          "type": "lateMissionFloodReceding",
+          "text": "SURGE RECEDING - LOW LZS REOPENING"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "MONSOON SURGE · LIGHTNING & HEAVY RAIN"
+        }
+      ]
+    },
+    {
+      "stage": 8,
+      "name": "Wildfire Reach",
+      "requiredRescues": 10,
+      "mapRescueSites": 10,
+      "evacueeTotal": 10,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Firebrand",
+      "bossHp": 880,
+      "textEventsInFirst45s": 9,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0,
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (RETARDANT) · DELIVER TO RESCUE 02"
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 06 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] DROP JAMMER (+350) OR [2] SPOTTER (+600)"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · WILDFIRE CLOSING ON LOOKOUT AT RESCUE 06 (40s · +300)"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "EMBER FRONT INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · SILENCE EW JAMMER · +350 +1 ROCKET"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "EMBER FRONT · THERMAL UPDRAFTS BOOST ENERGY"
+        },
+        {
+          "t": 33.9,
+          "type": "escortStalled",
+          "text": "ESCORT VEHICLE DISABLED · 10S REPAIR STALL"
+        }
+      ]
+    },
+    {
+      "stage": 9,
+      "name": "Polar Crown",
+      "requiredRescues": 11,
+      "mapRescueSites": 11,
+      "evacueeTotal": 11,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Borealis",
+      "bossHp": 960,
+      "textEventsInFirst45s": 11,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0,
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (CRYO) · DELIVER TO RESCUE 02"
+        },
+        {
+          "t": 16.5,
+          "type": "lateMissionConvoyLost",
+          "text": "ICEBREAKER CONVOY HULL COMPROMISED - REROUTING SHELTER ESCORT"
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 06 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] DROP JAMMER (+350) OR [2] SPOTTER (+600)"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · GLACIER CREVASSE SHIFTING AT RESCUE 03 (40s · +300)"
+        },
+        {
+          "t": 24,
+          "type": "whiteoutPulse",
+          "text": "WHITEOUT SQUALL · FLARE [X] OR PATHFINDER [B] LIGHTS BEACONS"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "ARCTIC SQUALL INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · SILENCE EW JAMMER · +350 +1 ROCKET"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "ARCTIC SQUALL · BLIZZARD GUSTS"
+        },
+        {
+          "t": 37,
+          "type": "escortStalled",
+          "text": "ESCORT VEHICLE DISABLED · 10S REPAIR STALL"
+        }
+      ]
+    },
+    {
+      "stage": 10,
+      "name": "Stormbreak Caldera",
+      "requiredRescues": 12,
+      "mapRescueSites": 12,
+      "evacueeTotal": 12,
+      "hasFarpPad": false,
+      "hasForwardVessel": false,
+      "forwardVesselName": null,
+      "bossName": "Tempest",
+      "bossHp": 1040,
+      "textEventsInFirst45s": 9,
+      "sampleAlertsInFirst45s": [
+        {
+          "t": 0,
+          "type": "slingLoaded",
+          "text": "SLING POD LOADED (RETARDANT) · DELIVER TO RESCUE 02"
+        },
+        {
+          "t": 20,
+          "type": "escortStarted",
+          "text": "CONVOY AMBUSH AT RESCUE 07 · INTERCEPT RAIDERS!"
+        },
+        {
+          "t": 22,
+          "type": "radioChoice",
+          "text": "RADIO DISPATCH · [1] DROP JAMMER (+350) OR [2] SPOTTER (+600)"
+        },
+        {
+          "t": 24,
+          "type": "urgentCall",
+          "text": "GOLDEN HOUR · MAGMA VENT ERUPTING AT RESCUE 03 (40s · +300)"
+        },
+        {
+          "t": 26,
+          "type": "weatherFront",
+          "text": "PYROCLASTIC SURGE INBOUND · 5s"
+        },
+        {
+          "t": 28,
+          "type": "altWeatherShift",
+          "text": "UPPER-AIR LIGHTNING (18S) · FLY BELOW 22 M!"
+        },
+        {
+          "t": 29.5,
+          "type": "radioOrder",
+          "text": "RADIO ORDER · SILENCE EW JAMMER · +350 +1 ROCKET"
+        },
+        {
+          "t": 30.5,
+          "type": "weatherFront",
+          "text": "PYROCLASTIC SURGE · ASH CLOUD & LIGHTNING"
+        },
+        {
+          "t": 33.1,
+          "type": "escortStalled",
+          "text": "ESCORT VEHICLE DISABLED · 10S REPAIR STALL"
+        }
+      ]
+    }
+  ]
+}

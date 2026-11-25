@@ -1,0 +1,30 @@
+# Night Chopper: Afterlight 3D - Independent Audio Audit Index
+
+- **Audited Repository:** `/home/orion/src/play/night-chopper` (`OrionArchitekton/night-chopper`)
+- **Active Release:** `v7.0.0` (`SAVE_SCHEMA_VERSION = 7`)
+- **Audited Canonical Commit SHA:** `4d15f5905ea6d9090221573881b4846c6dc89bc7` (Merge PR `#48`)
+- **Isolated Audit Branch & Worktree:** `codex/night-chopper-audio-audit-20261125` at `/home/orion/.worktrees/codex/night-chopper-audio-audit-20261125`
+- **Canonical Mutation Status:** Zero canonical game files modified; all audit artifacts reside strictly under `docs/audio-audit-20261125/`
+
+## Required Deliverables (1 - 12)
+
+1. [01-EXECUTIVE-AUDIO-QUALITY-ASSESSMENT.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/01-EXECUTIVE-AUDIO-QUALITY-ASSESSMENT.md) - Studio-director assessment, domain scorecard, strengths, and top 8 systemic findings
+2. [02-AUDIO-ARCHITECTURE-INVENTORY.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/02-AUDIO-ARCHITECTURE-INVENTORY.md) - Web Audio API signal graph, bus staging, lifecycle, spatialization, and test blind spots
+3. [03-AUDIO-ASSET-AND-LICENSING-INVENTORY.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/03-AUDIO-ASSET-AND-LICENSING-INVENTORY.md) - EBU R128, spectral, Mid/Side, loop-seam, runtime status, and CC0/MIT/Apache-2.0 provenance across all 15 assets + estate kits
+4. [04-LEVEL-BY-LEVEL-LISTENING-ASSESSMENTS.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/04-LEVEL-BY-LEVEL-LISTENING-ASSESSMENTS.md) - Explicit physical listening disclosure, global modes/aircraft review, and all-10 mission assessments & soundscape briefs
+5. [05-SOUND-EVENT-COVERAGE-MATRIX.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/05-SOUND-EVENT-COVERAGE-MATRIX.md) - Complete audit of `128` emitted events vs `81` `AudioEngine.play()` cases, orphaned assets, and `37` silent events
+6. [06-AUDIO-QUALITY-AND-MIXING-ANALYSIS.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/06-AUDIO-QUALITY-AND-MIXING-ANALYSIS.md) - Gain staging, `LRA` (`0.9-2.6 LU`), `Spk180` small-speaker collapse, Haas inversion, double reverb/attenuation, and target engineering specs
+7. [07-PROPOSED-PROFESSIONAL-SOUND-DIRECTION.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/07-PROPOSED-PROFESSIONAL-SOUND-DIRECTION.md) - Sonic identity bible, aircraft/vehicle systems, combat differentiation, SAR arc, 10 boss signatures, and radio voice analysis
+8. [08-ADAPTIVE-MUSIC-DESIGN-PROPOSAL.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/08-ADAPTIVE-MUSIC-DESIGN-PROPOSAL.md) - 5 harmonic suites (`76-126 BPM`), Hangar & Victory themes, hybrid Opus instrument stems, key-locked stingers, and intentional silence
+9. [09-AUDIO-PRODUCTION-TOOLING-AND-PIPELINE.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/09-AUDIO-PRODUCTION-TOOLING-AND-PIPELINE.md) - Survey of installed Astraeus/Atlas audio & TTS/music tooling, licenses, pipeline gaps, and `audio_bake` v2 workflow
+10. [10-PRIORITIZED-AUDIO-BACKLOG.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/10-PRIORITIZED-AUDIO-BACKLOG.md) & [backlog.json](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/backlog.json) - `30` structured `P0`-`P3` findings (`SND-001`..`SND-030`) with all 12 required attributes
+11. [11-AUDIO-REGRESSION-AND-ACCEPTANCE-FRAMEWORK.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/11-AUDIO-REGRESSION-AND-ACCEPTANCE-FRAMEWORK.md) - Automated offline, event-coverage, headless Chromium PCM, and human listening gates
+12. [12-COMPREHENSIVE-IMPLEMENTATION-ROADMAP.md](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/12-COMPREHENSIVE-IMPLEMENTATION-ROADMAP.md) - 5-wave TDD implementation plan (`Wave A`..`Wave E`)
+
+## Supporting Empirical Artifacts
+
+- **Measurements:** [`asset_signal_metrics.json`](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/measurements/asset_signal_metrics.json), [`event_coverage_matrix.json`](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/measurements/event_coverage_matrix.json), [`live_listening_telemetry.json`](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/measurements/live_listening_telemetry.json)
+- **Live Gameplay Recordings (`13` `.ogg` files, `1,205,111 B`):** [`recordings/manifest.json`](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/recordings/manifest.json)
+- **Isolated Audio Reimagining Studies (`6` `.ogg` files, `764,393 B`):** [`prototypes/manifest.json`](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/prototypes/manifest.json)
+- **Reproducible Audit Tools:** [`analyze_baseline_assets.py`](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/tools/analyze_baseline_assets.py), [`run_listening_audit.py`](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/tools/run_listening_audit.py), [`build_audio_studies.py`](file:///home/orion/.worktrees/codex/night-chopper-audio-audit-20261125/docs/audio-audit-20261125/tools/build_audio_studies.py)
+- **Estate Research Vault Synthesis:** [`2026-11-25-night-chopper-afterlight-audio-audit.md`](file:///home/orion/src/orion-estate/knowledge-vault/research/2026-11-25-night-chopper-afterlight-audio-audit.md)

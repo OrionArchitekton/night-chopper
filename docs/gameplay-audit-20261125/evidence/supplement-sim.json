@@ -1,0 +1,319 @@
+{
+  "stage9IcingAndFlakAt28mProtected": {
+    "playerY": 64,
+    "icingLevel": 0.51,
+    "flaksEmittedIn6s": 4
+  },
+  "rookieAutoGuard": {
+    "triggered": false,
+    "shieldAfter": 2.2,
+    "hpAfter": 14.2
+  },
+  "defeatFlow": {
+    "finalState": "defeat",
+    "livesAfter": 0,
+    "defeatEventEmitted": true
+  },
+  "distAssets": [
+    {
+      "name": "airframe-normal--wrVm5UX.webp",
+      "bytes": 39524
+    },
+    {
+      "name": "airframe-orm-dqs5WWBc.webp",
+      "bytes": 21380
+    },
+    {
+      "name": "biome-asphalt-albedo-Dy-oV6S5.webp",
+      "bytes": 5322
+    },
+    {
+      "name": "biome-asphalt-normal-C7aKi5Tz.webp",
+      "bytes": 89834
+    },
+    {
+      "name": "biome-asphalt-orm-x0Js59xZ.webp",
+      "bytes": 17110
+    },
+    {
+      "name": "biome-basalt-albedo-4Wgi0QIA.webp",
+      "bytes": 7824
+    },
+    {
+      "name": "biome-basalt-normal-BHULeVlF.webp",
+      "bytes": 122740
+    },
+    {
+      "name": "biome-basalt-orm-B5GIPqhp.webp",
+      "bytes": 31252
+    },
+    {
+      "name": "biome-concrete-albedo-BINVbG97.webp",
+      "bytes": 4360
+    },
+    {
+      "name": "biome-concrete-normal-DJDmistt.webp",
+      "bytes": 48164
+    },
+    {
+      "name": "biome-concrete-orm-CywdQJQG.webp",
+      "bytes": 7062
+    },
+    {
+      "name": "biome-sandstone-normal-CwFQGL8o.webp",
+      "bytes": 81336
+    },
+    {
+      "name": "biome-sandstone-orm-CDp3X887.webp",
+      "bytes": 7562
+    },
+    {
+      "name": "biome-snow-normal-TvUCTINQ.webp",
+      "bytes": 51704
+    },
+    {
+      "name": "biome-snow-orm-BJ-AS3xx.webp",
+      "bytes": 9532
+    },
+    {
+      "name": "biome-stone-normal-DSvKdQDg.webp",
+      "bytes": 72642
+    },
+    {
+      "name": "biome-stone-orm-CcZMRNRO.webp",
+      "bytes": 9412
+    },
+    {
+      "name": "boss-armor-normal-0Le3VPPJ.webp",
+      "bytes": 30496
+    },
+    {
+      "name": "boss-armor-orm-C0d2pz9C.webp",
+      "bytes": 20348
+    },
+    {
+      "name": "building-facades-BD2KFs7n.webp",
+      "bytes": 42170
+    },
+    {
+      "name": "canal-BB-QLzNa.webp",
+      "bytes": 17070
+    },
+    {
+      "name": "canal-ibl-BVBG8boL.hdr",
+      "bytes": 52943
+    },
+    {
+      "name": "canal-low-BVht4krx.webp",
+      "bytes": 7224
+    },
+    {
+      "name": "canyon-DmAqJsm7.webp",
+      "bytes": 24948
+    },
+    {
+      "name": "canyon-ibl-7fypw4aD.hdr",
+      "bytes": 56343
+    },
+    {
+      "name": "canyon-low-B_3Em9sG.webp",
+      "bytes": 9586
+    },
+    {
+      "name": "citadel-C3tQqBTP.webp",
+      "bytes": 24096
+    },
+    {
+      "name": "citadel-ibl-BQOoDoyK.hdr",
+      "bytes": 57087
+    },
+    {
+      "name": "citadel-low-CgYPMiRb.webp",
+      "bytes": 9998
+    },
+    {
+      "name": "cockpit-mfd-BqTC9TC6.webp",
+      "bytes": 24842
+    },
+    {
+      "name": "copper-basin-rock-BJ2z9nHn.webp",
+      "bytes": 65486
+    },
+    {
+      "name": "foliage-albedo-CsD1LTLn.webp",
+      "bytes": 135296
+    },
+    {
+      "name": "foliage-normal-C2q7pCeU.webp",
+      "bytes": 157480
+    },
+    {
+      "name": "foliage-orm-LPm-7pqi.webp",
+      "bytes": 124720
+    },
+    {
+      "name": "game-shared-j9siz0rj.js",
+      "bytes": 33072
+    },
+    {
+      "name": "glacier-8d0auP_I.webp",
+      "bytes": 19982
+    },
+    {
+      "name": "glacier-ibl-BAEQJbGv.hdr",
+      "bytes": 54077
+    },
+    {
+      "name": "glacier-low-DxU2__Ax.webp",
+      "bytes": 7768
+    },
+    {
+      "name": "harbor-DJ2Dkfhc.webp",
+      "bytes": 22156
+    },
+    {
+      "name": "harbor-ibl-CeN9STgI.hdr",
+      "bytes": 55731
+    },
+    {
+      "name": "harbor-low-BJX4xPyq.webp",
+      "bytes": 9514
+    },
+    {
+      "name": "index-DgOqXgol.js",
+      "bytes": 415347
+    },
+    {
+      "name": "index-dUme53UN.css",
+      "bytes": 117380
+    },
+    {
+      "name": "interiors-grid-B_zTnJDl.webp",
+      "bytes": 52188
+    },
+    {
+      "name": "islands-BrBZqtWf.webp",
+      "bytes": 14482
+    },
+    {
+      "name": "islands-ibl-vMIpoS0E.hdr",
+      "bytes": 53840
+    },
+    {
+      "name": "islands-low-HKSR3PSn.webp",
+      "bytes": 6120
+    },
+    {
+      "name": "rain-BIWKAYtm.webp",
+      "bytes": 13498
+    },
+    {
+      "name": "rain-ibl-CTe_rxq-.hdr",
+      "bytes": 56825
+    },
+    {
+      "name": "rain-low-Bj_ImZ0x.webp",
+      "bytes": 5566
+    },
+    {
+      "name": "snow-BTLwZkDV.webp",
+      "bytes": 15186
+    },
+    {
+      "name": "snow-ibl-FFt4tmSp.hdr",
+      "bytes": 52707
+    },
+    {
+      "name": "snow-low-COZaNVrq.webp",
+      "bytes": 6748
+    },
+    {
+      "name": "vendor-three-Bt_uW89K.js",
+      "bytes": 793353
+    },
+    {
+      "name": "vfx-downwash-col-BtagoeEO.webp",
+      "bytes": 122076
+    },
+    {
+      "name": "vfx-downwash-neg-C0z1w78G.webp",
+      "bytes": 143124
+    },
+    {
+      "name": "vfx-downwash-pos-CPG47ZPR.webp",
+      "bytes": 136468
+    },
+    {
+      "name": "vfx-explosion-col-Bu3TlnJH.webp",
+      "bytes": 210398
+    },
+    {
+      "name": "vfx-explosion-neg-Bq7Dfrf9.webp",
+      "bytes": 225988
+    },
+    {
+      "name": "vfx-explosion-pos-y9CQub8P.webp",
+      "bytes": 219398
+    },
+    {
+      "name": "vfx-flare-col-BeD6rsZQ.webp",
+      "bytes": 25506
+    },
+    {
+      "name": "vfx-flare-neg-iF4B5bjW.webp",
+      "bytes": 28768
+    },
+    {
+      "name": "vfx-flare-pos-6JuNgagv.webp",
+      "bytes": 29154
+    },
+    {
+      "name": "vfx-smoke-col-q2JApnDn.webp",
+      "bytes": 106894
+    },
+    {
+      "name": "vfx-smoke-neg-DfqH-ZD3.webp",
+      "bytes": 119448
+    },
+    {
+      "name": "vfx-smoke-pos-BmYrK-WI.webp",
+      "bytes": 120720
+    },
+    {
+      "name": "view-OEgrk9Ab.js",
+      "bytes": 356839
+    },
+    {
+      "name": "volcano-Dp6s3ZbU.webp",
+      "bytes": 28304
+    },
+    {
+      "name": "volcano-ibl-kMMd3pLc.hdr",
+      "bytes": 57071
+    },
+    {
+      "name": "volcano-low-0Uw0T5Uu.webp",
+      "bytes": 10162
+    },
+    {
+      "name": "weathered-concrete-bimnSj7k.webp",
+      "bytes": 44354
+    },
+    {
+      "name": "wildfire-ibl-B9X2n7FX.hdr",
+      "bytes": 55575
+    },
+    {
+      "name": "wildfire-knZwZ-ca.webp",
+      "bytes": 29320
+    },
+    {
+      "name": "wildfire-low-C259UKRq.webp",
+      "bytes": 10386
+    },
+    {
+      "name": "world-scenery-hRfvucK5.js",
+      "bytes": 551379
+    }
+  ]
+}

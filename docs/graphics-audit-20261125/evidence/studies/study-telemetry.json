@@ -1,0 +1,17 @@
+{
+  "water": {
+    "study": "water",
+    "calls": 40,
+    "triangles": 106766
+  },
+  "canyon": {
+    "study": "canyon",
+    "calls": 3,
+    "triangles": 82208
+  },
+  "aircraft": {
+    "study": "aircraft",
+    "calls": 17,
+    "triangles": 37418
+  }
+}

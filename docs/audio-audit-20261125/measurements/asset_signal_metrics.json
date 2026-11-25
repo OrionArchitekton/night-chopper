@@ -1,0 +1,773 @@
+{
+  "schemaVersion": 1,
+  "auditedCommitSha": "4d15f5905ea6d9090221573881b4846c6dc89bc7",
+  "totalAssets": 15,
+  "totalBytes": 412144,
+  "assets": [
+    {
+      "id": "rotor_main_loop",
+      "file": "rotor_main_loop.ogg",
+      "loop": true,
+      "bytes": 67694,
+      "manifestBytesMatch": true,
+      "sha256": "102009e22adca42f6fabf9bb341cdda560d7c8688227ead8e276edbf87d508ae",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.174,
+      "manifestRmsDbfs": -12.189,
+      "ebur128": {
+        "integratedLufs": -13.8,
+        "lraLu": 0.1,
+        "truePeakDbtp": -2.2
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.174,
+        "astatsRmsDbfs": -12.189,
+        "dcOffsetMaxAbs": 0.000243
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 192000,
+        "decodedDurationSec": 4.0,
+        "pcmPeakDbfs": -2.174,
+        "pcmRmsDbfs": -12.353,
+        "crestFactorDb": 10.18,
+        "pyloudnormLufs": -13.84,
+        "sideMidRatioDb": -12.91,
+        "stereoCorrelation": 0.9033,
+        "spectralCentroidHz": 2831.0,
+        "spectralFlatness": 4e-05,
+        "bandEnergyPct": {
+          "sub_20_80": 89.76,
+          "low_80_250": 1.27,
+          "low_mid_250_500": 0.45,
+          "mid_pocket_500_2200": 3.37,
+          "presence_2200_6000": 1.0,
+          "air_6000_20000": 0.06
+        },
+        "loopBoundaryCheck": {
+          "isLoop": true,
+          "wrapStepDelta": 0.29064,
+          "head10msRmsDbfs": -13.13,
+          "tail10msRmsDbfs": -12.23
+        }
+      }
+    },
+    {
+      "id": "rotor_turbine_loop",
+      "file": "rotor_turbine_loop.ogg",
+      "loop": true,
+      "bytes": 54626,
+      "manifestBytesMatch": true,
+      "sha256": "2c2e5c47de16d37d7a3a3970892ee1c634784c673692621ec7c1f284e3685521",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.52,
+      "manifestRmsDbfs": -14.452,
+      "ebur128": {
+        "integratedLufs": -11.0,
+        "lraLu": 0.1,
+        "truePeakDbtp": -2.4
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.52,
+        "astatsRmsDbfs": -14.452,
+        "dcOffsetMaxAbs": 0.00032
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 168000,
+        "decodedDurationSec": 3.5,
+        "pcmPeakDbfs": -2.52,
+        "pcmRmsDbfs": -14.505,
+        "crestFactorDb": 11.98,
+        "pyloudnormLufs": -11.03,
+        "sideMidRatioDb": -6.44,
+        "stereoCorrelation": 0.6303,
+        "spectralCentroidHz": 4034.2,
+        "spectralFlatness": 0.00093,
+        "bandEnergyPct": {
+          "sub_20_80": 0.03,
+          "low_80_250": 56.39,
+          "low_mid_250_500": 12.49,
+          "mid_pocket_500_2200": 19.09,
+          "presence_2200_6000": 10.52,
+          "air_6000_20000": 1.48
+        },
+        "loopBoundaryCheck": {
+          "isLoop": true,
+          "wrapStepDelta": 0.20515,
+          "head10msRmsDbfs": -15.01,
+          "tail10msRmsDbfs": -15.68
+        }
+      }
+    },
+    {
+      "id": "prop_engine_loop",
+      "file": "prop_engine_loop.ogg",
+      "loop": true,
+      "bytes": 47984,
+      "manifestBytesMatch": true,
+      "sha256": "4fa04c3d29b90977ce20dcc986b4150c3d50fa41e9226d2f0115639c4659730c",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.669,
+      "manifestRmsDbfs": -12.849,
+      "ebur128": {
+        "integratedLufs": -12.1,
+        "lraLu": 20.0,
+        "truePeakDbtp": -2.7
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.669,
+        "astatsRmsDbfs": -12.849,
+        "dcOffsetMaxAbs": 0.000207
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 153600,
+        "decodedDurationSec": 3.2,
+        "pcmPeakDbfs": -2.669,
+        "pcmRmsDbfs": -12.856,
+        "crestFactorDb": 10.19,
+        "pyloudnormLufs": -12.15,
+        "sideMidRatioDb": -14.83,
+        "stereoCorrelation": 0.9364,
+        "spectralCentroidHz": 3995.0,
+        "spectralFlatness": 0.00014,
+        "bandEnergyPct": {
+          "sub_20_80": 57.13,
+          "low_80_250": 39.39,
+          "low_mid_250_500": 0.4,
+          "mid_pocket_500_2200": 1.73,
+          "presence_2200_6000": 1.16,
+          "air_6000_20000": 0.17
+        },
+        "loopBoundaryCheck": {
+          "isLoop": true,
+          "wrapStepDelta": 0.37059,
+          "head10msRmsDbfs": -11.9,
+          "tail10msRmsDbfs": -10.84
+        }
+      }
+    },
+    {
+      "id": "rain_ambience_loop",
+      "file": "rain_ambience_loop.ogg",
+      "loop": true,
+      "bytes": 98291,
+      "manifestBytesMatch": true,
+      "sha256": "34a91606e4a777d1eb7a30ebd61150fccb9c6518a14cc6494d4bcb4df404dbf7",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.188,
+      "manifestRmsDbfs": -15.868,
+      "ebur128": {
+        "integratedLufs": -12.1,
+        "lraLu": 0.1,
+        "truePeakDbtp": -2.0
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.188,
+        "astatsRmsDbfs": -15.868,
+        "dcOffsetMaxAbs": 0.000222
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 288000,
+        "decodedDurationSec": 6.0,
+        "pcmPeakDbfs": -2.188,
+        "pcmRmsDbfs": -16.516,
+        "crestFactorDb": 14.33,
+        "pyloudnormLufs": -12.16,
+        "sideMidRatioDb": -0.59,
+        "stereoCorrelation": 0.0688,
+        "spectralCentroidHz": 5980.2,
+        "spectralFlatness": 0.00871,
+        "bandEnergyPct": {
+          "sub_20_80": 2.89,
+          "low_80_250": 30.31,
+          "low_mid_250_500": 11.52,
+          "mid_pocket_500_2200": 11.01,
+          "presence_2200_6000": 30.14,
+          "air_6000_20000": 14.11
+        },
+        "loopBoundaryCheck": {
+          "isLoop": true,
+          "wrapStepDelta": 0.0923,
+          "head10msRmsDbfs": -16.95,
+          "tail10msRmsDbfs": -17.72
+        }
+      }
+    },
+    {
+      "id": "cannon_shot",
+      "file": "cannon_shot.ogg",
+      "loop": false,
+      "bytes": 3687,
+      "manifestBytesMatch": true,
+      "sha256": "23e5529be565bec5c5cb89fdbf4a14a3e9b5d35c499b0b91c3cc6a642dcc88f2",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.193,
+      "manifestRmsDbfs": -15.737,
+      "ebur128": {
+        "integratedLufs": -70.0,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.2
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.193,
+        "astatsRmsDbfs": -15.737,
+        "dcOffsetMaxAbs": 0.000517
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 11520,
+        "decodedDurationSec": 0.24,
+        "pcmPeakDbfs": -2.193,
+        "pcmRmsDbfs": -15.761,
+        "crestFactorDb": 13.57,
+        "pyloudnormLufs": null,
+        "sideMidRatioDb": -12.86,
+        "stereoCorrelation": 0.9016,
+        "spectralCentroidHz": 3772.1,
+        "spectralFlatness": 0.00065,
+        "bandEnergyPct": {
+          "sub_20_80": 39.15,
+          "low_80_250": 45.27,
+          "low_mid_250_500": 9.14,
+          "mid_pocket_500_2200": 3.03,
+          "presence_2200_6000": 2.48,
+          "air_6000_20000": 0.93
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.00457,
+          "head10msRmsDbfs": -7.63,
+          "tail10msRmsDbfs": -46.48
+        }
+      }
+    },
+    {
+      "id": "missile_launch",
+      "file": "missile_launch.ogg",
+      "loop": false,
+      "bytes": 8802,
+      "manifestBytesMatch": true,
+      "sha256": "f0fb024a14ac007df041bf9ab24a6e938faf759077e514ebabed12f857b39fc2",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.452,
+      "manifestRmsDbfs": -18.905,
+      "ebur128": {
+        "integratedLufs": -16.4,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.4
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.452,
+        "astatsRmsDbfs": -18.905,
+        "dcOffsetMaxAbs": 7.6e-05
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 33600,
+        "decodedDurationSec": 0.7,
+        "pcmPeakDbfs": -2.452,
+        "pcmRmsDbfs": -18.931,
+        "crestFactorDb": 16.48,
+        "pyloudnormLufs": -16.47,
+        "sideMidRatioDb": -6.16,
+        "stereoCorrelation": 0.6098,
+        "spectralCentroidHz": 4744.2,
+        "spectralFlatness": 0.00465,
+        "bandEnergyPct": {
+          "sub_20_80": 4.5,
+          "low_80_250": 7.4,
+          "low_mid_250_500": 12.8,
+          "mid_pocket_500_2200": 46.82,
+          "presence_2200_6000": 22.29,
+          "air_6000_20000": 6.19
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.00656,
+          "head10msRmsDbfs": -11.24,
+          "tail10msRmsDbfs": -44.69
+        }
+      }
+    },
+    {
+      "id": "explosion_sub",
+      "file": "explosion_sub.ogg",
+      "loop": false,
+      "bytes": 13962,
+      "manifestBytesMatch": true,
+      "sha256": "448caa776a63d33a1fb339139fbbb4c6eceab6589286df56b172a5bd71a80266",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.229,
+      "manifestRmsDbfs": -14.58,
+      "ebur128": {
+        "integratedLufs": -16.0,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.2
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.229,
+        "astatsRmsDbfs": -14.58,
+        "dcOffsetMaxAbs": 0.000561
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 50400,
+        "decodedDurationSec": 1.05,
+        "pcmPeakDbfs": -2.229,
+        "pcmRmsDbfs": -14.645,
+        "crestFactorDb": 12.42,
+        "pyloudnormLufs": -16.03,
+        "sideMidRatioDb": -14.54,
+        "stereoCorrelation": 0.9323,
+        "spectralCentroidHz": 875.9,
+        "spectralFlatness": 0.0,
+        "bandEnergyPct": {
+          "sub_20_80": 95.67,
+          "low_80_250": 1.74,
+          "low_mid_250_500": 1.43,
+          "mid_pocket_500_2200": 1.12,
+          "presence_2200_6000": 0.03,
+          "air_6000_20000": 0.0
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.01108,
+          "head10msRmsDbfs": -7.3,
+          "tail10msRmsDbfs": -41.85
+        }
+      }
+    },
+    {
+      "id": "water_splash",
+      "file": "water_splash.ogg",
+      "loop": false,
+      "bytes": 10523,
+      "manifestBytesMatch": true,
+      "sha256": "6aa39ac9de49b28408febdba37454ec5a22548773576554af044a7db9b79aef6",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.46,
+      "manifestRmsDbfs": -18.251,
+      "ebur128": {
+        "integratedLufs": -16.5,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.4
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.46,
+        "astatsRmsDbfs": -18.251,
+        "dcOffsetMaxAbs": 7.3e-05
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 38400,
+        "decodedDurationSec": 0.8,
+        "pcmPeakDbfs": -2.46,
+        "pcmRmsDbfs": -18.284,
+        "crestFactorDb": 15.82,
+        "pyloudnormLufs": -16.53,
+        "sideMidRatioDb": -7.18,
+        "stereoCorrelation": 0.6784,
+        "spectralCentroidHz": 4080.3,
+        "spectralFlatness": 0.00251,
+        "bandEnergyPct": {
+          "sub_20_80": 2.38,
+          "low_80_250": 1.09,
+          "low_mid_250_500": 3.0,
+          "mid_pocket_500_2200": 78.82,
+          "presence_2200_6000": 11.82,
+          "air_6000_20000": 2.87
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.008,
+          "head10msRmsDbfs": -8.32,
+          "tail10msRmsDbfs": -34.62
+        }
+      }
+    },
+    {
+      "id": "winch_hoist",
+      "file": "winch_hoist.ogg",
+      "loop": true,
+      "bytes": 38573,
+      "manifestBytesMatch": true,
+      "sha256": "fe19b3e44552478cc066eb8dc1f17c132c4d82031d004878d009097ea23d238e",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.237,
+      "manifestRmsDbfs": -12.522,
+      "ebur128": {
+        "integratedLufs": -10.2,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.2
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.237,
+        "astatsRmsDbfs": -12.522,
+        "dcOffsetMaxAbs": 0.000228
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 120000,
+        "decodedDurationSec": 2.5,
+        "pcmPeakDbfs": -2.237,
+        "pcmRmsDbfs": -12.547,
+        "crestFactorDb": 10.31,
+        "pyloudnormLufs": -10.26,
+        "sideMidRatioDb": -13.63,
+        "stereoCorrelation": 0.9169,
+        "spectralCentroidHz": 3503.3,
+        "spectralFlatness": 0.0001,
+        "bandEnergyPct": {
+          "sub_20_80": 0.01,
+          "low_80_250": 72.27,
+          "low_mid_250_500": 23.12,
+          "mid_pocket_500_2200": 3.29,
+          "presence_2200_6000": 1.2,
+          "air_6000_20000": 0.11
+        },
+        "loopBoundaryCheck": {
+          "isLoop": true,
+          "wrapStepDelta": 0.1518,
+          "head10msRmsDbfs": -13.74,
+          "tail10msRmsDbfs": -13.69
+        }
+      }
+    },
+    {
+      "id": "cabin_board",
+      "file": "cabin_board.ogg",
+      "loop": false,
+      "bytes": 9086,
+      "manifestBytesMatch": true,
+      "sha256": "0406d793e8985c67cd8af6af0c909bae59aa7294544ce07904c49e0eb4fc0af6",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.422,
+      "manifestRmsDbfs": -16.019,
+      "ebur128": {
+        "integratedLufs": -12.6,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.4
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.422,
+        "astatsRmsDbfs": -16.019,
+        "dcOffsetMaxAbs": 2.1e-05
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 21600,
+        "decodedDurationSec": 0.45,
+        "pcmPeakDbfs": -2.422,
+        "pcmRmsDbfs": -16.303,
+        "crestFactorDb": 13.88,
+        "pyloudnormLufs": -12.67,
+        "sideMidRatioDb": -14.36,
+        "stereoCorrelation": 0.9314,
+        "spectralCentroidHz": 1423.3,
+        "spectralFlatness": 0.0,
+        "bandEnergyPct": {
+          "sub_20_80": 0.0,
+          "low_80_250": 0.03,
+          "low_mid_250_500": 0.09,
+          "mid_pocket_500_2200": 99.62,
+          "presence_2200_6000": 0.26,
+          "air_6000_20000": 0.0
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.00491,
+          "head10msRmsDbfs": -14.48,
+          "tail10msRmsDbfs": -40.45
+        }
+      }
+    },
+    {
+      "id": "offload_chime",
+      "file": "offload_chime.ogg",
+      "loop": false,
+      "bytes": 18421,
+      "manifestBytesMatch": true,
+      "sha256": "a1bab739899c12dbd4f148dc652f6312147d27838f2388f5306da612679a5833",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.434,
+      "manifestRmsDbfs": -13.977,
+      "ebur128": {
+        "integratedLufs": -10.5,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.4
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.434,
+        "astatsRmsDbfs": -13.977,
+        "dcOffsetMaxAbs": 5.6e-05
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 40800,
+        "decodedDurationSec": 0.85,
+        "pcmPeakDbfs": -2.434,
+        "pcmRmsDbfs": -13.982,
+        "crestFactorDb": 11.55,
+        "pyloudnormLufs": -10.54,
+        "sideMidRatioDb": -12.8,
+        "stereoCorrelation": 0.9003,
+        "spectralCentroidHz": 1182.8,
+        "spectralFlatness": 0.0,
+        "bandEnergyPct": {
+          "sub_20_80": 0.18,
+          "low_80_250": 0.02,
+          "low_mid_250_500": 0.0,
+          "mid_pocket_500_2200": 98.83,
+          "presence_2200_6000": 0.96,
+          "air_6000_20000": 0.0
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.00633,
+          "head10msRmsDbfs": -11.21,
+          "tail10msRmsDbfs": -42.57
+        }
+      }
+    },
+    {
+      "id": "radio_squelch",
+      "file": "radio_squelch.ogg",
+      "loop": false,
+      "bytes": 3277,
+      "manifestBytesMatch": true,
+      "sha256": "94aaf414f38d53f89f4d3ebd73fe68a104b21e990c3611af85837f92631d9560",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.209,
+      "manifestRmsDbfs": -12.671,
+      "ebur128": {
+        "integratedLufs": -70.0,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.2
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.209,
+        "astatsRmsDbfs": -12.671,
+        "dcOffsetMaxAbs": 1.8e-05
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 9600,
+        "decodedDurationSec": 0.2,
+        "pcmPeakDbfs": -2.209,
+        "pcmRmsDbfs": -13.096,
+        "crestFactorDb": 10.89,
+        "pyloudnormLufs": null,
+        "sideMidRatioDb": -1.44,
+        "stereoCorrelation": 0.1651,
+        "spectralCentroidHz": 2174.1,
+        "spectralFlatness": 0.0,
+        "bandEnergyPct": {
+          "sub_20_80": 0.0,
+          "low_80_250": 0.0,
+          "low_mid_250_500": 0.25,
+          "mid_pocket_500_2200": 80.72,
+          "presence_2200_6000": 19.0,
+          "air_6000_20000": 0.03
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.03023,
+          "head10msRmsDbfs": -10.5,
+          "tail10msRmsDbfs": -38.78
+        }
+      }
+    },
+    {
+      "id": "sam_lock_alert",
+      "file": "sam_lock_alert.ogg",
+      "loop": false,
+      "bytes": 5366,
+      "manifestBytesMatch": true,
+      "sha256": "05218805f02950605a7286b383e7c0572e3c56263f29d50c3a2033f3797abfcd",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.314,
+      "manifestRmsDbfs": -12.996,
+      "ebur128": {
+        "integratedLufs": -70.0,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.3
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.314,
+        "astatsRmsDbfs": -12.996,
+        "dcOffsetMaxAbs": 0.0
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 14400,
+        "decodedDurationSec": 0.3,
+        "pcmPeakDbfs": -2.314,
+        "pcmRmsDbfs": -12.997,
+        "crestFactorDb": 10.68,
+        "pyloudnormLufs": null,
+        "sideMidRatioDb": 7.54,
+        "stereoCorrelation": -0.7003,
+        "spectralCentroidHz": 2465.0,
+        "spectralFlatness": 0.0,
+        "bandEnergyPct": {
+          "sub_20_80": 0.0,
+          "low_80_250": 0.0,
+          "low_mid_250_500": 0.0,
+          "mid_pocket_500_2200": 14.28,
+          "presence_2200_6000": 85.72,
+          "air_6000_20000": 0.0
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.00018,
+          "head10msRmsDbfs": -18.53,
+          "tail10msRmsDbfs": -240.0
+        }
+      }
+    },
+    {
+      "id": "blackout_surge",
+      "file": "blackout_surge.ogg",
+      "loop": false,
+      "bytes": 8872,
+      "manifestBytesMatch": true,
+      "sha256": "e4e78c3462e42a0fffd23fe550b4224c0abf9e35ddd0cdb05a93d586bb42118f",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.406,
+      "manifestRmsDbfs": -16.842,
+      "ebur128": {
+        "integratedLufs": -16.9,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.3
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.406,
+        "astatsRmsDbfs": -16.842,
+        "dcOffsetMaxAbs": 0.000461
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 36000,
+        "decodedDurationSec": 0.75,
+        "pcmPeakDbfs": -2.406,
+        "pcmRmsDbfs": -16.896,
+        "crestFactorDb": 14.49,
+        "pyloudnormLufs": -16.98,
+        "sideMidRatioDb": -18.01,
+        "stereoCorrelation": 0.9689,
+        "spectralCentroidHz": 916.5,
+        "spectralFlatness": 0.0,
+        "bandEnergyPct": {
+          "sub_20_80": 69.08,
+          "low_80_250": 28.36,
+          "low_mid_250_500": 2.32,
+          "mid_pocket_500_2200": 0.18,
+          "presence_2200_6000": 0.04,
+          "air_6000_20000": 0.01
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.01508,
+          "head10msRmsDbfs": -12.38,
+          "tail10msRmsDbfs": -39.23
+        }
+      }
+    },
+    {
+      "id": "boss_horn",
+      "file": "boss_horn.ogg",
+      "loop": false,
+      "bytes": 22980,
+      "manifestBytesMatch": true,
+      "sha256": "ec55ab470e0b486eabf93db00aeae5fa884c88d35594a14d9683aa71e9a047a7",
+      "manifestShaMatch": true,
+      "manifestPeakDbfs": -2.437,
+      "manifestRmsDbfs": -14.048,
+      "ebur128": {
+        "integratedLufs": -12.7,
+        "lraLu": 0.0,
+        "truePeakDbtp": -2.4
+      },
+      "astats": {
+        "astatsPeakDbfs": -2.437,
+        "astatsRmsDbfs": -14.048,
+        "dcOffsetMaxAbs": 8.4e-05
+      },
+      "pcmAnalysis": {
+        "codec": "opus",
+        "sampleRate": 48000,
+        "channels": 2,
+        "initialPadding": 312,
+        "decodedSamples": 57600,
+        "decodedDurationSec": 1.2,
+        "pcmPeakDbfs": -2.437,
+        "pcmRmsDbfs": -14.179,
+        "crestFactorDb": 11.74,
+        "pyloudnormLufs": -12.71,
+        "sideMidRatioDb": -2.81,
+        "stereoCorrelation": 0.3133,
+        "spectralCentroidHz": 255.3,
+        "spectralFlatness": 0.0,
+        "bandEnergyPct": {
+          "sub_20_80": 74.64,
+          "low_80_250": 20.8,
+          "low_mid_250_500": 4.02,
+          "mid_pocket_500_2200": 0.52,
+          "presence_2200_6000": 0.0,
+          "air_6000_20000": 0.0
+        },
+        "loopBoundaryCheck": {
+          "isLoop": false,
+          "wrapStepDelta": 0.02132,
+          "head10msRmsDbfs": -39.41,
+          "tail10msRmsDbfs": -35.61
+        }
+      }
+    }
+  ]
+}

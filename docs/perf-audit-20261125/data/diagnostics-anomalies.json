@@ -1,0 +1,110 @@
+{
+  "stage1LowCheck": {
+    "s1Before": {
+      "hudHidden": false,
+      "overlayHidden": true,
+      "overlayTitle": "",
+      "objective": "Hover above the rescue beacon",
+      "progs": 111,
+      "drawsNow": null
+    },
+    "frames": 10,
+    "draws0": 22,
+    "tris0": 16170,
+    "compileHitches": []
+  },
+  "stage7HighStalls": {
+    "totalCompileMs": 241.3999997973442,
+    "shaderCompiles": [
+      {
+        "t": 1636.800000011921,
+        "ms": 213.80000001192093,
+        "phase": "linkProgram"
+      },
+      {
+        "t": 6025.899999976158,
+        "ms": 10,
+        "phase": "getProgramParameter(35714)"
+      }
+    ],
+    "longTasks": [
+      {
+        "start": 64.69999998807907,
+        "duration": 2706,
+        "name": "self"
+      },
+      {
+        "start": 2773.5,
+        "duration": 1915,
+        "name": "self"
+      },
+      {
+        "start": 4774.899999976158,
+        "duration": 407,
+        "name": "self"
+      },
+      {
+        "start": 5182.800000011921,
+        "duration": 940,
+        "name": "self"
+      },
+      {
+        "start": 6223.300000011921,
+        "duration": 236,
+        "name": "self"
+      }
+    ],
+    "progs": 180
+  },
+  "mobilePortraitCheck": {
+    "hudHidden": false,
+    "loadingHidden": true,
+    "menuHidden": true,
+    "overlayHidden": true,
+    "fatalHidden": true,
+    "webglMeta": {
+      "vendor": "Google Inc. (NVIDIA)",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "timerQuery": true,
+      "maxTextureSize": 16384,
+      "maxSamples": 8,
+      "drawingBufferWidth": 300,
+      "drawingBufferHeight": 150
+    },
+    "progs": 150,
+    "framesLen": 0,
+    "errors": 7
+  },
+  "wsl_llvmpipe": {
+    "webglMeta": {
+      "vendor": "Google Inc. (Mesa)",
+      "renderer": "ANGLE (Mesa, Vulkan 1.4.318 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+      "timerQuery": true,
+      "maxTextureSize": 16384,
+      "maxSamples": 4,
+      "drawingBufferWidth": 300,
+      "drawingBufferHeight": 150
+    },
+    "framesRecorded": 0,
+    "avgIntervalMs": null,
+    "avgCpuMs": null,
+    "draws0": null,
+    "shaderCompiles": []
+  },
+  "wsl_swiftshader": {
+    "webglMeta": {
+      "vendor": "Google Inc. (Google)",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "timerQuery": false,
+      "maxTextureSize": 8192,
+      "maxSamples": 4,
+      "drawingBufferWidth": 300,
+      "drawingBufferHeight": 150
+    },
+    "framesRecorded": 0,
+    "avgIntervalMs": null,
+    "avgCpuMs": null,
+    "draws0": null,
+    "shaderCompiles": []
+  }
+}
