@@ -9,6 +9,19 @@
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
 
+export const DEFAULT_MAX_ONE_SHOTS = 16;
+
+export const CUE_PRIORITY = Object.freeze({
+  sam_lock_alert: 2,
+  boss_horn: 2,
+  blackout_surge: 2,
+  cabin_board: 1,
+  offload_chime: 1,
+  radio_squelch: 1,
+  missile_launch: 1,
+  water_splash: 1
+});
+
 export const ACOUSTIC_CUE_FILES = Object.freeze({
   rotor_main_loop: 'rotor_main_loop.ogg',
   rotor_turbine_loop: 'rotor_turbine_loop.ogg',
@@ -54,14 +67,16 @@ function decodeAudioBuffer(ctx, arrayBuffer) {
 }
 
 export class AcousticSampleBank {
-  constructor({ baseUrl = './audio', cues = ACOUSTIC_CUE_FILES } = {}) {
+  constructor({ baseUrl = './audio', cues = ACOUSTIC_CUE_FILES, maxOneShots = DEFAULT_MAX_ONE_SHOTS } = {}) {
     this.baseUrl = String(baseUrl || './audio').replace(/\/+$/, '');
     this.cues = { ...cues };
+    this.maxOneShots = clamp(Math.floor(Number.isFinite(maxOneShots) ? maxOneShots : DEFAULT_MAX_ONE_SHOTS), 4, 64);
     this.context = null;
     this.buffers = new Map();
     this.failed = new Set();
     this._loops = new Map();
     this._oneShots = new Set();
+    this._voiceSeq = 0;
     this._unlockPromise = null;
     this._disposed = false;
     this.ready = false;
@@ -131,11 +146,38 @@ export class AcousticSampleBank {
     return this._unlockPromise;
   }
 
+  _stealOneShotIfNeeded(incomingPriority) {
+    if (this._oneShots.size < this.maxOneShots) return true;
+    let victim = null;
+    for (const active of this._oneShots) {
+      if (active.priority > incomingPriority) continue;
+      if (
+        !victim
+        || active.priority < victim.priority
+        || (active.priority === victim.priority && active.seq < victim.seq)
+      ) {
+        victim = active;
+      }
+    }
+    if (!victim) return false;
+    victim.stopped = true;
+    this._oneShots.delete(victim);
+    try { victim.source.stop(); } catch { /* Already stopped. */ }
+    for (const node of victim.nodes) {
+      try { node.disconnect(); } catch { /* Already disconnected. */ }
+    }
+    return true;
+  }
+
   playOneShot(cueId, targetNode, opts = {}) {
     if (this._disposed || !targetNode) return null;
     const ctx = this.context;
     const buffer = this.buffers.get(cueId);
     if (!ctx || ctx.state !== 'running' || !buffer || typeof ctx.createBufferSource !== 'function') {
+      return null;
+    }
+    const priority = Number.isFinite(opts.priority) ? opts.priority : (CUE_PRIORITY[cueId] ?? 0);
+    if (!this._stealOneShotIfNeeded(priority)) {
       return null;
     }
     try {
@@ -187,6 +229,9 @@ export class AcousticSampleBank {
 
       const voice = {
         cueId,
+        priority,
+        volume,
+        seq: ++this._voiceSeq,
         source,
         gainNode,
         nodes,
