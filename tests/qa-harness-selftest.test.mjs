@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { FlightGame } from '../src/game.js';
 import {
   buildUpgradesForStage,
@@ -8,6 +10,9 @@ import {
   evaluateSortiePass,
   runSortieAutopilot,
 } from './lib/production-autopilot.mjs';
+import { classifyGpuBackend } from './lib/browser-cdp-harness.mjs';
+import { computeImageMetrics, hammingDistanceHex64 } from './lib/png-metrics.mjs';
+import { runAudioAcceptanceProbe } from './lib/audio-acceptance-probe.mjs';
 import { validateAcceptanceMatrix } from '../dev/validate-acceptance-matrix.mjs';
 
 test('QA harness: buildUpgradesForStage caps tracks at Rank 3 deterministically', () => {
@@ -111,4 +116,78 @@ test('QA harness: ACCEPTANCE-MATRIX.md covers all 124 findings with zero banned 
   assert.equal(res.foundFindingCount, 124);
   assert.equal(res.expectedFindingCount, 124);
   assert.equal(res.failures.length, 0);
+});
+
+test('QA harness: classifyGpuBackend never conflates SwiftShader or Canvas2D with Hardware GPU', () => {
+  assert.equal(
+    classifyGpuBackend({
+      compatibility: false,
+      vendor: 'Google Inc. (NVIDIA)',
+      renderer: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti Direct3D11)',
+    }),
+    'hardware_discrete_gpu'
+  );
+  assert.equal(
+    classifyGpuBackend({
+      compatibility: false,
+      vendor: 'Google Inc. (Intel)',
+      renderer: 'ANGLE (Intel, Intel(R) Graphics Direct3D11)',
+    }),
+    'hardware_integrated_gpu'
+  );
+  assert.equal(
+    classifyGpuBackend({
+      compatibility: false,
+      vendor: 'Google Inc. (Google)',
+      renderer: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))',
+    }),
+    'software_webgl_swiftshader'
+  );
+  assert.equal(classifyGpuBackend({ compatibility: true }), 'canvas2d_fallback');
+});
+
+test('QA harness: PNG decoder, dHash64, and AudioEngine MockAudioContext graph probe execute deterministically', async () => {
+  // Build minimal valid 16x16 RGBA PNG in memory
+  const w = 16;
+  const h = 16;
+  const raw = Buffer.alloc(h * (1 + w * 4));
+  for (let y = 0; y < h; y++) {
+    raw[y * (1 + w * 4)] = 0; // filter None
+    for (let x = 0; x < w; x++) {
+      const o = y * (1 + w * 4) + 1 + x * 4;
+      const v = x < 8 ? 220 : 30;
+      raw[o] = v;
+      raw[o + 1] = v;
+      raw[o + 2] = v;
+      raw[o + 3] = 255;
+    }
+  }
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length, 0);
+    const crc = Buffer.alloc(4); // decoder validates structure/zlib stream
+    return Buffer.concat([len, Buffer.from(type, 'ascii'), data, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const pngBuf = Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+
+  const metrics = computeImageMetrics(pngBuf);
+  assert.equal(metrics.width, 16);
+  assert.equal(metrics.height, 16);
+  assert.equal(metrics.dHash64.length, 16);
+  assert.equal(hammingDistanceHex64(metrics.dHash64, metrics.dHash64), 0);
+
+  const repoRoot = path.resolve(import.meta.dirname, '..');
+  const audioProbe = await runAudioAcceptanceProbe(repoRoot);
+  assert.equal(audioProbe.runtimeGraphChecks.preUnlockContextNull, true);
+  assert.ok(audioProbe.eventCoverage.totalEmittedEvents >= 60);
 });

@@ -77,10 +77,13 @@ export function validateAcceptanceMatrix({ repoRoot = REPO_ROOT } = {}) {
   ]);
 
   const filesToScanForDashes = [
-    ...walkFiles(path.join(repoRoot, 'docs/studio-transformation')),
-    path.join(repoRoot, 'tests/lib/production-autopilot.mjs'),
+    ...walkFiles(path.join(repoRoot, 'docs/studio-transformation')).filter(
+      (p) => path.basename(p) !== 'PROGRAM-DIRECTIVE.md'
+    ),
+    ...walkFiles(path.join(repoRoot, 'tests/lib')),
     path.join(repoRoot, 'tests/campaign-smoke.mjs'),
     path.join(repoRoot, 'tests/campaign-production-smoke.mjs'),
+    path.join(repoRoot, 'tests/live-browser-acceptance.mjs'),
     path.join(repoRoot, 'tests/qa-harness-selftest.test.mjs'),
     path.join(repoRoot, 'dev/validate-acceptance-matrix.mjs'),
   ].filter((p) => {
