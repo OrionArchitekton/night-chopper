@@ -460,9 +460,12 @@
   .touch #hud #objective { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .touch #hud #rescue-strip { top: calc(47px + var(--safe-top)); left: max(10px, var(--safe-left)); right: auto; width: fit-content; max-width: 40vw; height: 19px; min-height: 19px; flex-wrap: nowrap; overflow: hidden; padding: 1px 5px; gap: 4px; font-size: 7px; }
   .touch #hud .rescue-counter > span { font-size: 12px; margin-right: 2px; }
-  .touch #hud .flight-alerts { top: calc(48px + var(--safe-top)); left: auto; right: max(10px, var(--safe-right)); width: min(176px, 22vw); gap: 3px; }
-  .touch #hud #mission-mechanic-card { padding: 3px 6px; }
-  .touch #hud #mechanic-detail { font-size: 8px; margin-top: 1px; }
+  .touch #hud .flight-alerts { top: calc(48px + var(--safe-top)); left: auto; right: max(10px, var(--safe-right)); width: min(182px, 22vw); gap: 3px; }
+  .touch #hud #mission-mechanic-card { padding: 3px 6px; overflow: hidden; }
+  .touch #hud #mission-mechanic-card .mechanic-head { gap: 4px; font-size: 7.5px; letter-spacing: .2px; }
+  .touch #hud #mechanic-badge { padding: 1px 4px; }
+  .touch #hud #mechanic-label { font-size: 8.5px; }
+  .touch #hud #mechanic-detail { font-size: 8px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .touch #hud #flight-objective { display: none; }
   .touch #hud .hull-panel, .touch #hud .weapon-readouts { padding: 3px 5px; }
   .touch #hud .hull-panel { width: 74px; flex: 0 0 74px; }
