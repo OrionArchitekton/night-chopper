@@ -34,7 +34,7 @@ export function resolveAtlasKtx2Url(webpUrl) {
   const directAtlas = ktx2UrlFromWebpUrl(webpUrl);
   if (directAtlas) return directAtlas;
 
-  const gp01Match = webpUrl.match(/^(.*)\/gp01\/tex\/([^/?#]+)\.webp(?:[?#].*)?$/);
+  const gp01Match = webpUrl.match(/^(.*)\/(?:gp01\/tex|atlas\/props\/tex)\/([^/?#]+)\.webp(?:[?#].*)?$/);
   if (gp01Match) {
     return `${gp01Match[1]}/ktx2/${gp01Match[2]}.ktx2`;
   }
