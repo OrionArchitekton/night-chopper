@@ -342,14 +342,14 @@ export class GP01Assets {
           if (fallback.userData.rotor) fallback.userData.rotor.rotation.y = time * (boost ? 72 : 54);
           if (fallback.userData.tailRotor) fallback.userData.tailRotor.rotation.x = time * 70;
           if (fallback.userData.propeller) fallback.userData.propeller.rotation.z = time * (boost ? 96 : 65);
-          for (const bm of fallback.userData.bladeMaterials || []) bm.opacity = reduced ? 1 : (boost ? .42 : .74);
+          for (const bm of fallback.userData.bladeMaterials || []) bm.opacity = reduced ? 1 : (boost ? .06 : .085);
           return;
         }
         for (const r of rotors) {
           spin.setFromAxisAngle(axis, time * (reduced ? 12 : r.speed * (boost ? 1.25 : 1)));
           r.node.quaternion.copy(r.rest).multiply(spin);
         }
-        for (const bm of bladeMats) bm.opacity = reduced ? 1 : (boost ? .44 : .78);
+        for (const bm of bladeMats) bm.opacity = reduced ? 1 : (boost ? .06 : .085);
         for (let i = 0; i < materials.length; i++) {
           const m = materials[i];
           if (m.emissive && saved[i]) {
@@ -393,7 +393,13 @@ export class GP01Assets {
               const isGlass = m.userData?.previewSurfaceKind === 5 || /glass/i.test(m.name);
               const isMfd = /mfd/i.test(m.name);
               const isCrewWear = /(flight suit|visor)/i.test(m.name);
-              const isPaint = !key.startsWith('boss') && !isGlass && !isMfd && !isCrewWear
+              const isMetalHardware = !key.startsWith('boss') && !isGlass && !isMfd && !isCrewWear
+                && !(m.emissive?.getHex() > 0)
+                && (m.metalness >= .32
+                  || /metal|alloy|steel|skid|exhaust|turbine|hub|mast|strut|collar|intake/i.test(m.name || '')
+                  || /skid|exhaust|hub|mast|strut|tail-rotor|main-rotor|propeller/i.test(o.name || '')
+                  || /main-rotor|tail-rotor|propeller/i.test(o.parent?.name || ''));
+              const isPaint = !key.startsWith('boss') && !isGlass && !isMfd && !isCrewWear && !isMetalHardware
                 && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial
                 && m.metalness < .55 && !(m.emissive?.getHex() > 0);
               let n;
@@ -403,16 +409,19 @@ export class GP01Assets {
                   roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, aoMap: m.aoMap,
                   aoMapIntensity: m.aoMapIntensity, emissive: m.emissive,
                   emissiveMap: m.emissiveMap,
-                  emissiveIntensity: m.emissiveIntensity, roughness: Math.max(.18, m.roughness),
-                  metalness: Math.min(.7, m.metalness), transparent: m.transparent,
+                  emissiveIntensity: m.emissiveIntensity, roughness: .28,
+                  metalness: .04, transparent: m.transparent,
                   opacity: m.opacity, side: m.side, vertexColors: m.vertexColors,
-                  clearcoat: .68, clearcoatRoughness: .16, ior: 1.5, reflectivity: .65,
+                  clearcoat: .78, clearcoatRoughness: .14, ior: 1.5, reflectivity: .68,
                 });
                 n.name = m.name;
                 n.userData = { ...m.userData };
               } else {
                 n = m.clone();
-                if (!isMfd && !isCrewWear) {
+                if (isMetalHardware) {
+                  n.metalness = Math.max(.80, m.metalness || 0);
+                  n.roughness = Math.min(.28, Math.max(.18, m.roughness || .24));
+                } else if (!isMfd && !isCrewWear) {
                   n.roughness = Math.max(.18, n.roughness);
                   n.metalness = Math.min(.7, n.metalness);
                 }
@@ -427,10 +436,18 @@ export class GP01Assets {
                 mfdMats.push(n);
               } else if (isGlass) {
                 n.roughness = .16;
-                n.metalness = .35;
+                n.metalness = .38;
+                n.color?.multiplyScalar?.(.62);
                 finishFlightGlass(n, this.reflection);
-              } else if (!isCrewWear) {
-                if (finishAirframePaint(n)) paintMats.push(n);
+              } else if (!isCrewWear && !isMetalHardware) {
+                if (finishAirframePaint(n)) {
+                  if (n.isMeshPhysicalMaterial) {
+                    n.clearcoat = .78;
+                    n.clearcoatRoughness = .14;
+                    n.roughness = .28;
+                  }
+                  paintMats.push(n);
+                }
               }
               if (n.transparent && n.side === THREE.DoubleSide) n.forceSinglePass = true;
               clones.set(m, n);

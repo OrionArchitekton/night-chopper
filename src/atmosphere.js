@@ -26,7 +26,12 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
   }
   const intensity = clamp(Number.isFinite(mission.weather.intensity) ? mission.weather.intensity : .5, 0, 1);
   const limit = intensity === 0 ? 0 : Math.round(preset.budget * (compatibility ? .68 : 1) * (.45 + intensity * .55));
-  const geometry = kind === 'rain' ? new THREE.BoxGeometry(1, 1, 1) : new THREE.IcosahedronGeometry(1, 0);
+  const isBillboardFlake = !compatibility && kind !== 'rain';
+  const geometry = kind === 'rain'
+    ? new THREE.BoxGeometry(1, 1, 1)
+    : isBillboardFlake
+      ? new THREE.PlaneGeometry(1.55, 1.55)
+      : new THREE.IcosahedronGeometry(1, 0);
   const material = new THREE.MeshBasicMaterial({ color: preset.color, transparent: true, opacity: preset.opacity, depthWrite: false });
   const weatherUniforms = {
     uSubTime: { value: 0 },
@@ -36,7 +41,7 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
     uRain: { value: kind === 'rain' ? 1 : 0 }
   };
   if (!compatibility) {
-    material.customProgramCacheKey = () => `nc-gpu-weather-${kind}`;
+    material.customProgramCacheKey = () => `nc-gpu-weather-v2-${kind}`;
     material.onBeforeCompile = shader => {
       shader.uniforms.uSubTime = weatherUniforms.uSubTime;
       shader.uniforms.uSpeed = weatherUniforms.uSpeed;
@@ -52,8 +57,10 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
           uniform float uHeight;
           uniform float uRain;
           varying float vWeatherSpan;
+          varying vec2 vFlakeUv;
         \n` + shader.vertexShader.replace(begin, begin + `
           vWeatherSpan = position.y + 0.5;
+          vFlakeUv = uv;
           #ifdef USE_INSTANCING
             float instY = instanceMatrix[3][1];
             float dy = mod(instY - 2.0 - uSubTime * uSpeed, uHeight) + 2.0 - instY;
@@ -63,7 +70,23 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
             float swayY = (1.0 - uRain) * sin(uSubTime * 1.4 + phase * 1.3) * 0.14;
             vec3 gpuOffset = vec3(uSubTime * uDrift + swayX, dy + swayY, uSubTime * 0.55 + swayZ);
           #endif
-        `).replace('#include <project_vertex>', `
+        `).replace('#include <project_vertex>', isBillboardFlake ? `
+          vec4 mvPosition = vec4( transformed, 1.0 );
+          #ifdef USE_INSTANCING
+            vec3 instCenter = instanceMatrix[3].xyz + gpuOffset;
+            float instScale = length(instanceMatrix[0].xyz);
+            mvPosition = modelViewMatrix * vec4(instCenter, 1.0);
+            float spinAng = phase + uSubTime * 0.65;
+            vec2 rPos = vec2(
+              position.x * cos(spinAng) - position.y * sin(spinAng),
+              position.x * sin(spinAng) + position.y * cos(spinAng)
+            );
+            mvPosition.xy += rPos * instScale;
+          #else
+            mvPosition = modelViewMatrix * mvPosition;
+          #endif
+          gl_Position = projectionMatrix * mvPosition;
+        ` : `
           vec4 mvPosition = vec4( transformed, 1.0 );
           #ifdef USE_INSTANCING
             mvPosition = instanceMatrix * mvPosition;
@@ -78,6 +101,17 @@ export function createAtmosphere(mission, { compatibility = false } = {}) {
         shader.fragmentShader = `varying float vWeatherSpan;\n` + shader.fragmentShader.replace(
           '#include <dithering_fragment>',
           `gl_FragColor.a *= sin(clamp(vWeatherSpan, 0.0, 1.0) * 3.14159265) * 0.85 + 0.15;\n#include <dithering_fragment>`
+        );
+      } else if (isBillboardFlake && shader.fragmentShader.includes('#include <dithering_fragment>')) {
+        shader.fragmentShader = `varying vec2 vFlakeUv;\n` + shader.fragmentShader.replace(
+          '#include <dithering_fragment>',
+          `vec2 fc = vFlakeUv * 2.0 - 1.0;
+          float fr = length(fc);
+          if (fr > 1.0) discard;
+          float bokeh = exp(-fr * fr * 3.4) * smoothstep(1.0, 0.22, fr);
+          ${kind === 'snow' ? 'float hexFacet = 0.86 + 0.14 * cos(atan(fc.y, fc.x) * 6.0); bokeh *= hexFacet;' : ''}
+          gl_FragColor.a *= bokeh;
+          #include <dithering_fragment>`
         );
       }
     };

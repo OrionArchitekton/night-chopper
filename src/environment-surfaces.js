@@ -46,16 +46,14 @@ const finishes = {
   `,
   rain: `
     vec2 p = ncSurface.xy;
-    float flow = sin(p.x*.39 + p.y*.12 + 1.4*sin(p.y*.13));
-    float pool = smoothstep(.22,.70, flow + .5*sin(p.x*.25-p.y*.23));
-    surfaceTint = mix(vec3(.89,.94,.96), vec3(.58,.72,.80), pool);
-    vec2 slab = abs(fract(p/vec2(6.5,9.5)+.5)-.5);
-    float joint=1.-smoothstep(.005,.023+fwidth(slab.x),min(slab.x,slab.y));
-    float streak=sin(p.x*2.3+p.y*.7+sin(p.y*.23))*.5+.5;
-    float puddleRim = smoothstep(.20, .28, pool) * (1.0 - smoothstep(.32, .45, pool));
-    surfaceTint *= 1.-.26*joint;
-    surfaceTint += vec3(.12,.15,.16)*smoothstep(.5,.93,pool)*streak + vec3(.06,.10,.12)*puddleRim;
-    polished = .28 + .70*pool;
+    float fbmA = sin(p.x * 0.31 + sin(p.y * 0.27) * 1.4) * cos(p.y * 0.24 - p.x * 0.19);
+    float fbmB = sin(p.x * 0.78 - p.y * 0.64 + sin(p.x * 0.41) * 0.9) * 0.45;
+    float pool = smoothstep(-0.08, 0.56, fbmA + fbmB);
+    float puddleCore = smoothstep(0.36, 0.82, fbmA + fbmB);
+    float puddleRim = smoothstep(0.14, 0.26, pool) * (1.0 - smoothstep(0.30, 0.48, pool));
+    surfaceTint = mix(vec3(.88,.93,.95), vec3(.54,.68,.76), pool);
+    surfaceTint += vec3(.05,.08,.10) * puddleRim + vec3(.07,.10,.12) * puddleCore;
+    polished = mix(0.24, 0.88, pool);
   `,
   volcano: `
     vec2 p = ncSurface.xy;
@@ -161,6 +159,19 @@ float orionMacroSplat(vec2 worldXZ) {
   float w2 = sin(worldXZ.x * 0.13 + worldXZ.y * 0.11) * cos(worldXZ.y * 0.09 - worldXZ.x * 0.07);
   return clamp((w1 * 0.65 + w2 * 0.35) * 0.5 + 0.5, 0.0, 1.0);
 }
+
+vec4 ncTriplanarSample(sampler2D tex, vec3 worldPos, vec3 worldNorm, vec2 topHexUv, float scaleMetres) {
+  vec3 absN = abs(normalize(worldNorm));
+  float ncCliffBlend = 1.0 - smoothstep(0.42, 0.72, absN.y);
+  vec4 topTap = orionHexSample(tex, topHexUv);
+  if (ncCliffBlend < 0.01) return topTap;
+  vec2 sideWeights = pow(max(absN.xz, vec2(0.001)), vec2(3.0));
+  sideWeights /= max(sideWeights.x + sideWeights.y, 0.0001);
+  vec2 uvX = vec2(worldPos.z, worldPos.y * 1.35) / scaleMetres;
+  vec2 uvZ = vec2(worldPos.x, worldPos.y * 1.35) / scaleMetres + vec2(0.37, 0.19);
+  vec4 cliffTap = orionHexSample(tex, uvX) * sideWeights.x + orionHexSample(tex, uvZ) * sideWeights.y;
+  return mix(topTap, cliffTap, ncCliffBlend);
+}
 `;
 
 export function applyEnvironmentSurfaces(world, kind, options = {}) {
@@ -210,7 +221,7 @@ export function applyEnvironmentSurfaces(world, kind, options = {}) {
         const releaseTile = bindBiomeTilePbr(material, batchTile, {
           repeat: 1,
           normalScale: name === 'road' ? .48 : concreteFinish ? .44 : .46,
-          applyAlbedo: false,
+          applyAlbedo: true,
           isDead: () => matDisposed
         });
         if (releaseTile) {
@@ -227,7 +238,7 @@ export function applyEnvironmentSurfaces(world, kind, options = {}) {
     material.userData.uDetailQuality = detailUniform;
     // The world owns these unique materials. Its existing disposal and WebGL
     // recompile paths also own the finish and attached maps; no global GPU cache.
-    material.customProgramCacheKey = () => 'nc03-surface-lifelike-v3-' + kind + '-' + name;
+    material.customProgramCacheKey = () => 'nc03-surface-lifelike-v4-' + kind + '-' + name;
     material.onBeforeCompile = shader => {
       const begin = '#include <begin_vertex>';
       const color = '#include <color_fragment>';
@@ -236,7 +247,7 @@ export function applyEnvironmentSurfaces(world, kind, options = {}) {
           !shader.fragmentShader.includes(roughness)) return;
       if (!shader.uniforms) shader.uniforms = {};
       shader.uniforms.uDetailQuality = detailUniform;
-      shader.vertexShader = 'varying vec3 ncSurface;\nvarying vec2 ncHexUv;\n' + shader.vertexShader.replace(begin, begin + `
+      shader.vertexShader = 'varying vec3 ncSurface;\nvarying vec2 ncHexUv;\nvarying vec3 ncWorldPos;\nvarying vec3 ncWorldNorm;\n' + shader.vertexShader.replace(begin, begin + `
         vec4 surfacePosition = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
           surfacePosition = instanceMatrix * surfacePosition;
@@ -260,20 +271,26 @@ export function applyEnvironmentSurfaces(world, kind, options = {}) {
         #ifdef USE_MAP
           vMapUv = ncPlanarUv;
         #endif
-        ncHexUv = ncPlanarUv;
+        ncHexUv = ncWorld.xz / ${metres.toFixed(2)};
+        ncWorldPos = ncWorld;
+        ncWorldNorm = ncWorldNormal;
         ncSurface = vec3(ncWorld.xz, max(ncWorldNormal.y, 0.0));
       `);
-      let frag = 'uniform float uDetailQuality;\nvarying vec3 ncSurface;\nvarying vec2 ncHexUv;\n' + HEX_TILING_GLSL + '\n' + shader.fragmentShader;
-      if (horizontal && frag.includes('#include <map_fragment>')) {
+      let frag = 'uniform float uDetailQuality;\nvarying vec3 ncSurface;\nvarying vec2 ncHexUv;\nvarying vec3 ncWorldPos;\nvarying vec3 ncWorldNorm;\n' + HEX_TILING_GLSL + '\n' + shader.fragmentShader;
+      if (frag.includes('#include <map_fragment>')) {
         frag = frag.replace('#include <map_fragment>', `
           #ifdef USE_MAP
             vec4 ncSampledAlbedo = (uDetailQuality > 0.5)
-              ? orionHexSample(map, ncHexUv)
+              ? ncTriplanarSample(map, ncWorldPos, ncWorldNorm, ncHexUv, ${metres.toFixed(2)})
               : texture2D(map, vMapUv);
             #ifdef DECODE_VIDEO_TEXTURE
               ncSampledAlbedo = sRGBTransferEOTF(ncSampledAlbedo);
             #endif
-            diffuseColor *= ncSampledAlbedo;
+            ${concreteFinish
+              ? 'diffuseColor *= ncSampledAlbedo;'
+              : `float ncMeanLuma = clamp(mix(dot(ncSampledAlbedo.rgb, vec3(0.299, 0.587, 0.114)), 0.42, 0.58), 0.20, 0.85);
+            diffuseColor.rgb *= clamp(ncSampledAlbedo.rgb / ncMeanLuma, vec3(0.62), vec3(1.52));
+            diffuseColor.a *= ncSampledAlbedo.a;`}
           #endif
         `);
       }

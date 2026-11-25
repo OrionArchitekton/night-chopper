@@ -108,9 +108,11 @@ export function attachTerrainTransitionFinish(material, { kind, layout, createIm
           terrainWeights /= max(dot(terrainWeights, vec3(1.0)), .0001);
           vec3 terrainP = vTerrainWorld / 3.6;
           vec3 topHex = orionHexSample(map, terrainP.xz).rgb;
-          vec3 terrainPhoto = texture2D(map, terrainP.zy).rgb * terrainWeights.x
+          vec3 sideZy = terrainWeights.x > 0.06 ? orionHexSample(map, vec2(terrainP.z, terrainP.y * 1.25)).rgb : vec3(0.26);
+          vec3 sideXy = terrainWeights.z > 0.06 ? orionHexSample(map, vec2(terrainP.x, terrainP.y * 1.25) + vec2(.53,.39)).rgb : vec3(0.26);
+          vec3 terrainPhoto = sideZy * terrainWeights.x
             + topHex * terrainWeights.y
-            + texture2D(map, terrainP.xy + vec2(.53,.39)).rgb * terrainWeights.z;
+            + sideXy * terrainWeights.z;
           terrainMineral = dot(terrainPhoto, vec3(.2126,.7152,.0722));
           float terrainBroad = dot(orionHexSample(map, vTerrainWorld.xz / 23.0).rgb,
             vec3(.2126,.7152,.0722));
@@ -213,7 +215,7 @@ export function attachTerrainTransitionFinish(material, { kind, layout, createIm
     texture = new THREE.Texture(); textures.push(texture);
     texture.name = 'Terrain mineral luminance / 3.6 metre physical scale';
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.minFilter = THREE.LinearMipmapLinearFilter; texture.magFilter = THREE.LinearFilter;
     texture.generateMipmaps = true; texture.anisotropy = 4;
     image = createImage ? createImage() : new Image(); state.status = 'loading';

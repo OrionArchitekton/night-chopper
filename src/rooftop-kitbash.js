@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getMapLayout } from './map-layouts.js';
 import { createTerrainSampler } from './terrain-mesh.js';
 
@@ -49,56 +49,58 @@ function shapeBuilder() {
   const col = new THREE.Color();
 
   function add(geo, colorHex, p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0]) {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    g.deleteAttribute('uv');
+    const base = geo.clone();
+    for (const attrName of Object.keys(base.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal') base.deleteAttribute(attrName);
+    }
+    if (!base.getAttribute('normal')) base.computeVertexNormals();
+    const g = base.index ? base : mergeVertices(base, 1e-4);
+    if (g !== base) base.dispose();
     mat.compose(pos.fromArray(p), quat.setFromEuler(euler.set(...r)), scl.fromArray(s));
     g.applyMatrix4(mat);
-    if (!g.getAttribute('normal')) g.computeVertexNormals();
     const count = g.getAttribute('position').count;
     const colors = new Float32Array(count * 3);
     col.set(colorHex);
     for (let i = 0; i < count; i++) col.toArray(colors, i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     parts.push(g);
-    if (geo !== g) geo.dispose();
+    if (geo !== g && geo !== base) geo.dispose();
   }
 
   function box(color, p, s, r = [0, 0, 0]) {
     add(new THREE.BoxGeometry(1, 1, 1), color, p, s, r);
   }
 
-  function cyl(color, p, [rt, rb, h, sides = 8], r = [0, 0, 0]) {
-    add(new THREE.CylinderGeometry(rt, rb, h, sides), color, p, [1, 1, 1], r);
+  function cyl(color, p, [rt, rb, h, sides = 12], r = [0, 0, 0]) {
+    add(new THREE.CylinderGeometry(rt, rb, h, Math.max(10, sides)), color, p, [1, 1, 1], r);
   }
 
-  function cone(color, p, [rad, h, sides = 8], r = [0, 0, 0]) {
-    add(new THREE.ConeGeometry(rad, h, sides), color, p, [1, 1, 1], r);
+  function cone(color, p, [rad, h, sides = 12], r = [0, 0, 0]) {
+    add(new THREE.ConeGeometry(rad, h, Math.max(10, sides)), color, p, [1, 1, 1], r);
   }
 
-  function sphere(color, p, s, r = [0, 0, 0], segs = [10, 6]) {
-    add(new THREE.SphereGeometry(1, segs[0], segs[1]), color, p, s, r);
+  function sphere(color, p, s, r = [0, 0, 0], segs = [12, 8]) {
+    add(new THREE.SphereGeometry(1, Math.max(10, segs[0]), Math.max(6, segs[1])), color, p, s, r);
   }
 
-  function beam(color, a, b, radius, sides = 6) {
+  function beam(color, a, b, radius, sides = 8) {
     const va = new THREE.Vector3(...a);
     const vb = new THREE.Vector3(...b);
     const delta = vb.clone().sub(va);
     const len = delta.length();
     if (len < 1e-4) return;
-    const g = new THREE.CylinderGeometry(radius, radius, len, sides);
+    const g = new THREE.CylinderGeometry(radius, radius, len, Math.max(8, sides));
     const q = new THREE.Quaternion().setFromUnitVectors(UP, delta.normalize());
     const mid = va.add(vb).multiplyScalar(0.5);
-    const nonIdx = g.toNonIndexed();
-    nonIdx.deleteAttribute('uv');
-    nonIdx.applyQuaternion(q);
-    nonIdx.translate(mid.x, mid.y, mid.z);
-    const count = nonIdx.getAttribute('position').count;
+    g.deleteAttribute('uv');
+    g.applyQuaternion(q);
+    g.translate(mid.x, mid.y, mid.z);
+    const count = g.getAttribute('position').count;
     const colors = new Float32Array(count * 3);
     col.set(color);
     for (let i = 0; i < count; i++) col.toArray(colors, i * 3);
-    nonIdx.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    parts.push(nonIdx);
-    g.dispose();
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    parts.push(g);
   }
 
   function finish() {
@@ -604,14 +606,17 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
       let totalVerts = 0;
       const first = batches[0];
       for (const b of batches) {
-        const base = b.geometry.index ? b.geometry.toNonIndexed() : b.geometry.clone();
-        for (const attrName of Object.keys(base.attributes)) {
+        const rawClone = b.geometry.clone();
+        for (const attrName of Object.keys(rawClone.attributes)) {
           if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'color') {
-            base.deleteAttribute(attrName);
+            rawClone.deleteAttribute(attrName);
           }
         }
-        if (!base.getAttribute('normal')) base.computeVertexNormals();
+        if (!rawClone.getAttribute('normal')) rawClone.computeVertexNormals();
+        const base = rawClone.index ? rawClone : mergeVertices(rawClone, 1e-4);
+        if (base !== rawClone) rawClone.dispose();
         const vCount = base.getAttribute('position').count;
+        const drawStep = base.index ? base.index.count : vCount;
         const baseColors = base.getAttribute('color');
         if (!baseColors && first.material?.vertexColors) {
           const white = new Float32Array(vCount * 3);
@@ -638,7 +643,7 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
             }
           }
           bakedParts.push(instGeo);
-          totalVerts += vCount;
+          totalVerts += drawStep;
           instanceEndVerts.push(totalVerts);
         }
         base.dispose();

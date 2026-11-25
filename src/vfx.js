@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getRenderQuality } from './render-quality.js';
+import { SOFT_DEPTH_PARS_GLSL, sharedDepthUniforms } from './post-effects.js';
 
 const MAX_SPRITES = 260;
 const MAX_SMOKE = 150;
@@ -227,7 +228,12 @@ export function createSearchlightCone() {
       uTime: { value: 0 },
       uBoost: { value: 0 },
       uClearance: { value: 18.0 },
-      uWet: { value: 0.0 }
+      uWet: { value: 0.0 },
+      uDepthTex: sharedDepthUniforms.uDepthTex,
+      uInvRes: sharedDepthUniforms.uInvRes,
+      uCamNear: sharedDepthUniforms.uCamNear,
+      uCamFar: sharedDepthUniforms.uCamFar,
+      uHasDepth: sharedDepthUniforms.uHasDepth
     },
     vertexShader: `
       varying vec2 vUv;
@@ -254,10 +260,11 @@ export function createSearchlightCone() {
       varying vec3 vNormalView;
       varying vec3 vViewPos;
       varying vec3 vLocalPos;
+      ${SOFT_DEPTH_PARS_GLSL}
       void main() {
         float beamDist = (1.0 - vUv.y) * 23.0;
-        // Depth-aware ground termination so the volumetric shaft fades cleanly at surface contact
-        float groundClip = 1.0 - smoothstep(max(2.5, uClearance - 2.4), max(4.0, uClearance + 1.2), beamDist);
+        // Depth-aware ground termination combining analytical clearance + read-only sceneDepthTex soft fade
+        float groundClip = (1.0 - smoothstep(max(2.5, uClearance - 2.4), max(4.0, uClearance + 1.2), beamDist)) * computeSoftDepthFade(2.15);
         float vertical = smoothstep(0.0, 0.68, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y)) * groundClip;
         float edge = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 1.48);
         // Volumetric Tyndall dust motes & rain streaks drifting inside the frustum
@@ -442,6 +449,11 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
           uUnderGlowIntensity: lightingUniforms.uUnderGlowIntensity,
           uTime: lightingUniforms.uTime,
           uGroundY: lightingUniforms.uGroundY,
+          uDepthTex: sharedDepthUniforms.uDepthTex,
+          uInvRes: sharedDepthUniforms.uInvRes,
+          uCamNear: sharedDepthUniforms.uCamNear,
+          uCamFar: sharedDepthUniforms.uCamFar,
+          uHasDepth: sharedDepthUniforms.uHasDepth,
           ...makeSixWayUniforms(VFX_FLIPBOOK_SPECS.smoke.grid)
         },
         vertexShader: SIX_WAY_PARTICLE_VERT,
@@ -469,8 +481,9 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
           varying vec3 vFwd;
           varying float vFlipPhase;
           ${SIX_WAY_GLSL_HELPERS}
+          ${SOFT_DEPTH_PARS_GLSL}
           void main() {
-            float softGround = smoothstep(uGroundY - 0.55, uGroundY + 1.35, vWorldPos.y);
+            float softGround = smoothstep(uGroundY - 0.55, uGroundY + 1.35, vWorldPos.y) * computeSoftDepthFade(1.45);
             float lifeFade = clamp(length(vColor) * 1.45, 0.0, 1.0);
             if (uUse6Way > 0.5) {
               vec4 colSample = ncSampleFlipbook(uFlipCol, vUv, vFlipPhase, uGridSize);
@@ -723,6 +736,11 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
         uGroundColor: lightingUniforms.uGroundColor,
         uUnderGlowColor: lightingUniforms.uUnderGlowColor,
         uUnderGlowIntensity: lightingUniforms.uUnderGlowIntensity,
+        uDepthTex: sharedDepthUniforms.uDepthTex,
+        uInvRes: sharedDepthUniforms.uInvRes,
+        uCamNear: sharedDepthUniforms.uCamNear,
+        uCamFar: sharedDepthUniforms.uCamFar,
+        uHasDepth: sharedDepthUniforms.uHasDepth,
         ...makeSixWayUniforms(grid)
       },
       vertexShader: SIX_WAY_PARTICLE_VERT,
@@ -748,7 +766,9 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
         varying vec3 vFwd;
         varying float vFlipPhase;
         ${SIX_WAY_GLSL_HELPERS}
+        ${SOFT_DEPTH_PARS_GLSL}
         void main() {
+          float softDepth = computeSoftDepthFade(1.15);
           if (uUse6Way > 0.5) {
             vec4 colSample = ncSampleFlipbook(uFlipCol, vUv, vFlipPhase, uGridSize);
             if (colSample.a < 0.015) discard;
@@ -760,14 +780,14 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
               uUnderGlowColor, uUnderGlowIntensity
             );
             float lifeFade = (0.18 + 0.82 * smoothstep(0.0, 0.08, vFlipPhase)) * (1.0 - smoothstep(0.72, 1.0, vFlipPhase));
-            gl_FragColor = vec4(lit, colSample.a * uOpacity * lifeFade);
+            gl_FragColor = vec4(lit, colSample.a * uOpacity * lifeFade * softDepth);
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
             return;
           }
           vec4 mask = texture2D(uMap, vUv);
           if (mask.a < 0.015) discard;
-          gl_FragColor = vec4(mask.rgb * vColor, mask.a * uOpacity);
+          gl_FragColor = vec4(mask.rgb * vColor, mask.a * uOpacity * softDepth);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
