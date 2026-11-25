@@ -353,3 +353,37 @@ Legacy saved preferences (`'auto'`, `'high'`, `'low'`) map cleanly without break
   - Full-Frame Triangles (`p50`): `Ultra <= 850k`, `High <= 700k`, `Balanced <= 400k`, `Performance <= 220k`.
   - Estimated WebGL VRAM: `Ultra <= 550 MiB`, `High <= 420 MiB`, `Balanced <= 260 MiB`, `Performance <= 160 MiB`.
   - Initial Hangar JS+CSS+WASM transfer: `<= 1.0 MiB` gzip (`menuVisibleMs <= 50 ms`, warm `deckReadyMs <= 650 ms`).
+
+---
+
+## 8. Cross-Discipline Visual, Audio & Quality-Tier Parity Contracts (Master Directive Section 12)
+
+### 8.1 Visual State Realization Contract
+Every simulation mechanic MUST produce an observable, synchronized visual state in `FlightView` (WebGL2) and, for gameplay-critical markers, `SoftwareRenderer` (`?renderer=2d`):
+
+| Authoritative Simulation State | Required 3D / 2D Visual Realization | Reset / Retry Invariant |
+| --- | --- | --- |
+| `lateMissionSlice.floodCrestY` (Stage 7) | Smoothly raises/drains `world.water.position.y` and planar reflection clip plane (`+-0.2 m`); visibly submerges low rescue pads below crest (`GAME-07`) | Resets cleanly to `-0.75 m` on Retry or stage switch |
+| `extractionZones.forwardVessel` (Stages 1, 2, 3, 5, 7) | Illuminated `22-28 m` 3D Cutter/Lifeboat/Barge mesh, `[H]` extraction pad ring, floating world label, and cyan square minimap blip (`GAME-13`, `GFX-010`) | Disposed via `clearMissionModels()` on stage exit |
+| `slingMission.carrying === true` (Stages 2-10) | Visible 3D slung crate/pod suspended under player aircraft, pitched by `player.cableAngleX`/`cableAngleZ` (`GAME-02`) | Hidden immediately upon delivery, death, or retry |
+| `boss.bossTelegraph` (Stages 1-10) | Terrain-conforming danger zone decal/mesh + `Core Open` vulnerability indicator across ALL 10 bosses (`GAME-15`, `GFX-025`) | Cleared on `bossDown` or mission teardown |
+| `rescues[i].remainingEvacuees` & `hoverTarget` | `1.80 m` waving roof survivors decrementing 1-by-1 on partial boarding, ascending hoist basket along damped 4-segment cable, plus `?renderer=2d` visible winch tether (`GAME-16`, `GFX-010`, `GFX-026`) | Restores full shelter evacuee count on Retry |
+| Stage Machinery (`earlyMissionSlice` / `lateMissionSlice` / `afterlightSlice`) | Stage 2 `1.45x` accelerated Skytrain + barricade sparks; Stage 3 blackout emissive drop + expanding `blackoutRing`; Stage 5 default-on swinging gondola; Stage 10 convective cracked lava + phase vents (`GAME-07..10`, `GFX-029`) | Deterministic seed + clean reset on Retry |
+
+### 8.2 Audio State Authority Contract
+To prevent competing systems from triggering contradictory sound or music transitions:
+1. **Single Music & Intensity Controller**: Only `src/main.js` syncs continuous frame state (`setBiome`, `setMusicFamily`, `setIntensity`, `setBossActive`, `setBossPhase`, `setHotExfil`, `setThreat`, `setWeather`, `setRotor`) into `AudioEngine` once per frame. Individual mission slices NEVER mutate `AudioEngine` nodes directly; they emit typed events consumed through `EVENT_AUDIO_MAP`.
+2. **Bounded Ducking & Silence Pockets**: `AudioEngine._duck` and bar-quantized pre-boss/blackout silence drops (`SND-021`, `SND-025`) enforce a hard maximum hold timeout (`<= 1.8 s`) and reset immediately on `pause`, `retry`, `goMenu`, `complete`, or `defeat` so music can never remain stuck attenuated.
+3. **Hardware vs Virtual Capture Attribution**: Automated Chromium PCM captures (`LUFS`, `dBTP`, `LRA`, `Spk180`, `Side/Mid`) validate signal engineering (Layers 2-4), while physical headphone and laptop-speaker listening (`SND-030`) remains a distinct Layer 5 human gate.
+
+### 8.3 Quality-Tier Gameplay Telegraph Preservation Invariant
+Scaling down from `ultra`/`high` to `balanced`, `performance`, `low_power`, or `?renderer=2d` may reduce shadow cascades, MSAA, planar reflection frequency, GTAO, contact shadows, foliage density, and ambient particle counts, **but MUST NEVER hide or disable**:
+- Boss ground danger telegraphs (`bossTelegraphGroup` / decals) and `Core Open` cues,
+- Map hazard warning/active rings (`storm`, `fire`, `cargo`, `traffic`, `blackoutRing`),
+- Rescue shelter beacons, Skyhook approach rings, FARP rings, and Forward Extraction Vessel `[H]` markers,
+- Incoming SAM missiles, SAM lock lines, and offscreen threat pointers,
+- Colorblind shape indicators (`.cb-shape`) and 1:1 synchronized radio/threat captions.
+
+### 8.4 Executable Subsystem Contract Suite (`tests/system-contracts.test.mjs`)
+Shared contracts in Sections 1-8 are guarded continuously by `tests/system-contracts.test.mjs` (executed automatically by `npm test`), verifying mission survivor totals (`75`), `FlightGame` event envelope & `drainEvents()` semantics, `FlightInput.sample()` schema completeness, `AudioEngine` pre-gesture silence & 4-bus volume clamping, `AdaptiveQuality`/`getRenderQuality` safety, and Wave 0 124-finding control-plane integrity.
+

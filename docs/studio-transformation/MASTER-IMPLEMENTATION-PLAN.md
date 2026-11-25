@@ -13,19 +13,19 @@ Every single finding across all four independent audits is scheduled into a conc
 | Source Audit | ID Range | `P0` | `P1` | `P2` | `P3` | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | **Audit A: Gameplay & Game Design** | `GAME-01` .. `GAME-26` | 6 | 11 | 7 | 2 | **26** |
-| **Audit B: Graphics & Rendering** | `GFX-001` .. `GFX-042` | 7 | 14 | 18 | 3 | **42** |
+| **Audit B: Graphics & Rendering** | `GFX-001` .. `GFX-042` | 8 | 15 | 17 | 2 | **42** |
 | **Audit C: Audio & Music** | `SND-001` .. `SND-030` | 6 | 12 | 8 | 4 | **30** |
 | **Audit D: Performance & Engine** | `PERF-001` .. `PERF-026` | 3 | 9 | 10 | 4 | **26** |
-| **Studio Total** | **All 4 Audits** | **22** | **46** | **43** | **13** | **124** |
+| **Studio Total** | **All 4 Audits** | **23** | **47** | **42** | **12** | **124** |
 
 ### Wave Distribution Summary
 
 | Wave | Theme | Work Packages | Findings Closed (`124` Total) |
 | :---: | --- | --- | --- |
 | **Wave 0** | Governance, Ledger, Contracts, Baseline QA & Stage Matrices | Charter, Ledger, Contracts, Matrices | Seeds all `124` items (`PENDING`) + baseline harnesses |
-| **Wave 1** | P0 Truth, FBO/Shader/Leak Stabilization, Audio Buses & Input Parity | `WP-01` .. `WP-07` | **33 items** (`20 P0`, `9 P1`, `2 P2`, `2 P3`) |
+| **Wave 1** | P0 Truth, FBO/Shader/Leak Stabilization, Audio Buses & Input Parity | `WP-01` .. `WP-07` | **33 items** (`21 P0`, `9 P1`, `2 P2`, `1 P3`) |
 | **Wave 2** | 10-Stage Set-Piece Wiring, Event Coverage, Acoustic Bank v2 & 5-Tier KTX2/Meshopt | `WP-08` .. `WP-12` | **27 items** (`1 P0`, `25 P1`, `1 P2`, `0 P3`) |
-| **Wave 3** | Single Sortie Director, Unified Bosses, Metric World, Hero PBR & Sky/IBL Soundscapes | `WP-13` .. `WP-16` | **25 items** (`1 P0`, `12 P1`, `12 P2`, `0 P3`) |
+| **Wave 3** | Single Sortie Director, Unified Bosses, Metric World, Hero PBR & Sky/IBL Soundscapes | `WP-13` .. `WP-16` | **25 items** (`1 P0`, `13 P1`, `11 P2`, `0 P3`) |
 | **Wave 4** | Fixed-Wing & Co-Pilot Soul, Adaptive Sampled Score, Physical VFX, HUD & Frame-Pacing | `WP-17` .. `WP-21` | **27 items** (`0 P0`, `0 P1`, `25 P2`, `2 P3`) |
 | **Wave 5** | Family Assist, MIT VHF Radio, CI Golden Gates, Modular `view.js` & WebGPU R&D | `WP-22` .. `WP-23` | **11 items** (`0 P0`, `0 P1`, `3 P2`, `8 P3`) |
 | **Wave 6** | Full-Campaign Soak, Cross-Device QA, Human Listening/Playtest & Release Sign-Off | `WP-24` | **1 item** (`SND-030` `P3`) + final `124/124` `VERIFIED` gate |
@@ -44,6 +44,15 @@ Every single finding across all four independent audits is scheduled into a conc
 3. **Typography & License Invariants**:
    - Zero Unicode long dashes (`U+2013`, `U+2014`, `U+2015`) in any file, UI string, `<title>`, JSON, markdown, or commit message.
    - Zero paid APIs, zero external runtime CDNs, zero non-commercial (`CC-BY-NC`) models or samples.
+4. **Six-Layer Verification Framework (Master Directive Section 16)**:
+   - **Layer 1 (Source)**: Confirm reachable wiring, init order, feature flags, and event producers/consumers in canonical source.
+   - **Layer 2 (Automated)**: Unit, integration, contract (`tests/system-contracts.test.mjs`), mission, progression, input, rendering, audio, lifecycle, and perf budget tests (`0` deleted/weakened tests).
+   - **Layer 3 (Built Artifact)**: Verify production `dist/` bundle, included assets, KTX2/GLB/Opus resolution, `v7` save migration, and version metadata.
+   - **Layer 4 (Live Gameplay)**: Play the built game across all 10 stages (never only seconds `0..3.7`) with `missionOverhaul: true`, capturing comparable screenshots, audio PCM, and p50/p95/p99 frame-time traces.
+   - **Layer 5 (Physical-Device Honesty)**: Strictly distinguish real discrete GPU (`RTX 5060 Ti` / `RTX 3090`) and integrated GPU (`Intel DEV_7D67`) from software WebGL (`SwiftShader`/`llvmpipe`), `?renderer=2d` Canvas2D, and mobile emulation vs physical touch/gamepad/speaker hardware. Never claim SwiftShader or virtual PCM capture as discrete GPU or physical speaker verification.
+   - **Layer 6 (Independent QA Acceptance)**: `qa-lead` (who never edits `src/`) independently verifies integrated behavior against `ACCEPTANCE-MATRIX.md`; failed items return to their implementation owner.
+5. **Mandatory 14-Field Specialist Completion Receipt (Master Directive Section 15)**:
+   - Every wave completion post and `docs/studio-transformation/evidence/` receipt MUST report: (1) Assigned finding IDs, (2) Original requirements, (3) Implemented changes, (4) Files modified, (5) Assets created, (6) Dependencies introduced, (7) Commits, (8) Test results, (9) Runtime verification evidence, (10) Before-and-after comparisons, (11) Cross-system dependencies, (12) Remaining risks, (13) Known limitations, and (14) Findings not completed.
 
 ---
 
