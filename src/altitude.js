@@ -1,4 +1,5 @@
 import { clamp } from './config.js';
+import { queryObstacleBox } from './engine/spatial-hash.js';
 
 export const CRUISE_ALTITUDE = 18;
 export const MAX_ALTITUDE = 64;
@@ -46,7 +47,9 @@ function deckBottom(site) {
 export function altitudeLimits(game, x, z, y, radius) {
   let min = terrainHeight(game.layout, game.mission.base, x, z, radius) + HULL_CLEARANCE;
   let max = MAX_ALTITUDE;
-  for (const solid of game.obstacles) {
+  const nearObstacles = queryObstacleBox(game.obstacles, x - radius, x + radius, z - radius, z + radius);
+  for (let i = 0; i < nearObstacles.length; i++) {
+    const solid = nearObstacles[i];
     if (!overlapsRect(x, z, solid, radius)) continue;
     if (y <= (solid.bottom ?? -Infinity) - HULL_CLEARANCE + EPSILON) max = Math.min(max, solid.bottom - HULL_CLEARANCE);
     else min = Math.max(min, solid.h + HULL_CLEARANCE);
@@ -64,7 +67,9 @@ export function altitudeLimits(game, x, z, y, radius) {
 export function isBlocked(game, x, z, radius, y) {
   if (y < 4 && y < terrainHeight(game.layout, game.mission.base, x, z, radius) + HULL_CLEARANCE - EPSILON) return true;
   const low = y - HULL_CLEARANCE + EPSILON, high = y + HULL_CLEARANCE - EPSILON;
-  for (const solid of game.obstacles) {
+  const nearObstacles = queryObstacleBox(game.obstacles, x - radius, x + radius, z - radius, z + radius);
+  for (let i = 0; i < nearObstacles.length; i++) {
+    const solid = nearObstacles[i];
     if (solid.h > low && (solid.bottom ?? -Infinity) < high && overlapsRect(x, z, solid, radius)) return true;
   }
   for (const site of game.rescues) {

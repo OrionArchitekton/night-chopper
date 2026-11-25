@@ -26,6 +26,8 @@ import { initEarlyMissionSlice, updateEarlyMissionSlice, onEarlyMissionSubsystem
 import { initLateMissionSlice, updateLateMissionSlice, onLateMissionSubsystemDestroyed, isBorealisEmpClimbWindow, getLateMissionHudState } from './missions/missions-late.js';
 import { cleanSpecializations, getTrackMaxRank, resolveLoadoutEffects, STORM_SURGE_CONFIG } from './progression-tree.js';
 import { createSortieDirector, routeEventThroughDirector, updateSortieDirector } from './sortie-director.js';
+import { buildObstacleSpatialGrid } from './engine/spatial-hash.js';
+import { compactInPlace } from './engine/object-pool.js';
 
 const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
 const angleDelta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -398,8 +400,15 @@ export class FlightGame {
   isRescueLocked(rescue){return !!this.getRescueLock(rescue);}
   get target(){
     if(this.hotExtractionActive)return this.mission.base;
-    const pending=this.rescues.filter(r=>r.status==='waiting').sort((a,b)=>dist(this.player,a)-dist(this.player,b));
-    if((this.cabinFull||(this.cargo>0&&this.inBaseServiceZone))&&pending.length>0)return closestServicePad(this);
+    let nearestAny=null,nearestAnyDist=Infinity,nearestUnlocked=null,nearestUnlockedDist=Infinity;
+    for(let i=0;i<this.rescues.length;i++){
+      const r=this.rescues[i];
+      if(r.status!=='waiting')continue;
+      const d=dist(this.player,r);
+      if(d<nearestAnyDist){nearestAnyDist=d;nearestAny=r;}
+      if(!this.isRescueLocked(r)&&d<nearestUnlockedDist){nearestUnlockedDist=d;nearestUnlocked=r;}
+    }
+    if((this.cabinFull||(this.cargo>0&&this.inBaseServiceZone))&&nearestAny)return closestServicePad(this);
     const evacuation=this.contract.type==='critical-evacuation'&&this.contract.status==='active';
     if(evacuation&&this.contract.progress===1)return this.mission.base;
     if(this.finalRescueLocked&&this.boss)return this.boss;
@@ -409,11 +418,10 @@ export class FlightGame {
     if(evacuation)return this.rescues[this.contract.siteIndex];
     if(this.contract.type==='signal-sweep'&&this.contract.status==='active')return this.rescues[this.contract.siteIndex];
     if(!this.finalRescueLocked&&this.cableRescue?.status==='waiting'&&!this.isRescueLocked(this.cableRescue))return this.cableRescue;
-    const unlocked=pending.find(r=>!this.isRescueLocked(r));
-    if(unlocked)return unlocked;
-    const firstLock=pending[0]?this.getRescueLock(pending[0]):null;
+    if(nearestUnlocked)return nearestUnlocked;
+    const firstLock=nearestAny?this.getRescueLock(nearestAny):null;
     if(firstLock?.target)return firstLock.target;
-    return pending[0]||this.mission.base;
+    return nearestAny||this.mission.base;
   }
   pickupAltitude(rescue){return skyhookAltitude(rescue);}
   rescueAltitudeRange(rescue){return rescueAltitudeRange(rescue,this.aircraft==='airplane');}
@@ -779,6 +787,7 @@ export class FlightGame {
   setObstacles(obstacles){
     const stock=obstacles||[];
     this.obstacles=this.cableRescue?[...stock.filter(o=>!CABLE_PYLONS.includes(o)),...CABLE_PYLONS]:stock;
+    buildObstacleSpatialGrid(this.obstacles);
   }
   altitudeLimits(x,z,y=this.player.y,r=2.4){return altitudeLimits(this,x,z,y,r);}
   isBlocked(x,z,r=2.4,y=this.player.y){return isBlocked(this,x,z,r,y);}
@@ -1377,7 +1386,7 @@ export class FlightGame {
     }else{
       this._canyonSamCd=0;
     }
-    this.enemies=this.enemies.filter(e=>!e.dead);
+    compactInPlace(this.enemies,e=>!e.dead);
     this.spawnClock-=dt;
     // Reinforcements are bounded and never arrive on top of the player.
     const escortCap=this.riskMod==='hot_skies'?3:2;
@@ -1493,7 +1502,7 @@ export class FlightGame {
       }
       if(s.life<=0)s.dead=true;
     }
-    this.shots=this.shots.filter(s=>!s.dead);
+    compactInPlace(this.shots,s=>!s.dead);
     for(const h of this.hazards){
       h.age+=dt;
       if(h.age>=h.delay&&!h.hit){
@@ -1502,7 +1511,7 @@ export class FlightGame {
         this.emit('explosion',{x:h.x,y:h.y,z:h.z,big:false,kind:h.kind});
       }
     }
-    this.hazards=this.hazards.filter(h=>h.age<h.life);
+    compactInPlace(this.hazards,h=>h.age<h.life);
   }
   detonateDestructible(canister,source=null){
     if(!canister||canister.dead)return;
@@ -1982,7 +1991,7 @@ export class FlightGame {
   }
   updatePickups(dt){
     for(const item of this.pickups){item.life-=dt;if(airDistance(item,this.player)<7){if(item.kind==='repair'){this.player.hp=Math.min(this.player.maxHp,this.player.hp+30);this.player.rotorStress=0;this.player.avionicsGlitch=0;this.player.winchStrain=0;}else this.player.rockets=Math.min(this.maxRockets,this.player.rockets+2);item.life=0;this._addScore(50);this.emit('pickup',{x:item.x,z:item.z,kind:item.kind});}}
-    this.pickups=this.pickups.filter(p=>p.life>0);
+    compactInPlace(this.pickups,p=>p.life>0);
   }
   _resolveManualVertical(input){
     if(!input||typeof input!=='object')return undefined;

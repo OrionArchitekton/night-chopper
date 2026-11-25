@@ -19,6 +19,7 @@ import { pickupNotice, rescueCue } from './rescue-feedback.js';
 import { stageTwistFor, activeUrgentRescue, chooseRadioOrder } from './mission-overhaul.js';
 import { createHudNotificationQueue } from './hud-notifications.js';
 import { sanitizeUiText, trapDialogFocus } from './accessibility.js';
+import { HANGAR_BOOT_DEFER_MS, computeRenderAlpha, consumeOneShotControls, createRenderInterpolator } from './engine/frame-pacing.js';
 
 const $=id=>document.getElementById(id);
 const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSave.data;
@@ -32,6 +33,8 @@ let blackoutMarker = null;
 const damageArcTimers = { top: 0, right: 0, bottom: 0, left: 0 };
 let hitConfirmTimer = 0, killConfirmTimer = 0;
 const hudNotifications=typeof createHudNotificationQueue==='function'?createHudNotificationQueue():null;
+const renderInterpolator=typeof createRenderInterpolator==='function'?createRenderInterpolator():null;
+const sampledPlayerPose={x:0,y:0,z:0,angle:0,bank:0,pitch:0};
 const cleanUi=typeof sanitizeUiText==='function'?sanitizeUiText:v=>String(v??'').replace(/[\u2013\u2014\u2015]/g,'-');
 const nowMs=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():0;
 let lastMenuTrigger=null;
@@ -513,7 +516,7 @@ function completeFlightViewInit(FlightViewCtor){
   rebindGraphicsRestored?.();
   view=created;
   viewReady=true;
-  qualityController=new AdaptiveQuality(settings.quality,{touch:touchMode(),compatibility:created.compatibility});
+  qualityController=new AdaptiveQuality(settings.quality,{touch:touchMode(),hover:matchMedia('(hover:hover)').matches,compatibility:created.compatibility,softwareGl:Boolean(created.isSoftwareGl),gpuRenderer:created.gpuRenderer||''});
   created.setQuality(qualityController.level);
   if(highEffectsRequested){
     chooseQuality('high');
@@ -554,6 +557,7 @@ function enterMission(next,autoStart=false){
     return;
   }
   transition=null;game=next;selectedMission=next.stage;recentPickup=null;hitstopElapsed=0;
+  renderInterpolator?.reset();
   hudNotifications?.clear(nowMs(),$('toast'));toastUntil=0;
   game.reduceMotion=Boolean(settings.reduceMotion);
   game.smartAltitude=settings.smartAltitude!==false;
@@ -561,7 +565,7 @@ function enterMission(next,autoStart=false){
   entrySnapshot={score:next.score,totalRescued:next.totalRescued,totalKills:next.totalKills,perfectRescues:next.perfectRescues||0};
   damageArcTimers.top=damageArcTimers.right=damageArcTimers.bottom=damageArcTimers.left=0;
   hitConfirmTimer=0;killConfirmTimer=0;
-  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setVisor?.(false);view.setGame(game);view.setUpgrades?.(next.upgrades,progress.livery);view.warmMissionShaders?.(game);audio.setAircraft(game.aircraft);audio.setBiome?.(game.mission.mapKind);audio.setMissionAudioProfile?.({stage:game.stage,biome:game.mission.mapKind,mode:'mission',musicFamily:game.mission?.audioProfile?.musicFamily});audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false,hpRatio:1});
+  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setVisor?.(false);view.setGame(game);view.setUpgrades?.(next.upgrades,progress.livery);view.warmMissionShaders?.(game);qualityController?.notifyShaderCompile?.(2.2);audio.setAircraft(game.aircraft);audio.setBiome?.(game.mission.mapKind);audio.setMissionAudioProfile?.({stage:game.stage,biome:game.mission.mapKind,mode:'mission',musicFamily:game.mission?.audioProfile?.musicFamily});audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false,hpRatio:1});
   $('hud').dataset.mapKind=game.mission.mapKind;
   document.body.classList.toggle('airplane-mode',game.aircraft==='airplane');syncControlHints();
   const m=game.mission,plane=game.aircraft==='airplane',guide=fieldGuide(m),record=campaign().records[m.index];
@@ -630,7 +634,7 @@ function startMission(){
   }
   enterMission(nextGame);
 }
-function goMenu(){transition=null;pendingLaunch=null;hitstopElapsed=0;hudNotifications?.clear(nowMs(),$('toast'));toastUntil=0;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view?.setVisor?.(false);view?.setMenu?.(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);audio.setMissionAudioProfile?.({mode:'hangar'});audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();updateDeckReadiness(view?'ready':'preparing');$('launch').focus({preventScroll:true});}
+function goMenu(){transition=null;pendingLaunch=null;hitstopElapsed=0;renderInterpolator?.reset();hudNotifications?.clear(nowMs(),$('toast'));toastUntil=0;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view?.setVisor?.(false);view?.setMenu?.(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);audio.setMissionAudioProfile?.({mode:'hangar'});audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();updateDeckReadiness(view?'ready':'preparing');$('launch').focus({preventScroll:true});}
 function resume(){if(graphicsRecovery!=='ready'||!game||game.state!=='paused')return;closeDialog();screen='playing';game.resume();input.reset();input.setEnabled(true);audioUnlock();resumeAudio();audio.setWeather(game.mission.weather,true);document.body.classList.add('playing');$('game-canvas').focus({preventScroll:true});}
 function pause(){if(!game||game.state!=='playing')return;game.pause();screen='paused';audio.setPaused(true);showPause();}
 function showEndlessDraft(){
@@ -1663,10 +1667,12 @@ function frame(now){
       }
       const prevAngle=game.player.angle;
       while(accumulator>=1/60&&game.state==='playing'){
+        renderInterpolator?.captureBeforeStep(game);
         game.tick(1/60,controls);
         accumulator-=1/60;
         if(typeof consumeEdgeControls==='function')consumeEdgeControls(controls);
-        else if(controls){controls.rocket=false;controls.shield=false;controls.flare=false;controls.suppress=false;controls.wingmateCmd=false;controls.wingmateDoctrine=false;controls.radioChoice=null;controls.wheelTrimDelta=0;}
+        if(typeof consumeOneShotControls==='function')consumeOneShotControls(controls);
+        else if(controls){controls.rocket=false;controls.shield=false;controls.flare=false;controls.suppress=false;controls.coolant=false;controls.wingmateCmd=false;controls.wingmateDoctrine=false;controls.radioChoice=null;controls.wheelTrimDelta=0;}
       }handleEvents();
       if(game.pendingDraft&&game.state==='playing')showEndlessDraft();
       const threat=game.boss?1:game.enemies.filter(e=>dist(e,game.player)<48).length*.14;
@@ -1731,7 +1737,9 @@ function frame(now){
   if(hitstopActive&&typeof view.render==='function'){
     view.render(dt,now/1000);
   }else{
-    view.update(hitstopActive?0:dt,now/1000);
+    const renderAlpha=typeof computeRenderAlpha==='function'?computeRenderAlpha(accumulator,1/60,hitstopActive||game?.state!=='playing'):1;
+    const renderPose=(!hitstopActive&&game?.state==='playing'&&renderInterpolator)?renderInterpolator.samplePlayer(game,accumulator,1/60,sampledPlayerPose):null;
+    view.update(hitstopActive?0:dt,now/1000,renderAlpha,renderPose);
   }
   drawAcousticHud();
   const blackout = game?.stage === 2 && game.state === 'playing' ? game.boss : null;
@@ -1857,7 +1865,7 @@ function init(){
   try{
     buildMissionMenu();selectedMission=resumeStageFor(campaign());
     audio=new AudioEngine();audio.setMuted(settings.muted);audio.setMusicEnabled(settings.music);applyBusVolumes();
-    qualityController=new AdaptiveQuality(settings.quality,{touch:matchMedia('(pointer:coarse)').matches,compatibility:false});
+    qualityController=new AdaptiveQuality(settings.quality,{touch:matchMedia('(pointer:coarse)').matches,hover:matchMedia('(hover:hover)').matches,compatibility:false});
     input=new FlightInput($('game-canvas'),{
       onPause:()=>{
         if(graphicsRecovery!=='ready')return;
@@ -1945,7 +1953,7 @@ function init(){
       requestAnimationFrame(()=>{
         setTimeout(()=>{
           if(!view&&graphicsRecovery==='ready')initFlightView();
-        },1200);
+        },typeof HANGAR_BOOT_DEFER_MS==='number'?HANGAR_BOOT_DEFER_MS:60);
       });
     }else{
       initFlightView();

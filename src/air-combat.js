@@ -1,5 +1,6 @@
 import { clamp } from './config.js';
 import { terrainHeight } from './altitude.js';
+import { queryObstacleBox } from './engine/spatial-hash.js';
 
 export function airDistance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -38,16 +39,41 @@ function boxEntry(start, end, box) {
       Math.min(start.z, end.z) > far || Math.max(start.z, end.z) < near ||
       Math.min(start.y, end.y) > box.h || Math.max(start.y, end.y) < bottom) return Infinity;
   let enter = 0, exit = 1;
-  const ranges = [[start.x, end.x, left, right], [start.y, end.y, bottom, box.h], [start.z, end.z, near, far]];
-  for (const [from, to, lo, hi] of ranges) {
-    const delta = to - from;
-    if (!delta) continue; // Parallel axes outside the box were rejected above.
-    const a = (lo - from)/delta, b = (hi - from)/delta;
-    enter = Math.max(enter, Math.min(a, b));
-    exit = Math.min(exit, Math.max(a, b));
+  const dx = end.x - start.x;
+  if (dx) {
+    const ax = (left - start.x) / dx, bx = (right - start.x) / dx;
+    enter = Math.max(enter, Math.min(ax, bx));
+    exit = Math.min(exit, Math.max(ax, bx));
+    if (enter > exit) return Infinity;
+  }
+  const dy = end.y - start.y;
+  if (dy) {
+    const ay = (bottom - start.y) / dy, by = (box.h - start.y) / dy;
+    enter = Math.max(enter, Math.min(ay, by));
+    exit = Math.min(exit, Math.max(ay, by));
+    if (enter > exit) return Infinity;
+  }
+  const dz = end.z - start.z;
+  if (dz) {
+    const az = (near - start.z) / dz, bz = (far - start.z) / dz;
+    enter = Math.max(enter, Math.min(az, bz));
+    exit = Math.min(exit, Math.max(az, bz));
     if (enter > exit) return Infinity;
   }
   return enter;
+}
+
+const _terrainCuts = [];
+function sortSmallAscending(arr) {
+  for (let i = 1; i < arr.length; i++) {
+    const v = arr[i];
+    let j = i - 1;
+    while (j >= 0 && arr[j] > v) {
+      arr[j + 1] = arr[j];
+      j--;
+    }
+    arr[j + 1] = v;
+  }
 }
 
 // Terrain changes elevation at the edges of the map's slabs. Split a low shot
@@ -56,7 +82,10 @@ function terrainEntry(start, end, game) {
   const layout = game.layout, base = game.mission.base;
   if (Math.min(start.y, end.y) > Math.max(1.05, base.y, layout.waterY ?? 0, (layout.frozenLagoon?.y ?? 0) + .075)) return Infinity;
   const dx = end.x - start.x, dy = end.y - start.y, dz = end.z - start.z;
-  const cuts = [0, 1];
+  const cuts = _terrainCuts;
+  cuts.length = 2;
+  cuts[0] = 0;
+  cuts[1] = 1;
   function edge(from, delta, limit) {
     if (!delta) return;
     const t = (limit - from)/delta;
@@ -70,7 +99,7 @@ function terrainEntry(start, end, game) {
   for (const r of layout.land) footprint(r.x, r.z, r.w, r.d);
   const lagoon = layout.frozenLagoon;
   if (lagoon) footprint(lagoon.x, lagoon.z, lagoon.w, lagoon.d);
-  cuts.sort((a, b) => a - b);
+  sortSmallAscending(cuts);
   for (let i = 1; i < cuts.length; i++) {
     const a = cuts[i - 1], b = cuts[i];
     if (a === b) continue;
@@ -84,7 +113,14 @@ function terrainEntry(start, end, game) {
 
 export function worldEntry(start, end, game) {
   let first = terrainEntry(start, end, game);
-  for (const box of game.obstacles) first = Math.min(first, boxEntry(start, end, box));
+  const candidates = queryObstacleBox(
+    game.obstacles,
+    Math.min(start.x, end.x),
+    Math.max(start.x, end.x),
+    Math.min(start.z, end.z),
+    Math.max(start.z, end.z)
+  );
+  for (let i = 0; i < candidates.length; i++) first = Math.min(first, boxEntry(start, end, candidates[i]));
   return first;
 }
 

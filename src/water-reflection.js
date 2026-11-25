@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { REFLECTION_SKIP_LAYER } from './engine/gpu-lifecycle.js';
 
 export function waterReflectionAllowed({ quality, compatibility, softwareGL, reviewSoftware = false }) {
-  return quality === 'high' && !compatibility && (!softwareGL || reviewSoftware);
+  return (quality === 'high' || quality === 'ultra') && !compatibility && (!softwareGL || reviewSoftware);
 }
 
 // Render the actual waterfront into a small linear HDR target. Reflector supplies
@@ -65,6 +66,7 @@ export function createWaterReflection(water, { maxSize = 512, maxHz = 30, now = 
       renderer.info.autoReset = false;
       reflector.matrixWorld.copy(water.matrixWorld);
       reflector.camera.layers.mask = camera.layers.mask;
+      reflector.camera.layers.disable(REFLECTION_SKIP_LAYER);
       reflector.onBeforeRender(renderer, scene, camera);
       stats.updates++;
       stats.framePassDraws = stats.lastPassDraws = Math.max(0, renderer.info.render.calls - calls);
