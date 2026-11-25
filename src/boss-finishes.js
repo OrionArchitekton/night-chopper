@@ -146,6 +146,10 @@ const paintSchemes = {
 };
 
 function finishArmor(material, key) {
+  material.userData = material.userData || {};
+  if (material.userData.bossArmorKey === key) return;
+  material.userData.bossArmorKey = key;
+
   const prevCacheKey = material.customProgramCacheKey;
   const prevOnBeforeCompile = material.onBeforeCompile;
   const defaultCacheKey = Material.prototype.customProgramCacheKey;
@@ -158,6 +162,7 @@ function finishArmor(material, key) {
     if (prevOnBeforeCompile && prevOnBeforeCompile !== defaultCompile) {
       prevOnBeforeCompile.call(this, shader, renderer);
     }
+    if (shader.vertexShader.includes('varying vec3 bossPoint;')) return;
     shader.vertexShader = 'varying vec3 bossPoint;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n bossPoint = position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
@@ -199,6 +204,11 @@ export function finishBossMaterial(material, key, reflection) {
       break;
     case 'Carbon alloy trim':
       attachHeroFresnelRim(material, { role: 'boss', warmMix: 0.25, rimScale: 0.85 });
+      break;
+    case 'Identity stripe':
+      material.roughness = .36;
+      material.metalness = .24;
+      attachHeroFresnelRim(material, { role: 'boss', warmMix: 0.34, rimScale: 1.04 });
       break;
     case 'Machined alloy':
       material.color.set('#BDCDC9');

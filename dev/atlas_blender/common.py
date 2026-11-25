@@ -755,7 +755,45 @@ def _world_horizontal_span(objs):
     return max(max(xs) - min(xs), max(ys) - min(ys))
 
 
-def export_glb(path, objects=None, *, image_quality=85, max_span=12.8):
+def ensure_lightmap_uv2(obj, *, island_margin=0.03, angle_limit_deg=66.0):
+    """Ensure a second non-overlapping TEXCOORD_1 ('UVLightmap') layer exists on a mesh object."""
+    if obj.type != "MESH" or not obj.data.polygons:
+        return None
+    uv_layers = obj.data.uv_layers
+    if not uv_layers:
+        uv_layers.new(name="UVMap")
+    uv2 = uv_layers.get("UVLightmap")
+    if uv2 is None:
+        uv2 = uv_layers.new(name="UVLightmap")
+    prev_active = bpy.context.view_layer.objects.active
+    prev_layer = uv_layers.active
+    prev_hidden = obj.hide_viewport
+    obj.hide_viewport = False
+    try:
+        if bpy.context.object is not None and bpy.context.object.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        uv_layers.active = uv2
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(
+            angle_limit=math.radians(float(angle_limit_deg)),
+            island_margin=float(island_margin),
+            correct_aspect=True,
+            scale_to_bounds=True,
+        )
+        bpy.ops.object.mode_set(mode="OBJECT")
+    finally:
+        uv_layers.active = prev_layer if prev_layer is not None else uv_layers[0]
+        obj.hide_viewport = prev_hidden
+        if prev_active is not None:
+            bpy.context.view_layer.objects.active = prev_active
+    return uv2
+
+
+def export_glb(path, objects=None, *, image_quality=85, max_span=12.8, ensure_uv2=False):
     """Export scene or selected objects as standard non-Draco GLB with embedded WebP."""
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -766,6 +804,8 @@ def export_glb(path, objects=None, *, image_quality=85, max_span=12.8):
     for obj in mesh_objs:
         if not obj.data.uv_layers:
             obj.data.uv_layers.new(name="UVMap")
+        if ensure_uv2:
+            ensure_lightmap_uv2(obj)
         _ensure_no_ngons(obj.data)
 
     span = _world_horizontal_span(mesh_objs)
