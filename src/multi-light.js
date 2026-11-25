@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getTierLightCap } from './engine/lighting-vfx-budget.js';
 
 export const MAX_DYNAMIC_LIGHTS = 32;
 
@@ -172,21 +173,66 @@ export function createMultiLightRig() {
 
   const candidates = [];
   let candidateCount = 0;
+  let culledByFrustum = 0;
+  let activeMaxLights = MAX_DYNAMIC_LIGHTS;
+  let hasFrustum = false;
+  let hasCamPos = false;
   let disposed = false;
   const tmpColor = new THREE.Color();
+  const projScreenMatrix = new THREE.Matrix4();
+  const frustum = new THREE.Frustum();
+  const lightSphere = new THREE.Sphere();
+  const camPos = new THREE.Vector3();
   const trackedMaterials = new Map();
+
+  function setMaxActiveLights(limit = MAX_DYNAMIC_LIGHTS) {
+    const n = Number.isFinite(limit) ? Math.floor(limit) : MAX_DYNAMIC_LIGHTS;
+    activeMaxLights = Math.max(0, Math.min(MAX_DYNAMIC_LIGHTS, n));
+    return activeMaxLights;
+  }
+
+  function setTierCap(tier = 'ultra') {
+    return setMaxActiveLights(getTierLightCap(tier));
+  }
+
+  function setCameraContext(camera) {
+    if (!camera) {
+      hasFrustum = false;
+      hasCamPos = false;
+      return;
+    }
+    if (camera.position) {
+      camPos.copy(camera.position);
+      hasCamPos = true;
+    }
+    if (camera.projectionMatrix && camera.matrixWorldInverse) {
+      projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projScreenMatrix);
+      hasFrustum = true;
+    }
+  }
 
   function beginFrame() {
     if (disposed) return;
     candidateCount = 0;
+    culledByFrustum = 0;
   }
 
   function addLight(x, y, z, colorHexOrVec3, intensity = 1.0, radius = 16.0, priority = null) {
-    if (disposed) return false;
+    if (disposed || activeMaxLights <= 0) return false;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return false;
     const intVal = Number(intensity);
     const radVal = Number(radius);
     if (!Number.isFinite(intVal) || intVal <= 0 || !Number.isFinite(radVal) || radVal <= 0.001) return false;
+
+    if (hasFrustum) {
+      lightSphere.center.set(x, y, z);
+      lightSphere.radius = radVal;
+      if (!frustum.intersectsSphere(lightSphere)) {
+        culledByFrustum++;
+        return false;
+      }
+    }
 
     let r = 1;
     let g = 1;
@@ -220,9 +266,17 @@ export function createMultiLightRig() {
 
     const peak = Math.max(r, g, b, 0.01);
     const luma = Math.max(0.01, 0.2126 * r + 0.7152 * g + 0.0722 * b);
+    let distWeight = 1.0;
+    if (hasCamPos) {
+      const dx = x - camPos.x;
+      const dy = y - camPos.y;
+      const dz = z - camPos.z;
+      const distSq = dx * dx + dy * dy + dz * dz;
+      distWeight = 1.0 / (1.0 + distSq * 0.00025);
+    }
     const score = Number.isFinite(priority)
       ? priority
-      : intVal * (0.55 * peak + 0.45 * luma) * (0.75 + 0.25 * Math.min(1.0, radVal / 40.0));
+      : intVal * (0.55 * peak + 0.45 * luma) * (0.75 + 0.25 * Math.min(1.0, radVal / 40.0)) * distWeight;
 
     let slot = candidates[candidateCount];
     if (!slot) {
@@ -244,7 +298,7 @@ export function createMultiLightRig() {
 
   function commit() {
     if (disposed) return 0;
-    const count = Math.min(candidateCount, MAX_DYNAMIC_LIGHTS);
+    const count = Math.min(candidateCount, activeMaxLights, MAX_DYNAMIC_LIGHTS);
     // In-place partial selection sort retains top MAX_DYNAMIC_LIGHTS without allocation.
     for (let i = 0; i < count; i++) {
       let bestIdx = i;
@@ -312,11 +366,16 @@ export function createMultiLightRig() {
 
   return {
     maxLights: MAX_DYNAMIC_LIGHTS,
+    get activeMaxLights() { return activeMaxLights; },
+    get culledByFrustum() { return culledByFrustum; },
     uniforms,
     uDynLightPos: posArray,
     uDynLightCol: colArray,
     get count() { return uniforms.uDynLightCount.value; },
     get disposed() { return disposed; },
+    setMaxActiveLights,
+    setTierCap,
+    setCameraContext,
     beginFrame,
     addLight,
     commit,

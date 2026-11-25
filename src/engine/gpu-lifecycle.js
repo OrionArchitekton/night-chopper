@@ -311,6 +311,70 @@ export function configureReflectionCameraLayers(reflectorCamera, mainCamera) {
   reflectorCamera.layers.disable(REFLECTION_SKIP_LAYER);
 }
 
+const GAMEPLAY_SILHOUETTE_RE = /(boss|telegraph|rescue|shelter|beacon|farp|forward|cutter|vessel|hazard|sam|helicopter|airplane|sky|terrain|tower|building|landmark)/i;
+
+export function isGameplayCriticalSilhouette(object3d) {
+  let cur = object3d;
+  while (cur) {
+    if (cur.userData?.gameplayCritical === true) return true;
+    const name = cur.name || '';
+    if (name && GAMEPLAY_SILHOUETTE_RE.test(name)) return true;
+    cur = cur.parent;
+  }
+  return false;
+}
+
+export function shouldSkipWaterReflection(object3d) {
+  if (!object3d || isGameplayCriticalSilhouette(object3d)) return false;
+  if (object3d.userData?.reflectionSkip === true) return true;
+  if (object3d.isPoints) return true;
+  const name = object3d.name || '';
+  return (
+    name === 'VFX system' ||
+    name === 'pad-rings-yellow' ||
+    name.startsWith('atlas-traffic:') ||
+    name.startsWith('car:') ||
+    name.startsWith('remaster-yard-props')
+  );
+}
+
+/**
+ * PERF-005: One-time stage-load pass moving non-reflective micro-clutter onto
+ * REFLECTION_SKIP_LAYER while keeping all gameplay silhouettes/telegraphs on Layer 0
+ * and enabling REFLECTION_SKIP_LAYER on the main camera.
+ */
+export function applySceneReflectionLayerPolicy(scene, mainCamera = null) {
+  if (mainCamera?.layers) {
+    mainCamera.layers.enable(0);
+    mainCamera.layers.enable(REFLECTION_SKIP_LAYER);
+  }
+  let skippedObjects = 0;
+  let preservedGameplayObjects = 0;
+  if (!scene?.traverse) return { skippedObjects, preservedGameplayObjects };
+
+  const skipRoots = [];
+  scene.traverse((obj) => {
+    if (obj === scene) return;
+    if (shouldSkipWaterReflection(obj)) {
+      skipRoots.push(obj);
+    } else if (isGameplayCriticalSilhouette(obj)) {
+      preservedGameplayObjects++;
+    }
+  });
+
+  for (let i = 0; i < skipRoots.length; i++) {
+    const root = skipRoots[i];
+    root.traverse((child) => {
+      if (child.layers) {
+        child.layers.set(REFLECTION_SKIP_LAYER);
+        skippedObjects++;
+      }
+    });
+  }
+
+  return { skippedObjects, preservedGameplayObjects };
+}
+
 /**
  * PERF-022: Size KTX2/Meshopt decode worker pool conservatively without starving main thread.
  */

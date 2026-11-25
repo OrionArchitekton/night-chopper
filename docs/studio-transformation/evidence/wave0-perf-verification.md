@@ -181,3 +181,29 @@ node dev/perf-benchmark.mjs --quick --out docs/studio-transformation/evidence/wa
    - `REFLECTION_SKIP_LAYER = 2`, `markReflectionSkip`, and `configureReflectionCameraLayers` ready for `water-reflection.js` / `vfx.js` / `living-world-props.js` (`PERF-005`).
    - `LruResourceCache` (`src/engine/object-pool.js`) ready for `atlas-pbr.js` (`PERF-020`), and `computeRenderAlpha` / `interpolatePose` / `interpolateAngle` (`src/engine/frame-pacing.js`) ready for `view.js` (`PERF-014`).
 
+---
+
+## 6. Waves 2-4 Engine, Scalability & Optimization Completion (`26/26` `PERF-001..PERF-026`)
+
+Stacked cleanly on top of Wave 1 (`f6fc4a8`), completing all remaining engine, culling, interpolation, asset-deduplication, worker-offload, shader-cache, and WebGPU R&D deliverables:
+
+| ID | Wave 2-4 Deliverable Shipped & Verified | Primary Module(s) & Test Suite |
+| --- | --- | --- |
+| `PERF-005` | Planar reflection `O(1)` layer culling (`reflector.camera.layers.disable(REFLECTION_SKIP_LAYER)` in `src/water-reflection.js`) + `applySceneReflectionLayerPolicy(scene, mainCamera)` moving particles/stars/traffic to Layer 2 while preserving 100% of boss telegraphs, beacons, forward vessels, sky, and buildings on Layer 0 | `src/water-reflection.js`, `src/engine/gpu-lifecycle.js`, `tests/perf-wave2-frame-csm-reflection.test.mjs` |
+| `PERF-013` | Far CSM shadow cascade alternating-frame stagger (`cascade[0]` updates every frame with zero hero shadow swimming; `cascade[last]` sets `shadow.autoUpdate = false` and refreshes on alternating frames or `> 6 m` camera / sun displacement) + dirty-flagged `bindScene()` eliminating per-frame full `scene.traverse()` | `src/csm-shadows.js`, `tests/perf-wave2-frame-csm-reflection.test.mjs` |
+| `PERF-014` | Full `createRenderInterpolator` (`captureBeforeStep`, `samplePlayer`, `sampleEntity`, `sampleCameraTarget`) + `measureSubTickJitter` eliminating 144 Hz beat-cadence step variance (`stepStdDev < 0.001`) while snapping immediately across respawn teleports and hitstop | `src/engine/frame-pacing.js`, `tests/perf-wave2-frame-csm-reflection.test.mjs` |
+| `PERF-017` | Build-time `createDistKtx2DedupPlugin` (`vite.config.js` + `src/engine/dist-asset-dedup.js`) pruning redundant KTX2-backed `dist/atlas/tex/*.webp` (`138` files, **`-2,635,030 B` / `-2.51 MiB` saved** in `dist/`) when `basis_transcoder.wasm` + valid `.ktx2` exist, preserving uncovered WebPs (`dist/gp01/tex/*.webp`), keeping `public/atlas/tex/*.webp` untouched, writing `dist/ktx2/dedup-manifest.json`, and honoring `NC_KEEP_DIST_WEBP_FALLBACK=1` | `src/engine/dist-asset-dedup.js`, `vite.config.js`, `dev/perf-budget-gate.mjs`, `tests/perf-wave4-assets-workers.test.mjs` |
+| `PERF-019` | Per-tier active dynamic light caps (`ultra: 32, high: 24, balanced: 16, performance: 8, low: 4, low_power: 0`), `THREE.Frustum` sphere culling + camera-distance priority weighting in `createMultiLightRig`, `isMaterialMultiLightEligible` backdrop filter, and 6-tap vs 3-tap VFX overdraw budget (`resolveVfxSamplingBudget`) | `src/engine/lighting-vfx-budget.js`, `src/multi-light.js`, `tests/perf-wave3-lights-shaders-webgpu.test.mjs` |
+| `PERF-022` | Bit-identical `computeShorelineSdfBuffer` + isolated per-layout `getCachedShorelineSdfBuffer` (`< 0.2 ms` warm hit) + bounded `createShorelineSdfWorkerPool` (`maxWorkers <= 4`, transferable `ArrayBuffer` Blob Worker in browsers with seamless synchronous fallback in Node) | `src/engine/worker-sdf-pool.js`, `tests/perf-wave4-assets-workers.test.mjs` |
+| `PERF-024` | Order-invariant `composeShaderPatchChain` & `buildDeterministicProgramCacheKey` ensuring identical materials patched in arbitrary hook orders (`csm`, `height-fog`, `multi-light`) emit identical sorted cache keys so `WebGLPrograms` shares compiled shaders | `src/engine/shader-program-cache.js`, `tests/perf-wave3-lights-shaders-webgpu.test.mjs` |
+| `PERF-026` | Zero-bloat opt-in `?renderer=webgpu` capability probe & safe fallback router (`src/engine/webgpu-probe.js`, `0 B` `three/webgpu` bundle overhead enforced in `dev/perf-budget-gate.mjs`) + hardware evaluation report `docs/studio-transformation/WEBGPU-RD-EVALUATION.md` | `src/engine/webgpu-probe.js`, `docs/studio-transformation/WEBGPU-RD-EVALUATION.md`, `tests/perf-wave3-lights-shaders-webgpu.test.mjs` |
+
+*(Cross-owner companion items `PERF-006`, `PERF-007`, `PERF-012`, `PERF-020`, `PERF-021`, `PERF-023` also carry full budget-gate/primitive coverage on `codex/nc-studio-perf` alongside `tech-art` `d86f832`, `mission-world` `df12fac`, `ui-input` `7846094`, and `integration-arch` `WP-23`.)*
+
+### 6.1 Exact WSL2 -> Physical Windows Chrome (`RTX 5060 Ti` ANGLE D3D11) Recipe for `qa-lead`
+
+1. Serve built `dist/` on WSL2 `127.0.0.1:<HTTP_PORT>` (WSL2 localhost forwarding exposes `http://127.0.0.1:<HTTP_PORT>` directly to Windows processes).
+2. Launch Windows Chrome (`C:\Program Files\Google\Chrome\Application\chrome.exe`) via `powershell.exe -NoProfile -InputFormat None -Command` with `Start-Process -PassThru -WindowStyle Hidden` and args: `--remote-debugging-port=9268 --window-size=1920,1080 --headless=new --no-first-run --no-default-browser-check --disable-gpu-vsync --disable-frame-rate-limit --enable-webgl --ignore-gpu-blocklist --use-gl=angle --use-angle=d3d11 about:blank` (use `--use-adapter-luid=0,101316` to target the physical `Intel(R) Graphics 0x7D67` iGPU instead of `RTX 5060 Ti`).
+3. Connect from WSL2 Node (`v22.22.0` native `fetch` + `WebSocket`) to `http://127.0.0.1:9268/json/version` -> `webSocketDebuggerUrl`, verify `WEBGL_debug_renderer_info` `UNMASKED_RENDERER_WEBGL` reports `ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti ...)`, and clean up via `Stop-Process -Id <PID> -Force` (reference implementation: `dev/perf-benchmark.mjs` `launchHardwareChrome()`).
+
+

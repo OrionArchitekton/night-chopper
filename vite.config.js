@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { createDistKtx2DedupPlugin } from './src/engine/dist-asset-dedup.js';
 
 const WORLD_CHUNK_PATTERNS = [
   '/src/world',
@@ -29,6 +30,7 @@ const WORLD_CHUNK_PATTERNS = [
 ];
 
 export default defineConfig({
+  plugins: [createDistKtx2DedupPlugin()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 800,
@@ -46,6 +48,7 @@ export default defineConfig({
             || normalized.includes('/src/engine/spatial-hash.js')
             || normalized.includes('/src/engine/object-pool.js')
             || normalized.includes('/src/engine/frame-pacing.js')
+            || normalized.includes('/src/engine/webgpu-probe.js')
           ) {
             return 'game-shared';
           }

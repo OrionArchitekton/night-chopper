@@ -130,7 +130,16 @@ async function auditBundleBudgets(rootDir, violations) {
     const gz = gzipByteLength(buf);
     chunks[base] = { rawBytes: buf.byteLength, gzipBytes: gz };
     coreTransferGzipBytes += gz;
-    if (ext === '.js') totalJsRawBytes += buf.byteLength;
+    if (ext === '.js') {
+      totalJsRawBytes += buf.byteLength;
+      if (buf.includes('WebGPURenderer') && base.startsWith('index-')) {
+        violations.push({
+          category: 'bundle',
+          metric: 'eagerWebGpuBundleBloat',
+          message: `${base} contains eager WebGPURenderer code in initial bundle`,
+        });
+      }
+    }
 
     if (base.startsWith('vendor-three-') && gz > BUNDLE_BUDGETS.maxVendorThreeGzipBytes) {
       violations.push({
@@ -276,6 +285,17 @@ async function auditAssetBudgets(rootDir, violations) {
     });
   }
 
+  let distDedupPrunedCount = 0;
+  let distDedupSavedBytes = 0;
+  const dedupManifestPath = path.join(rootDir, 'dist', 'ktx2', 'dedup-manifest.json');
+  if (fs.existsSync(dedupManifestPath)) {
+    try {
+      const dm = JSON.parse(await fsp.readFile(dedupManifestPath, 'utf8'));
+      distDedupPrunedCount = dm.prunedCount || 0;
+      distDedupSavedBytes = dm.savedBytes || 0;
+    } catch {}
+  }
+
   return {
     ktx2TotalCount: ktx2Files.length,
     ktx2ValidCount,
@@ -284,6 +304,8 @@ async function auditAssetBudgets(rootDir, violations) {
     glbMeshoptCount,
     uncoveredGp01Count,
     srcWebpCount: srcWebps.length,
+    distDedupPrunedCount,
+    distDedupSavedBytes,
   };
 }
 
@@ -423,7 +445,8 @@ if (isCli) {
     if (report.assets) {
       console.log(
         `  assets: ktx2Valid=${report.assets.ktx2ValidCount}/${report.assets.ktx2TotalCount} ` +
-        `glbQuantized=${report.assets.glbQuantizedCount}/${report.assets.glbTotalCount}`
+        `glbQuantized=${report.assets.glbQuantizedCount}/${report.assets.glbTotalCount} ` +
+        `distWebpDedup=${report.assets.distDedupPrunedCount} (-${report.assets.distDedupSavedBytes}B)`
       );
     }
     if (report.stages?.length) {

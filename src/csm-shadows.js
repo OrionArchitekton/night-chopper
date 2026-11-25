@@ -42,6 +42,19 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
   let inScene = true;
   let active = false;
   let disposed = false;
+  let sceneDirty = true;
+  let lastChildCount = -1;
+  let lastTailChild = null;
+  let staggerFarCascade = true;
+  let frameParity = 0;
+  const lastFarCamPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+  const lastLightDir = new THREE.Vector3(Infinity, Infinity, Infinity);
+  const stats = {
+    syncCount: 0,
+    farCascadeUpdates: 0,
+    farCascadeSkips: 0,
+    sceneTraversals: 0,
+  };
   const bound = new Set();
   const disposeUnbinders = new Map();
   const savedHooks = new WeakMap();
@@ -98,8 +111,33 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
     material.needsUpdate = true;
   }
 
-  function bindScene() {
+  function markSceneDirty() {
+    sceneDirty = true;
+  }
+
+  function setStaggerMode(enabled = true) {
+    staggerFarCascade = Boolean(enabled);
+    frameParity = 0;
+    if (!staggerFarCascade) {
+      for (const l of csm.lights) {
+        l.shadow.autoUpdate = true;
+        l.shadow.needsUpdate = true;
+      }
+    }
+  }
+
+  function bindScene(force = false) {
     if (disposed || !active) return;
+    const children = scene?.children || [];
+    const childCount = children.length;
+    const tailChild = childCount > 0 ? children[childCount - 1] : null;
+    if (!force && !sceneDirty && childCount === lastChildCount && tailChild === lastTailChild) {
+      return;
+    }
+    sceneDirty = false;
+    lastChildCount = childCount;
+    lastTailChild = tailChild;
+    stats.sceneTraversals++;
     scene.traverse(obj => {
       if (!obj.isMesh) return;
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -121,7 +159,8 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
         }
         inScene = true;
       }
-      bindScene();
+      frameParity = 0;
+      bindScene(true);
     } else {
       if (inScene) {
         csm.remove();
@@ -149,6 +188,7 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
     if (lastSize.value === clamped) return;
     lastSize.value = clamped;
     csm.shadowMapSize = clamped;
+    frameParity = 0;
     for (const l of csm.lights) {
       l.shadow.mapSize.set(clamped, clamped);
       l.shadow.map?.dispose();
@@ -165,6 +205,7 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
       sun.visible = true;
       return;
     }
+    stats.syncCount++;
     if (shadowSize) setShadowMapSize(shadowSize);
     sun.visible = false;
     tmpDir.copy(sunOffset || sun.position).negate().normalize();
@@ -173,9 +214,37 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
       l.color.copy(sun.color);
       l.intensity = sun.intensity;
     }
-    bindScene();
+    bindScene(false);
     csm.updateFrustums();
     csm.update();
+
+    // PERF-013: Keep cascade[0..last-1] (hero aircraft + near ground) updating every frame
+    // while staggering outer cascade[last] to alternating frames unless camera/sun shifts.
+    const count = csm.lights.length;
+    if (staggerFarCascade && count >= 2) {
+      for (let i = 0; i < count - 1; i++) {
+        csm.lights[i].shadow.autoUpdate = true;
+      }
+      const farLight = csm.lights[count - 1];
+      farLight.shadow.autoUpdate = false;
+      const camPos = camera?.position;
+      const camMovedSq = camPos ? camPos.distanceToSquared(lastFarCamPos) : Infinity;
+      const dirMovedSq = tmpDir.distanceToSquared(lastLightDir);
+      const refreshFar = (frameParity % 2 === 0) || camMovedSq > 36 || dirMovedSq > 1e-4;
+      if (refreshFar) {
+        farLight.shadow.needsUpdate = true;
+        if (camPos) lastFarCamPos.copy(camPos);
+        lastLightDir.copy(tmpDir);
+        stats.farCascadeUpdates++;
+      } else {
+        stats.farCascadeSkips++;
+      }
+      frameParity++;
+    } else {
+      for (let i = 0; i < count; i++) {
+        csm.lights[i].shadow.autoUpdate = true;
+      }
+    }
   }
 
   function releaseShadowMaps() {
@@ -214,8 +283,11 @@ export function createCsmRig({ camera, scene, shadowMapSize = 2048, cascades = 3
     get lights() { return csm.lights; },
     get active() { return active; },
     get boundMaterialCount() { return bound.size; },
+    stats,
     sync,
     setEnabled,
+    setStaggerMode,
+    markSceneDirty,
     bindScene,
     releaseShadowMaps,
     dispose

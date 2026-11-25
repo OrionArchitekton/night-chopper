@@ -90,3 +90,109 @@ export function interpolateAngle(prevAngle, currAngle, alpha) {
   const raw = prevAngle + delta * (alpha <= 0 ? 0 : alpha);
   return Math.atan2(Math.sin(raw), Math.cos(raw));
 }
+
+/**
+ * PERF-014: Sub-tick pose and camera-anchor interpolator that eliminates 60 Hz
+ * beat judder on 90/120/144/240 Hz displays without mutating simulation state.
+ */
+export function createRenderInterpolator({ teleportDistSq = 36 * 36 } = {}) {
+  let prevPlayer = null;
+  let entityPoses = new WeakMap();
+
+  function captureEntity(entity) {
+    if (!entity || typeof entity !== 'object') return;
+    let slot = entityPoses.get(entity);
+    if (!slot) {
+      slot = { x: 0, y: 0, z: 0, angle: 0 };
+      entityPoses.set(entity, slot);
+    }
+    slot.x = entity.x ?? 0;
+    slot.y = entity.y ?? 0;
+    slot.z = entity.z ?? 0;
+    slot.angle = entity.angle ?? 0;
+  }
+
+  return {
+    reset() {
+      prevPlayer = null;
+      entityPoses = new WeakMap();
+    },
+    captureBeforeStep(game) {
+      if (!game?.player) return;
+      const p = game.player;
+      if (!prevPlayer) {
+        prevPlayer = { x: p.x, y: p.y ?? 0, z: p.z, angle: p.angle ?? 0, bank: p.bank ?? 0, pitch: p.pitch ?? 0 };
+      } else {
+        prevPlayer.x = p.x;
+        prevPlayer.y = p.y ?? 0;
+        prevPlayer.z = p.z;
+        prevPlayer.angle = p.angle ?? 0;
+        prevPlayer.bank = p.bank ?? 0;
+        prevPlayer.pitch = p.pitch ?? 0;
+      }
+      const enemies = game.enemies || [];
+      for (let i = 0; i < enemies.length; i++) captureEntity(enemies[i]);
+      const shots = game.shots || [];
+      for (let i = 0; i < shots.length; i++) captureEntity(shots[i]);
+    },
+    samplePlayer(game, accumulator, stepSec = FIXED_STEP_SEC, out = { x: 0, y: 0, z: 0, angle: 0, bank: 0, pitch: 0 }) {
+      const p = game?.player;
+      if (!p) return out;
+      const snap = game.state !== 'playing' || (game.hitstopTimer ?? 0) > 0 || !prevPlayer;
+      const alpha = computeRenderAlpha(accumulator, stepSec, snap);
+      interpolatePose(prevPlayer, p, alpha, out, teleportDistSq);
+      const snappedByDist = out.x === p.x && out.z === p.z && alpha < 0.9999 && prevPlayer && (prevPlayer.x !== p.x || prevPlayer.z !== p.z);
+      if (snap || snappedByDist) {
+        out.angle = p.angle ?? 0;
+        out.bank = p.bank ?? 0;
+        out.pitch = p.pitch ?? 0;
+      } else {
+        out.angle = interpolateAngle(prevPlayer.angle, p.angle ?? 0, alpha);
+        out.bank = prevPlayer.bank + ((p.bank ?? 0) - prevPlayer.bank) * alpha;
+        out.pitch = prevPlayer.pitch + ((p.pitch ?? 0) - prevPlayer.pitch) * alpha;
+      }
+      return out;
+    },
+    sampleEntity(entity, game, accumulator, stepSec = FIXED_STEP_SEC, out = { x: 0, y: 0, z: 0, angle: 0 }) {
+      if (!entity) return out;
+      const prev = entity.previousPosition || entityPoses.get(entity);
+      const snap = !game || game.state !== 'playing' || (game.hitstopTimer ?? 0) > 0 || !prev;
+      const alpha = computeRenderAlpha(accumulator, stepSec, snap);
+      interpolatePose(prev, entity, alpha, out, teleportDistSq);
+      out.angle = snap ? (entity.angle ?? 0) : interpolateAngle(prev.angle ?? entity.angle ?? 0, entity.angle ?? 0, alpha);
+      return out;
+    },
+    sampleCameraTarget(prevTarget, currTarget, alpha, out = { x: 0, y: 0, z: 0 }) {
+      return interpolatePose(prevTarget, currTarget, alpha, out, teleportDistSq);
+    },
+  };
+}
+
+/**
+ * PERF-014: Quantify frame-to-frame step delta variance on high-refresh-rate timelines.
+ */
+export function measureSubTickJitter(samples) {
+  if (!Array.isArray(samples) || samples.length < 3) {
+    return { count: 0, stepMean: 0, stepStdDev: 0, stepP95: 0 };
+  }
+  const deltas = new Array(samples.length - 1);
+  let sum = 0;
+  for (let i = 1; i < samples.length; i++) {
+    const d = samples[i] - samples[i - 1];
+    deltas[i - 1] = d;
+    sum += d;
+  }
+  const mean = sum / deltas.length;
+  let varSum = 0;
+  for (let i = 0; i < deltas.length; i++) {
+    const diff = deltas[i] - mean;
+    varSum += diff * diff;
+  }
+  const sortedAbs = deltas.map((d) => Math.abs(d - mean)).sort((a, b) => a - b);
+  return {
+    count: deltas.length,
+    stepMean: Number(mean.toFixed(6)),
+    stepStdDev: Number(Math.sqrt(varSum / deltas.length).toFixed(6)),
+    stepP95: Number(sortedAbs[Math.min(sortedAbs.length - 1, Math.floor(sortedAbs.length * 0.95))].toFixed(6)),
+  };
+}
