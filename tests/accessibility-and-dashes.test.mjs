@@ -37,6 +37,7 @@ test('all UI, input, HUD, CSS, HTML, contract, feedback, and studio-transformati
     'src/rescue-contract.js',
     'src/rescue-feedback.js',
     'src/hud-notifications.js',
+    'src/hud-stage-mechanics.js',
     'src/accessibility.js',
     'src/style.css',
     'src/flight-hud.css',

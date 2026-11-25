@@ -57,7 +57,20 @@
 #menu .deck-mod { display: grid; gap: 4px; }
 #menu .mod-options { flex-wrap: wrap; }
 #menu .mod-options button { flex: 1 1 auto; min-width: 54px; padding: 4px 6px; font-size: 11px; }
-#menu #livery-row[hidden] { display: none; }
+#menu #livery-row[hidden], #menu .deck-mod[hidden], #menu .deck-advanced-toggle[hidden] { display: none; }
+#menu .deck-advanced-toggle {
+  justify-self: start;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--deck-line);
+  border-radius: 2px;
+  background: #102436;
+  color: var(--deck-blue);
+  font: 10px/1.2 var(--mono);
+  letter-spacing: .05em;
+}
+#menu .deck-advanced-toggle:hover { border-color: var(--deck-amber); color: var(--deck-cream); }
+#menu .level-options button:disabled { opacity: 0.48; cursor: not-allowed; }
 #menu .level-options { display: flex; gap: 2px; }
 #menu .level-options button { min-height: 30px; min-width: 43px; padding: 4px 7px; color: #b7cad6; font: 12px var(--ui); }
 #menu .level-options [aria-pressed=true] { background: #d3e1df; color: #112434; font-weight: bold; }

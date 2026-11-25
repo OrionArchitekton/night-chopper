@@ -131,20 +131,20 @@
 #hud .hud-top {
   z-index: 3;
   align-items: center;
-  gap: 14px;
-  min-height: 78px;
-  padding: max(12px, var(--safe-top)) max(24px, var(--safe-right)) 12px max(24px, var(--safe-left));
+  gap: 10px;
+  min-height: 46px;
+  padding: max(1px, var(--safe-top)) max(16px, var(--safe-right)) 1px max(16px, var(--safe-left));
   border-bottom: 1px solid var(--seam);
   background: linear-gradient(90deg, #081a28f8, #0b1e2eec 60%, #091925ee);
 }
 #hud .hud-brand { display: flex; align-items: center; gap: 9px; }
-#hud .hud-brand svg { width: 33px; height: 33px; stroke: var(--crew-color); stroke-width: 1.6; }
-#hud .hud-brand small { margin: 0 0 4px; color: #ced8db; font: 9px/1.1 var(--mono); letter-spacing: .7px; text-transform: uppercase; }
-#hud .hud-brand b { font: 24px/1 var(--display); letter-spacing: 1px; color: var(--crew-color); }
-#hud .mission-readout { gap: 5px; padding-left: 17px; border-left: 1px solid var(--seam); }
+#hud .hud-brand svg { width: 26px; height: 26px; stroke: var(--crew-color); stroke-width: 1.6; }
+#hud .hud-brand small { margin: 0 0 2px; color: #ced8db; font: 8.5px/1.05 var(--mono); letter-spacing: .6px; text-transform: uppercase; }
+#hud .hud-brand b { font: 19px/1 var(--display); letter-spacing: .8px; color: var(--crew-color); }
+#hud .mission-readout { gap: 2px; padding-left: 13px; border-left: 1px solid var(--seam); min-width: 0; }
 #hud #compact-callsign { display: none; }
-#hud #district-label { font: 10px/1.25 var(--mono); letter-spacing: 1.1px; color: #c1d4dc; }
-#hud #objective { font: 23px/1.05 var(--display); color: #f6f1e5; letter-spacing: .3px; }
+#hud #district-label { font: 9px/1.15 var(--mono); letter-spacing: .9px; color: #c1d4dc; }
+#hud #objective { font: 18px/1.05 var(--display); color: #f6f1e5; letter-spacing: .25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #hud #objective.rescue-locked { color: #ffd19d; }
 #hud.final-open #objective { color: var(--signal); }
 #hud .score-readout { margin-right: 6px; }
@@ -210,10 +210,14 @@
 #hud #split-delta[data-ahead="true"] { color: #8effc8; }
 #hud #split-delta[data-ahead="false"] { color: #ffb37c; }
 #hud #visor-toggle, #hud #doctrine-status {
-  border: 1px solid var(--seam); border-radius: 3px;
-  background: #13283a; color: #cce6f0; padding: 2px 6px;
-  font: 9px/1.2 var(--mono); letter-spacing: .4px; cursor: pointer;
+  min-width: 44px; min-height: 44px;
+  border: 1px solid var(--seam); border-radius: 4px;
+  background: #13283ad9; color: #cce6f0; padding: 4px 8px;
+  font: 9px/1.1 var(--mono); letter-spacing: .35px; cursor: pointer; white-space: nowrap;
 }
+#hud .hud-tactical-toggles { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+#hud .hud-top .score-readout { margin-left: 0; }
+#hud #doctrine-status[hidden] { display: none; }
 #hud #visor-toggle[aria-pressed="true"] { border-color: #6ff5b0; background: #123626; color: #9effcc; }
 #hud #perks-strip { color: #9ff0ff; font: 9px/1.2 var(--mono); border: 1px solid #4c8ca0; border-radius: 3px; padding: 2px 6px; background: #0e2432; }
 #hud #aero-status, #hud #subsystem-status {
@@ -230,9 +234,72 @@
   top: max(126px, calc(var(--safe-top) + 114px)); right: max(24px, var(--safe-right));
   width: min(335px, 35vw); display: grid; gap: 6px; pointer-events: none;
 }
-#hud .flight-alerts #flight-warning, #hud .flight-alerts #boss-hud, #hud .flight-alerts #toast {
+#hud .flight-alerts #mission-mechanic-card, #hud .flight-alerts #flight-warning, #hud .flight-alerts #boss-hud, #hud .flight-alerts #toast {
   position: static; width: 100%; min-width: 0; max-width: none; transform: none; margin: 0;
 }
+#hud #mission-mechanic-card {
+  padding: 6px 10px 7px;
+  border: 1px solid #49768c;
+  border-left: 3px solid #7fe4ff;
+  border-radius: 4px;
+  background: #0b202fe8;
+  color: #daf3fb;
+  contain: layout style;
+}
+#hud #mission-mechanic-card[hidden] { display: none; }
+#hud #mission-mechanic-card[data-alert="caution"] {
+  border-color: #9e7344;
+  border-left-color: #ffbe6b;
+  background: #281e15eb;
+  color: #ffe8c8;
+}
+#hud #mission-mechanic-card[data-alert="critical"] {
+  border-color: #b54d55;
+  border-left-color: #ff6970;
+  background: #311419f0;
+  color: #ffd8dc;
+}
+#hud #mission-mechanic-card .mechanic-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 9px/1.2 var(--mono);
+  letter-spacing: .5px;
+}
+#hud #mechanic-badge {
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #ffffff14;
+  color: #a6f2ff;
+  white-space: nowrap;
+}
+#hud #mission-mechanic-card[data-alert="caution"] #mechanic-badge { color: #ffd494; }
+#hud #mission-mechanic-card[data-alert="critical"] #mechanic-badge { color: #ff9ea3; }
+#hud #mechanic-label {
+  margin-left: auto;
+  font: 700 11px/1.1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#hud #mechanic-detail {
+  display: block;
+  margin-top: 3px;
+  font: 10px/1.25 var(--ui);
+  color: #c2dce6;
+}
+#hud #mechanic-meter {
+  height: 3px;
+  margin-top: 5px;
+  background: #ffffff1f;
+}
+#hud #mechanic-meter[hidden] { display: none; }
+#hud #mechanic-fill {
+  display: block;
+  height: 100%;
+  background: #7fe4ff;
+}
+#hud #mission-mechanic-card[data-alert="caution"] #mechanic-fill { background: #ffbe6b; }
+#hud #mission-mechanic-card[data-alert="critical"] #mechanic-fill { background: #ff6970; }
 #hud #boss-hud {
   padding: 9px 12px 11px; border: 1px solid #9b6848; border-left: 3px solid #ffb679;
   border-radius: 4px; color: #ffcc9a; background: #231d22f4;
@@ -253,40 +320,43 @@
 #hud #guide-title { color: #d0e4dc; font-size: 9px; }
 #hud #guide-text { font-size: 12px; }
 #hud #rescue-progress { padding: 12px 15px; background: var(--panel); }
-#hud .world-label { background: #0b2132f2; color: var(--signal); font-size: 10px; letter-spacing: .35px; padding: 5px 7px; }
-#hud .world-label.home { color: #d1eaf5; }
-#hud .world-label.rescue-locked { color: #ffd197; background: #2e2425ed; }
+#hud .world-label { background: rgb(7 20 31 / 48%); border: 1px solid rgb(156 236 218 / 36%); color: var(--signal); font-size: 10px; letter-spacing: .35px; padding: 3px 6px; text-shadow: 0 1px 3px #020912; }
+#hud .world-label.home { color: #d1eaf5; border-color: rgb(148 216 255 / 40%); }
+#hud .world-label.rescue-locked { color: #ffd197; background: rgb(46 32 34 / 52%); border-color: rgb(255 186 118 / 44%); }
 #world-labels:has(+ #target-pointer:not([hidden])) [data-waypoint] { visibility: hidden; }
 #hud #target-pointer { gap: 5px; }
-#hud #target-pointer > span { background: #0a212cdd; border: 1px solid currentColor; border-radius: 50%; width: 25px; height: 25px; text-align: center; font: 18px/23px var(--mono); }
-#hud #target-pointer > small { font-size: 10px; padding: 5px 7px; letter-spacing: .1px; }
+#hud #target-pointer > span { background: rgb(10 33 44 / 56%); border: 1px solid currentColor; border-radius: 50%; width: 24px; height: 24px; text-align: center; font: 17px/22px var(--mono); }
+#hud #target-pointer > small { background: rgb(7 20 31 / 50%); border: 1px solid rgb(158 255 204 / 38%); border-radius: 3px; font-size: 10px; padding: 3px 6px; letter-spacing: .1px; text-shadow: 0 1px 3px #020912; }
 #hud #threat-pointer {
   position: absolute; z-index: 4; display: flex; align-items: center; gap: 5px;
   transform: translate(-50%, -50%); pointer-events: none; color: #ff696e;
 }
 #hud #threat-pointer[hidden] { display: none; }
 #hud #threat-pointer > span {
-  background: #331117e8; border: 1px solid #ff696e; border-radius: 50%;
+  background: rgb(51 17 23 / 62%); border: 1px solid #ff696e; border-radius: 50%;
   width: 24px; height: 24px; text-align: center; font: 14px/22px var(--mono);
   box-shadow: 0 0 10px #ff4f5955;
 }
 #hud #threat-pointer > small {
-  background: #2b1015ee; border: 1px solid #ff696e88; border-radius: 3px;
-  font: bold 9px/1.2 var(--mono); padding: 4px 6px; letter-spacing: .4px; color: #ffd4d6; white-space: nowrap;
+  background: rgb(43 16 21 / 54%); border: 1px solid #ff696e88; border-radius: 3px;
+  font: bold 9px/1.2 var(--mono); padding: 3px 6px; letter-spacing: .4px; color: #ffd4d6; white-space: nowrap; text-shadow: 0 1px 3px #020912;
 }
-#hud .hud-bottom { z-index: 2; gap: 16px; }
+#hud .hud-bottom { z-index: 2; gap: 10px; }
 #hud .hull-panel, #hud .weapon-readouts, #hud .minimap-wrap {
   border: 1px solid var(--seam); border-radius: 5px; background: var(--panel);
 }
-#hud .hull-panel { padding: 10px 12px; }
-#hud .hull-panel > .field-label, #hud .weapon-readouts .field-label { color: #c0d1d9; font-size: 9px; letter-spacing: .3px; }
-#hud .hull-value { margin: 6px 0; }
-#hud .hull-value > strong { font-size: 38px; }
-#hud .boost-meter { margin-top: 8px; color: #b8d0dc; font-size: 8px; }
-#hud .weapon-readouts { padding: 11px 14px; gap: 15px; }
-#hud .weapon-readouts > div + div { padding-left: 12px; border-left: 1px solid var(--seam); }
-#hud .weapon-readouts b { margin-top: 4px; }
-#hud .weapon-readouts > div + div b { margin-top: 10px; }
+#hud .hull-panel { width: 126px; padding: 4px 7px; }
+#hud .hull-panel > .field-label, #hud .weapon-readouts .field-label { color: #c0d1d9; font-size: 7.5px; letter-spacing: .2px; }
+#hud .hull-value { margin: 1px 0; gap: 5px; }
+#hud .hull-value > strong { font-size: 21px; }
+#hud .boost-meter { margin-top: 3px; color: #b8d0dc; font-size: 7px; }
+#hud .weapon-readouts { padding: 4px 8px; gap: 7px; }
+#hud .weapon-readouts > div + div { padding-left: 7px; border-left: 1px solid var(--seam); }
+#hud .weapon-readouts kbd { margin-left: 4px; padding: 1px 3px; font-size: 6px; }
+#hud .weapon-readouts b, #hud .weapon-readouts > div + div b, #hud .weapon-readouts > div:last-child b { margin-top: 2px; font-size: 13px; }
+#hud .minimap-wrap { width: 134px; padding: 4px 5px; }
+#hud .minimap-wrap #minimap { width: 122px; height: 88px; display: block; }
+#hud .minimap-wrap .radar-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 2px; color: #bdd3da; font-size: 7px; }
 #hud #stealth-status { color: #9bf5d0; font-size: 8px; letter-spacing: .6px; border: 1px solid #65bfa055; padding: 1px 5px; border-radius: 3px; background: #0f2c26cc; }
 #hud #spotted-status { color: #ffb488; font-size: 8px; letter-spacing: .6px; border: 1px solid #ff7a6680; padding: 1px 5px; border-radius: 3px; background: #3b1718e0; }
 #hud #jammed-status { color: #d5b4ff; font-size: 8px; letter-spacing: .6px; border: 1px solid #9f75ff80; padding: 1px 5px; border-radius: 3px; background: #26183de0; }
@@ -306,13 +376,13 @@
 #hud #expansion-status[data-kind="weather"] { border-color: #a990ff; background: #22193ce8; color: #e2d4ff; }
 #hud #expansion-status[data-kind="escort"] { border-color: #ff9f5f; background: #361e12e8; color: #ffddc2; }
 #hud .acoustic-eq {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding-left: 10px; border-left: 1px solid var(--seam);
-  color: #9be8d8; font: 8px/1 var(--mono); letter-spacing: .6px;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding-left: 6px; border-left: 1px solid var(--seam);
+  color: #9be8d8; font: 7.5px/1 var(--mono); letter-spacing: .5px;
 }
 #hud .acoustic-eq[data-bvi="high"] { color: #ffc584; }
 #hud .acoustic-eq[data-threat="high"] { color: #ff7e82; }
-#hud #acoustic-eq-canvas { width: 60px; height: 16px; display: block; }
+#hud #acoustic-eq-canvas { width: 48px; height: 12px; display: block; }
 #hud #acoustic-ring {
   position: absolute; top: 50%; left: 50%;
   width: min(320px, 54vmin); height: min(320px, 54vmin);
@@ -326,26 +396,33 @@
 #hud #flight-warning[data-kind="weather"][data-effect="ember"],
 #hud #flight-warning[data-kind="weather"][data-effect="dust"] { border-color: #b57b45; border-left-color: #ffb86b; background: #2b1d17f4; color: #ffe3c2; }
 #hud .minimap-wrap > span { color: #bdd3da; font-size: 8px; }
-#hud .flight-shortcuts { color: #d7e1e3; font-size: 8px; text-shadow: 0 1px 2px #08111c; }
+#hud .flight-shortcuts {
+  color: #d7e1e3; font-size: 8px; text-shadow: 0 1px 2px #08111c;
+  transition: opacity 0.45s ease;
+}
+#hud .flight-shortcuts.faded {
+  opacity: 0; pointer-events: none; visibility: hidden;
+}
 
 @media (max-width: 760px) {
-  #hud .hud-top { min-height: calc(70px + var(--safe-top)); display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 7px; padding: calc(var(--safe-top) + 8px) max(12px, var(--safe-right)) 8px max(12px, var(--safe-left)); }
-  #hud .hud-brand, #hud .score-readout { display: none; }
-  #hud .mission-readout { border: 0; padding: 0; gap: 3px; }
-  #hud .mission-location { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
-  #hud #compact-callsign { display: inline; padding-right: 6px; border-right: 1px solid var(--seam); color: var(--crew-color); font: 9px/1.25 var(--mono); }
-  #hud #district-label { font-size: 9px; letter-spacing: .25px; }
-  #hud #objective { font-size: 18px; }
-  #hud #rescue-strip { top: calc(70px + var(--safe-top)); left: 0; right: 0; max-width: none; width: auto; min-height: 30px; padding: 5px max(12px, var(--safe-left)); gap: 9px; border-width: 0 0 1px; border-radius: 0; font-size: 9px; }
+  #hud .hud-top { min-height: calc(48px + var(--safe-top)); display: grid; grid-template-columns: minmax(0, 1fr) auto 44px 44px; gap: 5px; padding: calc(var(--safe-top) + 2px) max(10px, var(--safe-right)) 2px max(10px, var(--safe-left)); }
+  #hud .hud-brand, #hud .score-readout, #hud #doctrine-status { display: none; }
+  #hud #visor-toggle { padding: 2px 6px; font-size: 8px; }
+  #hud .mission-readout { border: 0; padding: 0; gap: 1px; min-width: 0; }
+  #hud .mission-location { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 4px; overflow: hidden; }
+  #hud #compact-callsign { display: inline; padding-right: 5px; border-right: 1px solid var(--seam); color: var(--crew-color); font: 8.5px/1.15 var(--mono); }
+  #hud #district-label { font-size: 8px; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud #objective { font-size: 13.5px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud #rescue-strip { top: calc(49px + var(--safe-top)); left: 0; right: 0; max-width: none; width: auto; height: 23px; min-height: 23px; flex-wrap: nowrap; overflow: hidden; padding: 2px max(10px, var(--safe-left)); gap: 5px; border-width: 0 0 1px; border-radius: 0; font-size: 7.5px; }
   #hud #flight-timer { margin-left: auto; }
   #hud #aircraft-status { display: none; }
-  #hud .target-bearing { padding-left: 9px; }
-  #hud .flight-alerts { top: calc(136px + var(--safe-top)); left: max(12px, var(--safe-left)); right: max(12px, var(--safe-right)); width: auto; gap: 4px; }
-  #hud .hud-bottom { left: max(12px, var(--safe-left)); right: max(12px, var(--safe-right)); justify-content: space-between; align-items: stretch; gap: 8px; }
-  #hud .hull-panel { width: 108px; flex: 0 0 108px; padding: 7px 9px; }
-  #hud .hull-value { margin: 3px 0; }
-  #hud .hull-value > strong { font-size: 26px; }
-  #hud .weapon-readouts { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px 6px; padding: 6px 8px; overflow: hidden; align-items: start; }
+  #hud .target-bearing { padding-left: 5px; }
+  #hud .flight-alerts { top: calc(76px + var(--safe-top)); left: max(10px, var(--safe-left)); right: max(10px, var(--safe-right)); width: auto; gap: 4px; }
+  #hud .hud-bottom { left: max(10px, var(--safe-left)); right: max(10px, var(--safe-right)); justify-content: space-between; align-items: flex-end; gap: 6px; }
+  #hud .hull-panel { width: 92px; flex: 0 0 92px; padding: 5px 7px; }
+  #hud .hull-value { margin: 1px 0; }
+  #hud .hull-value > strong { font-size: 20px; }
+  #hud .weapon-readouts { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); gap: 3px 5px; padding: 5px 7px; overflow: hidden; align-items: start; }
   #hud .weapon-readouts > div { min-width: 0; }
   #hud .weapon-readouts > div + div { padding-left: 0; border-left: 0; }
   #hud .weapon-readouts .field-label { font-size: 7px; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
@@ -360,31 +437,43 @@
   #hud .world-label, #hud #target-pointer > small { font-size: 9px; }
 }
 @media (orientation: portrait) and (max-width: 760px) {
-  .touch #hud .hud-bottom { bottom: calc(204px + var(--safe-bottom)); left: max(12px, var(--safe-left)); right: max(12px, var(--safe-right)); justify-content: space-between; align-items: stretch; gap: 6px; }
+  .touch #hud .hud-bottom { bottom: calc(176px + var(--safe-bottom)); left: max(10px, var(--safe-left)); right: max(10px, var(--safe-right)); justify-content: space-between; align-items: flex-end; gap: 6px; }
   .touch #hud .hull-panel kbd, .touch #hud .weapon-readouts kbd { display: none; }
-  .touch #hud .hull-panel { width: 100px; flex: 0 0 100px; padding: 6px 8px; }
-  .touch #hud .hull-panel > .field-label { font-size: 7px; letter-spacing: .2px; }
-  .touch #hud .hull-value { margin: 2px 0; }
-  .touch #hud .hull-value > strong { font-size: 24px; }
-  .touch #hud .boost-meter { margin-top: 4px; font-size: 7px; }
-  .touch #hud .weapon-readouts { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); gap: 4px 6px; padding: 6px 8px; overflow: hidden; align-items: start; }
-  .touch #hud .weapon-readouts > div { min-width: 0; }
-  .touch #hud .weapon-readouts > div + div { padding-left: 0; border-left: 0; }
-  .touch #hud .weapon-readouts .field-label { font-size: 7px; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
-  .touch #hud .weapon-readouts b { font-size: 15px; margin-top: 2px; display: block; }
-  .touch #hud .weapon-readouts > div:last-child b { font-size: 11px; margin-top: 4px; }
-  .touch #hud .flight-alerts { top: calc(192px + var(--safe-top)); }
-  .touch #hud #flight-objective, .touch #hud #rescue-progress { bottom: calc(304px + var(--safe-bottom)); }
+  .touch #hud .hull-panel { width: 88px; flex: 0 0 88px; padding: 4px 6px; }
+  .touch #hud .hull-panel > .field-label { font-size: 6.5px; letter-spacing: .15px; }
+  .touch #hud .hull-value { margin: 1px 0; }
+  .touch #hud .hull-value > strong { font-size: 19px; }
+  .touch #hud .boost-meter { margin-top: 3px; font-size: 6.5px; }
+  .touch #hud .weapon-readouts { flex: 0 0 auto; min-width: 0; display: flex; gap: 4px; padding: 3px 6px; overflow: hidden; align-items: center; }
+  .touch #hud .weapon-readouts > div + div { display: none; }
+  .touch #hud .weapon-readouts .field-label { font-size: 6.5px; letter-spacing: .15px; white-space: nowrap; display: block; }
+  .touch #hud .weapon-readouts b { font-size: 13px; margin-top: 1px; display: block; }
+  .touch #hud .flight-alerts { top: calc(76px + var(--safe-top)); left: auto; right: max(10px, var(--safe-right)); width: min(226px, calc(100vw - 20px)); }
+  .touch #hud #mission-mechanic-card { padding: 4px 7px; }
+  .touch #hud #flight-objective { display: none; }
+  .touch #hud #rescue-progress { bottom: calc(238px + var(--safe-bottom)); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .touch #hud .hud-top { min-height: 52px; padding: max(4px, var(--safe-top)) max(12px, var(--safe-right)) 4px max(12px, var(--safe-left)); }
-  .touch #hud .hud-brand { display: none; }
-  .touch #hud #objective { font-size: 17px; }
-  .touch #hud #rescue-strip { top: calc(53px + var(--safe-top)); right: auto; }
-  .touch #hud .flight-alerts { top: calc(60px + var(--safe-top)); left: auto; right: max(12px, var(--safe-right)); width: min(260px, 36vw); }
-  .touch #hud #flight-objective { top: auto; left: 50%; }
-  .touch #hud .hull-panel, .touch #hud .weapon-readouts { padding: 4px 7px; }
-  .touch #hud .weapon-readouts { gap: 6px; }
+  .touch #hud .hud-top { min-height: 46px; padding: max(1px, var(--safe-top)) max(10px, var(--safe-right)) 1px max(10px, var(--safe-left)); }
+  .touch #hud .hud-brand, .touch #hud #doctrine-status { display: none; }
+  .touch #hud #visor-toggle { padding: 2px 6px; font-size: 8px; }
+  .touch #hud #objective { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .touch #hud #rescue-strip { top: calc(47px + var(--safe-top)); left: max(10px, var(--safe-left)); right: auto; width: fit-content; max-width: 40vw; height: 19px; min-height: 19px; flex-wrap: nowrap; overflow: hidden; padding: 1px 5px; gap: 4px; font-size: 7px; }
+  .touch #hud .rescue-counter > span { font-size: 12px; margin-right: 2px; }
+  .touch #hud .flight-alerts { top: calc(48px + var(--safe-top)); left: auto; right: max(10px, var(--safe-right)); width: min(176px, 22vw); gap: 3px; }
+  .touch #hud #mission-mechanic-card { padding: 3px 6px; }
+  .touch #hud #mechanic-detail { font-size: 8px; margin-top: 1px; }
+  .touch #hud #flight-objective { display: none; }
+  .touch #hud .hull-panel, .touch #hud .weapon-readouts { padding: 3px 5px; }
+  .touch #hud .hull-panel { width: 74px; flex: 0 0 74px; }
+  .touch #hud .hull-panel > .field-label { font-size: 6px; letter-spacing: 0; }
+  .touch #hud .hull-value { margin: 1px 0; gap: 3px; }
+  .touch #hud .hull-value > strong { font-size: 15px; }
+  .touch #hud .boost-meter { margin-top: 2px; font-size: 6px; }
+  .touch #hud .weapon-readouts { gap: 4px; padding-bottom: 3px; }
+  .touch #hud .weapon-readouts > div + div { display: none; }
+  .touch #hud .weapon-readouts .field-label { font-size: 6px; letter-spacing: 0; }
+  .touch #hud .weapon-readouts b { font-size: 12px; margin-top: 1px; }
 }
 #hud.reduced-motion .meter i, #hud.reduced-motion #toast { transition: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -515,34 +604,42 @@
   background: #102c3be6; color: #cbf3ff; font-size: 9px;
 }
 .touch .touch-buttons #touch-fire { width: 62px; height: 62px; min-width: 44px; min-height: 44px; }
-@media (min-width: 761px) {
-  #hud[data-clusters="4"] .hud-top { min-height: 68px; padding: max(10px, var(--safe-top)) max(22px, var(--safe-right)) 10px max(22px, var(--safe-left)); }
+@media (min-width: 761px) and (min-height: 501px) {
+  #hud[data-clusters="4"] .hud-top { min-height: 46px; padding: max(1px, var(--safe-top)) max(16px, var(--safe-right)) 1px max(16px, var(--safe-left)); }
   #hud[data-clusters="4"] #rescue-strip {
-    top: max(70px, calc(var(--safe-top) + 60px));
-    max-width: min(820px, calc(100vw - 320px));
-    padding: 5px 10px;
-    gap: 3px 9px;
+    top: max(48px, calc(var(--safe-top) + 46px));
+    width: fit-content;
+    max-width: min(560px, calc(100vw - 320px));
+    flex-wrap: nowrap;
+    overflow: hidden;
+    padding: 2px 8px;
+    gap: 2px 7px;
   }
-  #hud[data-clusters="4"] .flight-alerts { top: max(92px, calc(var(--safe-top) + 82px)); right: max(22px, var(--safe-right)); }
-  #hud[data-clusters="4"] .hud-bottom { justify-content: space-between; gap: 14px; }
-  #hud[data-clusters="4"] .flight-shortcuts { margin: 0 auto 6px 0; opacity: .72; max-width: 240px; gap: 6px 10px; }
+  #hud[data-clusters="4"] .flight-alerts { top: max(51px, calc(var(--safe-top) + 48px)); right: max(16px, var(--safe-right)); width: min(236px, 23vw); }
+  #hud[data-clusters="4"] #mission-mechanic-card { padding: 4px 8px 5px; }
+  #hud[data-clusters="4"] .hud-bottom { justify-content: space-between; align-items: flex-end; gap: 10px; }
+  #hud[data-clusters="4"] .flight-shortcuts { margin: 0 auto 3px 8px; opacity: .72; max-width: 200px; gap: 3px 6px; }
   #hud[data-clusters="4"] .weapon-readouts { margin-left: auto; }
+  #hud[data-clusters="4"] #flight-objective { top: max(84px, calc(var(--safe-top) + 80px)); padding: 6px 9px; width: min(226px, 21vw); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .touch .touch-buttons { gap: 5px; }
-  .touch .touch-zone-tactical { grid-template-columns: repeat(2, 44px); gap: 5px; }
+  .touch #touch-stick { width: 70px; height: 70px; left: max(10px, var(--safe-left)); bottom: calc(10px + var(--safe-bottom)); }
+  .touch #touch-stick > div { left: calc(50% - 15px); top: calc(50% - 15px); width: 30px; height: 30px; }
+  .touch .touch-buttons { gap: 4px; right: max(10px, var(--safe-right)); bottom: calc(10px + var(--safe-bottom)); }
+  .touch .touch-zone-tactical { grid-template-columns: repeat(2, 44px); gap: 4px; }
   .touch .touch-buttons button,
   .touch .touch-buttons .altitude-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 7.5px; }
-  .touch .touch-buttons #touch-fire { width: 56px; height: 56px; min-width: 44px; min-height: 44px; }
-  .touch #hud .hud-bottom { left: calc(max(14px, var(--safe-left)) + 110px); right: calc(max(12px, var(--safe-right)) + 216px); }
+  .touch .touch-buttons #touch-fire { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 9.5px; }
+  .touch #hud .hud-bottom { left: calc(max(10px, var(--safe-left)) + 80px); right: calc(max(10px, var(--safe-right)) + 192px); bottom: calc(10px + var(--safe-bottom)); justify-content: center; gap: 6px; }
+  .touch #hud .hud-bottom .weapon-readouts { flex: 0 1 auto; }
 }
 @media (max-width: 395px) {
-  .touch #touch-stick { width: 102px; height: 102px; left: max(12px, var(--safe-left)); }
-  .touch .touch-buttons { right: max(10px, var(--safe-right)); gap: 5px; }
-  .touch .touch-zone-tactical { grid-template-columns: repeat(2, 44px); gap: 5px; }
+  .touch #touch-stick { width: 88px; height: 88px; left: max(10px, var(--safe-left)); bottom: calc(14px + var(--safe-bottom)); }
+  .touch .touch-buttons { right: max(8px, var(--safe-right)); bottom: calc(14px + var(--safe-bottom)); gap: 4px; }
+  .touch .touch-zone-tactical { grid-template-columns: repeat(2, 44px); gap: 4px; }
   .touch .touch-buttons button,
   .touch .touch-buttons .altitude-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 7.5px; }
-  .touch .touch-buttons #touch-fire { width: 58px; height: 58px; min-width: 44px; min-height: 44px; }
+  .touch .touch-buttons #touch-fire { width: 52px; height: 52px; min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 360px) {
   .touch #touch-stick { width: 92px; height: 92px; left: max(10px, var(--safe-left)); }
@@ -575,8 +672,8 @@
 /* Projected flight-state cues stay still relative to their anchor. */
 .interceptor-warning, .interceptor-near-miss {
   position: absolute; top: 0; left: 0; pointer-events: none;
-  color: #fff1df; background: #231c25f5; border: 1px solid #ee9d79;
-  border-radius: 3px; box-shadow: 0 1px 3px #08111be0;
+  color: #fff1df; background: rgb(22 18 28 / 54%); border: 1px solid rgb(238 157 121 / 62%);
+  border-radius: 3px; box-shadow: 0 1px 3px #08111b80; text-shadow: 0 1px 3px #020912;
 }
 .interceptor-warning {
   display: flex; align-items: center; gap: 7px; width: 112px; box-sizing: border-box; padding: 4px 7px;
@@ -619,4 +716,39 @@
 #damage-arcs [data-arc="left"] { top: 10%; bottom: 10%; left: 0; width: 84px; background: radial-gradient(ellipse at left, #ff5d4788, transparent 72%); }
 #damage-arcs [data-arc="right"] { top: 10%; bottom: 10%; right: 0; width: 84px; background: radial-gradient(ellipse at right, #ff5d4788, transparent 72%); }
 #hud.reduced-motion #damage-arcs i { transition: none; }
+
+/* GAME-25: Colorblind-safe High-Contrast Telegraph & HUD Mode */
+body.high-contrast #hud,
+#hud.high-contrast {
+  --panel: #030d16fa;
+  --seam: #d8eef8cc;
+  --signal: #afffd6;
+}
+body.high-contrast #hud .cb-shape,
+#hud.high-contrast .cb-shape {
+  width: 13px;
+  height: 13px;
+  flex-basis: 13px;
+  stroke-width: 1.8;
+}
+body.high-contrast #hud .world-label,
+body.high-contrast #hud #target-pointer > small,
+body.high-contrast #hud #threat-pointer > small,
+body.high-contrast .interceptor-warning,
+body.high-contrast .interceptor-near-miss,
+#hud.high-contrast .world-label,
+#hud.high-contrast #target-pointer > small,
+#hud.high-contrast #threat-pointer > small {
+  background: #030d16f8;
+  border-width: 2px;
+  border-color: #ffe97d;
+  color: #ffffff;
+}
+body.high-contrast #hud #flight-warning,
+body.high-contrast #hud #boss-hud,
+body.high-contrast #hud #mission-mechanic-card,
+body.high-contrast #hud #toast {
+  background: #040e18fc;
+  border-width: 2px;
+}
 
