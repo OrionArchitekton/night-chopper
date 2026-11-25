@@ -1831,7 +1831,7 @@ function init(){
     if(Number.isInteger(stageParam)&&stageParam>=0&&stageParam<MISSIONS.length)selectedMission=stageParam;
     if(params.has('aircraft')&&Object.hasOwn(AIRCRAFT,params.get('aircraft')))aircraft=params.get('aircraft');
     if(params.has('pilot')&&Object.hasOwn(PILOTS,params.get('pilot')))pilot=params.get('pilot');
-    highEffectsRequested=Boolean(import.meta.env.DEV&&params.get('highEffects')==='1');
+    highEffectsRequested=params.get('highEffects')==='1';
     syncMenu();audio.setAircraft(aircraft);
     updateDeckReadiness('preparing');
     $('loading').hidden=true;$('menu').hidden=false;

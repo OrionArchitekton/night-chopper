@@ -32,11 +32,8 @@ const CAPILLARY_FBM_GLSL = `
   }
   float ncCapillaryFbm(vec2 p, float phase) {
     mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-    vec2 warp = vec2(
-      ncCapNoise(p * 0.65 + vec2(phase * 0.42, -phase * 0.31)),
-      ncCapNoise(rot * p * 0.68 + vec2(-phase * 0.36, phase * 0.45))
-    ) - 0.5;
-    vec2 q = p + warp * 0.85;
+    float w = ncCapNoise(p * 0.65 + vec2(phase * 0.42, -phase * 0.31)) - 0.5;
+    vec2 q = p + vec2(w, -w * 0.78) * 0.85;
     float o1 = ncCapNoise(q + vec2(phase * 0.85, -phase * 0.55));
     float o2 = ncCapNoise(rot * q * 2.17 - vec2(phase * 1.35, phase * 0.92));
     return (o1 * 0.64 + o2 * 0.36) * 2.0 - 1.0;
@@ -63,13 +60,16 @@ export function finishBasinWater(material) {
       // Continuous dual-octave domain-warped FBM storm capillary ripples with
       // distance mip attenuation (replaces tiled circular ring grid).
       float rainDistFade = 1.0 - smoothstep(42.0, 145.0, length(cameraPosition.xz - vWorldPos.xz));
-      vec2 rainUv = vWorldPos.xz * 1.35;
-      float rainF0 = ncCapillaryFbm(rainUv, t * 1.15);
-      float rainFx = ncCapillaryFbm(rainUv + vec2(0.18, 0.0), t * 1.15) - rainF0;
-      float rainFz = ncCapillaryFbm(rainUv + vec2(0.0, 0.18), t * 1.15) - rainF0;
-      vec2 rainSlope = vec2(rainFx, rainFz) * rainDistFade;
-      float rainCrest = smoothstep(0.32, 0.86, rainF0) * rainDistFade;
-      n = normalize(n + vec3(-rainSlope.x, 0.0, -rainSlope.y) * 0.24);
+      float rainCrest = 0.0;
+      if (rainDistFade > 0.005) {
+        vec2 rainUv = vWorldPos.xz * 1.35;
+        float rainF0 = ncCapillaryFbm(rainUv, t * 1.15);
+        float rainFx = ncCapillaryFbm(rainUv + vec2(0.18, 0.0), t * 1.15) - rainF0;
+        float rainFz = ncCapillaryFbm(rainUv + vec2(0.0, 0.18), t * 1.15) - rainF0;
+        vec2 rainSlope = vec2(rainFx, rainFz) * rainDistFade;
+        rainCrest = smoothstep(0.32, 0.86, rainF0) * rainDistFade;
+        n = normalize(n + vec3(-rainSlope.x, 0.0, -rainSlope.y) * 0.24);
+      }
       vec3 V=normalize(cameraPosition-vWorldPos);
     `);
     const specLine = shader.fragmentShader.includes('col+=uSunColor*spec*cloudFactor;')
@@ -200,7 +200,7 @@ export function stabilizeWorldWaterClearance(world, mission, options = {}) {
 
   let nearFieldCellPitch = 10.42;
   const quality = options?.quality ?? 'high';
-  if (water?.visible && water.geometry && !options?.compatibility && quality !== 'low') {
+  if (water?.visible && water.geometry && !options?.compatibility && !options?.softwareGl && quality !== 'low') {
     if (!water.geometry.userData?.radiallyDensified) {
       const segs = quality === 'high' ? 192 : 128;
       nearFieldCellPitch = rebuildRadiallyDensifiedWaterGeometryInPlace(water.geometry, 1000, segs);
@@ -261,13 +261,15 @@ export function enhanceDistrictWater(material, kind = 'harbor', options = {}) {
             rainSplash=rRing*nearFade*smoothstep(0.15,0.85,uWet);
             vec2 rDir=normalize(rCell+vec2(1e-4));
             n=normalize(n+vec3(rDir.x*rainSplash*0.22,0.,rDir.y*rainSplash*0.22));`,
-        `            vec2 capP = vWorldPos.xz * 0.92;
-            float cap0 = ncCapillaryFbm(capP, t * 0.95);
-            float capX = ncCapillaryFbm(capP + vec2(0.22, 0.0), t * 0.95) - cap0;
-            float capZ = ncCapillaryFbm(capP + vec2(0.0, 0.22), t * 0.95) - cap0;
-            float wetAmp = nearFade * smoothstep(0.15, 0.85, uWet);
-            rainSplash = max(0.0, cap0) * wetAmp * 0.38;
-            n = normalize(n + vec3(-capX * wetAmp * 0.28, 0.0, -capZ * wetAmp * 0.28));`
+        `            float wetAmp = nearFade * smoothstep(0.15, 0.85, uWet);
+            if (wetAmp > 0.005) {
+              vec2 capP = vWorldPos.xz * 0.92;
+              float cap0 = ncCapillaryFbm(capP, t * 0.95);
+              float capX = ncCapillaryFbm(capP + vec2(0.22, 0.0), t * 0.95) - cap0;
+              float capZ = ncCapillaryFbm(capP + vec2(0.0, 0.22), t * 0.95) - cap0;
+              rainSplash = max(0.0, cap0) * wetAmp * 0.38;
+              n = normalize(n + vec3(-capX * wetAmp * 0.28, 0.0, -capZ * wetAmp * 0.28));
+            }`
       )
       .replace(
         'float valid=edge.x*edge.y*uReflectionStrength;',
@@ -276,12 +278,14 @@ export function enhanceDistrictWater(material, kind = 'harbor', options = {}) {
       .replace(
         'vec3 col=mix(base,skyRef,',
         `if (uWaterDetail > 0.5) {
-          vec2 fineCapP = vWorldPos.xz * 0.62;
-          float fineCap0 = ncCapillaryFbm(fineCapP, uWaterTime * 0.52);
-          float fineCapX = ncCapillaryFbm(fineCapP + vec2(0.28, 0.0), uWaterTime * 0.52) - fineCap0;
-          float fineCapZ = ncCapillaryFbm(fineCapP + vec2(0.0, 0.28), uWaterTime * 0.52) - fineCap0;
-          float fineFade = 1.0 - smoothstep(28.0, 125.0, length(cameraPosition.xz - vWorldPos.xz));
-          n = normalize(n + vec3(-fineCapX, 0.0, -fineCapZ) * (0.14 * fineFade));
+          float fineFade = 1.0 - smoothstep(28.0, 115.0, length(cameraPosition.xz - vWorldPos.xz));
+          if (fineFade > 0.005) {
+            vec2 fineCapP = vWorldPos.xz * 0.62;
+            float fineCap0 = ncCapillaryFbm(fineCapP, uWaterTime * 0.52);
+            float fineCapX = ncCapillaryFbm(fineCapP + vec2(0.28, 0.0), uWaterTime * 0.52) - fineCap0;
+            float fineCapZ = ncCapillaryFbm(fineCapP + vec2(0.0, 0.28), uWaterTime * 0.52) - fineCap0;
+            n = normalize(n + vec3(-fineCapX, 0.0, -fineCapZ) * (0.14 * fineFade));
+          }
           float shoreTintMask = 1.0 - smoothstep(0.025, 0.34, shore);
           base = mix(base, uShallowTint, clamp(combinedShallow * 0.42 + shoreTintMask * 0.28, 0.0, 0.68));
         }

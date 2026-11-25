@@ -337,6 +337,25 @@ export class GP01Assets {
       asset: key,
       status: 'loading',
       visual,
+      controlDeflection: { aileron: 0, elevator: 0, rudder: 0 },
+      setControlSurfaces(state = {}) {
+        const scale = state.reduced ? 0.35 : 1;
+        const clampD = (val, lim) => Math.max(-lim, Math.min(lim, val));
+        this.controlDeflection.aileron = clampD((Number(state.bank) || 0) * 0.72 * scale, 0.42);
+        this.controlDeflection.elevator = clampD(-(Number(state.pitch) || 0) * 0.9 * scale, 0.36);
+        this.controlDeflection.rudder = clampD((Number(state.yaw) || 0) * 0.55 * scale, 0.34);
+        if (!loaded) {
+          fallback.userData?.setControlSurfaces?.(state);
+          return;
+        }
+        if (root.userData.model && key.startsWith('airplane')) {
+          root.userData.model.rotation.set(
+            this.controlDeflection.elevator * 0.08,
+            this.controlDeflection.rudder * 0.06,
+            -this.controlDeflection.aileron * 0.09
+          );
+        }
+      },
       animate(time, reduced = false, damage = 0, boost = false) {
         if (!loaded) {
           if (fallback.userData.rotor) fallback.userData.rotor.rotation.y = time * (boost ? 72 : 54);

@@ -133,6 +133,7 @@ export class SceneDepthRenderPass extends Pass {
     }
     const renderTarget = this.renderToScreen ? null : targetBuffer;
     const prevAutoClear = renderer.autoClear;
+    const prevToneMapping = renderer.toneMapping;
     const prevMask = this.camera.layers.mask;
     const splitDepth = Boolean(
       !this.renderToScreen &&
@@ -143,6 +144,11 @@ export class SceneDepthRenderPass extends Pass {
     );
 
     try {
+      // GFX-006: Preserve unclipped linear HDR (> 1.0) across scene forward passes
+      // when rendering into EffectComposer; OutputPass applies AgXToneMapping once.
+      if (!this.renderToScreen && renderer.toneMapping !== undefined) {
+        renderer.toneMapping = THREE.NoToneMapping;
+      }
       // Pass A: Render opaque / non-depth-reading scene objects with uDepthTex unbound
       // so mainDepthTexture is never read and written in the same WebGL2 FBO pass.
       syncSharedDepth(null, this.camera, this.logicalWidth, this.logicalHeight, this.pixelRatio);
@@ -194,6 +200,9 @@ export class SceneDepthRenderPass extends Pass {
     } finally {
       this.camera.layers.mask = prevMask;
       renderer.autoClear = prevAutoClear;
+      if (prevToneMapping !== undefined) {
+        renderer.toneMapping = prevToneMapping;
+      }
       if (this.mainDepthTexture && !this.renderToScreen) {
         syncSharedDepth(this.mainDepthTexture, this.camera, this.logicalWidth, this.logicalHeight, this.pixelRatio);
       } else {

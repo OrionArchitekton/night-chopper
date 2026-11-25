@@ -298,8 +298,17 @@ export function applyEnvironmentSurfaces(world, kind, options = {}) {
         .replace(color, color + `
           vec3 surfaceTint = vec3(1.0);
           float polished = 0.0;
+          float ncTidalWet = 0.0;
           ` + (horizontal ? finish : '') + `
           diffuseColor.rgb *= mix(vec3(1.0),surfaceTint,ncSurface.z);
+          ${['harbor', 'canal', 'islands', 'rain', 'snow', 'glacier'].includes(kind) ? `
+          {
+            float ncWaterY = ${kind === 'rain' ? '-0.62' : '-0.75'};
+            float ncAboveWater = ncWorldPos.y - ncWaterY;
+            float ncWaveJitter = 0.09 * sin(ncWorldPos.x * 0.55 + ncWorldPos.z * 0.42);
+            ncTidalWet = smoothstep(-0.35, 0.04, ncAboveWater) * (1.0 - smoothstep(0.45, 1.22 + ncWaveJitter, ncAboveWater));
+            diffuseColor.rgb *= mix(1.0, 0.65, ncTidalWet);
+          }` : ''}
           if (uDetailQuality > 0.5 && ncSurface.z > 0.25) {
             float ncMacroAlbedo = orionMacroSplat(ncSurface.xy);
             diffuseColor.rgb *= mix(0.91, 1.09, ncMacroAlbedo);
@@ -325,6 +334,7 @@ export function applyEnvironmentSurfaces(world, kind, options = {}) {
           }
           roughnessFactor = clamp(roughnessFactor, ${name === 'road' || concreteFinish ? '.72' : '.28'}, .98);
           roughnessFactor = mix(roughnessFactor,.20,clamp(polished,0.0,1.0)*ncSurface.z);
+          roughnessFactor = mix(roughnessFactor, 0.18, ncTidalWet);
         `);
       if (horizontal && frag.includes('#include <normal_fragment_maps>')) {
         frag = frag.replace('#include <normal_fragment_maps>', `

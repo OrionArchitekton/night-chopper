@@ -367,6 +367,11 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
           uGroundColor: lightingUniforms.uGroundColor,
           uUnderGlowColor: lightingUniforms.uUnderGlowColor,
           uUnderGlowIntensity: lightingUniforms.uUnderGlowIntensity,
+          uDepthTex: sharedDepthUniforms.uDepthTex,
+          uInvRes: sharedDepthUniforms.uInvRes,
+          uCamNear: sharedDepthUniforms.uCamNear,
+          uCamFar: sharedDepthUniforms.uCamFar,
+          uHasDepth: sharedDepthUniforms.uHasDepth,
           ...makeSixWayUniforms(VFX_FLIPBOOK_SPECS.explosion.grid)
         },
         vertexShader: SIX_WAY_PARTICLE_VERT,
@@ -393,8 +398,9 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
           varying vec3 vFwd;
           varying float vFlipPhase;
           ${SIX_WAY_GLSL_HELPERS}
+          ${SOFT_DEPTH_PARS_GLSL}
           void main() {
-            float softGround = smoothstep(uGroundY - 0.35, uGroundY + 0.85, vWorldPos.y);
+            float softGround = smoothstep(uGroundY - 0.35, uGroundY + 0.85, vWorldPos.y) * computeSoftDepthFade(1.25);
             if (uUse6Way > 0.5 && vFlipPhase >= 0.0) {
               vec4 colSample = ncSampleFlipbook(uFlipCol, vUv, vFlipPhase, uGridSize);
               if (colSample.a < 0.015) discard;
@@ -801,16 +807,62 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
   downwashGroup.name = 'VFX rotor downwash';
   scene.add(downwashGroup);
   const downwashMat = createSixWayPuffMaterial(0.62, VFX_FLIPBOOK_SPECS.downwash.grid);
-  const downwashRingMat = new THREE.MeshBasicMaterial({
-    color: '#ffffff',
-    transparent: true,
-    opacity: 0.56,
-    blending: compatibility ? THREE.NormalBlending : THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    forceSinglePass: true,
-    depthWrite: false,
-    toneMapped: false
-  });
+  const downwashRingMat = compatibility
+    ? new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.56,
+        blending: THREE.NormalBlending,
+        side: THREE.DoubleSide,
+        forceSinglePass: true,
+        depthWrite: false,
+        toneMapped: false
+      })
+    : new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        forceSinglePass: true,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+        uniforms: {
+          uOpacity: { value: 0.64 },
+          uDepthTex: sharedDepthUniforms.uDepthTex,
+          uInvRes: sharedDepthUniforms.uInvRes,
+          uCamNear: sharedDepthUniforms.uCamNear,
+          uCamFar: sharedDepthUniforms.uCamFar,
+          uHasDepth: sharedDepthUniforms.uHasDepth
+        },
+        vertexShader: `
+          varying vec2 vLocalXZ;
+          varying vec3 vColor;
+          void main() {
+            vLocalXZ = position.xz;
+            #ifdef USE_INSTANCING_COLOR
+              vColor = instanceColor;
+            #else
+              vColor = vec3(1.0);
+            #endif
+            vec4 localPos = vec4(position, 1.0);
+            #ifdef USE_INSTANCING
+              localPos = instanceMatrix * localPos;
+            #endif
+            gl_Position = projectionMatrix * modelViewMatrix * localPos;
+          }
+        `,
+        fragmentShader: `
+          uniform float uOpacity;
+          varying vec2 vLocalXZ;
+          varying vec3 vColor;
+          ${SOFT_DEPTH_PARS_GLSL}
+          void main() {
+            float r = length(vLocalXZ);
+            float crest = exp(-pow((r - 0.88) * 14.0, 2.0)) * 0.92 + smoothstep(0.68, 0.86, r) * (1.0 - smoothstep(0.88, 1.0, r)) * 0.48;
+            float softFade = computeSoftDepthFade(0.85);
+            gl_FragColor = vec4(mix(vColor, vec3(0.92, 0.98, 1.0), crest * 0.42), crest * uOpacity * softFade);
+          }
+        `
+      });
   const downwashMesh = new THREE.InstancedMesh(downwashGeo, downwashMat, MAX_DOWNWASH);
   const downwashRingMesh = new THREE.InstancedMesh(ringGeo, downwashRingMat, MAX_DOWNWASH_RINGS);
   for (const m of [downwashMesh, downwashRingMesh]) {

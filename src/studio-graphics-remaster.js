@@ -214,6 +214,69 @@ function createVolcanoMagmaPool(ownedGeos, ownedMats, uTime) {
   return mesh;
 }
 
+function conformHazardRingToTerrain(ringMesh, hazardGroup, sampler, clearance = 0.28) {
+  if (!ringMesh?.isMesh || !ringMesh.geometry || !sampler) return;
+  const geo = ringMesh.geometry;
+  if (!geo.userData.studioClonedForTerrain) {
+    ringMesh.geometry = geo.clone();
+    ringMesh.geometry.userData.studioClonedForTerrain = true;
+    const pos = ringMesh.geometry.getAttribute('position');
+    const baseXZ = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      baseXZ[i * 2] = pos.getX(i);
+      baseXZ[i * 2 + 1] = pos.getZ(i);
+    }
+    ringMesh.geometry.userData.baseXZ = baseXZ;
+  }
+  const activeGeo = ringMesh.geometry;
+  const baseXZ = activeGeo.userData.baseXZ;
+  const hx = hazardGroup.position.x;
+  const hy = hazardGroup.position.y;
+  const hz = hazardGroup.position.z;
+  const sx = ringMesh.scale.x || 1;
+  const sz = ringMesh.scale.z || 1;
+  const key = `${hx.toFixed(2)},${hy.toFixed(2)},${hz.toFixed(2)},${sx.toFixed(2)},${sz.toFixed(2)}`;
+  if (ringMesh.userData._terrainConformKey === key) return;
+  ringMesh.userData._terrainConformKey = key;
+  ringMesh.position.y = 0;
+  const pos = activeGeo.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const wx = hx + baseXZ[i * 2] * sx;
+    const wz = hz + baseXZ[i * 2 + 1] * sz;
+    const gy = sampler.sample(wx, wz).y;
+    const targetWorldY = (Number.isFinite(gy) ? gy : 1.2) + clearance;
+    pos.setY(i, targetWorldY - hy);
+  }
+  pos.needsUpdate = true;
+  activeGeo.computeBoundingSphere();
+}
+
+function retrofitStormOrFireTerrainRings(hazardGroup, sampler, ownedGeos) {
+  if (!hazardGroup || !sampler || hazardGroup.userData?.studioTerrainRingWrapped) return false;
+  hazardGroup.userData.studioTerrainRingWrapped = true;
+  const boundary = hazardGroup.userData?.boundary;
+  const heatRing = hazardGroup.userData?.heatRing;
+  const origUpdate = hazardGroup.userData?.update?.bind(hazardGroup.userData);
+  if (origUpdate) {
+    hazardGroup.userData.update = (state, time, reduced) => {
+      origUpdate(state, time, reduced);
+      if (boundary?.visible) {
+        conformHazardRingToTerrain(boundary, hazardGroup, sampler, 0.28);
+        if (boundary.geometry?.userData?.studioClonedForTerrain && !ownedGeos.includes(boundary.geometry)) {
+          ownedGeos.push(boundary.geometry);
+        }
+      }
+      if (heatRing?.visible) {
+        conformHazardRingToTerrain(heatRing, hazardGroup, sampler, 0.34);
+        if (heatRing.geometry?.userData?.studioClonedForTerrain && !ownedGeos.includes(heatRing.geometry)) {
+          ownedGeos.push(heatRing.geometry);
+        }
+      }
+    };
+  }
+  return true;
+}
+
 function retrofitFireHazardVisual(hazardGroup, sampler, ownedGeos, ownedMats, uTime) {
   if (!hazardGroup || hazardGroup.userData?.studioVolumetricUpgraded) return false;
   hazardGroup.userData.studioVolumetricUpgraded = true;
@@ -473,6 +536,80 @@ export function retrofitEnemyVisual(mesh, enemyType, compatibility = false) {
   return mesh;
 }
 
+function createHelipadScorchDecals(world, mission, ownedGeos, ownedMats, ownedTex, ownedInstanced) {
+  const pads = [];
+  const base = mission?.base ?? world?.base;
+  if (base && Number.isFinite(base.x) && Number.isFinite(base.z)) {
+    pads.push({ x: base.x, y: (base.y ?? 1.5) + 0.032, z: base.z, r: 5.8 });
+  }
+  const sites = world?.rescueSites ?? mission?.sites ?? [];
+  for (const s of sites) {
+    if (s?.platform || !Number.isFinite(s?.x) || !Number.isFinite(s?.z)) continue;
+    pads.push({ x: s.x, y: (s.y ?? 2.0) + 0.032, z: s.z, r: 3.85 });
+  }
+  if (!pads.length) return null;
+
+  const size = 64;
+  const bytes = new Uint8Array(size * size * 4);
+  for (let py = 0; py < size; py++) {
+    const v = ((py + 0.5) / size) * 2 - 1;
+    for (let px = 0; px < size; px++) {
+      const u = ((px + 0.5) / size) * 2 - 1;
+      const r = Math.hypot(u, v);
+      const ang = Math.atan2(v, u);
+      const streak = 0.78 + 0.22 * Math.sin(ang * 6.0 + r * 5.0) * Math.cos(ang * 3.0 - r * 3.5);
+      const centerOil = Math.exp(-r * r * 5.2) * 0.52;
+      const skidRing = Math.exp(-Math.pow((r - 0.56) * 4.4, 2)) * 0.36;
+      const fade = Math.max(0, 1 - Math.max(0, (r - 0.72) / 0.28));
+      const alpha = Math.round(Math.min(1, (centerOil + skidRing) * streak * fade) * 255);
+      const idx = (py * size + px) * 4;
+      bytes[idx] = 22;
+      bytes[idx + 1] = 24;
+      bytes[idx + 2] = 28;
+      bytes[idx + 3] = alpha;
+    }
+  }
+  const tex = new THREE.DataTexture(bytes, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  ownedTex.push(tex);
+
+  const geo = new THREE.PlaneGeometry(2, 2);
+  geo.rotateX(-Math.PI / 2);
+  ownedGeos.push(geo);
+
+  const mat = new THREE.MeshBasicMaterial({
+    name: 'StudioHelipadExhaustScorchMat',
+    map: tex,
+    transparent: true,
+    opacity: 0.44,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2
+  });
+  ownedMats.push(mat);
+
+  const inst = new THREE.InstancedMesh(geo, mat, pads.length);
+  inst.name = 'studio-helipad-scorch-decals';
+  inst.renderOrder = 1;
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < pads.length; i++) {
+    const p = pads[i];
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(0, i * 1.17, 0);
+    dummy.scale.set(p.r, 1, p.r);
+    dummy.updateMatrix();
+    inst.setMatrixAt(i, dummy.matrix);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  inst.computeBoundingSphere();
+  ownedInstanced.push(inst);
+  return inst;
+}
+
 export function createStudioGraphicsRemaster(world, mission, options = {}) {
   const kind = mission?.mapKind ?? world?.mapKind ?? 'harbor';
   const compatibility = Boolean(options?.compatibility);
@@ -483,16 +620,29 @@ export function createStudioGraphicsRemaster(world, mission, options = {}) {
   const ownedMats = [];
   const ownedTex = [];
   const ownedInstanced = [];
+  const hiddenBlobTreeBatches = [];
   const uTime = { value: 0 };
   const stats = {
     replacedTowerCount: 0,
     culledWindowOverlays: 0,
+    retiredBlobTreeBatches: 0,
     volcanoMagmaPool: false,
     retrofittedFireHazards: 0,
     drawCalls: 0
   };
 
   if (!compatibility && world?.group) {
+    // 0. GFX-015: Retire legacy icosahedral/cone blob tree batches on HIGH/MEDIUM tiers
+    //    where wind-animated foliage-cards canopy renders (restored dynamically if switched to LOW).
+    const hideBlobTrees = options?.quality !== 'low';
+    for (const treeBatchName of ['sphere:tree', 'cone:tree', 'coniferSnow:snow', 'coniferSnow:tree']) {
+      const treeBatch = world.group.getObjectByName(treeBatchName);
+      if (treeBatch) {
+        hiddenBlobTreeBatches.push(treeBatch);
+        treeBatch.visible = !hideBlobTrees;
+        if (hideBlobTrees) stats.retiredBlobTreeBatches++;
+      }
+    }
     // 1. GFX-012: Purge legacy box:window / box:warm slabs overlapping PBR/authored facades
     stats.culledWindowOverlays = cullOverlappingLegacyWindows(world, kind);
 
@@ -550,13 +700,27 @@ export function createStudioGraphicsRemaster(world, mission, options = {}) {
       stats.drawCalls++;
     }
 
-    // 4. GFX-025 & GFX-029: Replace 5-sided paper-cutout fire hazard cones with volumetric plumes
+    // 3b. GFX-042: Weathered helipad oil/exhaust scorch ring decals under H markings
+    const scorchDecals = createHelipadScorchDecals(world, mission, ownedGeos, ownedMats, ownedTex, ownedInstanced);
+    if (scorchDecals) {
+      group.add(scorchDecals);
+      stats.helipadScorchCount = scorchDecals.count;
+      stats.drawCalls++;
+    }
+
+    // 4. GFX-025 & GFX-029: Conform storm/fire warning rings to local terrain slopes & replace 5-sided fire cones
     if (options?.mapHazardModels?.values) {
       const sampler = createTerrainSampler(mission, world.obstacles ?? []);
       for (const hm of options.mapHazardModels.values()) {
-        if (hm?.userData?.descriptor?.kind === 'fire') {
+        const hKind = hm?.userData?.descriptor?.kind || hm?.userData?.hazardKind;
+        if (hKind === 'fire') {
           if (retrofitFireHazardVisual(hm, sampler, ownedGeos, ownedMats, uTime)) {
             stats.retrofittedFireHazards++;
+          }
+          retrofitStormOrFireTerrainRings(hm, sampler, ownedGeos);
+        } else if (hKind === 'storm') {
+          if (retrofitStormOrFireTerrainRings(hm, sampler, ownedGeos)) {
+            stats.retrofittedStormRings = (stats.retrofittedStormRings || 0) + 1;
           }
         }
       }
@@ -567,6 +731,10 @@ export function createStudioGraphicsRemaster(world, mission, options = {}) {
   function update(time = 0, settings = {}) {
     if (disposed) return;
     uTime.value = settings?.reduceMotion ? 0 : (Number.isFinite(time) ? time : 0);
+    if (hiddenBlobTreeBatches.length) {
+      const showLegacyLowTrees = settings?.quality === 'low';
+      for (const b of hiddenBlobTreeBatches) b.visible = showLegacyLowTrees;
+    }
   }
 
   function dispose() {

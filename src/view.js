@@ -123,11 +123,16 @@ function detectSoftwareRenderer(renderer){
     return /swiftshader|llvmpipe|software|mesa offscreen/i.test(String(info||''));
   }catch{return false;}
 }
-function isDevOrTestEnv() {
-  return import.meta.env ? Boolean(import.meta.env.DEV) : true;
+function hasHighEffectsQueryFlag() {
+  try {
+    const raw = globalThis.location?.search || '';
+    return typeof URLSearchParams === 'function' && new URLSearchParams(raw).get('highEffects') === '1';
+  } catch {
+    return false;
+  }
 }
 function reviewsHighEffects(view) {
-  return Boolean(isDevOrTestEnv() && view.highEffectsReview);
+  return Boolean(view.highEffectsReview || hasHighEffectsQueryFlag());
 }
 function usesBloom(view) {
   return Boolean(view.composer && view.bloomPass?.enabled && !view.compatibility && (!view.isSoftwareGl || reviewsHighEffects(view)));
@@ -531,18 +536,76 @@ function createPatrolSearchlight() {
   };
   return group;
 }
+function recordDecalBaseXZ(geo) {
+  const pos = geo.getAttribute('position');
+  const baseXZ = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    baseXZ[i * 2] = pos.getX(i);
+    baseXZ[i * 2 + 1] = pos.getZ(i);
+  }
+  geo.userData.baseXZ = baseXZ;
+  return geo;
+}
+function conformDecalMeshToTerrain(mesh, cx, cz, sx, sz, yaw, sampleY, clearance = 0.32) {
+  const geo = mesh?.geometry;
+  const baseXZ = geo?.userData?.baseXZ;
+  if (!baseXZ || typeof sampleY !== 'function') return;
+  const key = `${cx.toFixed(2)},${cz.toFixed(2)},${sx.toFixed(2)},${sz.toFixed(2)},${yaw.toFixed(3)},${clearance.toFixed(2)}`;
+  mesh.position.set(cx, 0, cz);
+  mesh.rotation.set(0, -yaw, 0);
+  mesh.scale.set(1, 1, 1);
+  if (mesh.userData._decalKey === key) return;
+  mesh.userData._decalKey = key;
+  const pos = geo.getAttribute('position');
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  for (let i = 0; i < pos.count; i++) {
+    const lx = baseXZ[i * 2] * sx;
+    const lz = baseXZ[i * 2 + 1] * sz;
+    const wx = cx + lx * c - lz * s;
+    const wz = cz + lx * s + lz * c;
+    const gy = sampleY(wx, wz);
+    pos.setXYZ(i, lx, (Number.isFinite(gy) ? gy : 0.5) + clearance, lz);
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingSphere();
+}
+function createSoftRadialDecalTexture(size = 64) {
+  const bytes = new Uint8Array(size * size * 4);
+  for (let py = 0; py < size; py++) {
+    const v = ((py + 0.5) / size) * 2 - 1;
+    for (let px = 0; px < size; px++) {
+      const u = ((px + 0.5) / size) * 2 - 1;
+      const r = Math.hypot(u, v);
+      const disc = r <= 1 ? Math.pow(Math.max(0, 1 - Math.max(0, (r - 0.72) / 0.28)), 1.4) * (0.55 + 0.45 * r) : 0;
+      const idx = (py * size + px) * 4;
+      const a = Math.round(Math.min(1, disc) * 255);
+      bytes[idx] = bytes[idx + 1] = bytes[idx + 2] = a;
+      bytes[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(bytes, size, size, THREE.RGBAFormat);
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
 function createBossTelegraphVisual() {
   const group = new THREE.Group();
   group.name = 'Boss attack telegraph';
-  const ringGeo = new THREE.RingGeometry(0.86, 1.0, 48);
+  const ringGeo = new THREE.RingGeometry(0.84, 1.0, 48, 3);
   ringGeo.rotateX(-Math.PI / 2);
-  const fillGeo = new THREE.CircleGeometry(1, 36);
+  recordDecalBaseXZ(ringGeo);
+  const fillGeo = new THREE.PlaneGeometry(2, 2, 16, 16);
   fillGeo.rotateX(-Math.PI / 2);
-  const bandGeo = new THREE.PlaneGeometry(1, 1);
+  recordDecalBaseXZ(fillGeo);
+  const bandGeo = new THREE.PlaneGeometry(1, 1, 8, 16);
   bandGeo.rotateX(-Math.PI / 2);
+  recordDecalBaseXZ(bandGeo);
+  const fillAlpha = createSoftRadialDecalTexture(64);
 
-  const matOpts = (opacity) => ({
+  const matOpts = (opacity, alphaMap = null) => ({
     color: '#ff9d54',
+    alphaMap,
     transparent: true,
     opacity,
     blending: THREE.AdditiveBlending,
@@ -551,17 +614,19 @@ function createBossTelegraphVisual() {
     forceSinglePass: true,
     toneMapped: false,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
   });
   const ringMat = new THREE.MeshBasicMaterial(matOpts(0.76));
-  const fillMat = new THREE.MeshBasicMaterial(matOpts(0.16));
+  const fillMat = new THREE.MeshBasicMaterial(matOpts(0.18, fillAlpha));
   const bandMat = new THREE.MeshBasicMaterial(matOpts(0.32));
 
   const ring = new THREE.Mesh(ringGeo, ringMat);
   const fill = new THREE.Mesh(fillGeo, fillMat);
   const bandA = new THREE.Mesh(bandGeo, bandMat);
-  const bandB = new THREE.Mesh(bandGeo, bandMat);
+  const bandB = new THREE.Mesh(bandGeo.clone(), bandMat);
+  recordDecalBaseXZ(bandB.geometry);
+  ring.frustumCulled = fill.frustumCulled = bandA.frustumCulled = bandB.frustumCulled = false;
   group.add(ring, fill, bandA, bandB);
   group.visible = false;
   group.userData = {
@@ -570,6 +635,8 @@ function createBossTelegraphVisual() {
       ringGeo.dispose();
       fillGeo.dispose();
       bandGeo.dispose();
+      bandB.geometry.dispose();
+      fillAlpha.dispose();
       ringMat.dispose();
       fillMat.dispose();
       bandMat.dispose();
@@ -595,7 +662,7 @@ const BIOME_LIGHT_PALETTES = {
 export class FlightView {
   static installHeightFogForTest = installHeightFog;
   constructor(canvas,settings){
-    this.canvas=canvas;this.settings=settings;this.qualityLevel='high';this.renderSettings={quality:'high',reduceMotion:!!settings.reduceMotion};this.cameraTarget=new THREE.Vector3();this.lookTarget=new THREE.Vector3();this.weatherCenter={x:0,z:0};this.time=0;this.game=null;this.menu=true;this.selectedPilot='niko';this.selectedAircraft='helicopter';this.shake=0;this.camRecoil=0;this.visor=false;this._empPulseTimer=0;this._downwashVfxTimer=0;
+    this.canvas=canvas;this.settings=settings;this.highEffectsReview=Boolean(settings?.highEffectsReview||hasHighEffectsQueryFlag());this.qualityLevel='high';this.renderSettings={quality:'high',reduceMotion:!!settings.reduceMotion};this.cameraTarget=new THREE.Vector3();this.lookTarget=new THREE.Vector3();this.weatherCenter={x:0,z:0};this.time=0;this.game=null;this.menu=true;this.selectedPilot='niko';this.selectedAircraft='helicopter';this.shake=0;this.camRecoil=0;this.visor=false;this._empPulseTimer=0;this._downwashVfxTimer=0;
     try {
       const rawSearch=globalThis.location?.search||'';
       const rendererParam=typeof URLSearchParams==='function'?new URLSearchParams(rawSearch).get('renderer'):null;
@@ -605,6 +672,7 @@ export class FlightView {
       const context=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
       if(!context)throw new Error('WebGL 2 unavailable');
       this.renderer=new THREE.WebGLRenderer({canvas,context,antialias:true,alpha:false,powerPreference:'high-performance'});
+      if(this.renderer.debug)this.renderer.debug.checkShaderErrors=Boolean(import.meta.env?.DEV);
       this.compatibility=false;
       registerAtlasRenderer(this.renderer);
     } catch {
@@ -663,7 +731,7 @@ export class FlightView {
       })
     );
     if(this.searchlightSpot){this.searchlightSpot.rotation.x=-Math.PI/2;this.searchlightSpot.visible=false;this.scene.add(this.searchlightSpot);}
-    const initialQuality=settings.quality==='low'||(settings.quality==='auto'&&globalThis.matchMedia?.('(pointer:coarse)').matches)?'low':'high';
+    const initialQuality=this.highEffectsReview?'high':(settings.quality==='low'||(settings.quality==='auto'&&globalThis.matchMedia?.('(pointer:coarse)').matches)?'low':'high');
     this.assets=new GP01Assets();this.assets.setQualityTier(initialQuality);this.assets.preload();this.helicopter=this.assets.create('helicopter-niko',createHelicopter(PILOTS.niko.color));this.scene.add(this.helicopter);
     if(this.searchlightCone)this.helicopter.add(this.searchlightCone);
     this.rotorBlurDisc=this.compatibility?null:new THREE.Mesh(
@@ -781,7 +849,7 @@ export class FlightView {
     this.raycaster=new THREE.Raycaster();this.aimPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-18);this.screenPoint=new THREE.Vector2();
     this.radar=document.querySelector('#minimap');this.rctx=this.radar.getContext('2d');this.labelLayer=document.querySelector('#world-labels');
     this.initPostProcessing();
-    this.loadWorld(MISSIONS[0]);this.setQuality(settings.quality==='low'||(settings.quality==='auto'&&globalThis.matchMedia?.('(pointer:coarse)').matches)?'low':'high');this.resize();
+    this.loadWorld(MISSIONS[0]);this.setQuality(this.highEffectsReview?'high':(settings.quality==='low'||(settings.quality==='auto'&&globalThis.matchMedia?.('(pointer:coarse)').matches)?'low':'high'));this.resize();
     this.onResize=()=>this.resize();window.addEventListener('resize',this.onResize);
   }
   initEnvironment(){
@@ -1060,31 +1128,31 @@ export class FlightView {
   }
   updateWaterReflection(){
     const water=this.world?.group?.getObjectByName('Animated open water');
-    const reviewSoftware=Boolean(isDevOrTestEnv()&&(this.waterReflectionReview||this.highEffectsReview));
+    const reviewSoftware=Boolean(this.waterReflectionReview||reviewsHighEffects(this));
     const enabled=water?.visible&&this.qualityTier&&waterReflectionAllowed({
       quality:this.qualityTier,compatibility:this.compatibility,softwareGL:this.isSoftwareGl,reviewSoftware
     });
     if(!enabled||this.waterReflection?.water!==water){this.waterReflection?.dispose();this.waterReflection=null;}
     if(enabled&&!this.waterReflection){
-      const hz=getRenderQuality(this.qualityTier??this.qualityLevel).waterReflectionHz||30;
-      const maxSize=typeof this.renderer?.getContext==='function'?1024:512;
+      const hz=this.isSoftwareGl?15:(getRenderQuality(this.qualityTier??this.qualityLevel).waterReflectionHz||30);
+      const maxSize=(!this.isSoftwareGl&&typeof this.renderer?.getContext==='function')?1024:512;
       this.waterReflection=createWaterReflection(water,{maxSize,maxHz:hz});
       this.waterReflection?.resize(this.width||innerWidth,this.height||innerHeight);
     }
   }
-  // Explicit development fixture for inspecting the reflection on a software
-  // renderer. This cannot enable the effect in a production build or change
-  // renderer detection; review receipts must continue to report software GL.
+  // Explicit review fixture for inspecting the reflection and post-stack on a
+  // software renderer. Renderer classification (isSoftwareGl) stays untouched so
+  // review receipts continue to report software WebGL accurately.
   setWaterReflectionReviewMode(enabled=false){
-    if(!isDevOrTestEnv())return false;
+    if(this.compatibility)return false;
     this.waterReflectionReview=Boolean(enabled);this.updateWaterReflection();
     return Boolean(this.waterReflection);
   }
   setHighEffectsReviewMode(enabled=false){
-    if(!isDevOrTestEnv())return false;
+    if(this.compatibility)return false;
     this.highEffectsReview=Boolean(enabled);
     if(this.highEffectsReview)this.initPostProcessing();
-    this.setQuality(this.qualityTier??this.qualityLevel);
+    this.setQuality(this.highEffectsReview?'high':(this.qualityTier??this.qualityLevel));
     return this.highEffectsReview;
   }
   resize(){
@@ -1156,10 +1224,10 @@ export class FlightView {
     if(this.particleMesh){this.particleMesh.count=0;this.particleMesh.visible=false;}this.projectiles?.clear();this.vfx?.clear();
   }
   loadWorld(mission){
-    this.clearMissionModels();this.mission=mission;
+    this.clearMissionModels();this.mission=mission;this._lastWarmShaderKey=null;
     const winter=mission.weather?.kind==='snow',rescueColor=winter?'#24765d':'#aaf6d0';
     this.world?.dispose();this.world=createWorld(this.scene,mission,{texturedFacades:!this.compatibility,multiLightRig:this.multiLightRig});
-    if(!this.compatibility)stabilizeWorldWaterClearance(this.world,mission,{quality:this.qualityTier??this.qualityLevel??'high',compatibility:this.compatibility});
+    if(!this.compatibility)stabilizeWorldWaterClearance(this.world,mission,{quality:this.qualityTier??this.qualityLevel??'high',compatibility:this.compatibility,softwareGl:this.isSoftwareGl});
     this.surfacePolish=createSurfacePolish(this.world,mission,{compatibility:this.compatibility});this.scene.add(this.surfacePolish);
     if(this.multiLightRig&&this.surfacePolish){
       const attached=new Set();
@@ -1397,6 +1465,9 @@ export class FlightView {
       ...(this.vfx?.downwashGroup?.children??[]),
       ...(this.vfx?.flareGroup?.children??[])
     ]);
+    const warmKey=`${this.currentMission??-1}:${Boolean(usesBloom(this))}:${this.selectedAircraft}`;
+    const isRealSoftwareGl=Boolean(this.isSoftwareGl&&renderer instanceof THREE.WebGLRenderer);
+    if(isRealSoftwareGl&&this._lastWarmShaderKey===warmKey)return true;
     const saved=[];
     const restoreVisibility=()=>{
       while(saved.length){
@@ -1404,10 +1475,12 @@ export class FlightView {
         obj.visible=prev;
       }
     };
-    for(const obj of candidates){
-      if(!obj||typeof obj.visible!=='boolean')continue;
-      saved.push([obj,obj.visible]);
-      obj.visible=true;
+    if(!isRealSoftwareGl){
+      for(const obj of candidates){
+        if(!obj||typeof obj.visible!=='boolean')continue;
+        saved.push([obj,obj.visible]);
+        obj.visible=true;
+      }
     }
     const prevCompileTarget=typeof renderer.getRenderTarget==='function'?renderer.getRenderTarget():null;
     const warmComposerTarget=usesBloom(this)&&this.composer?.renderTarget1?this.composer.renderTarget1:null;
@@ -1417,6 +1490,7 @@ export class FlightView {
       }
       if(typeof renderer.compile==='function'){
         const compiled=renderer.compile(scene,camera);
+        this._lastWarmShaderKey=warmKey;
         if(warmComposerTarget&&typeof renderer.setRenderTarget==='function'){
           renderer.setRenderTarget(prevCompileTarget);
         }
@@ -1862,6 +1936,17 @@ export class FlightView {
       const plane=this.game.aircraft==='airplane';
       const visual=this.helicopter.userData.visual;const pitch=(p.pitch??0)+(plane?-.025+((p.throttle||1)-1)*-.06:clamp(-localForward*.007,-.25,.25)),bank=plane?-(p.bank||0):clamp(-localSide*.009-(p.bank||0)*.75,-.34,.34);
       if(visual){this.helicopter.rotation.set(0,-p.angle,0);visual.rotation.set(pitch,0,bank,'YXZ');}else this.helicopter.rotation.set(pitch,-p.angle,bank,'YXZ');this.helicopter.scale.setScalar(1);
+      const rawAngleDelta=Number.isFinite(this.prevPlayerAngle)?Math.atan2(Math.sin(p.angle-this.prevPlayerAngle),Math.cos(p.angle-this.prevPlayerAngle)):0;
+      this.prevPlayerAngle=p.angle;
+      if(plane&&this.helicopter.userData?.setControlSurfaces){
+        const yawRate=cameraDt>1e-4?clamp(rawAngleDelta/cameraDt,-2.5,2.5):(p.bank||0)*0.6;
+        this.helicopter.userData.setControlSurfaces({
+          bank:p.bank||0,
+          pitch:p.pitch??pitch,
+          yaw:Math.abs(yawRate)>0.01?yawRate:(p.bank||0)*0.55,
+          reduced:Boolean(this.settings.reduceMotion)
+        });
+      }
       const chinTurret=this.upgradeRig?.userData?.chinTurret;
       if(chinTurret){
         chinTurret.visible=!plane;
@@ -2407,7 +2492,7 @@ export class FlightView {
     }
     this.renderSettings.reduceMotion=!!this.settings.reduceMotion;this.renderSettings.frontIntensity=frontIntensity;this.renderSettings.windX=wf?.windX??0;this.renderSettings.windZ=wf?.windZ??0;this.flightEffects.userData.update(this.game,this.helicopter,time,simDt,this.renderSettings);this.atmosphere?.userData.update(time,this.menu?this.weatherCenter:p,this.renderSettings);
     const resolvedTier=this.qualityTier??this.qualityLevel;
-    const csmEnabled=Boolean(this.renderer.shadowMap?.enabled&&!this.compatibility&&resolvedTier!=='low'&&(!this.isSoftwareGl||reviewsHighEffects(this)));
+    const csmEnabled=Boolean(this.renderer?.shadowMap?.enabled&&!this.compatibility&&resolvedTier!=='low'&&(!this.isSoftwareGl||reviewsHighEffects(this)));
     this.csmRig?.sync(this.sun,this._sunOffset,csmEnabled,getRenderQuality(resolvedTier).shadowMapSize);
     this.render(dt,time);
   }
@@ -2824,7 +2909,21 @@ export class FlightView {
       this.dynamic.add(this.bossSignal);
     }
     this.bossSignal?.userData.update(boss, time, this.settings.reduceMotion);
-    const tele = !this.menu && boss && !boss.dead ? boss.bossTelegraph : null;
+    const encounterLane = !this.menu && boss && !boss.dead && boss.encounter?.lane && (boss.encounter.phase === 'tell' || boss.encounter.phase === 'strike')
+      ? {
+          kind: 'corridor',
+          phase: boss.encounter.phase === 'strike' ? 'open' : 'warn',
+          x: boss.encounter.lane.x,
+          z: boss.encounter.lane.z,
+          angle: boss.encounter.lane.angle || 0,
+          r: boss.encounter.lane.halfLength || 42,
+          halfWidth: boss.encounter.lane.halfWidth || 8,
+          remaining: boss.encounter.phase === 'strike' ? 0.1 : 0.6,
+          duration: 1.2,
+          color: boss.encounter.phase === 'strike' ? '#ff7159' : '#ffa548'
+        }
+      : null;
+    const tele = !this.menu && boss && !boss.dead ? (boss.bossTelegraph || encounterLane) : null;
     if (tele && !this.bossTelegraphGroup) {
       this.bossTelegraphGroup = createBossTelegraphVisual();
       this.dynamic.add(this.bossTelegraphGroup);
@@ -2834,7 +2933,7 @@ export class FlightView {
       if (tele) {
         const d = this.bossTelegraphGroup.userData;
         const prog = clamp(1 - (tele.remaining / Math.max(0.1, tele.duration || 1.2)), 0, 1);
-        const surfY = Math.max(0.4, (this.game?.altitudeLimits(tele.x, tele.z, tele.y ?? 18, 0).surface ?? 0.5) + 0.35);
+        const sampleGroundY = (wx, wz) => Math.max(-0.6, this.game?.altitudeLimits(wx, wz, tele.y ?? 18, 0).surface ?? 0.5);
         d.ringMat.color.set(tele.color || '#ff9d54');
         d.fillMat.color.set(tele.color || '#ff9d54');
         d.bandMat.color.set(tele.color || '#ff9d54');
@@ -2845,30 +2944,28 @@ export class FlightView {
         if (tele.kind === 'corridor' || tele.kind === 'thermal') {
           d.ring.visible = false; d.fill.visible = false; d.bandA.visible = true; d.bandB.visible = false;
           const len = (tele.r || 48) + 12, wid = (tele.halfWidth || 8) * 2;
-          const fx = Math.sin(tele.angle), fz = -Math.cos(tele.angle);
-          d.bandA.position.set(tele.x + fx * len * 0.5, surfY, tele.z + fz * len * 0.5);
-          d.bandA.rotation.set(0, -tele.angle, 0);
-          d.bandA.scale.set(wid, 1, len);
+          const ang = tele.angle || 0;
+          const fx = Math.sin(ang), fz = -Math.cos(ang);
+          conformDecalMeshToTerrain(d.bandA, tele.x + fx * len * 0.5, tele.z + fz * len * 0.5, wid, len, ang, sampleGroundY, 0.32);
         } else if (tele.kind === 'aurora') {
           d.ring.visible = true; d.fill.visible = false; d.bandA.visible = true; d.bandB.visible = false;
-          d.ring.position.set(boss.x, surfY, boss.z);
-          d.ring.scale.setScalar(10);
-          d.bandA.position.set(boss.x, surfY + 0.1, boss.z);
-          d.bandA.rotation.set(0, -tele.angle, 0);
-          d.bandA.scale.set(11, 1, (tele.r || 58) * 2);
+          const ang = tele.angle || 0;
+          conformDecalMeshToTerrain(d.ring, boss.x, boss.z, 10, 10, 0, sampleGroundY, 0.32);
+          conformDecalMeshToTerrain(d.bandA, boss.x, boss.z, 11, (tele.r || 58) * 2, ang, sampleGroundY, 0.38);
         } else if (tele.kind === 'lightning') {
           d.ring.visible = true; d.fill.visible = true; d.bandA.visible = true; d.bandB.visible = true;
-          d.ring.position.set(tele.x, surfY, tele.z); d.ring.scale.setScalar(34);
-          d.fill.position.set(tele.x, surfY, tele.z); d.fill.scale.setScalar(34 * prog);
-          d.bandA.position.set(tele.x, surfY + 0.1, tele.z); d.bandA.rotation.set(0, -tele.angle, 0); d.bandA.scale.set(12, 1, 68);
-          d.bandB.position.set(tele.x, surfY + 0.1, tele.z); d.bandB.rotation.set(0, -(tele.angle + Math.PI / 2), 0); d.bandB.scale.set(12, 1, 68);
+          const ang = tele.angle || 0;
+          const fillR = Math.max(1.5, 34 * prog);
+          conformDecalMeshToTerrain(d.ring, tele.x, tele.z, 34, 34, 0, sampleGroundY, 0.32);
+          conformDecalMeshToTerrain(d.fill, tele.x, tele.z, fillR, fillR, 0, sampleGroundY, 0.28);
+          conformDecalMeshToTerrain(d.bandA, tele.x, tele.z, 12, 68, ang, sampleGroundY, 0.38);
+          conformDecalMeshToTerrain(d.bandB, tele.x, tele.z, 12, 68, ang + Math.PI / 2, sampleGroundY, 0.38);
         } else {
           d.ring.visible = true; d.fill.visible = true; d.bandA.visible = false; d.bandB.visible = false;
           const rad = tele.r || 36;
-          d.ring.position.set(tele.x, surfY, tele.z);
-          d.ring.scale.setScalar(rad);
-          d.fill.position.set(tele.x, surfY, tele.z);
-          d.fill.scale.setScalar(tele.phase === 'open' ? rad : Math.max(1.5, rad * prog));
+          const fillR = tele.phase === 'open' ? rad : Math.max(1.5, rad * prog);
+          conformDecalMeshToTerrain(d.ring, tele.x, tele.z, rad, rad, 0, sampleGroundY, 0.32);
+          conformDecalMeshToTerrain(d.fill, tele.x, tele.z, fillR, fillR, 0, sampleGroundY, 0.28);
         }
       }
     }

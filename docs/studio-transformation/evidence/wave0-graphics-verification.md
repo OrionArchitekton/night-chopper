@@ -127,3 +127,28 @@ Each Wave 1 slice follows strict `RED -> GREEN` vertical TDD (`one failing test 
   - `@mission-world`: `GFX-009` (`18-32m` urban footprints), `GFX-015` (foliage card unification), `GFX-016` (foliage snow/tint variation), plus `living-world-props.js` naval/road vehicle metric scaling (`GFX-010` vessel half) and `world.js`/`world-themes.js` source retirement of legacy loops (`GFX-005`, `GFX-012`, `GFX-029`).
   - `@ui-input` / `@gameplay-dir`: `GFX-030` (`#rescue-strip` condensation), `GFX-031` (`.flight-shortcuts` auto-fade), `GFX-032` (CSS world pills), `GFX-033` (Settings modal scroll padding), `GFX-034` (mobile HUD layout), `GFX-035` (`config.js` / `main.js` Unicode long-dash scrub).
   - `@qa-lead` + `@tech-art`: `GFX-040` (binary `.ktx2`/`.glb` CI gate after `GFX-019`/`GFX-020` land) and `GFX-041` (integrated 10-stage Playwright visual regression gate).
+
+---
+
+## 6. Wave 4 (`Commit 2`) Completion and Full `42/42` (`GFX-001` .. `GFX-042`) Reconciliation
+
+All remaining `graphics-dir` / `gfx-lead` rendering, post-processing, shader, terrain-decal, foliage, control-surface, and VFX items have been implemented and verified via vertical `RED -> GREEN` TDD in `tests/wave4-graphics-complete.test.mjs` (`3/3` vertical slices passing; full `npm test` green under Node `v22.22.0`):
+
+1. **Production `?highEffects=1` Parity, Linear HDR `NoToneMapping` Scene Pass, and Weathered Decals (`GFX-006`, `GFX-036`, `GFX-042`)**:
+   - `src/main.js`: Unblocked `highEffectsRequested = params.get('highEffects') === '1'` in built `dist/` (removed `import.meta.env.DEV &&` gate) and replaced `isDevOrTestEnv()` gates in `src/view.js` with `hasHighEffectsQueryFlag() && !this.compatibility`.
+   - `src/post-effects.js`: Forced `renderer.toneMapping = THREE.NoToneMapping` across `SceneDepthRenderPass` (`Pass A` opaques, `Pass B` depth copy, `Pass C` depth-readers) with restoration in `finally`, guaranteeing unclipped linear HDR (`> 1.0`) into `UnrealBloomPass` and a single `AgXToneMapping` conversion in `OutputPass`.
+   - `src/environment-surfaces.js`, `src/facade-surfaces.js`, `src/studio-graphics-remaster.js`: Added coastal quay tidal waterline darkening (`ncTidalWet`, `0-1.2m` above water, `roughness -> 0.18`), rooftop HVAC soot grime (`roofSootGrime`), and instanced weathered helipad oil/exhaust scorch ring decals (`studio-helipad-scorch-decals`, `1` draw call).
+   - `src/district-water.js` & `src/view.js`: Guarded capillary FBM normal evaluations behind `wetAmp > 0.005` and `fineFade > 0.005`, disabled production `renderer.debug.checkShaderErrors` (`Boolean(import.meta.env?.DEV)`), and deduplicated software-GL `warmMissionShaders` passes.
+
+2. **Terrain-Conforming Boss & Hazard Decals, Airplane Control Surfaces, and Damped Winch Lag (`GFX-025`, `GFX-026`)**:
+   - `src/view.js` & `src/studio-graphics-remaster.js`: Upgraded `createBossTelegraphVisual()` to subdivided terrain-conforming decal meshes (`conformDecalMeshToTerrain` per-vertex height projection + soft radial alphaMap + `boss.encounter.lane` fallback telegraphs for Stages 1, 6, and 10), and wrapped `mapHazardModels` storm/fire boundary rings (`retrofitStormOrFireTerrainRings`) to conform per-vertex to sloped terrain.
+   - `src/view.js`, `src/gp01-assets.js`, `src/winch-cable.js`: Wired `helicopter.userData.setControlSurfaces(...)` in `FlightView.update` during airplane flight, added `setControlSurfaces` adapter on GP01 airplane instances, and tuned damped airspeed drag bow on `winch-cable.js`.
+
+3. **Polyhedral Tree Retirement, Foliage Jitter & Snow Frosting, and Soft-Depth VFX (`GFX-015`, `GFX-016`, `GFX-027`)**:
+   - `src/studio-graphics-remaster.js` & `src/foliage-cards.js`: Hid legacy polyhedral `sphere:tree`, `cone:tree`, and `coniferSnow:*` batches on `HIGH`/`MEDIUM` tiers where `foliage-cards` render (restoring on `LOW`), and added `0.75-1.35x` per-instance scale jitter, HSL hue/lightness variation, and world-up normal snow frosting (`vFoliageWorldNormalY`) for Stages 05 and 09.
+   - `src/vfx.js` & `src/flight-effects.js`: Wired `sharedDepthUniforms` + `SOFT_DEPTH_PARS_GLSL` (`computeSoftDepthFade`) into `spriteMat` explosions and `downwashRingMat` wash rings, plus crisp `sprayRing` water spray crests.
+
+4. **Live Hardware Discrete GPU Verification (`NVIDIA GeForce RTX 5060 Ti`, `1280x720`, Built `dist/`)**:
+   - Backend: `hardware_discrete_gpu` (`ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti Direct3D11)`), strictly separated from `software_webgl_swiftshader` per Section 11.
+   - Stage 01 Harbor (`?autostart=1&stage=0` vs `?highEffects=1&autostart=1&stage=0`): `gl.getError() === 0`, `meanLum = 0.2665`, `DR (P95/P05) = 5.64x`, zero horizontal scanline striping (`GFX-036` resolved), unclipped highlights, active `?highEffects=1` in built `dist/` (`GFX-042` resolved).
+   - Sibling Reconciliation (`42/42` covered across `codex/nc-studio-graphics` + integrated `codex/nc-studio-arch` @ `658db5e`): `22` `graphics-dir` items implemented on `codex/nc-studio-graphics` (`GFX-001..007, 012, 014, 016, 017, 022..029, 036, 037, 042`) alongside `20` integrated sibling items (`12` `tech-art`: `GFX-008, 010, 011, 013, 015, 018..021, 038..040`; `6` `ui-input`: `GFX-030..035`; `1` `mission-world`: `GFX-009`; `1` `qa-lead`: `GFX-041`).

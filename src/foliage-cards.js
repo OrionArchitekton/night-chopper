@@ -708,7 +708,7 @@ function attachFoliageWindAndWash(material, tag, uniforms, { frost = 0, ember = 
       'uniform vec2 uWindVec;',
       'uniform float uTime;',
       'uniform float uSwayAmp;',
-      isCard ? 'varying vec2 vFoliageCardUv;' : ''
+      isCard ? 'varying vec2 vFoliageCardUv;\nvarying float vFoliageWorldNormalY;' : ''
     ].filter(Boolean).join('\n') + '\n';
 
     const beginAnchor = '#include <begin_vertex>';
@@ -725,6 +725,8 @@ function attachFoliageWindAndWash(material, tag, uniforms, { frost = 0, ember = 
           fCol2 = instanceMatrix[2].xyz;
           fInstOrigin = instanceMatrix[3].xyz;
         #endif
+        ${isCard ? `vec3 fWorldNorm = normalize(mat3(modelMatrix) * normalize(fCol0 * objectNormal.x + fCol1 * objectNormal.y + fCol2 * objectNormal.z));
+        vFoliageWorldNormalY = fWorldNorm.y;` : ''}
         vec4 fWorldV = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
           fWorldV = instanceMatrix * fWorldV;
@@ -763,10 +765,11 @@ function attachFoliageWindAndWash(material, tag, uniforms, { frost = 0, ember = 
     }
 
     if (isCard && (frost > 0 || ember > 0) && shader.fragmentShader.includes('#include <emissivemap_fragment>')) {
-      shader.fragmentShader = `uniform float uTime;\nvarying vec2 vFoliageCardUv;\n` +
+      shader.fragmentShader = `uniform float uTime;\nvarying vec2 vFoliageCardUv;\nvarying float vFoliageWorldNormalY;\n` +
         shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          ${frost > 0 ? `float fFrostRim = smoothstep(0.55, 0.96, vFoliageCardUv.y) * ${frost.toFixed(2)};
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.94, 0.99), fFrostRim * 0.55);` : ''}
+          ${frost > 0 ? `float fUpwardSnow = smoothstep(0.14, 0.78, abs(vFoliageWorldNormalY));
+          float fFrostRim = clamp(smoothstep(0.36, 0.94, vFoliageCardUv.y) * (0.45 + 0.55 * fUpwardSnow) + fUpwardSnow * 0.28, 0.0, 1.0) * ${frost.toFixed(2)};
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.95, 1.0), fFrostRim * 0.68);` : ''}
           ${ember > 0 ? `float fEmberTip = pow(smoothstep(0.68, 1.0, vFoliageCardUv.y), 1.6) * ${ember.toFixed(2)};
           float fEmberGlow = 0.65 + 0.35 * sin(uTime * 4.2 + vFoliageCardUv.x * 14.0);
           totalEmissiveRadiance += vec3(1.0, 0.38, 0.08) * fEmberTip * fEmberGlow * 1.35;` : ''}
@@ -826,9 +829,14 @@ function collectPlacements(world, mission, config) {
     const sample = sampler.sample(x, z);
     if (sample.dLand > -1.4 || sample.dPad < minPadD) continue;
 
-    const h = config.minHeight + rand() * (config.maxHeight - config.minHeight);
-    const w = h * 0.56 * config.widthScale * (0.88 + rand() * 0.24);
+    const baseH = (config.minHeight + config.maxHeight) * 0.5;
+    const scaleJitter = 0.75 + rand() * 0.60;
+    const h = baseH * scaleJitter;
+    const w = h * 0.56 * config.widthScale * (0.82 + rand() * 0.36);
     const tone = config.palette[Math.floor(rand() * config.palette.length)];
+    const hueShift = (rand() - 0.5) * 0.06;
+    const satShift = (rand() - 0.5) * 0.08;
+    const lumShift = (rand() - 0.5) * 0.09;
     placements.push({
       x,
       y: sample.y - 0.08,
@@ -838,7 +846,10 @@ function collectPlacements(world, mission, config) {
       tiltZ: (rand() - 0.5) * 0.06,
       height: h,
       width: w,
-      tone
+      tone,
+      hueShift,
+      satShift,
+      lumShift
     });
   }
   return placements;
@@ -917,6 +928,9 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
     trunksMesh.setMatrixAt(i, dummy.matrix);
     cardsMesh.setMatrixAt(i, dummy.matrix);
     cInstance.set(p.tone);
+    if (p.hueShift || p.satShift || p.lumShift) {
+      cInstance.offsetHSL(p.hueShift || 0, p.satShift || 0, p.lumShift || 0);
+    }
     cardsMesh.setColorAt(i, cInstance);
   }
   trunksMesh.count = placements.length;

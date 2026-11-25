@@ -66,9 +66,10 @@ export function createFlightEffects(){
       float theta=vWashUv.x*6.2831853;
       float khWave=0.72+0.28*sin(theta*5.0-uTime*11.0+sin(radial*9.4-uTime*7.5)*1.4);
       float doubleBand=smoothstep(0.0,0.28,radial)*(1.0-smoothstep(0.68,1.0,radial));
-      float foamCrest=uIsWater*pow(max(0.0,sin(theta*7.0+uTime*9.0)),3.0)*0.32;
-      diffuseColor.rgb+=vec3(0.22,0.30,0.34)*foamCrest;
-      diffuseColor.a*=doubleBand*khWave;`);
+      float sprayRing=uIsWater*exp(-pow((radial-0.76)*8.5,2.0))*(0.65+0.35*khWave);
+      float foamCrest=uIsWater*pow(max(0.0,sin(theta*7.0+uTime*9.0)),3.0)*0.36+sprayRing*0.42;
+      diffuseColor.rgb+=vec3(0.26,0.36,0.40)*foamCrest;
+      diffuseColor.a*=max(doubleBand*khWave,sprayRing*0.85);`);
   };
   const driftMat=makeMaterial(.3);
   driftMat.customProgramCacheKey=()=>'afterlight-downwash-drift-v2';
@@ -259,7 +260,7 @@ export function createFlightEffects(){
     const water=surface.kind==='water',snow=surface.kind==='snow';
     const radius=Math.min(3.2+height*.12,surface.maxRadius-.2),arcCount=budget.washArcs;
     const phase=time*.68,spin=time*.22,baseColor=SURFACE_COLORS[surface.kind];
-    wash.material.opacity=(water?.36:snow?.19:.15)*strength;
+    wash.material.opacity=(water?.44:snow?.19:.15)*strength;
     let rendered=0;
     for(let i=0;i<arcCount;i++){
       const ring=i<6?0:1,age=(phase+ring*.5)%1,r=radius*(water?.58+age*.46:.6+age*.4),angle=(i%6)*TAU/6+spin+ring*.3;
