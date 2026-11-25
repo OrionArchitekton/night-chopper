@@ -1,5 +1,6 @@
 import { WORLD, PILOTS, clamp, dist, rng } from './config.js';
 import { airDistance, elevationTo } from './air-combat.js';
+import { samplePlatform } from './mission-dynamics.js';
 import { isBorealisEmpClimbWindow } from './missions/missions-late.js';
 import { canStartOptionalCrisis, markOptionalCrisisStarted } from './sortie-director.js';
 
@@ -46,9 +47,56 @@ export function initStageExpansion(game) {
   game.blackoutRadarDim = false;
   game.bossShieldStripped = false;
   game.bonusSpotter = null;
+  game.blackoutGenerators = [];
+  game.blackoutGridCleared = false;
+  game.convoyVehicles = [];
+  game.tenderEscort = game.stage === 7 ? { active: true, bridgeCrossed: false, phase: 'pending', integrity: 100 } : null;
   game._expansionRandom = rng(941 + game.stage * 53);
 
   if (!game.missionOverhaul || game.endless) return;
+
+  // Blackout Perimeter Generator Ring (Stage 3 Afterlight & blackout mutators)
+  if (game.stage === 2 || game.mutator === 'blackout_grid') {
+    const genAngles = [0.42, 1.99, 3.56, 5.13];
+    for (let i = 0; i < genAngles.length; i++) {
+      const a = genAngles[i];
+      const pt = safeSpawnOffset(game, Math.cos(a) * 46, Math.sin(a) * 42, 10);
+      const gen = {
+        id: game.nextId++,
+        kind: 'generator',
+        ringIndex: i,
+        x: pt.x,
+        y: 16.5,
+        z: pt.z,
+        r: 2.5,
+        dead: false,
+      };
+      game.blackoutGenerators.push(gen);
+      game.destructibles.push(gen);
+    }
+  }
+
+  // Physical Armored Convoy Vehicles on convoy stages
+  const convoySite = game.rescues.find(r => r.platform?.type === 'convoy');
+  if (convoySite?.platform) {
+    for (let slot = 0; slot < 2; slot++) {
+      const startPt = convoySite.platform.path?.[0] || convoySite;
+      game.convoyVehicles.push({
+        id: game.nextId++,
+        slot,
+        siteIndex: convoySite.index,
+        x: startPt.x - slot * 6,
+        y: convoySite.y ?? 3.2,
+        z: startPt.z,
+        vx: 0,
+        vz: 0,
+        hp: 100,
+        maxHp: 100,
+        intact: true,
+        salvageAwarded: false,
+      });
+    }
+  }
 
   // 1. Capturable Forward FARP Pad (Stages >= 2)
   if (game.stage >= 2) {
@@ -364,20 +412,47 @@ export function updateExpansion(game, dt) {
   if (!game?.missionOverhaul || game.endless || game.state !== 'playing') return;
   const p = game.player;
 
-  // 1. Check Forward FARP Pad Capture (only after combat engagement kills at least one guard)
+  // 1. Check Forward FARP Pad Capture (guard kills or 2 high-speed fixed-wing flyover passes)
   const farp = game.farpPad;
-  if (farp && !farp.captured && (farp.guardKills || 0) > 0) {
-    const guardsLeft = game.enemies.some(e => !e.dead && farp.guardIds.includes(e.id));
-    if (!guardsLeft) {
-      farp.captured = true;
-      const pts = game._addScore(300);
-      game.emit('farpCaptured', {
-        x: farp.x,
-        y: farp.y,
-        z: farp.z,
-        points: pts,
-        text: `FORWARD FARP CAPTURED · MID-MAP REARM & OFFLOAD ONLINE (+${pts})`
-      });
+  if (farp && !farp.captured) {
+    if (game.aircraft === 'airplane') {
+      const planeSpeed = Math.hypot(p.vx, p.vz);
+      const inFarpWindow = dist(p, farp) < 15 && p.y <= 25 && planeSpeed >= 18;
+      if (inFarpWindow && !farp._insidePass) {
+        farp._insidePass = true;
+        farp.flyoverPasses = (farp.flyoverPasses || 0) + 1;
+        if (farp.flyoverPasses >= 2) {
+          farp.captured = true;
+          for (const e of game.enemies) {
+            if (!e.dead && farp.guardIds.includes(e.id)) e.dead = true;
+          }
+          const pts = game._addScore(300);
+          game.emit('farpCaptured', {
+            x: farp.x,
+            y: farp.y,
+            z: farp.z,
+            points: pts,
+            passes: farp.flyoverPasses,
+            text: `FORWARD FARP CAPTURED ON FLYOVER · MID-MAP REARM & OFFLOAD ONLINE (+${pts})`
+          });
+        }
+      } else if (!inFarpWindow && dist(p, farp) >= 17) {
+        farp._insidePass = false;
+      }
+    }
+    if (!farp.captured && (farp.guardKills || 0) > 0) {
+      const guardsLeft = game.enemies.some(e => !e.dead && farp.guardIds.includes(e.id));
+      if (!guardsLeft) {
+        farp.captured = true;
+        const pts = game._addScore(300);
+        game.emit('farpCaptured', {
+          x: farp.x,
+          y: farp.y,
+          z: farp.z,
+          points: pts,
+          text: `FORWARD FARP CAPTURED · MID-MAP REARM & OFFLOAD ONLINE (+${pts})`
+        });
+      }
     }
   }
 
@@ -388,10 +463,10 @@ export function updateExpansion(game, dt) {
     if (!sling.departedBase && distFromBase >= 18) {
       sling.departedBase = true;
     }
-    const pickupRadius = game.aircraft === 'airplane' ? 14 : 12;
-    const baseMaxPickupY = sling.departedBase ? 22 : Math.min(16.5, (sling.spawnY ?? 18) - 1.5);
+    const pickupRadius = game.aircraft === 'airplane' ? 16 : 12;
+    const baseMaxPickupY = sling.departedBase ? 24 : Math.min(16.5, (sling.spawnY ?? 18) - 1.5);
     const atBaseLoad = distFromBase < pickupRadius && p.y <= baseMaxPickupY;
-    const atFarpLoad = Boolean(farp?.captured && dist(p, farp) < pickupRadius && p.y <= 22);
+    const atFarpLoad = Boolean(farp?.captured && dist(p, farp) < pickupRadius && p.y <= 25);
     if (!sling.carrying && (atBaseLoad || atFarpLoad)) {
       sling.carrying = true;
       game.emit('slingLoaded', {
@@ -404,7 +479,7 @@ export function updateExpansion(game, dt) {
       });
     } else if (sling.carrying) {
       const site = game.rescues[sling.targetSiteIndex];
-      const dropRadius = game.aircraft === 'airplane' ? sling.radius + 3.5 : sling.radius;
+      const dropRadius = game.aircraft === 'airplane' ? sling.radius + 5.5 : sling.radius;
       if (!site || site.status !== 'waiting') {
         if (site && dist(p, site) < dropRadius && p.y <= 28) {
           completeSlingDelivery(game, sling, site);
@@ -629,7 +704,47 @@ export function updateExpansion(game, dt) {
     }
   }
 
-  // 9. Biome Boss Environmental Hooks
+  // 9. Physical Armored Convoy Vehicles
+  if (game.convoyVehicles?.length) {
+    const convoySite = game.rescues.find(r => r.platform?.type === 'convoy');
+    for (const truck of game.convoyVehicles) {
+      if (!truck.intact) {
+        truck.vx = 0;
+        truck.vz = 0;
+        continue;
+      }
+      if (convoySite?.platform) {
+        const prevX = truck.x;
+        const prevZ = truck.z;
+        const sampled = samplePlatform(convoySite.platform, Math.max(0, game.time - truck.slot * 1.8));
+        truck.x = sampled.x - (sampled.vx === 0 && sampled.vz === 0 ? truck.slot * 5 : 0);
+        truck.z = sampled.z;
+        truck.vx = dt > 0 ? (truck.x - prevX) / dt : 0;
+        truck.vz = dt > 0 ? (truck.z - prevZ) / dt : 0;
+      }
+      const attackers = (game.enemies || []).filter(
+        e => !e.dead && e.type !== 'boss' && e.type !== 'pylon' && dist(e, truck) < 20
+      );
+      if (attackers.length > 0) {
+        const playerShielding = dist(p, truck) < 16 && p.shield > 0;
+        if (!playerShielding) {
+          truck.hp = Math.max(0, truck.hp - attackers.length * 14 * dt);
+          if (truck.hp <= 0) {
+            truck.intact = false;
+            game.emit('convoyTruckLost', {
+              x: truck.x,
+              y: truck.y,
+              z: truck.z,
+              slot: truck.slot,
+              text: `CONVOY TRUCK 0${truck.slot + 1} DISABLED BY RAIDERS`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // 10. Biome Boss Environmental Hooks
   updateBossEnvironmentalHooks(game, dt);
 }
 
@@ -733,6 +848,7 @@ export function triggerWingmateActive(game) {
   const relay = game.relay, pose = relay.pose, p = game.player;
   const doctrine = game.wingmateDoctrine || 'escort';
   const callsign = PILOTS[relay.pilot]?.callsign || 'Wingmate';
+  const duration = 2.0;
 
   if (doctrine === 'escort') {
     relay.pdShieldUntil = game.time + 6.0;
@@ -740,7 +856,22 @@ export function triggerWingmateActive(game) {
       if (s.enemy && !s.dead && airDistance(s, p) < 26) s.dead = true;
     }
     const text = `${callsign}: POINT-DEFENSE DOME ONLINE (6S)`;
+    game.wingmateAction = {
+      active: true,
+      mode: 'dome',
+      doctrine,
+      duration,
+      remaining: duration,
+      callsign,
+      origin: { x: pose.x, y: pose.y, z: pose.z },
+      target: { x: p.x, y: p.y, z: p.z },
+    };
     game.emit('wingmateActive', { doctrine, x: p.x, y: p.y, z: p.z, text });
+    game.emit('wingmateOrder', {
+      x: pose.x, y: pose.y, z: pose.z,
+      targetX: p.x, targetY: p.y, targetZ: p.z,
+      mode: 'dome', doctrine, duration, text,
+    });
     return { doctrine, text };
   }
 
@@ -759,8 +890,24 @@ export function triggerWingmateActive(game) {
         });
       }
     }
+    const targetPt = main || p;
     const text = main ? `${callsign}: BREAKER ROCKET SALVO AWAY!` : `${callsign}: BREAKER OVERWATCH READY`;
+    game.wingmateAction = {
+      active: true,
+      mode: 'strike',
+      doctrine,
+      duration,
+      remaining: duration,
+      callsign,
+      origin: { x: pose.x, y: pose.y, z: pose.z },
+      target: { x: targetPt.x, y: targetPt.y ?? 18, z: targetPt.z },
+    };
     game.emit('wingmateActive', { doctrine, x: pose.x, y: pose.y, z: pose.z, text });
+    game.emit('wingmateOrder', {
+      x: pose.x, y: pose.y, z: pose.z,
+      targetX: targetPt.x, targetY: targetPt.y ?? 18, targetZ: targetPt.z,
+      mode: 'strike', doctrine, duration, text,
+    });
     return { doctrine, text };
   }
 
@@ -775,7 +922,22 @@ export function triggerWingmateActive(game) {
     if (s.enemy && s.sam && !s.dead) s.homing = null;
   }
   const text = `${callsign}: PATHFINDER FLARE CORRIDOR · RADAR & ICE CLEAR`;
+  game.wingmateAction = {
+    active: true,
+    mode: 'corridor',
+    doctrine,
+    duration,
+    remaining: duration,
+    callsign,
+    origin: { x: pose.x, y: pose.y, z: pose.z },
+    target: { x: p.x, y: p.y, z: p.z },
+  };
   game.emit('wingmateActive', { doctrine, x: p.x, y: p.y, z: p.z, text });
+  game.emit('wingmateOrder', {
+    x: pose.x, y: pose.y, z: pose.z,
+    targetX: p.x, targetY: p.y, targetZ: p.z,
+    mode: 'corridor', doctrine, duration, text,
+  });
   return { doctrine, text };
 }
 

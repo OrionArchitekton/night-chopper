@@ -119,6 +119,17 @@ export function cleanStormSurge(value) {
   };
 }
 
+export function cleanAssist(value) {
+  const source = object(value);
+  return {
+    infiniteLives: source.infiniteLives === true,
+    calmHazards: source.calmHazards === true,
+    autoGuard: source.autoGuard === true,
+    steadyCable: source.steadyCable === true,
+    winchAssist: source.winchAssist === true
+  };
+}
+
 function cleanStageRibbons(source) {
   const map = {};
   const raw = object(source.ribbons);
@@ -145,13 +156,16 @@ export function readProgress(saved = {}) {
     campaigns[`helicopter:${difficulty}`] = cleanCampaign(source);
   }
   const anyVictory = Object.values(campaigns).some(c => MISSIONS.every((_, stage) => c.records[stage]));
+  const campaignVictory = source.campaignVictory === true || anyVictory;
   const aceUnlocked = source.aceUnlocked === true || anyVictory;
   const livery = aceUnlocked && source.livery === 'ace' ? 'ace' : 'stock';
   return {
     saveSchemaVersion: SAVE_SCHEMA_VERSION,
     best: integer(source.best, 0, 1e9),
+    campaignVictory,
     aceUnlocked,
     livery,
+    assist: cleanAssist(source.assist),
     endless: cleanEndless(source.endless),
     stormSurge: cleanStormSurge(source.stormSurge),
     specializations: cleanSpecializations(source.specializations),
@@ -207,6 +221,7 @@ export function recordMission(progress, game) {
   if (game.specializations && typeof game.specializations === 'object') {
     progress.specializations = cleanSpecializations({ ...progress.specializations, ...game.specializations });
   }
+  if (game.state === 'victory') progress.campaignVictory = true;
   if (game.state === 'victory' || stats.rank === 'S') progress.aceUnlocked = true;
   if (game.dailyChallenge && game.dailyDateKey) {
     const daily = cleanDaily(progress.daily);

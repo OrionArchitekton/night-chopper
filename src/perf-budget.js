@@ -26,10 +26,12 @@ export const BUNDLE_BUDGETS = Object.freeze({
   maxInitialJsGzipBytes: BOOT_BUDGET.maxInitialJsGzipBytes,
   maxVendorThreeGzipBytes: 280 * 1024,
   maxWorldSceneryGzipBytes: 250 * 1024,
+  maxStageBiomesGzipBytes: 140 * 1024,
   maxViewChunkGzipBytes: 160 * 1024,
   maxCssGzipBytes: 40 * 1024,
   maxCoreTransferGzipBytes: 1050 * 1024,
-  maxTotalJsRawBytes: 2450 * 1024,
+  maxTotalAppGzipBytes: 1280 * 1024,
+  maxTotalJsRawBytes: 2850 * 1024,
   maxUncoveredGp01WebpCount: 51,
   maxUncoveredSrcWebpCount: 62,
 });

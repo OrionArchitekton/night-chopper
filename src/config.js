@@ -10,7 +10,8 @@ import {
   getSpecialistKeystone,
   cleanSpecializations,
   resolveLoadoutEffects,
-  isStormSurgeUnlocked
+  isStormSurgeUnlocked,
+  getUpgradeVisualProfile
 } from './progression-tree.js';
 export const VERSION = '7.0.0';
 export {
@@ -25,13 +26,40 @@ export {
   getSpecialistKeystone,
   cleanSpecializations,
   resolveLoadoutEffects,
-  isStormSurgeUnlocked
+  isStormSurgeUnlocked,
+  getUpgradeVisualProfile
 };
 export const WORLD = { minX: -107, maxX: 107, minZ: -91, maxZ: 83 };
 export const BASE = { x: -68, z: 52, y: 1.5 };
 export const PILOTS = {
-  niko: { name: 'Niko', callsign: 'SUNBIRD', color: '#ff8856', number: '01' },
-  kyrie: { name: 'Kyrie', callsign: 'BLUEJAY', color: '#7cd9e9', number: '02' }
+  niko: {
+    name: 'Niko',
+    callsign: 'SUNBIRD',
+    color: '#ff8856',
+    number: '01',
+    traits: {
+      winchSpeedMult: 1.1,
+      hoverGraceBonus: 0.45,
+      cableDampingBonus: 0.45,
+      energyRechargeMult: 1.0,
+      salvoPaintMult: 1.0,
+      summary: '+10% winch hoist speed, steadier cable damping, and wider coolant radius.',
+    },
+  },
+  kyrie: {
+    name: 'Kyrie',
+    callsign: 'BLUEJAY',
+    color: '#7cd9e9',
+    number: '02',
+    traits: {
+      winchSpeedMult: 1.0,
+      hoverGraceBonus: 0,
+      cableDampingBonus: 0,
+      energyRechargeMult: 1.1,
+      salvoPaintMult: 0.88,
+      summary: '+10% boost energy recharge, +12% faster salvo lock painting, and high-velocity rail rounds.',
+    },
+  },
 };
 export const AIRCRAFT = {
   helicopter: { name: 'Helicopter', model: 'NC-07', tag: 'HOVER + WINCH', description: 'Fly in any direction. Hold steady over a beacon to rescue.' },

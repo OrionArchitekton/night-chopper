@@ -1,18 +1,32 @@
 import { defineConfig } from 'vite';
 import { createDistKtx2DedupPlugin } from './src/engine/dist-asset-dedup.js';
 
+const STAGE_BIOMES_PATTERNS = [
+  '/src/stage-biomes-bundle.js',
+  '/src/nc03-highlands.js',
+  '/src/nc14-',
+  '/src/nc17-',
+  '/src/nc18-',
+  '/src/nc26-',
+  '/src/wildfire-canyon.js',
+  '/src/afterlight-lifeboat-station.js',
+  '/src/citadel-crown-pass.js',
+  '/src/stormbreak-works.js',
+  '/src/ember-basin.js',
+  '/src/ember-escarpment.js',
+  '/src/ember-cliff-town.js',
+  '/src/ember-settlement.js',
+  '/src/alpine-surface.js'
+];
+
 const WORLD_CHUNK_PATTERNS = [
   '/src/world',
   '/src/environment-',
   '/src/terrain-',
   '/src/horizon-',
-  '/src/nc03-',
-  '/src/nc17-',
-  '/src/nc18-',
-  '/src/nc26-',
-  '/src/ember-basin.js',
+  '/src/nc03-waterfront.js',
   '/src/sandstone.js',
-  '/src/alpine-surface.js',
+  '/src/ember-shoulder.js',
   '/src/surface-polish.js',
   '/src/building-',
   '/src/rooftop-kitbash.js',
@@ -42,7 +56,8 @@ export default defineConfig({
             return 'vendor-three';
           }
           if (
-            normalized.includes('/src/config.js')
+            normalized.includes('vite/preload-helper')
+            || normalized.includes('/src/config.js')
             || normalized.includes('/src/map-layouts.js')
             || normalized.includes('/src/progression-tree.js')
             || normalized.includes('/src/engine/spatial-hash.js')
@@ -51,6 +66,9 @@ export default defineConfig({
             || normalized.includes('/src/engine/webgpu-probe.js')
           ) {
             return 'game-shared';
+          }
+          if (STAGE_BIOMES_PATTERNS.some((pattern) => normalized.includes(pattern))) {
+            return 'stage-biomes';
           }
           if (WORLD_CHUNK_PATTERNS.some((pattern) => normalized.includes(pattern))) {
             return 'world-scenery';

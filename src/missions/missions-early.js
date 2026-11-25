@@ -229,6 +229,18 @@ function updateNeonCrossing(game, slice) {
   if (!slice.trainPressureActive) return;
 
   slice.trainSpeedMult = slice.runawayTrainSpeedMult;
+  const train = (game.rescues || []).find((r) => r.platform?.type === 'train');
+  if (train && !slice.barricadeImpacted && (train.x ?? -76) >= 52) {
+    slice.barricadeImpacted = true;
+    train.escortStalledUntil = Math.max(train.escortStalledUntil || 0, (game.time || 0) + 4.0);
+    game.emit?.('trainBarricadeImpact', {
+      stage: CANAL_STAGE,
+      x: train.x,
+      y: train.y ?? 11.2,
+      z: train.z ?? -21,
+      text: 'SKYTRAIN HIT RAIL BARRICADE - BLAST BARRICADE TO CLEAR TRACK!',
+    });
+  }
   if (slice.elapsed - slice.lastWarningAt >= slice.warningInterval) {
     slice.lastWarningAt = slice.elapsed;
     slice.warningCount += 1;

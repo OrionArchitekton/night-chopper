@@ -118,8 +118,7 @@ async function auditBundleBudgets(rootDir, violations) {
 
   const assetDir = path.join(distDir, 'assets');
   const assetFiles = await walkFiles(assetDir);
-  let totalJsRawBytes = 0;
-  let coreTransferGzipBytes = gzipByteLength(Buffer.from(html, 'utf8'));
+  const jsSources = new Map();
   const chunks = {};
 
   for (const file of assetFiles) {
@@ -129,10 +128,53 @@ async function auditBundleBudgets(rootDir, violations) {
     const buf = await fsp.readFile(file);
     const gz = gzipByteLength(buf);
     chunks[base] = { rawBytes: buf.byteLength, gzipBytes: gz };
-    coreTransferGzipBytes += gz;
     if (ext === '.js') {
-      totalJsRawBytes += buf.byteLength;
-      if (buf.includes('WebGPURenderer') && base.startsWith('index-')) {
+      jsSources.set(base, buf.toString('utf8'));
+    }
+  }
+
+  // Walk the static ESM import graph from Hangar boot (initialRefs) + Stage 1 FlightView (view-*.js)
+  // so coreTransferGzipBytes measures physical Menu + Stage 1 transfer, while genuinely lazy
+  // secondary chunks (import('./stage-biomes-...')) are counted in totalAppGzipBytes.
+  const STATIC_IMPORT_RE = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"](\.\/[^'"]+\.js)['"]/g;
+  const coreJsSet = new Set();
+  const queue = [];
+  for (const ref of initialRefs) {
+    const base = path.basename(ref);
+    if (jsSources.has(base)) queue.push(base);
+  }
+  for (const base of jsSources.keys()) {
+    if (base.startsWith('view-')) queue.push(base);
+  }
+  while (queue.length > 0) {
+    const current = queue.pop();
+    if (coreJsSet.has(current)) continue;
+    coreJsSet.add(current);
+    const src = jsSources.get(current) || '';
+    for (const match of src.matchAll(STATIC_IMPORT_RE)) {
+      const depBase = path.basename(match[1]);
+      if (jsSources.has(depBase) && !coreJsSet.has(depBase)) {
+        queue.push(depBase);
+      }
+    }
+  }
+
+  let totalJsRawBytes = 0;
+  const htmlGzipBytes = gzipByteLength(Buffer.from(html, 'utf8'));
+  let coreTransferGzipBytes = htmlGzipBytes;
+  let totalAppGzipBytes = htmlGzipBytes;
+
+  for (const [base, info] of Object.entries(chunks)) {
+    const ext = path.extname(base).toLowerCase();
+    const gz = info.gzipBytes;
+    totalAppGzipBytes += gz;
+    if (ext === '.css' || coreJsSet.has(base)) {
+      coreTransferGzipBytes += gz;
+    }
+    if (ext === '.js') {
+      totalJsRawBytes += info.rawBytes;
+      const src = jsSources.get(base) || '';
+      if (src.includes('WebGPURenderer') && base.startsWith('index-')) {
         violations.push({
           category: 'bundle',
           metric: 'eagerWebGpuBundleBloat',
@@ -159,6 +201,24 @@ async function auditBundleBudgets(rootDir, violations) {
         message: `${base} gzip (${gz} B) exceeds ${BUNDLE_BUDGETS.maxWorldSceneryGzipBytes} B`,
       });
     }
+    if (base.startsWith('stage-biomes-')) {
+      if (coreJsSet.has(base)) {
+        violations.push({
+          category: 'bundle',
+          metric: 'eagerStageBiomesChunk',
+          message: `${base} is statically imported on the Hangar/Stage-1 path instead of lazy-loaded`,
+        });
+      }
+      if (gz > BUNDLE_BUDGETS.maxStageBiomesGzipBytes) {
+        violations.push({
+          category: 'bundle',
+          metric: 'stageBiomesGzipBytes',
+          actual: gz,
+          limit: BUNDLE_BUDGETS.maxStageBiomesGzipBytes,
+          message: `${base} gzip (${gz} B) exceeds ${BUNDLE_BUDGETS.maxStageBiomesGzipBytes} B`,
+        });
+      }
+    }
     if (base.startsWith('view-') && gz > BUNDLE_BUDGETS.maxViewChunkGzipBytes) {
       violations.push({
         category: 'bundle',
@@ -181,7 +241,9 @@ async function auditBundleBudgets(rootDir, violations) {
 
   const wasmPath = path.join(distDir, 'basis', 'basis_transcoder.wasm');
   if (fs.existsSync(wasmPath)) {
-    coreTransferGzipBytes += gzipByteLength(await fsp.readFile(wasmPath));
+    const wasmGz = gzipByteLength(await fsp.readFile(wasmPath));
+    coreTransferGzipBytes += wasmGz;
+    totalAppGzipBytes += wasmGz;
   }
 
   if (totalJsRawBytes > BUNDLE_BUDGETS.maxTotalJsRawBytes) {
@@ -199,7 +261,16 @@ async function auditBundleBudgets(rootDir, violations) {
       metric: 'coreTransferGzipBytes',
       actual: coreTransferGzipBytes,
       limit: BUNDLE_BUDGETS.maxCoreTransferGzipBytes,
-      message: `Core JS+CSS+WASM+HTML gzip (${coreTransferGzipBytes} B) exceeds ${BUNDLE_BUDGETS.maxCoreTransferGzipBytes} B`,
+      message: `Core Hangar+Stage1 JS+CSS+WASM+HTML gzip (${coreTransferGzipBytes} B) exceeds ${BUNDLE_BUDGETS.maxCoreTransferGzipBytes} B`,
+    });
+  }
+  if (totalAppGzipBytes > BUNDLE_BUDGETS.maxTotalAppGzipBytes) {
+    violations.push({
+      category: 'bundle',
+      metric: 'totalAppGzipBytes',
+      actual: totalAppGzipBytes,
+      limit: BUNDLE_BUDGETS.maxTotalAppGzipBytes,
+      message: `Total app JS+CSS+WASM+HTML gzip (${totalAppGzipBytes} B) exceeds ${BUNDLE_BUDGETS.maxTotalAppGzipBytes} B`,
     });
   }
 
@@ -209,6 +280,8 @@ async function auditBundleBudgets(rootDir, violations) {
     initialJsGzipBytes,
     totalJsRawBytes,
     coreTransferGzipBytes,
+    totalAppGzipBytes,
+    coreChunks: [...coreJsSet].sort(),
     chunks,
   };
 }
@@ -441,6 +514,7 @@ if (isCli) {
       console.log(
         `  bundle: initialJsGzip=${report.bundle.initialJsGzipBytes}B ` +
         `coreTransferGzip=${report.bundle.coreTransferGzipBytes}B ` +
+        `totalAppGzip=${report.bundle.totalAppGzipBytes}B ` +
         `eagerThree=${report.bundle.eagerVendorThree}`
       );
     }

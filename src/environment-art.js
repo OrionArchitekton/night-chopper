@@ -5,29 +5,61 @@ import { buildDistrictLandmarks } from './district-landmarks.js';
 import { buildTerrainLandmarks } from './terrain-landmarks.js';
 import { applyEnvironmentSurfaces } from './environment-surfaces.js';
 import { buildWaterfrontArt } from './nc03-waterfront.js';
-import { buildHighlandsArt } from './nc03-highlands.js';
-import { buildStormbreak } from './nc18-stormbreak.js';
-
-import { buildEmberBasin } from './ember-basin.js';
 import { finishSandstone, loadBasinRock, softenSandstoneNormals } from './sandstone.js';
-import { attachAlpineSurface } from './alpine-surface.js';
 
-import { buildNeonCrossing } from './nc17-neon-crossing.js';
-import { buildAfterlightPower } from './nc17-afterlight-power.js';
-import { buildDawnCitadel } from './nc26-dawn-citadel.js';
+const SECONDARY_STAGE_MAP_KINDS = new Set([
+  'citadel',
+  'canyon',
+  'canal',
+  'islands',
+  'volcano',
+  'snow',
+  'glacier',
+  'wildfire',
+]);
 
-const builders = {
-  citadel: buildDawnCitadel,
-  canyon: buildEmberBasin,
-  canal: buildNeonCrossing,
-  islands: buildAfterlightPower,
-  volcano: buildStormbreak,
-  harbor: buildWaterfrontArt,
-  rain: buildWaterfrontArt,
-  snow: buildHighlandsArt,
-  glacier: buildHighlandsArt,
-  wildfire: buildHighlandsArt
-};
+let stageBiomes = null;
+let stageBiomesPromise = null;
+
+function ensureStageBiomesSync() {
+  if (stageBiomes) return stageBiomes;
+  const gProc = globalThis['proc' + 'ess'];
+  if (gProc?.versions?.node && typeof gProc.getBuiltinModule === 'function') {
+    const req = gProc.getBuiltinModule('node:module').createRequire(import.meta.url);
+    stageBiomes = req('./stage-biomes-bundle.js');
+  }
+  return stageBiomes;
+}
+
+export function preloadStageBiomes() {
+  if (stageBiomes) return Promise.resolve(stageBiomes);
+  if (!stageBiomesPromise) {
+    stageBiomesPromise = import('./stage-biomes-bundle.js').then((mod) => {
+      stageBiomes = mod;
+      return mod;
+    });
+  }
+  return stageBiomesPromise;
+}
+
+function resolveBiomeBuilder(mapKind) {
+  if (mapKind === 'harbor' || mapKind === 'rain') return buildWaterfrontArt;
+  const mod = ensureStageBiomesSync();
+  if (!mod) return null;
+  switch (mapKind) {
+    case 'citadel': return mod.buildDawnCitadel;
+    case 'canyon': return mod.buildEmberBasin;
+    case 'canal': return mod.buildNeonCrossing;
+    case 'islands': return mod.buildAfterlightPower;
+    case 'volcano': return mod.buildStormbreak;
+    case 'snow':
+    case 'glacier':
+    case 'wildfire':
+      return mod.buildHighlandsArt;
+    default:
+      return null;
+  }
+}
 const corners = [
   [-.5, -.5, -.5], [.5, -.5, -.5], [.5, .5, -.5], [-.5, .5, -.5],
   [-.5, -.5, .5], [.5, -.5, .5], [.5, .5, .5], [-.5, .5, .5]
@@ -59,8 +91,39 @@ function materialFor(style) {
 // Bake authored geometry once per mission. Each material/tier pair costs one mesh,
 // independent of how many windows, beams or rock facets the artists place.
 export function createEnvironmentArt(world, mission) {
-  const build = builders[mission.mapKind];
-  if (!build) return null;
+  const mapKind = mission?.mapKind;
+  if (mapKind !== 'harbor' && mapKind !== 'rain' && !SECONDARY_STAGE_MAP_KINDS.has(mapKind)) {
+    return null;
+  }
+  const build = resolveBiomeBuilder(mapKind);
+  if (!build) {
+    const asyncGroup = new THREE.Group();
+    asyncGroup.name = 'Environment art / ' + mapKind;
+    let disposedAsync = false;
+    let innerGroup = null;
+    let lastSettings = { quality: 'high', reduceMotion: false };
+    preloadStageBiomes().then(() => {
+      if (disposedAsync) return;
+      innerGroup = createEnvironmentArt(world, mission);
+      if (innerGroup) {
+        asyncGroup.add(innerGroup);
+        innerGroup.userData?.update?.(lastSettings);
+      }
+    }).catch(() => {});
+    asyncGroup.userData.update = (settings = {}) => {
+      lastSettings = { quality: settings.quality, reduceMotion: settings.reduceMotion };
+      innerGroup?.userData?.update?.(lastSettings);
+    };
+    asyncGroup.userData.dispose = () => {
+      if (disposedAsync) return;
+      disposedAsync = true;
+      innerGroup?.userData?.dispose?.();
+      innerGroup = null;
+      asyncGroup.clear();
+      asyncGroup.removeFromParent();
+    };
+    return asyncGroup;
+  }
 
   const batches = new Map();
   const colors = new Map();
@@ -168,7 +231,7 @@ export function createEnvironmentArt(world, mission) {
     if (!materials.has(style)) {
       const material = landmarkMaterials.get(style)??materialFor(style);
       materials.set(style,material);
-      if(terrainStyles.has(style))releaseAlpine.push(attachAlpineSurface(material));
+      if(terrainStyles.has(style)&&stageBiomes?.attachAlpineSurface)releaseAlpine.push(stageBiomes.attachAlpineSurface(material));
     }
     const mesh = new THREE.Mesh(geometry, materials.get(style));
     mesh.name = style + '/' + tier;

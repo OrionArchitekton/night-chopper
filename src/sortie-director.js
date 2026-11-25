@@ -9,16 +9,16 @@
  */
 
 const STAGE_VICTORY_PROFILES = [
-  { stage: 0, mode: 'harbor_sar_sweep', summary: 'Clear Quay Jammer, rescue South Quay crews, defeat Harbor Warden, and complete hot extraction.' },
-  { stage: 1, mode: 'express_corridor_intercept', summary: 'Break the rail AA blockade, intercept the runaway Skytrain, defeat Crosswind, and extract.' },
-  { stage: 2, mode: 'island_storm_relay', summary: 'Navigate offshore storm cells, rescue island and convoy crews, defeat Blackout, and exfiltrate.' },
-  { stage: 3, mode: 'canyon_nap_of_earth', summary: 'Fly below canyon rim radar or silence radar domes, evacuate quarry teams, and defeat Redline.' },
-  { stage: 4, mode: 'alpine_gondola_hoist', summary: 'Manage wing icing, hoist Frostline gondola passengers, defeat Whiteout, and return to base.' },
-  { stage: 5, mode: 'citadel_breach_assault', summary: 'Breach outer bastion gates, shatter Daybreak armor pylons, evacuate terrace shelters, and extract.' },
-  { stage: 6, mode: 'floodwall_surge_evac', summary: 'Beat rising spillway flood crests or blow the floodgate capacitor, defeat Maelstrom, and extract.' },
-  { stage: 7, mode: 'firebreak_smoke_corridor', summary: 'Cool active firebreaks, escort the foam tender to shielded refuge, defeat Firebrand, and extract.' },
-  { stage: 8, mode: 'polar_emp_convoy', summary: 'Guard the icebreaker convoy through whiteouts, counter Borealis EMP waves, and extract.' },
-  { stage: 9, mode: 'caldera_three_act_finale', summary: 'Shatter rim radar net, vent caldera conduits, defeat Tempest Dreadnought, and survive hot extraction.' },
+  { stage: 0, templateId: 'T1_FIRST_RESPONSE', mode: 'harbor_sar_sweep', summary: 'Clear Quay Jammer, rescue South Quay crews, defeat Harbor Warden, and complete hot extraction.' },
+  { stage: 1, templateId: 'T2_DISASTER_RACE', mode: 'express_corridor_intercept', summary: 'Break the rail AA blockade, intercept the runaway Skytrain, defeat Crosswind, and extract.' },
+  { stage: 2, templateId: 'T3_BLACKOUT_INFILTRATION', mode: 'island_storm_relay', summary: 'Navigate offshore storm cells, rescue island and convoy crews, defeat Blackout, and exfiltrate.' },
+  { stage: 3, templateId: 'T3_BLACKOUT_INFILTRATION', mode: 'canyon_nap_of_earth', summary: 'Fly below canyon rim radar or silence radar domes, evacuate quarry teams, and defeat Redline.' },
+  { stage: 4, templateId: 'T1_FIRST_RESPONSE', mode: 'alpine_gondola_hoist', summary: 'Manage wing icing, hoist Frostline gondola passengers, defeat Whiteout, and return to base.' },
+  { stage: 5, templateId: 'T4_FORTRESS_SIEGE', mode: 'citadel_breach_assault', summary: 'Breach outer bastion gates, shatter Daybreak armor pylons, evacuate terrace shelters, and extract.' },
+  { stage: 6, templateId: 'T2_DISASTER_RACE', mode: 'floodwall_surge_evac', summary: 'Beat rising spillway flood crests or blow the floodgate capacitor, defeat Maelstrom, and extract.' },
+  { stage: 7, templateId: 'T2_DISASTER_RACE', mode: 'firebreak_smoke_corridor', summary: 'Cool active firebreaks, escort the foam tender to shielded refuge, defeat Firebrand, and extract.' },
+  { stage: 8, templateId: 'T3_BLACKOUT_INFILTRATION', mode: 'polar_emp_convoy', summary: 'Guard the icebreaker convoy through whiteouts, counter Borealis EMP waves, and extract.' },
+  { stage: 9, templateId: 'T4_FORTRESS_SIEGE', mode: 'caldera_three_act_finale', summary: 'Shatter rim radar net, vent caldera conduits, defeat Tempest Dreadnought, and survive hot extraction.' },
 ];
 
 export const NOTIFICATION_PRIORITIES = {
@@ -58,6 +58,10 @@ const P1_TYPES = new Set([
   'zoneUnlocked',
   'radioChoice',
   'radioOrder',
+  'trainBarricadeImpact',
+  'assistRecovery',
+  'blackoutGridCleared',
+  'tenderBridgeSaved',
   'earlyFlightPrompt',
   'earlyHotLaunchReady',
   'earlyBossPhaseChanged',
@@ -92,6 +96,10 @@ const P2_TYPES = new Set([
   'delivery',
   'approachGate',
   'signalAcquired',
+  'wingmatePrompt',
+  'wingmateOrder',
+  'wingmateActive',
+  'rescueCelebration',
 ]);
 
 export function classifyGameplayEvent(type, payload = {}) {
@@ -133,12 +141,13 @@ export function createSortieDirector(game) {
   const profile = STAGE_VICTORY_PROFILES[stageIdx];
   return {
     stage: stageIdx,
+    templateId: profile.templateId,
     act: 'act1_insertion',
     actIndex: 1,
     victoryMode: profile.mode,
     victorySummary: profile.summary,
     maxConcurrentCrises: 1,
-    minCrisisSpacingSeconds: 12,
+    minCrisisSpacingSeconds: 18,
     activeCrises: [],
     lastCrisisAt: -Infinity,
     nextNotificationId: 1,
