@@ -301,12 +301,35 @@ function wildfireLandmark({ box, beam, quad, tri }) {
   box('#ff6b44', cx, 27.1, z, .55, .65, .55, 'glow', 'high');
 }
 
-function glacierLandmark({ box, beam }) {
-  // Deep-Core Cryo Research Derrick & Geodesic Cryo Vault along the northern shelf.
+function glacierLandmark({ box, beam, quad, tri }) {
+  // Deep-Core Cryo Research Derrick & Faceted Geodesic Cryo Vault along the northern shelf.
   const z = -103, cx = 22;
-  box('#52788a', cx - 14, 5.5, z, 18, 11, 14);
-  box('#d4eef5', cx - 14, 11.6, z, 14, 3.2, 11);
-  box('#8ef6ff', cx - 14, 6.8, z + 7.1, 12, 1.6, .16, 'glow');
+  const vx = cx - 14;
+  box('#46697a', vx, 4.8, z, 17.6, 9.6, 14.2);
+  box('#8ef6ff', vx, 6.4, z + 7.15, 11.4, 1.4, .16, 'glow');
+  // 16-segment faceted geodesic cryo dome replacing flat placeholder box (GFX-005 / Section 9)
+  const segs = 16;
+  const baseR = 6.6;
+  const midR = 4.8;
+  const baseY = 9.65;
+  const midY = 12.65;
+  const apex = [vx, 14.45, z];
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i * Math.PI * 2) / segs;
+    const a1 = ((i + 1) * Math.PI * 2) / segs;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const b0 = [vx + c0 * baseR, baseY, z + s0 * baseR];
+    const b1 = [vx + c1 * baseR, baseY, z + s1 * baseR];
+    const m0 = [vx + c0 * midR, midY, z + s0 * midR];
+    const m1 = [vx + c1 * midR, midY, z + s1 * midR];
+    const domeTone = i % 2 === 0 ? '#a2cbd9' : '#8fbac9';
+    quad(domeTone, b0, b1, m1, m0);
+    tri(i % 2 === 0 ? '#b2d6e2' : '#9bc5d4', apex, m0, m1);
+    if (i % 4 === 0) {
+      beam('#597f91', b0, m0, .18);
+    }
+  }
   const dx = cx + 11;
   box('#395665', dx, 2.8, z, 13, 5.6, 13);
   for (const s of [-1, 1]) {

@@ -5,7 +5,7 @@ import { addEmberShoulder } from './ember-shoulder.js';
 import { createBuildingFacades } from './building-facades.js';
 import { getMapLayout } from './map-layouts.js';
 import { buildRailCutCores } from './nc32-glacier-cut.js';
-import { configureWorldTheme, themeBuildingColors, buildThemeLand, buildThemeScenery } from './world-themes.js';
+import { configureWorldTheme, themeBuildingColors, buildThemeLand, buildThemeScenery, getBiomeVisualIdentity } from './world-themes.js';
 import { createSurfacePbrMaps } from './procedural-textures.js';
 import { createBroadleafCanopyGeometry, createConiferCrownGeometry } from './vegetation-geometry.js';
 import { sharedDepthUniforms } from './post-effects.js';
@@ -267,6 +267,19 @@ export function createBeacon(color='#7de9e9',radius=4){
   group.traverse(o=>{o.castShadow=false;o.receiveShadow=false;});group.userData={ring,column,innerPlume,pot,flareCore,diamond,dispose:()=>disposeGroup(group)};return group;
 }
 
+const FARP_SPECS_BY_KIND = Object.freeze({
+  harbor: Object.freeze({ id: 'farp', label: 'East Pier FARP', x: 30, y: 1.5, z: -60, radius: 10 }),
+  canal: Object.freeze({ id: 'farp', label: 'East Canal FARP', x: 30, y: 1.5, z: 35, radius: 10 }),
+  islands: Object.freeze({ id: 'farp', label: 'West Island FARP', x: -54, y: 1.5, z: -44, radius: 10 }),
+  canyon: Object.freeze({ id: 'farp', label: 'East Terrace FARP', x: 67, y: 1.5, z: -2, radius: 10 }),
+  snow: Object.freeze({ id: 'farp', label: 'Glacier Outpost FARP', x: 65, y: 1.5, z: 65, radius: 10 }),
+  citadel: Object.freeze({ id: 'farp', label: 'Bastion Gate FARP', x: -20, y: 1.5, z: -52, radius: 10 }),
+  rain: Object.freeze({ id: 'farp', label: 'Northeast Floodbank FARP', x: 58, y: 1.5, z: -34, radius: 10 }),
+  wildfire: Object.freeze({ id: 'farp', label: 'North Timber FARP', x: -8, y: 1.5, z: -64, radius: 10 }),
+  glacier: Object.freeze({ id: 'farp', label: 'North Shelf FARP', x: -2, y: 1.5, z: -70, radius: 10 }),
+  volcano: Object.freeze({ id: 'farp', label: 'North Basalt FARP', x: -14, y: 1.5, z: -52, radius: 10 }),
+});
+
 const FORWARD_VESSEL_SPECS_BY_KIND = Object.freeze({
   harbor: Object.freeze({ id: 'forward-vessel', label: 'Coast Guard Cutter', kind: 'cutter', x: 92, y: 2.0, z: 54, radius: 11 }),
   canal: Object.freeze({ id: 'forward-vessel', label: 'Canal Command Launch', kind: 'cutter', x: 52, y: 1.8, z: 0, radius: 10 }),
@@ -283,6 +296,169 @@ const FORWARD_VESSEL_PROFILES = {
   rain: { length: 22.6, beam: 6.8, ry: 0.0, hull: '#284351', stripe: '#df8c3b', deck: '#3e5660', bridge: '#dce4de', trim: '#1f343f', padGlow: '#9ef0d6' },
 };
 
+function bakeColoredStaticParts(entries) {
+  const mat4 = new THREE.Matrix4();
+  const posV = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const sclV = new THREE.Vector3();
+  const col = new THREE.Color();
+  const baked = entries.map(({ geo, color = '#ffffff', pos = [0, 0, 0], scale = [1, 1, 1], rot = [0, 0, 0] }) => {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    for (const k of Object.keys(g.attributes)) {
+      if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    }
+    posV.set(...pos);
+    euler.set(...rot);
+    quat.setFromEuler(euler);
+    sclV.set(...scale);
+    mat4.compose(posV, quat, sclV);
+    g.applyMatrix4(mat4);
+    col.set(color);
+    const n = g.attributes.position.count;
+    const rgb = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      rgb[i * 3] = col.r;
+      rgb[i * 3 + 1] = col.g;
+      rgb[i * 3 + 2] = col.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    return g;
+  });
+  const merged = mergeGeometries(baked, false);
+  for (const g of baked) g.dispose();
+  return merged;
+}
+
+export function createFarpExtractionPad(farpSpec, { mapKind = 'harbor' } = {}) {
+  if (!farpSpec || !Number.isFinite(farpSpec.x) || !Number.isFinite(farpSpec.z)) return null;
+  const group = new THREE.Group();
+  group.name = `FARP extraction pad (${farpSpec.label ?? farpSpec.id ?? 'farp'})`;
+  const padY = Number.isFinite(farpSpec.y) ? farpSpec.y : 1.5;
+  group.position.set(farpSpec.x, padY, farpSpec.z);
+
+  const boxTmp = new THREE.BoxGeometry(1, 1, 1);
+  const cylTmp = new THREE.CylinderGeometry(1, 1, 1, 16);
+  const coneTmp = new THREE.ConeGeometry(1, 1, 14, 1, true);
+
+  const padR = 5.4;
+  const plinthColor = mapKind === 'snow' || mapKind === 'glacier' ? '#466173' : '#263946';
+  const deckColor = '#1c2b36';
+  const staticParts = [
+    // Grounded octagonal apron + asphalt touchdown disc
+    { geo: cylTmp, color: plinthColor, pos: [0, -0.22, 0], scale: [padR + 0.55, 0.44, padR + 0.55] },
+    { geo: cylTmp, color: deckColor, pos: [0, 0.02, 0], scale: [padR, 0.06, padR] },
+    // Crisp white [F] forward-arming & refueling pad marking
+    { geo: boxTmp, color: '#f2f7fa', pos: [-1.15, 0.062, 0], scale: [0.46, 0.025, 3.3] },
+    { geo: boxTmp, color: '#f2f7fa', pos: [0.22, 0.062, -1.42], scale: [2.35, 0.025, 0.46] },
+    { geo: boxTmp, color: '#f2f7fa', pos: [0.02, 0.062, -0.08], scale: [1.85, 0.025, 0.42] },
+    // Low-profile fuel & ordnance resupply pallet on pad shoulder (<= 1.65m local height)
+    { geo: boxTmp, color: '#4c5c4b', pos: [padR - 0.85, 0.24, -2.35], scale: [1.45, 0.38, 1.15] },
+    { geo: cylTmp, color: '#df6c34', pos: [padR - 0.85, 0.58, -2.35], scale: [0.34, 1.02, 0.34], rot: [0, 0, Math.PI / 2] },
+    { geo: boxTmp, color: '#d8a441', pos: [padR - 0.85, 0.28, -0.85], scale: [1.18, 0.46, 0.92] },
+    // Windsock mast kept low-profile (top at local y=1.58m -> world y=3.08m <= 3.6m)
+    { geo: cylTmp, color: '#8ca0ab', pos: [-padR + 0.65, 0.78, -2.4], scale: [0.055, 1.56, 0.055] },
+  ];
+  const staticGeo = bakeColoredStaticParts(staticParts);
+  const staticMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.64, metalness: 0.24 });
+  const staticMesh = new THREE.Mesh(staticGeo, staticMat);
+  staticMesh.name = 'farp-pad-apron';
+  staticMesh.castShadow = true;
+  staticMesh.receiveShadow = true;
+  group.add(staticMesh);
+
+  // Perimeter status ring + 8 corner beacons merged into 1 emissive mesh
+  const ringTmp = new THREE.RingGeometry(padR * 0.84, padR * 0.93, 36);
+  ringTmp.rotateX(-Math.PI / 2);
+  const beaconParts = [{ geo: ringTmp, color: '#ffffff', pos: [0, 0.068, 0] }];
+  for (let i = 0; i < 8; i++) {
+    const a = (i * TAU) / 8;
+    beaconParts.push({
+      geo: cylTmp,
+      color: '#ffffff',
+      pos: [Math.cos(a) * (padR + 0.18), 0.10, Math.sin(a) * (padR + 0.18)],
+      scale: [0.13, 0.16, 0.13],
+    });
+  }
+  const statusGeo = bakeColoredStaticParts(beaconParts);
+  ringTmp.dispose();
+  const statusMat = new THREE.MeshStandardMaterial({
+    color: '#ffb668',
+    emissive: '#ffb668',
+    emissiveIntensity: 1.85,
+    roughness: 0.4,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
+  const statusMesh = new THREE.Mesh(statusGeo, statusMat);
+  statusMesh.name = 'farp-pad-status-ring';
+  statusMesh.castShadow = false;
+  group.add(statusMesh);
+
+  // Swaying windsock sleeve at mast head
+  const sockGeo = bakeColoredStaticParts([
+    { geo: coneTmp, color: '#f06a2b', pos: [0, 0, 0.42], scale: [0.18, 0.84, 0.18], rot: [Math.PI / 2, 0, 0] },
+    { geo: cylTmp, color: '#f6fafc', pos: [0, 0, 0.34], scale: [0.145, 0.22, 0.145], rot: [Math.PI / 2, 0, 0] },
+  ]);
+  const sockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
+  const windsock = new THREE.Mesh(sockGeo, sockMat);
+  windsock.name = 'farp-pad-windsock';
+  windsock.position.set(-padR + 0.65, 1.48, -2.4);
+  group.add(windsock);
+
+  boxTmp.dispose();
+  cylTmp.dispose();
+  coneTmp.dispose();
+
+  let captured = Boolean(farpSpec.captured);
+  let farpDisposed = false;
+  function syncCaptureColor() {
+    const hex = captured ? '#6cf7c8' : '#ffb668';
+    statusMat.color.set(hex);
+    statusMat.emissive.set(hex);
+  }
+  syncCaptureColor();
+
+  function dispose() {
+    if (farpDisposed) return;
+    farpDisposed = true;
+    disposeGroup(group);
+  }
+  group.userData = { farpSpec: { ...farpSpec }, statusMesh, windsock, dispose };
+
+  return {
+    id: farpSpec.id ?? 'farp',
+    label: farpSpec.label ?? 'FARP Pad',
+    x: farpSpec.x,
+    y: padY,
+    z: farpSpec.z,
+    radius: farpSpec.radius ?? 10,
+    captured,
+    group,
+    statusMesh,
+    windsock,
+    setCaptured(nextCaptured) {
+      const flag = Boolean(nextCaptured);
+      if (flag !== captured) {
+        captured = flag;
+        syncCaptureColor();
+      }
+    },
+    update(time = 0, reduceMotion = false) {
+      if (farpDisposed) return;
+      if (reduceMotion) {
+        windsock.rotation.set(0, 0.35, 0);
+        statusMat.emissiveIntensity = captured ? 2.1 : 1.75;
+        return;
+      }
+      windsock.rotation.y = 0.35 + Math.sin(time * 2.1) * 0.24;
+      windsock.rotation.x = Math.sin(time * 3.4) * 0.06;
+      statusMat.emissiveIntensity = (captured ? 1.95 : 1.55) + 0.45 * (0.5 + 0.5 * Math.sin(time * 3.6));
+    },
+    dispose,
+  };
+}
+
 export function createForwardExtractionVessel(vesselSpec, { mapKind = 'harbor', waterY = -0.75 } = {}) {
   if (!vesselSpec || !Number.isFinite(vesselSpec.x) || !Number.isFinite(vesselSpec.z)) return null;
   const profile = FORWARD_VESSEL_PROFILES[mapKind] ?? FORWARD_VESSEL_PROFILES.harbor;
@@ -298,23 +474,15 @@ export function createForwardExtractionVessel(vesselSpec, { mapKind = 'harbor', 
   group.position.set(vesselSpec.x, currentWaterY, vesselSpec.z);
   group.rotation.y = ry;
 
-  const hullMat = solid(profile.hull, 0.44, 0.28);
-  const stripeMat = solid(profile.stripe, 0.42, 0.24);
-  const deckMat = solid(profile.deck, 0.68, 0.22);
-  const bridgeMat = solid(profile.bridge, 0.46, 0.22);
-  const trimMat = solid(profile.trim, 0.5, 0.42);
-  const metalMat = solid('#7a909b', 0.38, 0.68);
-  const glassMat = new THREE.MeshStandardMaterial({ color: '#7ad5e6', emissive: '#143846', emissiveIntensity: 0.55, metalness: 0.76, roughness: 0.16 });
-  const padMat = solid('#1d2c36', 0.75, 0.15);
-  const markMat = solid('#f5fafc', 0.5, 0.1);
   const padGlowMat = glow(profile.padGlow, 2.0);
   const lampGlowMat = glow('#fff3ce', 2.8);
-  const portGlowMat = glow('#ff5b62', 2.2);
-  const stbdGlowMat = glow('#63f5c4', 2.2);
+  const glassMat = new THREE.MeshStandardMaterial({ color: '#7ad5e6', emissive: '#143846', emissiveIntensity: 0.55, metalness: 0.76, roughness: 0.16 });
+  const hullBodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.28 });
+  const navGlowMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.35, roughness: 0.4 });
   const beamConeMat = new THREE.MeshBasicMaterial({ color: '#dff8ff', transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
 
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 16);
+  const boxTmp = new THREE.BoxGeometry(1, 1, 1);
+  const cylTmp = new THREE.CylinderGeometry(1, 1, 1, 16);
 
   // Flared 1:1 ship hull with sharp raked bow (-Z) and broad squared stern flight deck (+Z)
   const hullPts = [
@@ -341,32 +509,45 @@ export function createForwardExtractionVessel(vesselSpec, { mapKind = 'harbor', 
     bevelSegments: 2,
   });
   hullGeo.rotateX(Math.PI / 2);
-  addMesh(group, hullGeo, hullMat, [0, 1.72, 0]);
 
   const deckGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.22, bevelEnabled: false });
   deckGeo.rotateX(Math.PI / 2);
-  addMesh(group, deckGeo, deckMat, [0, 1.98, 0], [0.95, 1, 0.96]);
 
-  // High-visibility rescue livery band along port & starboard freeboard
-  for (const side of [-1, 1]) {
-    addMesh(group, boxGeo, stripeMat, [side * (hw * 0.97), 1.38, -hl * 0.08], [0.14, 0.44, length * 0.56]);
-    addMesh(group, boxGeo, trimMat, [side * (hw * 0.92), 2.18, hl * 0.44], [0.12, 0.36, length * 0.42]);
-  }
-
-  // Forward bridge superstructure (-Z half) leaving aft (+Z half) clear for [H] landings
   const bridgeZ = -hl * 0.28;
-  addMesh(group, boxGeo, bridgeMat, [0, 2.82, bridgeZ], [beam * 0.62, 1.68, length * 0.24]);
-  addMesh(group, boxGeo, trimMat, [0, 3.74, bridgeZ - 0.15], [beam * 0.66, 0.18, length * 0.26]);
-  addMesh(group, boxGeo, glassMat, [0, 3.12, bridgeZ - length * 0.122], [beam * 0.54, 0.58, 0.1]);
+  const hullParts = [
+    { geo: hullGeo, color: profile.hull, pos: [0, 1.72, 0] },
+    { geo: deckGeo, color: profile.deck, pos: [0, 1.98, 0], scale: [0.95, 1, 0.96] },
+    { geo: boxTmp, color: profile.bridge, pos: [0, 2.82, bridgeZ], scale: [beam * 0.62, 1.68, length * 0.24] },
+    { geo: boxTmp, color: profile.trim, pos: [0, 3.74, bridgeZ - 0.15], scale: [beam * 0.66, 0.18, length * 0.26] },
+    { geo: cylTmp, color: '#7a909b', pos: [0, 4.55, bridgeZ + 0.2], scale: [0.14, 1.55, 0.14] },
+    { geo: cylTmp, color: profile.trim, pos: [0, 4.05, bridgeZ + length * 0.11], scale: [0.34, 1.25, 0.34] },
+    { geo: cylTmp, color: profile.stripe, pos: [0, 4.48, bridgeZ + length * 0.11], scale: [0.36, 0.28, 0.36] },
+  ];
   for (const side of [-1, 1]) {
-    addMesh(group, boxGeo, glassMat, [side * beam * 0.315, 3.12, bridgeZ - 0.2], [0.08, 0.52, length * 0.15]);
-    addMesh(group, cylGeo, side < 0 ? portGlowMat : stbdGlowMat, [side * beam * 0.34, 3.78, bridgeZ - 0.3], [0.14, 0.18, 0.14]);
+    hullParts.push(
+      { geo: boxTmp, color: profile.stripe, pos: [side * (hw * 0.97), 1.38, -hl * 0.08], scale: [0.14, 0.44, length * 0.56] },
+      { geo: boxTmp, color: profile.trim, pos: [side * (hw * 0.92), 2.18, hl * 0.44], scale: [0.12, 0.36, length * 0.42] }
+    );
   }
-  // Mast & radar crossbar
-  addMesh(group, cylGeo, metalMat, [0, 4.55, bridgeZ + 0.2], [0.14, 1.55, 0.14]);
-  addMesh(group, boxGeo, padGlowMat, [0, 4.95, bridgeZ + 0.2], [1.85, 0.12, 0.18]);
-  addMesh(group, cylGeo, trimMat, [0, 4.05, bridgeZ + length * 0.11], [0.34, 1.25, 0.34]);
-  addMesh(group, cylGeo, stripeMat, [0, 4.48, bridgeZ + length * 0.11], [0.36, 0.28, 0.36]);
+  const mergedHullGeo = bakeColoredStaticParts(hullParts);
+  hullGeo.dispose();
+  deckGeo.dispose();
+  addMesh(group, mergedHullGeo, hullBodyMat);
+
+  const glassGeo = bakeColoredStaticParts([
+    { geo: boxTmp, color: '#ffffff', pos: [0, 3.12, bridgeZ - length * 0.122], scale: [beam * 0.54, 0.58, 0.1] },
+    { geo: boxTmp, color: '#ffffff', pos: [-beam * 0.315, 3.12, bridgeZ - 0.2], scale: [0.08, 0.52, length * 0.15] },
+    { geo: boxTmp, color: '#ffffff', pos: [beam * 0.315, 3.12, bridgeZ - 0.2], scale: [0.08, 0.52, length * 0.15] },
+  ]);
+  addMesh(group, glassGeo, glassMat);
+
+  const navGeo = bakeColoredStaticParts([
+    { geo: cylTmp, color: '#ff5b62', pos: [-beam * 0.34, 3.78, bridgeZ - 0.3], scale: [0.14, 0.18, 0.14] },
+    { geo: cylTmp, color: '#63f5c4', pos: [beam * 0.34, 3.78, bridgeZ - 0.3], scale: [0.14, 0.18, 0.14] },
+    { geo: boxTmp, color: profile.padGlow, pos: [0, 4.95, bridgeZ + 0.2], scale: [1.85, 0.12, 0.18] },
+  ]);
+  const navMesh = addMesh(group, navGeo, navGlowMat);
+  navMesh.castShadow = false;
 
   // Stern [H] Extraction Helipad (+Z aft flight deck)
   const helipad = new THREE.Group();
@@ -377,26 +558,70 @@ export function createForwardExtractionVessel(vesselSpec, { mapKind = 'harbor', 
   helipad.position.set(0, padY, padZ);
   group.add(helipad);
 
-  addMesh(helipad, cylGeo, padMat, [0, 0.04, 0], [padR, 0.08, padR]);
+  const padDeckGeo = bakeColoredStaticParts([
+    { geo: cylTmp, color: '#1d2c36', pos: [0, 0.04, 0], scale: [padR, 0.08, padR] },
+    { geo: boxTmp, color: '#f5fafc', pos: [-padR * 0.28, 0.098, 0], scale: [padR * 0.16, 0.03, padR * 0.82] },
+    { geo: boxTmp, color: '#f5fafc', pos: [padR * 0.28, 0.098, 0], scale: [padR * 0.16, 0.03, padR * 0.82] },
+    { geo: boxTmp, color: '#f5fafc', pos: [0, 0.098, 0], scale: [padR * 0.62, 0.03, padR * 0.16] },
+  ]);
+  addMesh(helipad, padDeckGeo, hullBodyMat);
+
   const padRingGeo = new THREE.RingGeometry(padR * 0.84, padR * 0.94, 36);
   padRingGeo.rotateX(-Math.PI / 2);
-  const padRing = addMesh(helipad, padRingGeo, padGlowMat, [0, 0.095, 0]);
-  padRing.castShadow = false;
-  addMesh(helipad, boxGeo, markMat, [-padR * 0.28, 0.098, 0], [padR * 0.16, 0.03, padR * 0.82]);
-  addMesh(helipad, boxGeo, markMat, [padR * 0.28, 0.098, 0], [padR * 0.16, 0.03, padR * 0.82]);
-  addMesh(helipad, boxGeo, markMat, [0, 0.098, 0], [padR * 0.62, 0.03, padR * 0.16]);
+  const padGlowParts = [{ geo: padRingGeo, color: '#ffffff', pos: [0, 0.095, 0] }];
   for (let i = 0; i < 8; i++) {
     const a = (i * TAU) / 8;
-    addMesh(helipad, cylGeo, padGlowMat, [Math.cos(a) * (padR + 0.22), 0.11, Math.sin(a) * (padR + 0.22)], [0.11, 0.14, 0.11]);
+    padGlowParts.push({
+      geo: cylTmp,
+      color: '#ffffff',
+      pos: [Math.cos(a) * (padR + 0.22), 0.11, Math.sin(a) * (padR + 0.22)],
+      scale: [0.11, 0.14, 0.11],
+    });
   }
+  const mergedPadGlowGeo = bakeColoredStaticParts(padGlowParts);
+  padRingGeo.dispose();
+  const padRing = addMesh(helipad, mergedPadGlowGeo, padGlowMat);
+  padRing.castShadow = false;
+
+  // Sequential stern approach lead-in deck beacons (1 InstancedMesh = 1 draw call)
+  const approachGeo = new THREE.CylinderGeometry(0.14, 0.18, 0.18, 12);
+  const approachMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+  const approachBeacons = new THREE.InstancedMesh(approachGeo, approachMat, 6);
+  approachBeacons.name = 'forward-vessel-approach-beacons';
+  approachBeacons.castShadow = false;
+  const beaconDummy = new THREE.Object3D();
+  const beaconColor = new THREE.Color();
+  const sternLeadCoords = [
+    [-hw * 0.56, 2.08, hl * 0.94],
+    [hw * 0.56, 2.08, hl * 0.94],
+    [-hw * 0.44, 2.08, hl * 0.78],
+    [hw * 0.44, 2.08, hl * 0.78],
+    [-hw * 0.32, 2.08, hl * 0.62],
+    [hw * 0.32, 2.08, hl * 0.62],
+  ];
+  sternLeadCoords.forEach((pt, idx) => {
+    beaconDummy.position.set(...pt);
+    beaconDummy.updateMatrix();
+    approachBeacons.setMatrixAt(idx, beaconDummy.matrix);
+    approachBeacons.setColorAt(idx, beaconColor.set(profile.padGlow));
+  });
+  approachBeacons.instanceMatrix.needsUpdate = true;
+  if (approachBeacons.instanceColor) approachBeacons.instanceColor.needsUpdate = true;
+  group.add(approachBeacons);
 
   // Animated bridge searchlight sweeping the extraction approach
   const searchlight = new THREE.Group();
   searchlight.name = 'forward-vessel-searchlight';
   searchlight.position.set(0, 5.38, bridgeZ + 0.2);
   group.add(searchlight);
-  addMesh(searchlight, cylGeo, trimMat, [0, 0.12, 0], [0.22, 0.28, 0.22], [Math.PI / 2, 0, 0]);
-  addMesh(searchlight, cylGeo, lampGlowMat, [0, 0.12, -0.15], [0.18, 0.06, 0.18], [Math.PI / 2, 0, 0]);
+  const lampHousingGeo = bakeColoredStaticParts([
+    { geo: cylTmp, color: profile.trim, pos: [0, 0.12, 0], scale: [0.22, 0.28, 0.22], rot: [Math.PI / 2, 0, 0] },
+  ]);
+  addMesh(searchlight, lampHousingGeo, hullBodyMat);
+  const lampLensGeo = bakeColoredStaticParts([
+    { geo: cylTmp, color: '#ffffff', pos: [0, 0.12, -0.15], scale: [0.18, 0.06, 0.18], rot: [Math.PI / 2, 0, 0] },
+  ]);
+  addMesh(searchlight, lampLensGeo, lampGlowMat);
   const beamConeGeo = new THREE.ConeGeometry(1.75, 15.5, 16, 1, true);
   beamConeGeo.translate(0, -7.75, 0);
   beamConeGeo.rotateX(Math.PI * 0.42);
@@ -407,17 +632,17 @@ export function createForwardExtractionVessel(vesselSpec, { mapKind = 'harbor', 
   beamCone.receiveShadow = false;
   searchlight.add(beamCone);
 
+  boxTmp.dispose();
+  cylTmp.dispose();
+
+  const basePadColor = new THREE.Color(profile.padGlow);
   let vesselDisposed = false;
   function dispose() {
     if (vesselDisposed) return;
     vesselDisposed = true;
-    disposeGroup(group, [
-      hullMat, stripeMat, deckMat, bridgeMat, trimMat, metalMat, glassMat,
-      padMat, markMat, padGlowMat, lampGlowMat, portGlowMat, stbdGlowMat, beamConeMat,
-      boxGeo, cylGeo, hullGeo, deckGeo, padRingGeo, beamConeGeo,
-    ]);
+    disposeGroup(group);
   }
-  group.userData = { vesselSpec: { ...vesselSpec }, helipad, searchlight, dispose };
+  group.userData = { vesselSpec: { ...vesselSpec }, helipad, searchlight, approachBeacons, dispose };
 
   return {
     id: vesselSpec.id ?? 'forward-vessel',
@@ -432,6 +657,7 @@ export function createForwardExtractionVessel(vesselSpec, { mapKind = 'harbor', 
     group,
     helipad,
     searchlight,
+    approachBeacons,
     setWaterLevel(wy) {
       if (Number.isFinite(wy)) {
         currentWaterY = wy;
@@ -449,6 +675,13 @@ export function createForwardExtractionVessel(vesselSpec, { mapKind = 'harbor', 
       group.position.y = currentWaterY + Math.sin(time * 0.78) * 0.065;
       group.rotation.z = Math.sin(time * 0.54) * 0.014;
       searchlight.rotation.y = Math.sin(time * 0.85) * 0.92;
+      for (let idx = 0; idx < 6; idx++) {
+        const pairIdx = Math.floor(idx / 2);
+        const pulse = Math.pow(0.5 + 0.5 * Math.sin(time * 5.8 - pairIdx * 1.05), 3);
+        beaconColor.copy(basePadColor).multiplyScalar(0.35 + pulse * 1.45);
+        approachBeacons.setColorAt(idx, beaconColor);
+      }
+      if (approachBeacons.instanceColor) approachBeacons.instanceColor.needsUpdate = true;
     },
     dispose,
   };
@@ -467,6 +700,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   if(kind==='volcano')geom.crater=new THREE.CylinderGeometry(.72,1,1,24,1,true);
   const mat={ground:solid('#243f4e'),edge:solid('#193344'),road:solid('#142937'),sidewalk:solid('#3a535c'),paint:solid('#84908c'),building:solid('#496375'),roof:solid('#334c5d'),utility:solid('#263f52'),glass:solid('#193f53',.22,.55),window:glow('#a5e7ed',.95),warm:glow('#ffcf8d',1.25),orange:solid('#dc8052'),teal:solid('#386c75'),navy:solid('#253c5a'),white:solid('#d8e5dd'),metal:solid('#5d7480',.44,.62),black:solid('#112b3c'),tree:solid('#2e6868'),trunk:solid('#345258'),neon:glow('#61ded8',2.1),red:glow('#ff5972',2.1),yellow:glow('#ffc881',1.8)};
   configureWorldTheme(kind,mat);
+  const biomeIdentity=getBiomeVisualIdentity(kind);
   mat.tree.vertexColors=true;
   const treeUniforms={uTreeTime:{value:0},uTreeWash:{value:new THREE.Vector4(0,-999,0,0)}};
   if(texturedFacades){
@@ -507,7 +741,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   const roadPbr=createSurfacePbrMaps('asphalt',128,14);
   mat.road.normalMap=roadPbr.normalMap;mat.road.normalScale=new THREE.Vector2(.55,.55);mat.road.roughnessMap=roadPbr.roughnessMap;
   const roadTimeUniform={value:0};
-  const baseRoadWet=kind==='rain'?.88:(kind==='harbor'||kind==='canal')?.48:0;
+  const baseRoadWet=biomeIdentity.waterAbsorption.wetBase;
   const roadWetUniform={value:baseRoadWet};
   const isSnowBiome=kind==='snow'||kind==='glacier';
   function attachSnowSparkleShader(material,cacheTag){
@@ -585,12 +819,18 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
           vec2 dropCellA=fract(vRoadWorld.xz*0.85)-0.5;
           vec2 dropIdA=floor(vRoadWorld.xz*0.85);
           float dropPhaseA=fract(uRoadTime*1.65+fract(sin(dot(dropIdA,vec2(12.9898,78.233)))*43758.5453));
-          float dropRingA=exp(-pow((length(dropCellA)-dropPhaseA*0.46)*18.0,2.0))*(1.0-dropPhaseA);
+          float dropRadA=length(dropCellA);
+          float dropArgA=(dropRadA-dropPhaseA*0.46)*18.0;
+          float dropRingA=exp(-dropArgA*dropArgA)*(1.0-dropPhaseA);
           vec2 dropCellB=fract(vRoadWorld.xz*1.15+vec2(0.37,0.61))-0.5;
           vec2 dropIdB=floor(vRoadWorld.xz*1.15+vec2(0.37,0.61));
           float dropPhaseB=fract(uRoadTime*1.95+fract(sin(dot(dropIdB,vec2(39.346,11.135)))*28461.713));
-          float dropRingB=exp(-pow((length(dropCellB)-dropPhaseB*0.44)*18.0,2.0))*(1.0-dropPhaseB);
-          float rainRipple=(dropRingA+dropRingB)*smoothstep(0.20,0.75,uRoadWet)*max(puddleMask,puddleBasin);
+          float dropRadB=length(dropCellB);
+          float dropArgB=(dropRadB-dropPhaseB*0.44)*18.0;
+          float dropRingB=exp(-dropArgB*dropArgB)*(1.0-dropPhaseB);
+          float rippleMask=smoothstep(0.20,0.75,uRoadWet)*max(puddleMask,puddleBasin);
+          float rainRipple=(dropRingA+dropRingB)*rippleMask;
+          vec2 rippleGradXZ=((-2.0*dropArgA*18.0*0.85*dropRingA)*(dropCellA/max(dropRadA,0.001))+(-2.0*dropArgB*18.0*1.15*dropRingB)*(dropCellB/max(dropRadB,0.001)))*rippleMask;
           diffuseColor.rgb*=mix(1.0,${darken.toFixed(2)},rWet);
           diffuseColor.rgb*=1.0-puddleBasin*0.24;
           diffuseColor.rgb+=vec3(0.08,0.12,0.16)*rainRipple*0.42;
@@ -620,12 +860,9 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
             vec3 flatUpView=normalize(viewMatrix[1].xyz);
             normal=normalize(mix(normal,flatUpView,puddleBasin*0.78));
           }
-          if (rainRipple > 0.015) {
-            vec3 wetDx=dFdx(-vViewPosition), wetDy=dFdy(-vViewPosition);
-            vec3 wetSx=cross(wetDy,normal), wetSy=cross(normal,wetDx);
-            float wetDet=dot(wetDx,wetSx);
-            vec3 wetSlope=(wetSx*dFdx(rainRipple)+wetSy*dFdy(rainRipple))*sign(wetDet)/max(abs(wetDet),.00001);
-            normal=normalize(normal-wetSlope*0.24);
+          if (rainRipple > 0.008) {
+            vec3 rippleViewSlope=mat3(viewMatrix)*vec3(rippleGradXZ.x,0.0,rippleGradXZ.y);
+            normal=normalize(normal-rippleViewSlope*0.022);
           }`)
         .replace('#include <emissivemap_fragment>',snowSparkle?`#include <emissivemap_fragment>
           totalEmissiveRadiance+=vec3(0.55,0.82,1.0)*snowSparkle*0.35;`:'#include <emissivemap_fragment>');
@@ -716,8 +953,9 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
     uniforms:{
       uTime:{value:0},
       uWet:roadWetUniform,
-      uDeep:{value:new THREE.Color('#071c36')},
-      uLight:{value:new THREE.Color('#124d65')},
+      uDeep:{value:new THREE.Color(biomeIdentity.waterAbsorption.deepColor)},
+      uLight:{value:new THREE.Color(biomeIdentity.waterAbsorption.shallowColor)},
+      uBeerAbsorption:{value:new THREE.Vector3(...biomeIdentity.waterAbsorption.beerCoeffs)},
       uSunDir:{value:new THREE.Vector3(-.65,.55,.35).normalize()},
       uSunColor:{value:new THREE.Color('#ffd3a4')},
       uSkyColor:{value:new THREE.Color('#101c32')},
@@ -773,6 +1011,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
       uniform float uWet;
       uniform vec3 uDeep;
       uniform vec3 uLight;
+      uniform vec3 uBeerAbsorption;
       uniform vec3 uSunDir;
       uniform vec3 uSunColor;
       uniform vec3 uSkyColor;
@@ -924,7 +1163,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         }
         float depthShallow=1.0-smoothstep(0.15,3.8,waterColumn);
         float combinedShallow=max(shallow,depthShallow*0.9);
-        vec3 beerScatter=exp(-waterColumn*vec3(0.46,0.17,0.095));
+        vec3 beerScatter=exp(-waterColumn*uBeerAbsorption);
         vec3 base=mix(uDeep,shelfCol,clamp(beerScatter*vec3(0.55,0.78,0.88)+wave*0.09+lane*0.04,vec3(0.),vec3(1.)));
         // Refracted dual-layer seabed caustic shimmer modulated by shallow depth
         vec2 causticP=p+n.xz*1.35;
@@ -1000,8 +1239,6 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   const waterSegs=texturedFacades?160:1;
   const water=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000,waterSegs,waterSegs),waterMaterial);water.rotation.x=-Math.PI/2;water.position.y=baseWaterY;water.name=['dry','lava'].includes(layout.terrain)?'Hidden water beneath terrain':'Animated open water';water.visible=!['dry','lava'].includes(layout.terrain);group.add(water);
   if(water.visible)enhanceDistrictWater(waterMaterial,kind,{quality:texturedFacades?'high':'low'});
-  if(kind==='snow'){waterMaterial.uniforms.uDeep.value.set('#244859');waterMaterial.uniforms.uLight.value.set('#709caa');}else if(kind==='citadel'){waterMaterial.uniforms.uDeep.value.set('#253f4b');waterMaterial.uniforms.uLight.value.set('#61938c');}
-  if(kind==='rain'){waterMaterial.uniforms.uDeep.value.set('#243e4c');waterMaterial.uniforms.uLight.value.set('#527d80');}else if(kind==='glacier'){waterMaterial.uniforms.uDeep.value.set('#23465e');waterMaterial.uniforms.uLight.value.set('#76becf');}
   const roadXs=[...new Set(layout.roads.filter(r=>r.axis==='z').map(r=>r.x))],roadZs=[...new Set(layout.roads.filter(r=>r.axis==='x').map(r=>r.z))];
   function lamp(x,z,ry=0){cylinder('metal',x,3.55,z,.09,5);box('metal',x+Math.cos(ry)*.5,6.02,z+Math.sin(ry)*.5,1.1,.1,.13,ry);box(kind==='canal'?'neon':'warm',x+Math.cos(ry)*.96,5.99,z+Math.sin(ry)*.96,.42,.12,.31);}
   for(const r of layout.roads){
@@ -1061,9 +1298,46 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
     building(...t);box('neon',t[0],t[4]-.45,t[1],t[2]+.2,.22,t[3]+.2);cylinder('metal',t[0],t[4]+2,t[1],.07,4);towerStrobes.push({id:box('red',t[0],t[4]+4,t[1],.26,.26,.26),phase:towerStrobes.length*1.1});
   }
   buildThemeScenery(kind,{box,part,cylinder,line,layout,base,sites,obstacles,available,inLand,rand});
+  function addBiomeRoofCrown(b){
+    if(kind==='harbor'){
+      box('roof',b.x,b.h+.19,b.z,b.w*.72,.34,b.d*.46);
+      box('glass',b.x,b.h+.38,b.z,b.w*.56,.07,b.d*.22);
+    }else if(kind==='canal'){
+      box('neon',b.x,b.h-.55,b.z+b.d/2+.05,b.w*.9,.18,.07);
+      box('neon',b.x+b.w/2+.04,b.h/2,b.z-b.d*.3,.07,Math.min(8,b.h-2),.15);
+      box('roof',b.x,b.h+.18,b.z,b.w*.65,.5,b.d*.68);
+    }else if(kind==='islands'){
+      box('roof',b.x,b.h+.22,b.z,b.w*.48,.42,b.d*.48);
+      cylinder('metal',b.x,b.h+.58,b.z,.52,.32);
+    }else if(kind==='canyon'){
+      box('metal',b.x,b.h+.48,b.z,b.w*.84,.08,b.d*.84);
+      for(const s of [-1,1])cylinder('metal',b.x+s*b.w*.34,b.h+.24,b.z,.08,.48);
+    }else if(kind==='snow'){
+      box('roof',b.x,b.h+.22,b.z,b.w*.78,.34,b.d*.56);
+      box('roof',b.x,b.h+.48,b.z,b.w*.52,.26,b.d*.34);
+      cylinder('orange',b.x+b.w*.22,b.h+.52,b.z,.2,.62);
+    }else if(kind==='citadel'){
+      for(const s of [-1,1]){
+        box('stone',b.x,b.h+.2,b.z+s*b.d*.44,b.w*.92,.38,.34);
+        box('stone',b.x+s*b.w*.44,b.h+.2,b.z,.34,.38,b.d*.82);
+      }
+    }else if(kind==='rain'){
+      box('metal',b.x,b.h+.14,b.z,b.w+.55,.11,b.d+.55);
+      box('teal',b.x,b.h+.32,b.z,b.w*.52,.26,b.d*.44);
+    }else if(kind==='wildfire'){
+      box('metal',b.x,b.h+.24,b.z,b.w*.74,.38,b.d*.5);
+      box('orange',b.x,b.h+.48,b.z,b.w*.56,.11,b.d*.26);
+    }else if(kind==='glacier'){
+      cylinder('roof',b.x,b.h+.22,b.z,Math.min(b.w,b.d)*.34,.44);
+      box('teal',b.x,b.h+.48,b.z,b.w*.42,.12,b.d*.42);
+    }else if(kind==='volcano'){
+      box('edge',b.x,b.h+.24,b.z,b.w*.8,.4,b.d*.7);
+      cylinder('orange',b.x-b.w*.2,b.h+.58,b.z,.26,.42);
+    }
+  }
   for(const b of layout.blocks){
     if(!available(b.x,b.z,b.w,b.d))continue;building(b.x,b.z,b.w,b.d,b.h);
-    if(kind==='canal'){box('neon',b.x,b.h-.55,b.z+b.d/2+.05,b.w*.9,.18,.07);box('neon',b.x+b.w/2+.04,b.h/2,b.z-b.d*.3,.07,Math.min(8,b.h-2),.15);box('roof',b.x,b.h+.18,b.z,b.w*.65,.5,b.d*.68);}
+    addBiomeRoofCrown(b);
     if(kind==='harbor'&&rand()>.45&&available(b.x+10,b.z+8,5,6,1))building(b.x+10,b.z+8,5,6,3.5+rand()*3.5);
   }
   const yellowPadRings=[];
@@ -1265,6 +1539,9 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
     mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);meshByKey.set(key,mesh);}
   const foundationPlinths=createFoundationPlinths({group,obstacles,mapKind:kind,base,rescueSites},mission,null,{texturedFacades});
   if(foundationPlinths?.group)group.add(foundationPlinths.group);
+  const farpSpec=mission?.farp!==undefined?mission.farp:(mission?.extractionZones?.farp??FARP_SPECS_BY_KIND[kind]??null);
+  const farpPad=farpSpec?createFarpExtractionPad(farpSpec,{mapKind:kind}):null;
+  if(farpPad?.group)group.add(farpPad.group);
   const vesselSpec=mission?.forwardVessel!==undefined?mission.forwardVessel:(FORWARD_VESSEL_SPECS_BY_KIND[kind]??null);
   const forwardVessel=vesselSpec?createForwardExtractionVessel(vesselSpec,{mapKind:kind,waterY:baseWaterY}):null;
   if(forwardVessel?.group)group.add(forwardVessel.group);
@@ -1278,7 +1555,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   const strobeMesh=meshByKey.get('box:red');
   const strobeColor=new THREE.Color();
   const roads={x:roadXs,z:roadZs,width:5.3,segments:layout.roads.map(r=>({x1:r.x-(r.axis==='x'?r.length/2:0),z1:r.z-(r.axis==='z'?r.length/2:0),x2:r.x+(r.axis==='x'?r.length/2:0),z2:r.z+(r.axis==='z'?r.length/2:0),width:r.width,bridge:!!r.bridge})).concat((layout.paths??[]).map(p=>({...p,bridge:false})))};
-  group.userData={roads,radarLand,mapKind:kind,base,rescueSites,forwardVessel:vesselSpec?{...vesselSpec}:null,landBounds:{minX:-100,maxX:100,minZ:-85,maxZ:78},seed:mission.seed};
+  group.userData={roads,radarLand,mapKind:kind,base,rescueSites,farpPad:farpSpec?{...farpSpec}:null,forwardVessel:vesselSpec?{...vesselSpec}:null,landBounds:{minX:-100,maxX:100,minZ:-85,maxZ:78},seed:mission.seed};
   let disposed=false;
   const propCleanups=[];
   let activeRig=multiLightRig||null;
@@ -1289,8 +1566,8 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   const boatsReady=upgradeHarborBoats(boatRecords,propOpts);
   const containersReady=upgradeHarborContainers(group,containerSpecs,meshByKey,propOpts);
   const livingWorldReady=Promise.all([trafficUpgrade.ready,boatsReady,containersReady]);
-  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,terrain:layout.terrain??'coastal',runway:{...runway},foundationPlinths,forwardVessel,boatWakes,livingWorldReady,setMultiLightRig:setMultiLightRigWrapped,setComposerHdrMode(enabled){const linear=Boolean(enabled);waterMaterial.toneMapped=!linear;waterMaterial.uniforms.uComposerLinear.value=linear?1:0;},setFloodCrest(floodCrestY,floodBaseY=1.5){if(!Number.isFinite(floodCrestY)||floodCrestY<=floodBaseY+1e-4){activeWaterY=baseWaterY;}else{const rise=floodCrestY-floodBaseY;const t=Math.min(1,Math.max(0,rise/1.2));activeWaterY=baseWaterY*(1-t)+(floodCrestY-.08)*t;}water.position.y=activeWaterY;if(boatWakes?.group)boatWakes.group.position.y=activeWaterY-baseWaterY;forwardVessel?.setWaterLevel(activeWaterY);},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
-    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);updateWater(waterMaterial,time,{quality:texturedFacades?'high':'low'});boatWakes?.update(time);forwardVessel?.update(time);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;roadWetUniform.value=Math.min(1,baseRoadWet+(Number.isFinite(frontWet)?Math.max(0,frontWet)*.65:0));
+  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,biomeIdentity,terrain:layout.terrain??'coastal',runway:{...runway},foundationPlinths,farpPad,forwardVessel,boatWakes,livingWorldReady,setMultiLightRig:setMultiLightRigWrapped,setComposerHdrMode(enabled){const linear=Boolean(enabled);waterMaterial.toneMapped=!linear;waterMaterial.uniforms.uComposerLinear.value=linear?1:0;},setFloodCrest(floodCrestY,floodBaseY=1.5){if(!Number.isFinite(floodCrestY)||floodCrestY<=floodBaseY+1e-4){activeWaterY=baseWaterY;}else{const rise=floodCrestY-floodBaseY;const t=Math.min(1,Math.max(0,rise/1.2));activeWaterY=baseWaterY*(1-t)+(floodCrestY-.08)*t;}water.position.y=activeWaterY;if(boatWakes?.group)boatWakes.group.position.y=activeWaterY-baseWaterY;forwardVessel?.setWaterLevel(activeWaterY);},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
+    if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);updateWater(waterMaterial,time,{quality:texturedFacades?'high':'low'});boatWakes?.update(time);farpPad?.update(time);forwardVessel?.update(time);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;roadWetUniform.value=Math.min(1,baseRoadWet+(Number.isFinite(frontWet)?Math.max(0,frontWet)*.65:0));
     if(strobeMesh&&towerStrobes.length){for(const s of towerStrobes){const pulse=Math.pow(.5+.5*Math.sin(time*4.2+s.phase),5);strobeColor.setRGB(.25+pulse*2.2,.08+pulse*.35,.1+pulse*.35);strobeMesh.setColorAt(s.id,strobeColor);}if(strobeMesh.instanceColor)strobeMesh.instanceColor.needsUpdate=true;}
     for(const boat of boats){boat.rotation.z=Math.sin(time*.6)*.018;boat.position.y=(activeWaterY-baseWaterY)-.05+Math.sin(time*.85)*.08;}if(railTrain)railTrain.position.x=-68+(time*5%138);
     let anyPrimitiveCar=false;
@@ -1298,5 +1575,5 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
     if(anyPrimitiveCar){Object.values(carMeshes).filter(Boolean).forEach(m=>{m.visible=true;m.instanceMatrix.needsUpdate=true;});}
     else if(carEntries.length>0){Object.values(carMeshes).filter(Boolean).forEach(m=>{m.visible=false;});}
     trafficUpgrade.update();
-  },dispose(){if(disposed)return;disposed=true;for(const fn of propCleanups.splice(0)){try{fn();}catch{}}forwardVessel?.dispose();foundationPlinths?.dispose();boatWakes?.dispose();disposeGroup(group,[...Object.values(geom),...Object.values(mat),...extraOwned]);}};
+  },dispose(){if(disposed)return;disposed=true;for(const fn of propCleanups.splice(0)){try{fn();}catch{}}farpPad?.dispose();forwardVessel?.dispose();foundationPlinths?.dispose();boatWakes?.dispose();disposeGroup(group,[...Object.values(geom),...Object.values(mat),...extraOwned]);}};
 }
