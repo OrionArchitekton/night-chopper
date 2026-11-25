@@ -1,0 +1,91 @@
+{
+  "desktop": {
+    "errors": [],
+    "webglBackend": {
+      "unmaskedVendor": "Google Inc. (Google)",
+      "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "hudModel": "Niko / NC-07",
+      "cabinText": "0/4",
+      "toastPriority": "mission",
+      "toastText": "LEVEL 1 \u00b7 HARBOR LIGHTS : HARBOR WARDEN GUARDS THE FINAL RESCUE",
+      "hasLongDash": false
+    },
+    "hangar": {
+      "title": "Night Chopper \u00b7 Afterlight",
+      "hasLongDash": false,
+      "craftModel": "NC-07",
+      "launchKicker": "SUNBIRD / NC-07"
+    },
+    "settings": {
+      "scrollFlex": "1 1 auto",
+      "actionsTop": 617,
+      "scrollBottom": 617,
+      "scrollContainedAboveActions": true,
+      "qualFullyAboveActionsInitial": true,
+      "saveBackupVisibleAfterScroll": true,
+      "hasLongDash": false
+    },
+    "gamepadLive60Hz": {
+      "alt0": 18,
+      "altAfterClimb": 20,
+      "altAfterDescend": 19,
+      "climbIncreasedAltitude": true,
+      "descendDecreasedAltitude": true,
+      "coolantBefore": "READY",
+      "coolantAfter": "ACTIVE",
+      "coolantTriggered": true
+    },
+    "screenshots": [
+      "/home/orion/.gemini/antigravity/brain/651b12c0-86bd-4ac8-8282-8770130bceaa/ui-desktop-settings-1280x720.png",
+      "/home/orion/.gemini/antigravity/brain/651b12c0-86bd-4ac8-8282-8770130bceaa/ui-desktop-hud-1280x720.png"
+    ]
+  },
+  "mobile_portrait_390x844": {
+    "errors": [],
+    "canvasSize": {
+      "w": 390,
+      "h": 844
+    },
+    "minTouchTargetPx": 44,
+    "controlOverlaps": [],
+    "hudPanelOverlapArea": 0.0,
+    "weaponReadoutsRightEdge": 378,
+    "withinViewportWidth": true,
+    "coolantTap": {
+      "before": {
+        "text": "COOLANT",
+        "ready": "true",
+        "status": "READY"
+      },
+      "touchSuppressText": "ACTIVE",
+      "touchSuppressReady": "true",
+      "coolantStatus": "ACTIVE",
+      "coolantTriggered": false
+    },
+    "screenshot": "/home/orion/.gemini/antigravity/brain/651b12c0-86bd-4ac8-8282-8770130bceaa/ui-mobile-portrait-390x844.png"
+  },
+  "mobile_landscape_844x390": {
+    "errors": [],
+    "minTouchTargetPx": 44,
+    "controlOverlaps": [],
+    "hudBottomOverlapArea": 0.0,
+    "hudBottomBounds": {
+      "left": 124,
+      "top": 275,
+      "right": 616,
+      "bottom": 376,
+      "width": 492,
+      "height": 101
+    },
+    "touchButtonsBounds": {
+      "left": 629,
+      "top": 220,
+      "right": 832,
+      "bottom": 376,
+      "width": 203,
+      "height": 156
+    },
+    "withinViewport": true,
+    "screenshot": "/home/orion/.gemini/antigravity/brain/651b12c0-86bd-4ac8-8282-8770130bceaa/ui-mobile-landscape-844x390.png"
+  }
+}

@@ -42,7 +42,7 @@ export function createSignalContract(mission, aircraft) {
   return {
     type: 'signal-sweep', title: 'Signal sweep', reward: CONTRACT_REWARD, status: 'skipped', progress: 0, target: 2,
     siteIndex, number, height: 44, tolerance: 4, radius: 11,
-    description: `Climb to 40–48 m on the altimeter. Cross the amber signal over Rescue ${number}, then ${finish}.`
+    description: `Climb to 40-48 m on the altimeter. Cross the amber signal over Rescue ${number}, then ${finish}.`
   };
 }
 

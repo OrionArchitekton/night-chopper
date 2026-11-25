@@ -95,9 +95,11 @@ body.touch .keyboard-specific { display: none !important; }
 .touch .touch-buttons #touch-fire { width: 64px; height: 64px; min-width: 44px; min-height: 44px; font-size: 12px; box-shadow: 0 3px 18px #e9915626; }
 .touch .touch-buttons button:active { background: #2a5367; border-color: #d1eff6; }
 .touch .touch-buttons #touch-fire:active { background: #ffd0a9; border-color: #ffe1c9; }
+.touch .touch-buttons #touch-suppress { color: #8ef5ff; font-variant-numeric: tabular-nums; }
 .touch .touch-buttons #touch-shield[data-ready=false],
 .touch .touch-buttons #touch-rocket[data-ready=false],
 .touch .touch-buttons #touch-flare[data-ready=false],
+.touch .touch-buttons #touch-suppress[data-ready=false],
 .touch .touch-buttons #touch-wingmateCmd[data-ready=false] { color: #a0b6c3; background: #102235e6; border-color: #7295a65c; box-shadow: none; }
 .touch .touch-buttons #touch-shield { font-variant-numeric: tabular-nums; }
 .touch .touch-buttons #touch-boost { position: relative; overflow: hidden; }
@@ -261,7 +263,7 @@ body.touch .keyboard-specific { display: none !important; }
   .touch .touch-buttons { right: max(12px, var(--safe-right)); bottom: calc(14px + var(--safe-bottom)); gap: 5px; }
   .touch .touch-buttons button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 7.5px; }
   .touch .touch-buttons #touch-fire { width: 58px; height: 58px; min-width: 44px; min-height: 44px; font-size: 11px; }
-  .touch .hud-bottom { left: calc(max(14px, var(--safe-left)) + 114px); right: calc(max(14px, var(--safe-right)) + 178px); bottom: calc(14px + var(--safe-bottom)); gap: 12px; }
+  .touch .hud-bottom { left: calc(max(14px, var(--safe-left)) + 110px); right: calc(max(12px, var(--safe-right)) + 216px); bottom: calc(14px + var(--safe-bottom)); gap: 10px; }
   .touch .hull-panel { width: 118px; flex: 0 0 118px; padding: 7px 0; }
   .touch .hull-panel > .field-label { font-size: 7px; letter-spacing: 0; }
   .touch .hull-panel > .field-label > b { font-size: 7px; letter-spacing: 0; }
@@ -290,7 +292,7 @@ body.touch .keyboard-specific { display: none !important; }
   .touch #menu { grid-template-columns: 1fr; }
   .touch .hero { grid-column: 1; max-width: 370px; }
   .touch .menu-footer { grid-column: 1; grid-row: 3; }
-  .touch .hud-bottom { left: calc(max(14px, var(--safe-left)) + 112px); right: calc(max(14px, var(--safe-right)) + 178px); gap: 8px; }
+  .touch .hud-bottom { left: calc(max(14px, var(--safe-left)) + 108px); right: calc(max(12px, var(--safe-right)) + 216px); gap: 8px; }
   .touch .hull-panel { width: 96px; flex-basis: 96px; }
   .touch .hull-panel > .field-label { font-size: 6px; }
   .touch .weapon-readouts { gap: 9px; }
