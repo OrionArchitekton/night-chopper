@@ -247,7 +247,8 @@
 #hud #boss-health { color: #f8d1a2; font: 12px/1.2 var(--mono); }
 #hud #boss-meter { height: 5px; background: #513c38; margin-top: 5px; }
 #hud #boss-fill { background: #ffb479; }
-#hud #toast { border-radius: 4px; font: 10px/1.4 var(--mono); padding: 9px 12px; text-align: left; }
+#hud #toast { border-radius: 4px; font: 10px/1.4 var(--mono); padding: 9px 12px; text-align: left; contain: layout style; will-change: opacity, transform; }
+#hud #toast[data-priority="critical"] { border-left: 3px solid #ff6b6b; background: #33151bf4; color: #ffdede; }
 #hud #flight-objective { top: max(154px, calc(var(--safe-top) + 142px)); left: max(24px, var(--safe-left)); background: var(--panel); }
 #hud #guide-title { color: #d0e4dc; font-size: 9px; }
 #hud #guide-text { font-size: 12px; }
@@ -339,7 +340,18 @@
   #hud #flight-timer { margin-left: auto; }
   #hud #aircraft-status { display: none; }
   #hud .target-bearing { padding-left: 9px; }
-  #hud .flight-alerts { top: calc(107px + var(--safe-top)); left: max(12px, var(--safe-left)); right: max(12px, var(--safe-right)); width: auto; gap: 4px; }
+  #hud .flight-alerts { top: calc(136px + var(--safe-top)); left: max(12px, var(--safe-left)); right: max(12px, var(--safe-right)); width: auto; gap: 4px; }
+  #hud .hud-bottom { left: max(12px, var(--safe-left)); right: max(12px, var(--safe-right)); justify-content: space-between; align-items: stretch; gap: 8px; }
+  #hud .hull-panel { width: 108px; flex: 0 0 108px; padding: 7px 9px; }
+  #hud .hull-value { margin: 3px 0; }
+  #hud .hull-value > strong { font-size: 26px; }
+  #hud .weapon-readouts { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px 6px; padding: 6px 8px; overflow: hidden; align-items: start; }
+  #hud .weapon-readouts > div { min-width: 0; }
+  #hud .weapon-readouts > div + div { padding-left: 0; border-left: 0; }
+  #hud .weapon-readouts .field-label { font-size: 7px; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  #hud .weapon-readouts .field-label kbd { display: none; }
+  #hud .weapon-readouts b, #hud .weapon-readouts > div + div b { font-size: 15px; margin-top: 2px; display: block; }
+  #hud .weapon-readouts > div:last-child b { font-size: 11px; margin-top: 4px; }
   #hud #boss-hud { padding: 7px 10px; }
   #hud #boss-name { font-size: 18px; }
   #hud #boss-hud .boss-ident, #hud #boss-hud .boss-telemetry { margin-bottom: 2px; }
@@ -491,17 +503,18 @@
 
 #flight-altitude { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #altitude-value { color: #d6e7ed; }
-.touch .touch-buttons { display: flex; align-items: flex-end; gap: 7px; }
+.touch .touch-buttons { display: flex; align-items: flex-end; gap: 6px; }
 .touch .touch-zone { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.touch .touch-zone-tactical { display: grid; grid-template-columns: repeat(2, 46px); gap: 6px; align-items: center; justify-items: center; }
 .touch .touch-buttons button,
 .touch .touch-buttons .altitude-button {
-  min-width: 44px; min-height: 44px; width: 48px; height: 48px; padding: 0; align-self: center;
+  min-width: 44px; min-height: 44px; width: 46px; height: 46px; padding: 0; align-self: center;
 }
 .touch .touch-buttons .altitude-button {
   border-radius: 14px; white-space: nowrap;
   background: #102c3be6; color: #cbf3ff; font-size: 9px;
 }
-.touch .touch-buttons #touch-fire { width: 64px; height: 64px; min-width: 44px; min-height: 44px; }
+.touch .touch-buttons #touch-fire { width: 62px; height: 62px; min-width: 44px; min-height: 44px; }
 @media (min-width: 761px) {
   #hud[data-clusters="4"] .hud-top { min-height: 68px; padding: max(10px, var(--safe-top)) max(22px, var(--safe-right)) 10px max(22px, var(--safe-left)); }
   #hud[data-clusters="4"] #rescue-strip {
@@ -517,16 +530,27 @@
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .touch .touch-buttons { gap: 5px; }
+  .touch .touch-zone-tactical { grid-template-columns: repeat(2, 44px); gap: 5px; }
+  .touch .touch-buttons button,
+  .touch .touch-buttons .altitude-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 7.5px; }
+  .touch .touch-buttons #touch-fire { width: 56px; height: 56px; min-width: 44px; min-height: 44px; }
+  .touch #hud .hud-bottom { left: calc(max(14px, var(--safe-left)) + 110px); right: calc(max(12px, var(--safe-right)) + 216px); }
+}
+@media (max-width: 395px) {
+  .touch #touch-stick { width: 102px; height: 102px; left: max(12px, var(--safe-left)); }
+  .touch .touch-buttons { right: max(10px, var(--safe-right)); gap: 5px; }
+  .touch .touch-zone-tactical { grid-template-columns: repeat(2, 44px); gap: 5px; }
   .touch .touch-buttons button,
   .touch .touch-buttons .altitude-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 7.5px; }
   .touch .touch-buttons #touch-fire { width: 58px; height: 58px; min-width: 44px; min-height: 44px; }
-  .touch #hud .hud-bottom { right: calc(max(14px, var(--safe-right)) + 178px); }
 }
 @media (max-width: 360px) {
-  .touch .touch-buttons { gap: 5px; }
+  .touch #touch-stick { width: 92px; height: 92px; left: max(10px, var(--safe-left)); }
+  .touch .touch-buttons { gap: 4px; right: max(8px, var(--safe-right)); }
+  .touch .touch-zone-tactical { grid-template-columns: repeat(2, 44px); gap: 4px; }
   .touch .touch-buttons button,
   .touch .touch-buttons .altitude-button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 7.5px; }
-  .touch .touch-buttons #touch-fire { width: 58px; height: 58px; min-width: 44px; min-height: 44px; }
+  .touch .touch-buttons #touch-fire { width: 54px; height: 54px; min-width: 44px; min-height: 44px; }
   #hud #rescue-strip { gap: 5px; font-size: 8px; }
   #hud .target-bearing { padding-left: 5px; }
 }

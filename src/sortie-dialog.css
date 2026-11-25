@@ -39,12 +39,17 @@
 .sortie-crew svg {width: 28px; height: 25px; fill: var(--crew-color);}
 .sortie-crew b {color: var(--crew-color); letter-spacing: 1.5px;}
 #overlay .sortie-scroll {
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 25px var(--sheet-inset) 22px;
+  scroll-padding-bottom: 28px;
+  padding: 22px var(--sheet-inset) 28px;
   scrollbar-width: thin;
   scrollbar-color: #69808b var(--sheet);
+}
+#overlay .setting-row {
+  padding: 11px 0;
 }
 #overlay .dialog-kicker {
   display: block;

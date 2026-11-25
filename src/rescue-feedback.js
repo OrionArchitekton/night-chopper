@@ -41,7 +41,7 @@ export function rescueCue(game, pickup, touch, waypoint = game.target) {
       return {
         kind: 'approach',
         title: (climb ? 'Climb' : 'Descend') + ' for the ' + (plane ? 'skyhook' : 'winch'),
-        detail: 'Hold ' + control + ' to reach ' + Math.ceil(min) + '–' + Math.floor(max) + ' m'
+        detail: 'Hold ' + control + ' to reach ' + Math.ceil(min) + '-' + Math.floor(max) + ' m'
       };
     }
   }

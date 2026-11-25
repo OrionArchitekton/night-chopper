@@ -11,7 +11,7 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
     return { kind: 'repair', icon: '+', title: nearBase ? 'REPAIRING AT BASE' : 'HULL LOW · FIND THE BLUE H', text: nearBase ? (plane ? 'Make another supply pass if you need more hull.' : 'Hover here to repair and reload.') : (plane ? 'Fly over the blue base to repair and reload.' : 'Hover above the blue base to repair and reload.') };
   }
   if ((p.icing ?? 0) >= 0.65) {
-    return { kind: 'repair', icon: '+', title: 'WING ICING · THAW OR COOLANT [V]', text: touch ? 'Drop below 17 m to thaw your rotors.' : 'Drop below 17 m or press V to purge ice.' };
+    return { kind: 'repair', icon: '+', title: 'WING ICING · THAW OR COOLANT [V]', text: touch ? 'Drop below 17 m or tap COOLANT to purge ice.' : 'Drop below 17 m or press V to purge ice.' };
   }
   if (game.enemies?.some(e => !e.dead && e.seekerPod && dist(p, e) < 42)) {
     return { kind: 'boss', icon: '◇', title: 'SEEKER POD CLOSING · EVADE [SHIFT]', text: touch ? 'Tap BOOST or FLARE as interceptors close in!' : 'Barrel-roll EVADE [Space/Shift] or FLARE [X] to shake pursuers.' };
@@ -24,7 +24,7 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
   }
   const hotFirebreak = (game.firebreakStates || []).find(fb => !fb.resolved && fb.timer < 30 && game.time > (fb.cooledUntil || 0));
   if (hotFirebreak) {
-    return { kind: 'rescue', icon: '↗', title: `FIREBREAK R${String(hotFirebreak.siteIndex + 1).padStart(2, '0')} · ${Math.ceil(hotFirebreak.timer)}s`, text: 'Fly near the lookout and press [V] Coolant or winch the crew!' };
+    return { kind: 'rescue', icon: '↗', title: `FIREBREAK R${String(hotFirebreak.siteIndex + 1).padStart(2, '0')} · ${Math.ceil(hotFirebreak.timer)}s`, text: touch ? 'Fly near the lookout and tap COOLANT or winch the crew!' : 'Fly near the lookout and press [V] Coolant or winch the crew!' };
   }
   const urgent = activeUrgentRescue(game);
   if (urgent && !game.isRescueLocked?.(urgent)) {
@@ -38,7 +38,7 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
     return { kind: 'boss', icon: '◇', title: `UPPER-AIR LIGHTNING · DROP BELOW 22 M (${Math.ceil(aws.remaining)}s)`, text: 'High altitude drains shield energy and triggers lightning strikes.' };
   }
   if (aws?.mode === 'active' && aws.hazard === 'low_haze' && p.y < 18) {
-    return { kind: 'boss', icon: '◇', title: `THERMAL HAZE · CLIMB ABOVE 18 M (${Math.ceil(aws.remaining)}s)`, text: 'Dense ground haze drains boost energy—climb cleanly above 18 m!' };
+    return { kind: 'boss', icon: '◇', title: `THERMAL HAZE · CLIMB ABOVE 18 M (${Math.ceil(aws.remaining)}s)`, text: 'Dense ground haze drains boost energy - climb cleanly above 18 m!' };
   }
   const ed = game.escortDefense;
   if (ed?.active) {

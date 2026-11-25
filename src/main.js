@@ -8,7 +8,7 @@ import { FlightGame } from './game.js';
 import { blackoutBossCue, drawBlackoutCue } from './blackout-ring.js';
 import { biomeBossCue } from './boss-signatures.js';
 import { laneContains } from './nc27-boss-encounters.js';
-import { FlightInput } from './input.js';
+import { FlightInput, consumeEdgeControls } from './input.js';
 import { AudioEngine } from './audio.js';
 import { VERSION, MISSIONS, PILOTS, AIRCRAFT, DIFFICULTIES, DIFFICULTY_PROFILES, TACTICAL_MODS, RISK_MODIFIERS, UPGRADES, UPGRADE_TRACK_IDS, TRACK_MAX_RANK, SAVE_SCHEMA_VERSION, SPECIALIST_KEYSTONES, STORM_SURGE_CONFIG, getSpecialistChoices, getSpecialistKeystone, cleanSpecializations, resolveLoadoutEffects, isStormSurgeUnlocked, WINGMATE_DOCTRINES, ENDLESS_PERKS, DAILY_MUTATORS, dailyMutatorForDate, CHALLENGE_RIBBONS, clamp, dist } from './config.js';
 import { readProgress, campaignFor, recordMission, recordEndless, recordStormSurge, loadoutForStage, resumeStageFor, markMissionStarted, savePreset, ribbonsForStage } from './progress.js';
@@ -17,6 +17,8 @@ import { AdaptiveQuality } from './adaptive-quality.js';
 import { flightGuide } from './flight-guide.js';
 import { pickupNotice, rescueCue } from './rescue-feedback.js';
 import { stageTwistFor, activeUrgentRescue, chooseRadioOrder } from './mission-overhaul.js';
+import { createHudNotificationQueue } from './hud-notifications.js';
+import { sanitizeUiText, trapDialogFocus } from './accessibility.js';
 
 const $=id=>document.getElementById(id);
 const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSave.data;
@@ -29,6 +31,10 @@ let recentPickup = null;
 let blackoutMarker = null;
 const damageArcTimers = { top: 0, right: 0, bottom: 0, left: 0 };
 let hitConfirmTimer = 0, killConfirmTimer = 0;
+const hudNotifications=typeof createHudNotificationQueue==='function'?createHudNotificationQueue():null;
+const cleanUi=typeof sanitizeUiText==='function'?sanitizeUiText:v=>String(v??'').replace(/[\u2013\u2014\u2015]/g,'-');
+const nowMs=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():0;
+let lastMenuTrigger=null;
 const handledResults=new WeakSet();
 const CAMPAIGN_RESCUES=MISSIONS.reduce((total,mission)=>total+(mission.evacueeTotal??mission.sites.length),0);
 const missionEvacCount=mission=>mission?.evacueeTotal??mission?.sites?.length??0;
@@ -59,7 +65,7 @@ const fieldGuide=mission=>FIELD_GUIDE[mission.mapKind]||FIELD_GUIDE.harbor;
 const missionBoss=mission=>mission.bossName||'Gunship';
 const weatherName=weather=>WEATHER_NAMES[weather?.kind]||'';
 const perfectResult=count=>Number.isFinite(count)&&count>0?` · ${count} PERFECT / +${count*250} BONUS`:'';
-function setText(id,value){const element=$(id);if(element.textContent!==value)element.textContent=value;}
+function setText(id,value){const element=$(id),clean=cleanUi(value);if(element&&element.textContent!==clean)element.textContent=clean;}
 function savedChoice(choices,value,fallback){return typeof value==='string'&&Object.hasOwn(choices,value)?value:fallback;}
 function setGuideIcon(kind){
   const iconKind=typeof kind==='string'&&Object.hasOwn(GUIDE_ICONS,kind)?kind:'controls',element=$('guide-icon');
@@ -113,7 +119,7 @@ function syncControlHints(){
   const flightArea=plane?'Airplane flight area. Fly through green rescue rings.':'Helicopter flight area. Release movement above green rescue rings to winch.';
   const movement=plane?(touch?'Use the stick to bank and change speed.':'A and D bank. W and S change speed.'):(touch?'Use the stick to fly.':'WASD flies.');
   const altitude=touch?'Hold UP to climb or DOWN to descend.':'Hold R to climb or F to descend.';
-  const actions=touch?'Right buttons fire, launch rockets, boost and shield.':'Mouse aims and fires. Space assists fire. Escape pauses.';
+  const actions=touch?'Right buttons fire, launch rockets, boost, shield, flare and coolant.':'Mouse aims and fires. Space assists fire. Escape pauses.';
   $('game-canvas').setAttribute('aria-label',[flightArea,movement,altitude,actions].join(' '));
 }
 function chooseQuality(preference){
@@ -168,14 +174,14 @@ function cycleCamera(){
   settings.camera=order[(order.indexOf(settings.camera)+1)%order.length];
   persist();
   const labels={mission:'MISSION DEFAULT',close:'CLOSE CHASE',overview:'OVERHEAD'};
-  if(game?.state==='playing')toast(`CAMERA · ${labels[settings.camera]}`,1900);
+  if(game?.state==='playing')toast(`CAMERA · ${labels[settings.camera]}`,1900,'neutral','camera');
   if(audioStarted)audio.play('ui');
 }
 function toggleVisor(){
   if(graphicsRecovery!=='ready'||!game||game.state!=='playing'||!view)return;
   const active=view.toggleVisor();
   if(audioStarted)audio.play('visorToggle',{active});
-  toast(active?'THERMAL / NVG VISOR ON':'VISOR STANDBY',1600,'neutral');
+  toast(active?'THERMAL / NVG VISOR ON':'VISOR STANDBY',1600,'neutral','visor');
   updateHUD();
 }
 function cycleDoctrine(){
@@ -183,7 +189,7 @@ function cycleDoctrine(){
   const {doctrine,name}=game.cycleWingmateDoctrine();
   const doc=WINGMATE_DOCTRINES[doctrine];
   if(audioStarted)audio.play('wingmateDoctrine');
-  toast(`WINGMATE DOCTRINE · ${(name||doc?.name||doctrine).toUpperCase()}`,2000,'neutral');
+  toast(`WINGMATE DOCTRINE · ${(name||doc?.name||doctrine).toUpperCase()}`,2000,'neutral','doctrine');
   updateHUD();
 }
 function renderRibbonList(ribbonIds=[]){
@@ -193,7 +199,11 @@ function renderRibbonList(ribbonIds=[]){
   return `<div class="ribbon-list">${items.map(r=>`<span class="ribbon-tag" title="${r.description}">${r.label}</span>`).join('')}</div>`;
 }
 function updateSoundButtons(){for(const id of ['menu-sound','game-sound']){$(id).textContent=settings.muted?'♪̸':'♫';$(id).setAttribute('aria-label',settings.muted?'Unmute sound':'Mute sound');$(id).setAttribute('aria-pressed',String(!settings.muted));$(id).title=settings.muted?'Sound off · M':'Sound on · M';}}
-function toast(text,duration=3500,tone='neutral'){$('toast').textContent=text;$('toast').dataset.tone=tone;toastUntil=performance.now()+duration;$('toast').classList.add('visible');}
+function toast(text,duration=3500,tone='neutral',category=''){
+  const el=$('toast'),t=nowMs();
+  if(hudNotifications){hudNotifications.push({text,duration,tone,category,now:t},el);return;}
+  el.textContent=text;el.dataset.tone=tone;toastUntil=t+duration;el.classList.add('visible');
+}
 function closeDialog(){$('overlay').hidden=true;}
 function dialog(kicker,title,description){
   clearInputs();
@@ -203,12 +213,12 @@ function dialog(kicker,title,description){
   overlay.style.setProperty('--crew-color',crew.color);
   $('sortie-strip').hidden=!game;
   if(game){
-    $('sortie-pilot').textContent=crew.name+' / '+crew.callsign;
-    $('sortie-airframe').textContent=AIRCRAFT[game.aircraft].model+' '+AIRCRAFT[game.aircraft].name;
+    $('sortie-pilot').textContent=cleanUi(crew.name+' / '+crew.callsign);
+    $('sortie-airframe').textContent=cleanUi(AIRCRAFT[game.aircraft].model+' '+AIRCRAFT[game.aircraft].name);
   }
-  $('dialog-kicker').textContent=kicker;
-  $('dialog-title').textContent=title;
-  $('dialog-description').textContent=description;
+  $('dialog-kicker').textContent=cleanUi(kicker);
+  $('dialog-title').textContent=cleanUi(title);
+  $('dialog-description').textContent=cleanUi(description);
   $('dialog-content').replaceChildren();
   $('dialog-actions').replaceChildren();
   overlay.hidden=false;
@@ -369,7 +379,7 @@ function syncMenu(){
   const continuing=!endless&&!daily&&!stormSurge&&saved.started&&saved.inProgress&&selectedMission===resumeStage;
   $('launch').disabled=locked;
   $('launch-title').textContent=locked?'CLEAR LEVEL '+selectedMission+' FIRST':daily?'DAILY SORTIE · LEVEL '+(selectedMission+1):stormSurge?'STORM SURGE · LEVEL '+(selectedMission+1):endless?'NIGHT-SHIFT · LEVEL '+(selectedMission+1):(continuing?'CONTINUE LEVEL ':saved.records[selectedMission]?'REPLAY LEVEL ':'FLY LEVEL ')+(selectedMission+1);
-  $('launch-kicker').textContent=locked?'LOCKED MAP':(daily?`${dailyInfo.mutator.tag} · `:stormSurge?'STORM SURGE (+35%) · ':endless?'ENDLESS PATROL · ':'')+PILOTS[pilot].callsign+' / '+AIRCRAFT[aircraft].model;
+  $('launch-kicker').textContent=cleanUi(locked?'LOCKED MAP':(daily?`${dailyInfo.mutator.tag} · `:stormSurge?'STORM SURGE (+35%) · ':endless?'ENDLESS PATROL · ':'')+PILOTS[pilot].callsign+' / '+AIRCRAFT[aircraft].model);
   const next=$('campaign-continue');next.hidden=endless||daily||stormSurge||!saved.started||selectedMission===resumeStage;
   $('continue-kicker').textContent=saved.inProgress?'CONTINUE YOUR CAMPAIGN':'RETURN TO YOUR LATEST MAP';
   $('continue-title').textContent='Level '+(resumeStage+1)+' · '+MISSIONS[resumeStage].name;
@@ -390,7 +400,7 @@ function syncMenu(){
   }
   const records=Object.values(saved.records),wings=records.reduce((total,r)=>total+r.medal,0);
   $('campaign-map-count').textContent=records.length+' / '+MISSIONS.length+' CLEARED · '+wings+' / '+(MISSIONS.length*3)+' WINGS';
-  $('craft-model').textContent=AIRCRAFT[aircraft].model;$('craft-type').textContent=AIRCRAFT[aircraft].tag;
+  $('craft-model').textContent=cleanUi(AIRCRAFT[aircraft].model);$('craft-type').textContent=cleanUi(AIRCRAFT[aircraft].tag);
   const endlessBadge=$('endless-best');
   if(endlessBadge){
     const bw=progress.endless?.bestWave||0,sc=progress.stormSurge?.clears||0;
@@ -459,7 +469,7 @@ function beginFlying(){
   if(graphicsRecovery!=='ready'||game?.state!=='briefing')return;
   closeDialog();screen='playing';game.start();input.reset();input.setEnabled(true);accumulator=0;lastFrame=performance.now();$('game-canvas').focus({preventScroll:true});document.body.classList.add('playing');resumeAudio();audio.setWeather(game.mission.weather,true);audio.play('boost');
   const hint=`${missionBoss(game.mission).toUpperCase()} GUARDS THE FINAL RESCUE`;
-  toast(`LEVEL ${game.stage+1} · ${game.mission.name.toUpperCase()} — ${hint}`,4800);
+  toast(`LEVEL ${game.stage+1} · ${game.mission.name.toUpperCase()} : ${hint}`,4800,'neutral','missionIntro');
 }
 function updateDeckReadiness(state='preparing'){
   const el=$('deck-readiness');
@@ -524,6 +534,7 @@ function enterMission(next,autoStart=false){
     return;
   }
   transition=null;game=next;selectedMission=next.stage;recentPickup=null;hitstopElapsed=0;
+  hudNotifications?.clear(nowMs(),$('toast'));toastUntil=0;
   game.reduceMotion=Boolean(settings.reduceMotion);
   game.smartAltitude=settings.smartAltitude!==false;
   if(!next.endless&&!next.dailyChallenge&&!next.stormSurge){markMissionStarted(progress,next.aircraft,next.difficulty,next.stage);persist();}
@@ -598,7 +609,7 @@ function startMission(){
   }
   enterMission(nextGame);
 }
-function goMenu(){transition=null;pendingLaunch=null;hitstopElapsed=0;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view?.setVisor?.(false);view?.setMenu?.(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();updateDeckReadiness(view?'ready':'preparing');$('launch').focus({preventScroll:true});}
+function goMenu(){transition=null;pendingLaunch=null;hitstopElapsed=0;hudNotifications?.clear(nowMs(),$('toast'));toastUntil=0;saveScore();clearInputs();screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view?.setVisor?.(false);view?.setMenu?.(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();updateDeckReadiness(view?'ready':'preparing');$('launch').focus({preventScroll:true});}
 function resume(){if(graphicsRecovery!=='ready'||!game||game.state!=='paused')return;closeDialog();screen='playing';game.resume();input.reset();input.setEnabled(true);audioUnlock();resumeAudio();audio.setWeather(game.mission.weather,true);document.body.classList.add('playing');$('game-canvas').focus({preventScroll:true});}
 function pause(){if(!game||game.state!=='playing')return;game.pause();screen='paused';audio.setPaused(true);showPause();}
 function showEndlessDraft(){
@@ -618,7 +629,7 @@ function showEndlessDraft(){
     const picked=draft.find(p=>p.id===id);
     game.applyEndlessPerk(id);
     if(audioStarted)audio.play('perkPicked');
-    if(picked)toast(`PERK ACTIVE · ${picked.name.toUpperCase()}`,2400,'perfect');
+    if(picked)toast(`PERK ACTIVE · ${picked.name.toUpperCase()}`,2400,'perfect','perkPicked');
     resume();
     updateHUD();
   }));
@@ -648,9 +659,9 @@ function showManual(paused=false){
   const keyboard=plane?[['A / D · ← / →','Bank left or right'],['W / S · ↑ / ↓','Speed up or slow down'],['MOUSE + CLICK','Fire in the forward arc'],['SPACE','Assisted fire at a drone ahead']]:[['WASD / ARROWS','Fly in any direction'],['RELEASE MOVEMENT','Match the rescue and lower the winch'],['MOUSE + CLICK','Aim and hold to fire'],['SPACE','Assisted fire at a nearby drone']];
   keyboard.push(['R / F','Climb / descend. Release to level out.'],['E / RIGHT CLICK','Launch a guided rocket'],['SHIFT','Boost (tap near shots to Evade)'],['Q','Shield for 3 seconds'],['X','Countermeasure flares (decoy incoming fire)'],['V','Coolant purge (cool heat bursts & boost winch)'],['G','Command active wingmate strike or drop'],['B','Cycle wingmate doctrine (Escort / Breaker / Pathfinder)'],['N','Toggle Thermal / Night-Vision visor'],['C','Cycle camera view'],['ESC / P','Pause the flight'],['M','Toggle sound']);
   const touch=plane?[['LEFT / RIGHT','Bank with the left stick'],['STICK UP / DOWN','Change speed with the left stick']]:[['LEFT STICK','Fly in any direction'],['LET GO','Match a rescue and lower the winch']];
-  touch.push(['▲ UP / ▼ DOWN','Hold to climb or descend. Release to level out.'],['HOLD FIRE',plane?'Assisted shots in front of your plane':'Assisted shots toward nearby drones'],['TAP ROCKET','Launch a guided rocket'],['HOLD BOOST','Speed up — recharges when released'],['TAP SHIELD','3 seconds of protection'],['Ⅱ BUTTON','Pause and open settings']);
+  touch.push(['▲ UP / ▼ DOWN','Hold to climb or descend. Release to level out.'],['HOLD FIRE',plane?'Assisted shots in front of your plane':'Assisted shots toward nearby drones'],['TAP ROCKET','Launch a guided rocket'],['HOLD BOOST','Speed up; recharges when released'],['TAP SHIELD','3 seconds of protection'],['TAP FLARE','Decoy incoming missiles and break spotlight lock'],['TAP COOLANT','Purge icing/heat stress and boost winch speed'],['TAP RELAY','Command active wingmate strike or supply drop'],['Ⅱ BUTTON','Pause and open settings']);
   const rows=items=>items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('');
-  $('dialog-content').innerHTML='<div class="manual-grid keyboard-specific">'+rows(keyboard)+'</div><div class="manual-grid touch-specific">'+rows(touch)+'</div><p class="perfect-tip"><strong>✦ PERFECT RESCUE · +250</strong><span>'+(plane?'Avoid hits and fly through the center of a moving skyhook ring.':'Stay centered above a moving deck. Finish the winch without taking a hit.')+'</span></p><section class="patrol-school" aria-label="Enemy patrol guide"><h3>Know your patrols</h3><div class="patrol-guide"><article data-role="chaser"><span>KEEP MOVING</span><strong>Chaser &amp; Jammer</strong><p>Jammers scramble radar and harden nearby foes—drop them early.</p></article><article data-role="escort"><span>FLY AROUND IT</span><strong>Shield &amp; Flak AA</strong><p>Flak shells punish altitude &gt;24 m. Fly low under cover.</p></article><article data-role="bomber"><span>LEAVE THE RING</span><strong>Bomber &amp; Pylons</strong><p>Clear orange rings before blast. Break boss Relay Pylons first!</p></article></div></section><section class="boss-school"><span>CABIN CAPACITY &amp; BOSS PHASES</span><strong>Bring squads home. Break the boss relays.</strong><p>Your cabin holds 2–4 survivors at once—offload at the blue H to repair hull. Named bosses deploy Shield Relay Pylons at 60% and 30% HP; shatter the cyan crystals, then '+(plane?'fly through the final ring':'lower the winch')+' to finish.</p></section><div class="flight-record"><span>CHASE YOUR PERSONAL BEST</span><strong>Gold: under 3:10 and less than 45 damage.</strong><small>Silver: less than 160 damage. Every completed rescue mission earns wings. Your best time, score, and medal stay on the map card.</small></div><p class="manual-note"><strong>'+MISSIONS.length+' maps. '+CAMPAIGN_RESCUES+' people to save.</strong> Snow, rain, fire and ash make each route different. Leave marked hazard rings before the warning ends. Boss defeated + everyone rescued = level complete.<br><br>Choose an upgrade between levels. After level '+MISSIONS.length+', the campaign ends until you choose to replay. '+(plane?'Fly over the blue base to repair and reload.':'Hover above the blue H to repair and reload.')+'<br><br>Continue returns you to your current level with saved upgrades. It starts that mission fresh. Back up or restore progress in Settings.</p>';
+  $('dialog-content').innerHTML='<div class="manual-grid keyboard-specific">'+rows(keyboard)+'</div><div class="manual-grid touch-specific">'+rows(touch)+'</div><p class="caption-note keyboard-specific">Controller: Left Stick flies · Right Stick aims · RB / D-Pad Up climb · LB / D-Pad Down descend · RT/A fire · LT/X rocket salvo · B shield · Y flare · R3 coolant · D-Pad Right wingmate relay · D-Pad Left / View doctrine (hold View visor, View+Y camera) · L3 boost · Menu pause.</p><p class="perfect-tip"><strong>✦ PERFECT RESCUE · +250</strong><span>'+(plane?'Avoid hits and fly through the center of a moving skyhook ring.':'Stay centered above a moving deck. Finish the winch without taking a hit.')+'</span></p><section class="patrol-school" aria-label="Enemy patrol guide"><h3>Know your patrols</h3><div class="patrol-guide"><article data-role="chaser"><span>KEEP MOVING</span><strong>Chaser &amp; Jammer</strong><p>Jammers scramble radar and harden nearby foes: drop them early.</p></article><article data-role="escort"><span>FLY AROUND IT</span><strong>Shield &amp; Flak AA</strong><p>Flak shells punish altitude &gt;24 m. Fly low under cover.</p></article><article data-role="bomber"><span>LEAVE THE RING</span><strong>Bomber &amp; Pylons</strong><p>Clear orange rings before blast. Break boss Relay Pylons first!</p></article></div></section><section class="boss-school"><span>CABIN CAPACITY &amp; BOSS PHASES</span><strong>Bring squads home. Break the boss relays.</strong><p>Your cabin holds 4-6 survivors at once: offload at the blue H to repair hull. Named bosses deploy Shield Relay Pylons at 60% and 30% HP; shatter the cyan crystals, then '+(plane?'fly through the final ring':'lower the winch')+' to finish.</p></section><div class="flight-record"><span>CHASE YOUR PERSONAL BEST</span><strong>Gold: under 3:10 and less than 45 damage.</strong><small>Silver: less than 160 damage. Every completed rescue mission earns wings. Your best time, score, and medal stay on the map card.</small></div><p class="manual-note"><strong>'+MISSIONS.length+' maps. '+CAMPAIGN_RESCUES+' people to save.</strong> Snow, rain, fire and ash make each route different. Leave marked hazard rings before the warning ends. Boss defeated + everyone rescued = level complete.<br><br>Choose an upgrade between levels. After level '+MISSIONS.length+', the campaign ends until you choose to replay. '+(plane?'Fly over the blue base to repair and reload.':'Hover above the blue H to repair and reload.')+'<br><br>Continue returns you to your current level with saved upgrades. It starts that mission fresh. Back up or restore progress in Settings.</p>';
   action(paused?'BACK TO FLIGHT':'READY FOR TAKEOFF',()=>{if(paused)resume();else{screen='menu';closeDialog();$('launch').focus();}},true);focusDialog();
 }
 function showSettings(paused=false){
@@ -660,7 +671,7 @@ function showSettings(paused=false){
   const volRows=AUDIO_BUSES.map(bus=>{
     const pct=Math.round((settings.volumes?.[bus]??1)*100);
     const label={master:'Master volume',music:'Music bus',sfx:'Effects bus',ambience:'Ambience bus'}[bus];
-    const hint={master:'Overall mix ceiling',music:'Synth score intensity',sfx:'Weapons, engines and alerts',ambience:'Wind, rotor wash and weather'}[bus];
+    const hint={master:'Overall mix ceiling',music:'Synth score intensity',sfx:'Weapons, engines and alerts',ambience:'Wind, weather and environment'}[bus];
     return `<label class="setting-row"><span>${label}<small>${hint} (<b id="setting-vol-${bus}-val">${pct}%</b>)</small></span><input id="setting-vol-${bus}" type="range" min="0" max="100" step="1" value="${pct}"></label>`;
   }).join('');
   $('dialog-content').innerHTML='<label class="setting-row"><span>Sound effects<small>Engines, weather, rescue signals and warnings</small></span><input id="setting-sound" type="checkbox" '+checked(!settings.muted)+'></label><label class="setting-row"><span>Original soundtrack<small>A quiet synth score that builds with the action</small></span><input id="setting-music" type="checkbox" '+checked(settings.music)+'></label>'+volRows+'<label class="setting-row"><span>Visual quality<small>Auto keeps phones light and adapts if flight slows down</small></span><select id="setting-quality"><option value="auto" '+selected('auto')+'>Auto</option><option value="high" '+selected('high')+'>High</option><option value="low" '+selected('low')+'>Performance</option></select></label><label class="setting-row"><span>Flight camera<small>Ember Ridge opens with a close valley view</small></span><select id="setting-camera"><option value="mission">Mission default</option><option value="close">Close chase</option><option value="overview">Overhead</option></select></label><label class="setting-row"><span>Flight guidance<small>Helpful cues for controls, repairs and the last rescue</small></span><input id="setting-coach" type="checkbox" '+checked(settings.coach)+'></label><label class="setting-row"><span>Smart Altitude Assist<small>Gently guides cruise altitude above terrain and rescue rings</small></span><input id="setting-smart-altitude" type="checkbox" '+checked(settings.smartAltitude!==false)+'></label><label class="setting-row"><span>Reduce motion<small>Steady camera and quieter flight effects</small></span><input id="setting-motion" type="checkbox" '+checked(settings.reduceMotion)+'></label><section class="save-tools"><span class="field-label">YOUR CAMPAIGN</span><p>Keep a copy of all aircraft, difficulty, upgrade and medal progress.</p><div><button id="save-backup" class="secondary">BACK UP PROGRESS ↓</button><button id="load-backup" class="secondary" '+(paused?'disabled':'')+'>RESTORE A BACKUP ↑</button><input id="restore-file" type="file" accept=".json,application/json" hidden></div><small id="backup-status" role="status">'+(saveStatus==='unavailable'?'Browser saving is unavailable. Download a backup before leaving.':paused?'Return to the hangar to restore a backup.':'Progress is saved on this browser. A downloaded backup can move it to another one.')+'</small></section><p class="caption-note">Headphones bring out the engines and weather. If sound is silent, check the device volume and the game sound button.</p>';
@@ -790,7 +801,7 @@ function missionComplete(){
   // Give the player time to read and change the next contract on either input device.
   const holdForContract=()=>{if(transition&&!transition.held)hold.click();};
   renderTransitionKeystones(transition.upgrade,holdForContract);
-  document.querySelectorAll('[data-upgrade]').forEach(b=>b.addEventListener('click',()=>{if(!prepareNextFlight(b.dataset.upgrade))return;document.querySelectorAll('[data-upgrade]').forEach(card=>{const chosen=card===b;card.setAttribute('aria-pressed',String(chosen));card.querySelector('i').textContent=chosen?'✓':'+';});renderTransitionKeystones(b.dataset.upgrade,holdForContract);audio.play('ui');}));
+  $('dialog-content').querySelectorAll('[data-upgrade]').forEach(b=>b.addEventListener('click',()=>{if(!prepareNextFlight(b.dataset.upgrade))return;$('dialog-content').querySelectorAll('[data-upgrade]').forEach(card=>{const chosen=card===b;card.setAttribute('aria-pressed',String(chosen));card.querySelector('i').textContent=chosen?'✓':'+';});renderTransitionKeystones(b.dataset.upgrade,holdForContract);audio.play('ui');}));
   bindContractChoice(transition.next,holdForContract);
   $('accept-contract').addEventListener('focus',holdForContract);
   $('accept-contract').addEventListener('change',holdForContract);
@@ -904,11 +915,14 @@ function updateWarningHUD(){
     }
   }
   const visible=!!warning?.text;
-  $('flight-warning').hidden=!visible;$('hud').classList.toggle('has-flight-warning',visible);
+  const fwEl=$('flight-warning');
+  fwEl.hidden=!visible;$('hud').classList.toggle('has-flight-warning',visible);
   if(!visible)return;
-  $('flight-warning').dataset.kind=warning.kind||'danger';
-  $('flight-warning').dataset.effect=warning.effect||'';
-  $('flight-warning').dataset.phase=warning.phase||'warning';
+  const urgentAria=warning.phase==='active'||warning.kind==='sam'||warning.kind==='flak'?'assertive':'polite';
+  if(fwEl.getAttribute?.('aria-live')!==urgentAria)fwEl.setAttribute?.('aria-live',urgentAria);
+  fwEl.dataset.kind=warning.kind||'danger';
+  fwEl.dataset.effect=warning.effect||'';
+  fwEl.dataset.phase=warning.phase||'warning';
   setText('warning-label',warning.effect==='snow'?'BLIZZARD GUST':WARNING_LABELS[warning.kind]||'FLIGHT WARNING');
   const divider=WARNING_LABELS[warning.kind]?warning.text.indexOf(' · '):-1;
   setText('warning-text',divider>=0?warning.text.slice(divider+3):warning.text);
@@ -1169,11 +1183,11 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
       const site=game.rescues[contract.siteIndex];
       const band=game.rescueAltitudeRange(site);
       if(contract.status==='incomplete')progress='Signal missed · +0';
-      else if(!contract.progress)progress=`Rescue ${contract.number} · Amber ring 40–48 m`;
-      else progress=`Rescue ${contract.number} · ${plane?'Skyhook':'Winch'} ${Math.ceil(band.min)}–${Math.floor(band.max)} m`;
+      else if(!contract.progress)progress=`Rescue ${contract.number} · Amber ring 40-48 m`;
+      else progress=`Rescue ${contract.number} · ${plane?'Skyhook':'Winch'} ${Math.ceil(band.min)}-${Math.floor(band.max)} m`;
     }
     if(contract.type==='rescue-approach'&&contract.status!=='complete'){
-      progress=contract.status==='incomplete'?'Gate missed · +0':gate?`Gate ${contract.progress+1}/2 · ${gate.y-contract.tolerance}–${gate.y+contract.tolerance} m`:`${plane?'Skyhook':'Winch'} Rescue ${contract.number}`;
+      progress=contract.status==='incomplete'?'Gate missed · +0':gate?`Gate ${contract.progress+1}/2 · ${gate.y-contract.tolerance}-${gate.y+contract.tolerance} m`:`${plane?'Skyhook':'Winch'} Rescue ${contract.number}`;
     }
     if(contract.type==='critical-evacuation'){
       if(contract.status==='complete')progress=`Home safe · +${contract.reward}`;
@@ -1234,7 +1248,7 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   if(scanning&&!locked&&target.index===game.contract.siteIndex&&dist(p,target)<60&&!cue){
     const low=game.contract.height-game.contract.tolerance,high=game.contract.height+game.contract.tolerance;
     const title=p.y<low?'Climb to the signal':p.y>high?'Descend to the signal':'Cross the amber ring';
-    cue={kind:'approach',title,detail:`Rescue ${game.contract.number} · ${low}–${high} m on the altimeter`};
+    cue={kind:'approach',title,detail:`Rescue ${game.contract.number} · ${low}-${high} m on the altimeter`};
   }
   if(gate&&!locked&&(!cue||cue.kind==='approach')&&dist(p,gate)<45){
     const delta=gate.y-p.y, action=Math.abs(delta)<=game.contract.tolerance?'Cross the amber ring':delta>0?'Climb to the gate':'Descend to the gate';
@@ -1252,6 +1266,13 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   if(touchFlare){
     touchFlare.dataset.ready=String((p.flareCd??0)<=0||(p.flareActive??0)>0);
     touchFlare.textContent=(p.flareActive??0)>0?'ACTIVE':(p.flareCd??0)>0?Math.ceil(p.flareCd)+'s':'FLARE';
+  }
+  const touchSuppress=$('touch-suppress');
+  if(touchSuppress){
+    const suppressReady=(p.suppressCd??0)<=0||(p.winchBoost??0)>0;
+    touchSuppress.dataset.ready=String(suppressReady);
+    touchSuppress.textContent=(p.winchBoost??0)>0?'ACTIVE':(p.suppressCd??0)>0?Math.ceil(p.suppressCd)+'s':'COOLANT';
+    touchSuppress.setAttribute('aria-label',(p.winchBoost??0)>0?'Coolant active':(p.suppressCd??0)>0?'Coolant recharges in '+Math.ceil(p.suppressCd)+' seconds':'Deploy coolant purge');
   }
   const touchRelay=$('touch-wingmateCmd');
   if(touchRelay){
@@ -1419,13 +1440,13 @@ function handleEvents(){for(const e of game.drainEvents()){
     recentPickup=pickupNotice(game,e);
     audio.play(e.perfect?'perfectRescue':'rescue',cue);
     input?.rumble?.(0.2,0.35,90);
-    if(e.hotZone){audio.play('hotZone',cue);if(!e.perfect)toast('HOT-ZONE MEDEVAC · +150',2000,'perfect');}
-    else if(e.urgent&&!e.perfect){toast('PRIORITY RESCUE · +300',2000,'perfect');}
-    else if(e.steadyHoist&&!e.perfect){toast('STEADY HOIST · +100',2000,'perfect');}
+    if(e.hotZone){audio.play('hotZone',cue);if(!e.perfect)toast('HOT-ZONE MEDEVAC · +150',2000,'perfect','hotZone');}
+    else if(e.urgent&&!e.perfect){toast('PRIORITY RESCUE · +300',2000,'perfect','priorityRescue');}
+    else if(e.steadyHoist&&!e.perfect){toast('STEADY HOIST · +100',2000,'perfect','steadyHoist');}
   }
   else if(e.type==='radarDestroyed'){
     audio.play('radarDestroyed',{...cue,volume:vol});
-    if(e.text)toast(e.text,2600,'perfect');
+    if(e.text)toast(e.text,2600,'perfect','radarDestroyed');
     input?.rumble?.(0.55,0.35,160);
   }
   else if(e.type==='winchTick')audio.play('winchTick',{...cue,progress:e.progress});
@@ -1443,7 +1464,7 @@ function handleEvents(){for(const e of game.drainEvents()){
   else if(e.type==='salvoFire'){
     audio.play('salvoFire',cue);
     input?.rumble?.(0.42,0.32,140);
-    if(e.text)toast(e.text,1800,'perfect');
+    if(e.text)toast(e.text,1800,'perfect','salvoFire');
   }
   else if(e.type==='gpwsPullUp'){
     audio.play('gpws',{volume:0.95});
@@ -1463,59 +1484,60 @@ function handleEvents(){for(const e of game.drainEvents()){
   if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow')audio.play('thunder',{...cue,volume:vol});
   if(e.type==='weatherFront')audio.play(e.phase==='active'&&e.lightning?'thunder':'weatherFront');
   if(e.type==='bossIncoming'){
-    toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} INBOUND · DEFEAT TO UNLOCK THE FINAL RESCUE`,5000,'boss');
+    toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} INBOUND · DEFEAT TO UNLOCK THE FINAL RESCUE`,5000,'boss','bossIncoming');
   }else if(e.type==='bossSpawn'){
-    if (!game.boss?.encounter) toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} HAS ARRIVED · FOLLOW THE BOSS MARKER`,3500,'boss');
+    if (!game.boss?.encounter) toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} HAS ARRIVED · FOLLOW THE BOSS MARKER`,3500,'boss','bossSpawn');
+    else if (hudNotifications) hudNotifications.dismissCategory('bossIncoming',nowMs(),$('toast'));
     else $('toast').classList.remove('visible');
   }else if(e.type==='bossDown'){
     killConfirmTimer=Math.max(killConfirmTimer,0.28);
     input?.rumble?.(0.75,0.5,240);
-    toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect');
+    toast(`${(e.bossName||game.bossName||missionBoss(game.mission)).toUpperCase()} DOWN · ${e.unlocked?'FINAL RESCUE UNLOCKED. GO BRING THEM HOME!':'KEEP RESCUING. THE LAST PICKUP IS CLEAR.'}`,4500,'perfect','bossDown');
   }else if(e.type==='hotExfil'){
     audio.setHotExfil?.(true);
-    toast(e.text||'HOT EXTRACTION · RETURN TO BASE!',4200,'boss');
+    toast(e.text||'HOT EXTRACTION · RETURN TO BASE!',4200,'boss','hotExfil');
   }else if(e.type==='hotExfilComplete'){
     audio.setHotExfil?.(false);
-    toast(e.text||'HOT EXTRACTION COMPLETE!',3400,'perfect');
+    toast(e.text||'HOT EXTRACTION COMPLETE!',3400,'perfect','hotExfilComplete');
   }else if(e.type==='rookieGuard'||e.type==='overdrive'){
-    toast(e.text,2600,'perfect');
+    toast(e.text,2600,'perfect',e.type);
   }else if(e.type==='spotted'){
-    toast(e.text||'SEARCHLIGHT LOCK · POP FLARES [X] TO BREAK',2400,'boss');
+    toast(e.text||'SEARCHLIGHT LOCK · POP FLARES [X] TO BREAK',2400,'boss','spotted');
   }else if(e.type==='radarJam'||e.type==='bossSignature'){
     if(e.type==='bossSignature')audio.play('warning',{...cue,volume:vol});
-    if(e.text)toast(e.text,2600,'boss');
+    if(e.text)toast(e.text,2600,'boss',e.type);
   }else if(e.type==='endlessWave'){
     view?.setUpgrades?.(game.upgrades,progress.livery);
-    if(e.text)toast(e.text,3400,'perfect');
+    if(e.text)toast(e.text,3400,'perfect','endlessWave');
   }else if(e.type==='blackoutSurge'||e.type==='blackout_surge'){
     audio.play('blackoutSurge',{...cue,volume:0.95});
     input?.rumble?.(0.5,0.35,160);
-    if(e.text)toast(e.text,3400,'boss');
+    if(e.text)toast(e.text,3400,'boss','blackoutSurge');
   }else if(e.type==='afterlightPowerRestored'||e.type==='afterlightLifeboat'){
     audio.play('approachGate',cue);
-    if(e.text)toast(e.text,3000,'perfect');
+    if(e.text)toast(e.text,3000,'perfect',e.type);
   }else if(e.type==='afterlightSubstationDestroyed'||e.type==='afterlightPhase'){
     audio.play(e.type==='afterlightPhase'?'warning':'chainBlast',{...cue,volume:vol});
-    if(e.text)toast(e.text,2800,'boss');
+    if(e.text)toast(e.text,2800,'boss',e.type);
   }else if(e.type==='evade'||e.type==='chainBlast'||e.type==='hardpointBreak'||e.type==='suppress'||e.type==='missileIntercept'||e.type==='ambushKill'||(e.type==='flare'&&e.text)){
-    toast(e.text,2000,'perfect');
+    toast(e.text,2000,'perfect',e.type);
   }else if(e.type==='samLaunch'&&e.text){
-    toast(e.text,2200,'boss');
+    toast(e.text,2200,'boss','samLaunch');
   }else if(e.type==='wingmateOrder'&&e.text){
-    toast(e.text,2200,'neutral');
+    toast(e.text,2200,'neutral','wingmateOrder');
   }else if(e.type==='weatherFront'&&e.text){
-    toast(e.text,2600,'neutral');
+    toast(e.text,2600,'neutral','weatherFront');
   }else if(e.type==='crit'&&e.text){
-    toast(e.text,1400,'perfect');
+    toast(e.text,1400,'perfect','crit');
   }else if(['cabinFull','zoneUnlocked','jammerDown','pylonsCleared','radioOrder','radioChoice','radioOrderComplete','urgentCall','firebreakSaved','farpCaptured','beaconHacked','dropshipIntercepted','wingmateActive','slingLoaded','slingDelivered','escortCleared','supplyCrate','streakBonus','spotterSaved'].includes(e.type)){
     const soundName=['farpCaptured','beaconHacked','dropshipIntercepted','wingmateActive','slingLoaded','slingDelivered','escortCleared','supplyCrate','streakBonus','spotterSaved'].includes(e.type)?e.type:(e.type==='radioOrderComplete'||e.type==='zoneUnlocked'||e.type==='pylonsCleared'?'approachGate':'ui');
     audio.play(soundName,cue);
-    if(e.text)toast(e.text,e.type==='radioChoice'?4200:3000,e.type==='cabinFull'||e.type==='radioOrder'?'boss':e.type==='radioChoice'?'neutral':'perfect');
+    if(e.text)toast(e.text,e.type==='radioChoice'?4200:3000,e.type==='cabinFull'||e.type==='radioOrder'?'boss':e.type==='radioChoice'?'neutral':'perfect',e.type);
   }else if(['bossPhaseShift','flakWarning','icingAlert','firebreakWarn','firebreakBurned','whiteoutPulse','seekerPod','actShift','dropshipInbound','alertLockdown','escortStarted','escortStalled','altWeatherShift'].includes(e.type)){
     const warnSound=['bossPhaseShift','dropshipInbound','alertLockdown','escortStarted','escortStalled','altWeatherShift'].includes(e.type)?e.type:'warning';
     audio.play(warnSound,{...cue,volume:vol});
-    if(e.text)toast(e.text,3000,'boss');
-  }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500);
+    if(e.text)toast(e.text,3000,'boss',e.type);
+  }else if(e.text&&!hazardWarning&&e.type!=='mapActive'&&e.type!=='contractComplete'&&e.type!=='rescue')toast(e.text,3500,'neutral',e.type);
   if(e.type==='bossIncoming')audio.play('bossIncoming',cue);if(e.type==='bossTell')audio.play('warning',cue);if(e.type==='bossDown')audio.play('bossDown',cue);if(e.type==='complete')missionComplete();if(e.type==='lose')showDefeat();
 }}
 let frameTimer=0;
@@ -1566,7 +1588,12 @@ function frame(now){
         controls.aimActive=true;
       }
       const prevAngle=game.player.angle;
-      while(accumulator>=1/60&&game.state==='playing'){game.tick(1/60,controls);accumulator-=1/60;}handleEvents();
+      while(accumulator>=1/60&&game.state==='playing'){
+        game.tick(1/60,controls);
+        accumulator-=1/60;
+        if(typeof consumeEdgeControls==='function')consumeEdgeControls(controls);
+        else if(controls){controls.rocket=false;controls.shield=false;controls.flare=false;controls.suppress=false;controls.wingmateCmd=false;controls.wingmateDoctrine=false;controls.radioChoice=null;controls.wheelTrimDelta=0;}
+      }handleEvents();
       if(game.pendingDraft&&game.state==='playing')showEndlessDraft();
       const threat=game.boss?1:game.enemies.filter(e=>dist(e,game.player)<48).length*.14;
       const surfaceKind=view?.flightEffects?.userData?.getSurfaceKind?.()||'dust';
@@ -1643,7 +1670,9 @@ function frame(now){
   const renderCpuMs=performance.now()-frameStarted;
   const fallback=view.isSoftwareGl?null:qualityController.observe(rawFrameMs,game?.state==='playing',renderCpuMs);if(fallback)view.setQuality(fallback);
   if(import.meta.env.DEV){$('game-canvas').dataset.renderMs=renderCpuMs.toFixed(1);$('game-canvas').dataset.frameDt=dt.toFixed(3);$('game-canvas').dataset.renderer=view.compatibility?'software':'webgl';}uiClock+=dt;if(uiClock>.075){uiClock=0;updateHUD();}
-  $('damage-vignette').style.opacity=game?.player.hitFlash>0?String(game.player.hitFlash*(settings.reduceMotion ? .35 : 1.4)):'0';if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0;}
+  $('damage-vignette').style.opacity=game?.player.hitFlash>0?String(game.player.hitFlash*(settings.reduceMotion ? .35 : 1.4)):'0';
+  if(hudNotifications)hudNotifications.tick(now,$('toast'));
+  else if(toastUntil&&now>toastUntil){$('toast').classList.remove('visible');toastUntil=0;}
   for(const side of ['top','right','bottom','left']){
     damageArcTimers[side]=Math.max(0,damageArcTimers[side]-dt);
     const el=$('damage-arcs')?.querySelector(`[data-arc="${side}"]`);
@@ -1760,7 +1789,7 @@ function init(){
         if(game?.state==='playing')pause();
         else if(game?.state==='paused')resume();
         else if(transition)$('hold-countdown')?.click();
-        else if(screen.endsWith('-menu')){screen='menu';closeDialog();}
+        else if(screen.endsWith('-menu')){screen='menu';closeDialog();(lastMenuTrigger||$('launch'))?.focus?.({preventScroll:true});lastMenuTrigger=null;}
       },
       onSound:toggleSound,onCamera:cycleCamera,onVisor:toggleVisor,onDoctrine:cycleDoctrine,onInteraction:audioUnlock,
       onModeChange:touch=>{
@@ -1811,7 +1840,7 @@ function init(){
     $('menu').querySelectorAll('button[data-mission]').forEach(b=>{b.addEventListener('click',()=>{selectedMission=Number(b.dataset.mission);view?.setMenu?.(pilot,selectedMission,aircraft);syncMenu();if(audioStarted)audio.play('ui');});});
     $('launch').onclick=startMission;
     $('campaign-continue').onclick=()=>{selectedMission=resumeStageFor(campaign());startMission();};
-    $('manual').onclick=()=>showManual();$('settings').onclick=()=>showSettings();$('pause').onclick=pause;
+    $('manual').onclick=()=>{lastMenuTrigger=$('manual');showManual();};$('settings').onclick=()=>{lastMenuTrigger=$('settings');showSettings();};$('pause').onclick=pause;
     $('menu-sound').onclick=toggleSound;$('game-sound').onclick=toggleSound;
     $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{$('fullscreen').title='Use the browser fullscreen or landscape mode on this device.';}};
     document.addEventListener('visibilitychange',()=>{
@@ -1822,7 +1851,7 @@ function init(){
     window.addEventListener('focus',()=>{if(!document.hidden)resumeTransition();});
     window.addEventListener('pagehide',()=>{pause();suspendTransition();input.reset();audio.setPaused(true);persist();});
     window.addEventListener('pageshow',()=>{lastFrame=performance.now();accumulator=0;});
-    $('overlay').addEventListener('keydown',e=>{if(e.key!=='Tab')return;const focusable=[...$('overlay').querySelectorAll('#sortie-scroll[tabindex="0"],button:not(:disabled),input:not([hidden]),select')],first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}});
+    $('overlay').addEventListener('keydown',e=>{if(typeof trapDialogFocus==='function'){trapDialogFocus($('overlay'),e);return;}if(e.key!=='Tab')return;const focusable=[...$('overlay').querySelectorAll('#sortie-scroll[tabindex="0"],button:not(:disabled),input:not([hidden]),select')],first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}});
     installGraphicsRecovery();
     $('edition-version').textContent='V'+VERSION;
     const rawSearch=globalThis.location?.search||'';

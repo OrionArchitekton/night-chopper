@@ -21,11 +21,11 @@
         <svg viewBox="0 0 76 36" aria-hidden="true"><path fill="currentColor" d="M2 6h23l8 7-4 5-7-6H10Zm9 12h12l4 4-3 4-4-3h-4ZM74 6H51l-8 7 4 5 7-6h12Zm-9 12H53l-4 4 3 4 4-3h4Z"/><path fill="none" stroke="currentColor" stroke-width="2.5" d="m38 4 9 11-9 15-9-15Z"/><path fill="currentColor" d="m38 9 3.5 6.5-3.5 6-3.5-6Z"/></svg>
         <span>AFTERLIGHT<b>RESCUE DIVISION</b></span>
       </div>
-      <div class="deck-tools">
+      <nav class="deck-tools" aria-label="Flight deck controls">
         <button id="manual">Flight school</button><button id="settings">Settings</button>
         <button id="menu-sound" class="icon-button" aria-label="Turn sound on" title="Sound">♫</button>
         <button id="fullscreen" class="icon-button" aria-label="Enter fullscreen" title="Fullscreen">⛶</button>
-      </div>
+      </nav>
     </header>
     <section class="deck-main" aria-label="Campaign hangar">
       <div class="flight-setup">
@@ -98,7 +98,7 @@
     <header class="hud-top">
       <div class="hud-brand">
         <svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18 2 33 9v13l-15 12L3 22V9Z"/><path d="m8 13 10 5 10-5m-18 6 8 4 8-4m-8-11v21"/></svg>
-        <div><small id="hud-model">NC–07</small><b id="hud-callsign">Sunbird</b></div>
+        <div><small id="hud-model">NC-07</small><b id="hud-callsign">Sunbird</b></div>
       </div>
       <div class="mission-readout">
         <div class="mission-location"><span id="compact-callsign">Sunbird</span><span id="district-label">01 / Harbor Lights</span></div>
@@ -110,7 +110,7 @@
     </header>
     <div id="rescue-strip">
       <div class="rescue-counter" data-shape="circle"><svg class="cb-shape cb-circle" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg><span id="crew-count">0 / 3</span> RESCUED</div>
-      <div id="cabin-status" data-shape="square" title="Rescued crew onboard · Return to Blue H when full"><svg class="cb-shape cb-square" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1"/></svg>CABIN <b id="cabin-value">0/2</b> <b id="chain-badge" title="Extraction chain multiplier">1.0x</b></div>
+      <div id="cabin-status" data-shape="square" title="Rescued crew onboard · Return to Blue H when full"><svg class="cb-shape cb-square" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1"/></svg>CABIN <b id="cabin-value">0/4</b> <b id="chain-badge" title="Extraction chain multiplier">1.0x</b></div>
       <div class="target-bearing" data-shape="circle"><svg id="bearing-shape" class="cb-shape cb-all" viewBox="0 0 16 16" aria-hidden="true"><circle class="shape-circle" cx="8" cy="8" r="5"/><rect class="shape-square" x="3" y="3" width="10" height="10" rx="1"/><polygon class="shape-diamond" points="8,2 14,8 8,14 2,8"/><polygon class="shape-triangle" points="8,2 14,13 2,13"/></svg><span id="bearing-kind">Beacon</span> <b id="bearing-value"></b></div>
       <span id="flight-altitude" aria-label="Flight altitude">ALT <b id="altitude-value">18 m</b></span>
       <span id="flight-timer" aria-label="Elapsed flight time">00:00</span>
@@ -163,7 +163,7 @@
       <div id="winch-meter" class="meter" role="progressbar" aria-label="Rescue and resupply progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><i id="winch-fill"></i></div>
     </aside>
     <div class="hud-bottom"><div class="hull-panel"><span class="field-label">AIRCRAFT INTEGRITY <b id="lives">◆ ◆ ◆</b></span><div class="hull-value"><strong id="health">100</strong><small>%<span>HULL</span></small></div><div class="meter"><i id="hull-fill"></i></div><div class="boost-meter"><span>BOOST</span><div class="meter"><i id="boost-fill"></i></div><kbd>SHIFT</kbd></div></div><div class="flight-shortcuts"><span id="movement-hint"><kbd>W A S D</kbd> FLY</span><span><kbd>MOUSE</kbd> AIM</span><span><kbd>CLICK</kbd> FIRE</span><span><kbd>X</kbd> FLARE · <kbd>V</kbd> COOLANT · <kbd>N</kbd> VISOR · <kbd>B</kbd> DOC · <kbd>C</kbd> CAM</span></div><div class="weapon-readouts"><div><span class="field-label">ROCKETS <kbd>E / RMB</kbd></span><b id="rockets">06</b></div><div><span class="field-label">SHIELD <kbd>Q</kbd></span><b id="shield-status">READY</b></div><div><span class="field-label">FLARES <kbd>X</kbd></span><b id="flare-status">READY</b></div><div><span class="field-label">COOLANT <kbd>V</kbd></span><b id="coolant-status">READY</b></div><div id="wingmate-readout" hidden><span class="field-label">WINGMATE <kbd>G</kbd></span><b id="wingmate-status">READY</b></div></div><div class="minimap-wrap"><canvas id="minimap" width="220" height="174" aria-label="Radar: circle markers are rescues, square is home base, diamond markers are bosses and threats, triangle markers are SAM locks."></canvas><span><i class="live-dot"></i> SECTOR RADAR <b>N ↑</b></span><div class="radar-legend" aria-label="Radar shape key"><span data-shape="circle"><svg class="cb-shape cb-circle" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>RESCUE</span><span data-shape="square"><svg class="cb-shape cb-square" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1"/></svg>BASE</span><span data-shape="diamond"><svg class="cb-shape cb-diamond" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 14,8 8,14 2,8"/></svg>BOSS</span><span data-shape="triangle"><svg class="cb-shape cb-triangle" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 14,13 2,13"/></svg>SAM</span></div></div></div>
-    <div id="touch-controls" data-touch-zones="4"><div id="touch-stick" data-touch-zone="stick" aria-label="Movement joystick"><div></div><span>FLY</span></div><div class="touch-buttons"><div class="touch-zone touch-zone-vertical" data-touch-zone="altitude"><button id="touch-climb" class="altitude-button" aria-label="Hold to climb">▲ UP</button><button id="touch-descend" class="altitude-button" aria-label="Hold to descend">▼ DOWN</button></div><div class="touch-zone touch-zone-tactical" data-touch-zone="tactical"><button id="touch-flare" aria-label="Launch flare">FLARE</button><button id="touch-shield" aria-label="Shield">SHIELD</button><button id="touch-wingmateCmd" aria-label="Wingmate relay command">RELAY</button></div><div class="touch-zone touch-zone-primary" data-touch-zone="primary"><button id="touch-boost" aria-label="Hold boost">BOOST</button><button id="touch-rocket" aria-label="Rocket">ROCKET</button><button id="touch-fire" aria-label="Hold to fire">FIRE</button></div></div></div>
+    <div id="touch-controls" data-touch-zones="4"><div id="touch-stick" data-touch-zone="stick" aria-label="Movement joystick"><div></div><span>FLY</span></div><div class="touch-buttons"><div class="touch-zone touch-zone-vertical" data-touch-zone="altitude"><button id="touch-climb" class="altitude-button" aria-label="Hold to climb">▲ UP</button><button id="touch-descend" class="altitude-button" aria-label="Hold to descend">▼ DOWN</button></div><div class="touch-zone touch-zone-tactical" data-touch-zone="tactical"><button id="touch-flare" aria-label="Launch flare">FLARE</button><button id="touch-suppress" aria-label="Deploy coolant purge">COOLANT</button><button id="touch-shield" aria-label="Shield">SHIELD</button><button id="touch-wingmateCmd" aria-label="Wingmate relay command">RELAY</button></div><div class="touch-zone touch-zone-primary" data-touch-zone="primary"><button id="touch-boost" aria-label="Hold boost">BOOST</button><button id="touch-rocket" aria-label="Rocket">ROCKET</button><button id="touch-fire" aria-label="Hold to fire">FIRE</button></div></div></div>
     <div id="crosshair" aria-hidden="true"><i></i><span></span></div>
     <div id="target-lock" aria-hidden="true" hidden><span></span></div>
     <div id="salvo-locks" aria-hidden="true">
