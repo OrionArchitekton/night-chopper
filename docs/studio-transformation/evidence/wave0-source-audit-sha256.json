@@ -5,6 +5,11 @@
   "baseline_commit": "4d15f5905ea6d9090221573881b4846c6dc89bc7",
   "rollback_tag": "v7.0.0-baseline-4d15f59",
   "generated_date": "2026-11-25",
+  "program_directive": {
+    "path": "docs/studio-transformation/PROGRAM-DIRECTIVE.md",
+    "bytes": 51982,
+    "sha256": "8bbf9a0a3b9c356ee64bc43109a09ca23604f986b24e10d5ce20a8f3a28b3e2a"
+  },
   "total_persisted_files": 201,
   "total_persisted_bytes": 66589229,
   "audits": [

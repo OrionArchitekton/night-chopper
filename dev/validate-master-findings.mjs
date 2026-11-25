@@ -11,6 +11,11 @@ export const EXPECTED_FINDING_IDS = [
   ...Array.from({ length: 26 }, (_, i) => `PERF-${String(i + 1).padStart(3, '0')}`)
 ];
 
+export const EXPECTED_WORK_PACKAGE_IDS = Array.from(
+  { length: 24 },
+  (_, i) => `WP-${String(i + 1).padStart(2, '0')}`
+);
+
 export const REQUIRED_ENTRY_KEYS = [
   'finding_id',
   'source_audit',
@@ -69,6 +74,12 @@ export const PERMITTED_AGENTS = new Set([
   'release-ev'
 ]);
 
+// Verbatim preserved input files inside docs/studio-transformation/ exempt from newly-authored dash scrub
+// (verified via exact cryptographic SHA-256 instead)
+export const VERBATIM_EXEMPT_RELATIVE_PATHS = new Set([
+  'docs/studio-transformation/PROGRAM-DIRECTIVE.md'
+]);
+
 const LONG_DASH_RE = /[\u2013\u2014\u2015]/;
 const GIT_SHA_RE = /^[0-9a-f]{7,40}$/i;
 const TEXT_EXTENSIONS = new Set([
@@ -96,7 +107,50 @@ function walkFiles(dir) {
   return out.sort();
 }
 
-export function scanForLongDashes(targetPaths, rootDir = process.cwd()) {
+export function parseDependencyGraphMd(depGraphContent) {
+  const wpDefs = new Map();
+  const findingDefs = new Map();
+
+  for (const rawLine of depGraphContent.split('\n')) {
+    const line = rawLine.trim();
+    if (!line.startsWith('|')) continue;
+    const cols = line.split('|').slice(1, -1).map((c) => c.trim());
+
+    if (cols.length === 7 && /^\*\*WP-\d{2}\*\*$/.test(cols[0])) {
+      const wpId = cols[0].replace(/\*\*/g, '');
+      const wave = cols[1];
+      const title = cols[2].replace(/\s+/g, ' ').trim();
+      wpDefs.set(wpId, { wpId, wave, title, label: `${wpId} (${wave}): ${title}` });
+    }
+
+    if (cols.length === 8 && /^`(?:GAME-\d{2}|GFX-\d{3}|SND-\d{3}|PERF-\d{3})`$|^`GAME-\d{2}`$/.test(cols[0])) {
+      const findingId = cols[0].replace(/`/g, '');
+      const primaryWp = cols[3].replace(/`/g, '');
+      const primaryOwner = cols[5].replace(/`/g, '');
+      const prereqRaw = cols[6].replace(/`/g, '').trim();
+
+      let dependencies = [];
+      if (!/^wave\s*0$/i.test(prereqRaw) && prereqRaw !== '-' && prereqRaw.length > 0) {
+        const rangeMatch = prereqRaw.match(/^(WP-\d{2})\.\.(WP-\d{2})$/);
+        if (rangeMatch) {
+          const start = Number(rangeMatch[1].slice(3));
+          const end = Number(rangeMatch[2].slice(3));
+          for (let n = start; n <= end; n += 1) {
+            dependencies.push(`WP-${String(n).padStart(2, '0')}`);
+          }
+        } else {
+          dependencies = prereqRaw.split(',').map((s) => s.trim()).filter(Boolean);
+        }
+      }
+
+      findingDefs.set(findingId, { findingId, primaryWp, primaryOwner, dependencies });
+    }
+  }
+
+  return { wpDefs, findingDefs };
+}
+
+export function scanForLongDashes(targetPaths, rootDir = process.cwd(), exemptRelPaths = VERBATIM_EXEMPT_RELATIVE_PATHS) {
   const violations = [];
   for (const target of targetPaths) {
     const absTarget = path.resolve(rootDir, target);
@@ -104,6 +158,8 @@ export function scanForLongDashes(targetPaths, rootDir = process.cwd()) {
     const st = fs.statSync(absTarget);
     const files = st.isDirectory() ? walkFiles(absTarget) : [absTarget];
     for (const file of files) {
+      const relFile = path.relative(rootDir, file).split(path.sep).join('/');
+      if (exemptRelPaths.has(relFile)) continue;
       const ext = path.extname(file).toLowerCase();
       if (st.isDirectory() && !TEXT_EXTENSIONS.has(ext)) continue;
       const content = fs.readFileSync(file, 'utf8');
@@ -114,7 +170,7 @@ export function scanForLongDashes(targetPaths, rootDir = process.cwd()) {
         if (match) {
           const codepoint = 'U+' + match[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
           violations.push({
-            file: path.relative(rootDir, file).split(path.sep).join('/'),
+            file: relFile,
             line: idx + 1,
             column: match.index + 1,
             codepoint
@@ -133,9 +189,15 @@ export function validateMasterFindings(options = {}) {
   const studioDir = path.join(rootDir, 'docs/studio-transformation');
   const requiredStudioPaths = [
     'docs/studio-transformation/PROGRAM-CHARTER.md',
+    'docs/studio-transformation/PROGRAM-DIRECTIVE.md',
     'docs/studio-transformation/SOURCE-AUDIT-REGISTER.md',
     'docs/studio-transformation/MASTER-FINDINGS.json',
     'docs/studio-transformation/IMPLEMENTATION-STATUS.md',
+    'docs/studio-transformation/SYSTEM-CONTRACTS.md',
+    'docs/studio-transformation/DEPENDENCY-GRAPH.md',
+    'docs/studio-transformation/SWARM-OWNERSHIP.md',
+    'docs/studio-transformation/MASTER-IMPLEMENTATION-PLAN.md',
+    'docs/studio-transformation/DECISION-LOG.md',
     'docs/studio-transformation/evidence',
     'docs/studio-transformation/release'
   ];
@@ -229,6 +291,10 @@ export function validateMasterFindings(options = {}) {
       }
     }
 
+    if (typeof entry.consolidated_work_package === 'string' && !/^WP-(?:0[1-9]|1\d|2[0-4])\b/.test(entry.consolidated_work_package)) {
+      errors.push(`${label}: consolidated_work_package "${entry.consolidated_work_package}" must reference WP-01..WP-24`);
+    }
+
     if (typeof entry.source_audit === 'string' && !PERMITTED_AUDITS.has(entry.source_audit)) {
       errors.push(`${label}: invalid source_audit "${entry.source_audit}"`);
     }
@@ -286,7 +352,6 @@ export function validateMasterFindings(options = {}) {
       }
     }
 
-    // Fail-closed commit evidence checks on advanced dispositions
     if (entry.disposition === 'IMPLEMENTED_NOT_VERIFIED' && !entry.implementation_commit) {
       errors.push(`${label}: IMPLEMENTED_NOT_VERIFIED requires non-null implementation_commit`);
     }
@@ -312,7 +377,7 @@ export function validateMasterFindings(options = {}) {
     }
   }
 
-  // Cross-check against persisted source audit backlogs and SHA256 manifest if filesystem checks active
+  // Cross-check against persisted source audit backlogs, DEPENDENCY-GRAPH.md (WP-01..WP-24), and SHA256 manifest
   if (!options.skipFilesystemChecks) {
     const sourceBacklogs = [
       ['gameplay-audit-20261125', 'docs/gameplay-audit-20261125/backlog.json'],
@@ -342,9 +407,58 @@ export function validateMasterFindings(options = {}) {
       }
     }
 
+    // Enforce 1-to-1 alignment between MASTER-FINDINGS.json and DEPENDENCY-GRAPH.md (WP-01..WP-24)
+    const depGraphPath = path.join(rootDir, 'docs/studio-transformation/DEPENDENCY-GRAPH.md');
+    if (fs.existsSync(depGraphPath)) {
+      const { wpDefs, findingDefs } = parseDependencyGraphMd(fs.readFileSync(depGraphPath, 'utf8'));
+      for (const wpId of EXPECTED_WORK_PACKAGE_IDS) {
+        if (!wpDefs.has(wpId)) {
+          errors.push(`DEPENDENCY-GRAPH.md missing work package definition ${wpId}`);
+        }
+      }
+      for (const expectedId of EXPECTED_FINDING_IDS) {
+        const dagEntry = findingDefs.get(expectedId);
+        const masterItem = byId.get(expectedId);
+        if (!dagEntry) {
+          errors.push(`DEPENDENCY-GRAPH.md missing traceability row for ${expectedId}`);
+          continue;
+        }
+        if (!masterItem) continue;
+        const expectedWpPrefix = `${dagEntry.primaryWp} (`;
+        if (!String(masterItem.consolidated_work_package).startsWith(expectedWpPrefix)) {
+          errors.push(
+            `${expectedId}: consolidated_work_package "${masterItem.consolidated_work_package}" does not match DEPENDENCY-GRAPH.md Primary WP "${dagEntry.primaryWp}"`
+          );
+        }
+        if (masterItem.primary_owner !== dagEntry.primaryOwner) {
+          errors.push(
+            `${expectedId}: primary_owner "${masterItem.primary_owner}" does not match DEPENDENCY-GRAPH.md Primary Owner "${dagEntry.primaryOwner}"`
+          );
+        }
+        const actualDeps = JSON.stringify(masterItem.dependencies);
+        const expectedDeps = JSON.stringify(dagEntry.dependencies);
+        if (actualDeps !== expectedDeps) {
+          errors.push(
+            `${expectedId}: dependencies ${actualDeps} do not match DEPENDENCY-GRAPH.md Item Prerequisites ${expectedDeps}`
+          );
+        }
+      }
+    }
+
     const shaManifestPath = path.join(rootDir, 'docs/studio-transformation/evidence/wave0-source-audit-sha256.json');
     if (fs.existsSync(shaManifestPath)) {
       const shaManifest = JSON.parse(fs.readFileSync(shaManifestPath, 'utf8'));
+      if (shaManifest.program_directive?.path) {
+        const dp = path.join(rootDir, shaManifest.program_directive.path);
+        if (!fs.existsSync(dp)) {
+          errors.push(`Missing persisted program directive: ${shaManifest.program_directive.path}`);
+        } else {
+          const dSha = crypto.createHash('sha256').update(fs.readFileSync(dp)).digest('hex');
+          if (dSha !== shaManifest.program_directive.sha256) {
+            errors.push(`SHA256 drift on ${shaManifest.program_directive.path}: ${dSha} !== ${shaManifest.program_directive.sha256}`);
+          }
+        }
+      }
       for (const audit of shaManifest.audits || []) {
         for (const f of audit.files || []) {
           const fp = path.join(rootDir, f.path);
@@ -361,17 +475,15 @@ export function validateMasterFindings(options = {}) {
     }
   }
 
-  // Scan for Unicode long dashes across docs/studio-transformation/ (or override dirs)
   const scanTargets = options.scanDirsOverride || [
     'docs/studio-transformation',
     'dev/validate-master-findings.mjs'
   ];
-  const dashViolations = scanForLongDashes(scanTargets, rootDir);
+  const dashViolations = scanForLongDashes(scanTargets, rootDir, options.exemptRelPaths || VERBATIM_EXEMPT_RELATIVE_PATHS);
   for (const v of dashViolations) {
     errors.push(`Banned Unicode long dash (${v.codepoint}) at ${v.file}:${v.line}:${v.column}`);
   }
 
-  // Also check masterFindingsOverride in-memory if passed
   if (options.masterFindingsOverride) {
     const serialized = JSON.stringify(options.masterFindingsOverride);
     const m = serialized.match(LONG_DASH_RE);
@@ -383,6 +495,7 @@ export function validateMasterFindings(options = {}) {
 
   const summary = {
     total: findings.length,
+    workPackages: new Set(findings.map((f) => String(f?.consolidated_work_package || '').slice(0, 5))).size,
     byAudit: {},
     byPriority: { P0: 0, P1: 0, P2: 0, P3: 0 },
     bySeverity: { BLOCKING: 0, WARNING: 0, INFO: 0 },

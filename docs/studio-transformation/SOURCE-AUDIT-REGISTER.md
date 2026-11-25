@@ -1,20 +1,21 @@
-# Night Chopper: Afterlight 3D - Source Audit Provenance Register
+# Night Chopper: Afterlight 3D - Source Audit and Program Directive Provenance Register
 
-This register records the immutable provenance, branch/commit lineage, file counts, byte totals, and SHA-256 cryptographic checksums of the four independent 2026-11-25 domain audits preserved verbatim into `/home/orion/.worktrees/codex/nc-studio-transformation-20261125/docs/`.
+This register records the immutable provenance, branch/commit lineage, file counts, byte totals, and SHA-256 cryptographic checksums of the verbatim Master Program Directive (`PROGRAM-DIRECTIVE.md`) and the four independent 2026-11-25 domain audits preserved verbatim into `/home/orion/.worktrees/codex/nc-studio-transformation-20261125/docs/`.
 
 - **Audited Game Baseline**: `Night Chopper: Afterlight 3D` `v7.0.0` @ `4d15f5905ea6d9090221573881b4846c6dc89bc7` (`v7.0.0-baseline-4d15f59`)
-- **Preservation Policy**: Source audit directories are copied byte-for-byte into `docs/*-audit-20261125/` excluding only transient Python bytecode cache files (`3` `.pyc` files under `graphics-audit-20261125/harness/__pycache__/`). Source audit text is preserved verbatim as historical evidence; all newly authored files under `docs/studio-transformation/` enforce zero Unicode long dashes (`U+2013`, `U+2014`, `U+2015`).
-- **Complete 201-File Machine Manifest**: [`docs/studio-transformation/evidence/wave0-source-audit-sha256.json`](./evidence/wave0-source-audit-sha256.json)
+- **Preservation Policy**: Source audit directories (`docs/*-audit-20261125/`) and `docs/studio-transformation/PROGRAM-DIRECTIVE.md` are preserved verbatim byte-for-byte as immutable source inputs (excluding only `3` transient `.pyc` files under `graphics-audit-20261125/harness/__pycache__/`). All newly authored files under `docs/studio-transformation/` enforce zero Unicode long dashes (`U+2013`, `U+2014`, `U+2015`), while verbatim source inputs are locked by exact SHA-256 verification in `dev/validate-master-findings.mjs`.
+- **Complete 201-File + Directive Machine Manifest**: [`docs/studio-transformation/evidence/wave0-source-audit-sha256.json`](./evidence/wave0-source-audit-sha256.json)
 
-## 1. Source Audit Lineage Table
+## 1. Master Directive and Source Audit Lineage Table
 
-| Audit Key | Domain | Finding IDs | Count | Read-Only Source Branch | Source Commit SHA | Read-Only Source Worktree | Persisted Integration Path | Estate Vault Synthesis Path | Persisted Files | Total Bytes |
+| Artifact Key | Domain / Role | Finding IDs | Count | Source Branch / Origin | Source Commit SHA | Source Path | Persisted Integration Path | Estate Vault Synthesis Path | Persisted Files | Total Bytes |
 | --- | --- | --- | ---: | --- | --- | --- | --- | --- | ---: | ---: |
+| **Directive** | Master Swarm Orchestration Directive (Sections 1-23) | `All 124` | `N/A` | Swarm Orchestrator Brief | `4d15f59` baseline | `/home/orion/.gemini/antigravity/brain/cf1bf2e0-de55-4992-9b23-fbae736d4078/scratch/MASTER-DIRECTIVE-COMPLETE.md` | `docs/studio-transformation/PROGRAM-DIRECTIVE.md` | N/A | `1` | `51,982` |
 | **Audit A** | Gameplay, Game Design & Creative Direction | `GAME-01`..`GAME-26` | `26` | `codex/night-chopper-gameplay-audit-20261125-agy` | `c8ff9eb6832926775cc7188c143ff757f00d1053` | `/home/orion/.worktrees/codex/night-chopper-gameplay-audit-20261125-agy` | `docs/gameplay-audit-20261125/` | N/A (repo-local suite) | `27` | `9,330,349` |
 | **Audit B** | Graphics, Art Direction & Rendering | `GFX-001`..`GFX-042` | `42` | `codex/night-chopper-graphics-audit-20261125` | `18b292405de1c4747d998f1ca538c2fa279aca78` | `/home/orion/.worktrees/codex/night-chopper-graphics-audit-20261125` | `docs/graphics-audit-20261125/` | N/A (repo-local suite; 3 `.pyc` excluded) | `97` | `53,085,399` |
 | **Audit C** | Audio, Sound Design & Musical Direction | `SND-001`..`SND-030` | `30` | `codex/night-chopper-audio-audit-20261125` | `a7cc74947dc7153ddcd764782a67a9ac08690867` | `/home/orion/.worktrees/codex/night-chopper-audio-audit-20261125` | `docs/audio-audit-20261125/` | `/home/orion/src/orion-estate/knowledge-vault/research/2026-11-25-night-chopper-afterlight-audio-audit.md` | `42` | `2,290,832` |
 | **Audit D** | Performance, Optimization & Engine Architecture | `PERF-001`..`PERF-026` | `26` | `codex/nc-perf-audit-20261125` | `b0a4a547412f63d62230a51be8b44b33b40980b5` | `/home/orion/.worktrees/codex/nc-perf-audit-20261125` | `docs/perf-audit-20261125/` | N/A (repo-local suite) | `35` | `1,882,649` |
-| **Total** | **All 4 Studio Disciplines** | **`124` Unique IDs** | **`124`** | **4 Isolated Branches** | **All Rooted on `4d15f59`** | **4 Read-Only Worktrees** | **`docs/*-audit-20261125/`** | **1 Vault Synthesis Note (`12,032` B)** | **`201`** | **`66,589,229`** |
+| **Total** | **Directive + All 4 Studio Audits** | **`124` Unique IDs** | **`124`** | **4 Isolated Branches** | **All Rooted on `4d15f59`** | **Read-Only Sources** | **`docs/`** | **1 Vault Synthesis Note (`12,032` B)** | **`202`** | **`66,641,211`** |
 
 ## 2. Priority and Severity Distribution Across Source Audits
 
@@ -26,12 +27,11 @@ This register records the immutable provenance, branch/commit lineage, file coun
 | `perf-audit-20261125` (`PERF-001..026`) | `26` | `3` | `9` | `10` | `4` | `3` | `19` | `4` |
 | **Combined Master Ledger** | **`124`** | **`23`** | **`47`** | **`42`** | **`12`** | **`25`** | **`81`** | **`18`** |
 
-*Note on Severity Normalization*: `gameplay-audit-20261125/backlog.json` and `graphics-audit-20261125/backlog.json` carry explicit `BLOCKING` / `WARNING` / `INFO` fields per item. `perf-audit-20261125/01-EXECUTIVE-PERFORMANCE-ASSESSMENT.md` grades `PERF-001..003` (`P0`) under `BLOCKING`, `PERF-004..022` (`P1-P2`) under `WARNING`, and `PERF-023..026` (`P3` structural/R&D items) as `INFO`. `audio-audit-20261125/10-PRIORITIZED-AUDIO-BACKLOG.md` grades `SND-001..006` (`P0` critical bugs & broken contracts) as `BLOCKING`, `SND-007..026` (`P1-P2` mix, aircraft, coverage, soundscapes & adaptive score) as `WARNING`, and `SND-027..030` (`P3` optional radio pack, presets, QA framework & human release soak) as `INFO`.
+## 3. SHA-256 Manifest of Directive, Primary Backlogs, and Executive Documents
 
-## 3. SHA-256 Manifest of Primary Backlogs and Executive Documents
-
-| Audit | Artifact Role | Persisted / Vault Path | SHA-256 Checksum |
+| Source | Artifact Role | Persisted / Vault Path | SHA-256 Checksum |
 | --- | --- | --- | --- |
+| **Directive** | Verbatim Master Swarm Directive (Sections 1-23) | `docs/studio-transformation/PROGRAM-DIRECTIVE.md` | `8bbf9a0a3b9c356ee64bc43109a09ca23604f986b24e10d5ce20a8f3a28b3e2a` |
 | **Gameplay** | Machine Backlog (`26` items) | `docs/gameplay-audit-20261125/backlog.json` | `1e4eae8e8ceff228c7fe280ea515256d8dc6611aa690fee653bc84726996ed31` |
 | **Gameplay** | Executive Assessment & Inventory | `docs/gameplay-audit-20261125/README.md` | `584d1b5879bd23c17e4a0a3ef1c699ee39cd0913d8d63e9baa90f3d94eb21e62` |
 | **Gameplay** | Evidence-Backed Findings Catalog | `docs/gameplay-audit-20261125/01-findings-catalog.md` | `d9a27c34788579fe5b51a35e461f19e836c142e839e3b3ed28abffe618d3a00c` |
@@ -55,7 +55,7 @@ This register records the immutable provenance, branch/commit lineage, file coun
 
 ## 4. Verification Command
 
-To re-verify verbatim checksums of all `201` persisted audit files and all `124` ingested master ledger entries at any time:
+To re-verify verbatim checksums of `PROGRAM-DIRECTIVE.md`, all `201` persisted audit files, and 1-to-1 `WP-01..WP-24` alignment across all `124` master ledger entries:
 
 ```bash
 node dev/validate-master-findings.mjs
