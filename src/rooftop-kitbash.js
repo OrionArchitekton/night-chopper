@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getMapLayout } from './map-layouts.js';
 import { createTerrainSampler } from './terrain-mesh.js';
+import { loadAtlasPropMesh } from './living-world-props.js';
+
+export const MODULAR_TOWER_PROP_BY_BIOME = Object.freeze({
+  citadel: 'prop-bastion-tower',
+  wildfire: 'prop-lookout-tower',
+  volcano: 'prop-cooling-tower',
+  harbor: 'prop-fuel-manifold',
+});
 
 const TAU = Math.PI * 2;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1104,6 +1112,80 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
   if (compatOption) root.visible = false;
 
   let disposed = false;
+  const modularCleanups = [];
+
+  const towerPropKey = MODULAR_TOWER_PROP_BY_BIOME[kind] ?? null;
+  const modularTowerPlacements = [];
+  if (towerPropKey) {
+    const targetCount = kind === 'harbor' ? 5 : 4;
+    const footprint = kind === 'harbor' ? 4.2 : 5.4;
+    for (let i = 0; i < 80 && modularTowerPlacements.length < targetCount; i++) {
+      const x = -84 + rand() * 168;
+      const z = -68 + rand() * 136;
+      if (!canPlaceGround(x, z, footprint, footprint, 2.4)) continue;
+      if (modularTowerPlacements.some(p => Math.hypot(p.x - x, p.z - z) < 22)) continue;
+      const s = sampler.sample(x, z);
+      const scale = kind === 'harbor' ? 1.0 : (0.95 + rand() * 0.25);
+      modularTowerPlacements.push({
+        x,
+        y: s.y - 0.04,
+        z,
+        ry: (Math.floor(rand() * 4) * Math.PI) / 2,
+        sx: scale,
+        sy: scale,
+        sz: scale,
+      });
+    }
+  }
+
+  let modularPropsReady = Promise.resolve(false);
+  const canLoadModular =
+    !compatOption &&
+    options?.quality !== 'low' &&
+    modularTowerPlacements.length > 0 &&
+    (Boolean(options?.loader) || typeof Image !== 'undefined');
+
+  if (canLoadModular) {
+    modularPropsReady = loadAtlasPropMesh(towerPropKey, {
+      loader: options?.loader,
+      isDisposed: () => disposed,
+    }).then(loaded => {
+      if (!loaded || disposed) {
+        if (loaded) {
+          loaded.unbindPbr?.();
+          loaded.geometry.dispose();
+          loaded.material.dispose();
+        }
+        return false;
+      }
+      const inst = new THREE.InstancedMesh(loaded.geometry, loaded.material, modularTowerPlacements.length);
+      inst.name = `kitbash-modular:${towerPropKey}`;
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      inst.userData.tier = 'high';
+      inst.userData.atlasPropKey = towerPropKey;
+      inst.userData.atlasStatus = 'ready';
+      modularTowerPlacements.forEach((it, idx) => {
+        dummy.position.set(it.x, it.y, it.z);
+        dummy.rotation.set(0, it.ry, 0);
+        dummy.scale.set(it.sx, it.sy, it.sz);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      inst.computeBoundingSphere();
+      root.add(inst);
+      layerRecords.push({ mesh: inst, tier: 'high', fullCount: modularTowerPlacements.length });
+      modularCleanups.push(() => {
+        loaded.unbindPbr?.();
+        inst.dispose();
+        loaded.geometry.dispose();
+        loaded.material.dispose();
+        inst.removeFromParent();
+      });
+      return true;
+    }).catch(() => false);
+  }
 
   function update(time = 0, windX = 0, windZ = 0, quality = 'high', reduceMotion = false) {
     if (disposed) return;
@@ -1207,6 +1289,8 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    for (const fn of modularCleanups) fn();
+    modularCleanups.length = 0;
     for (const im of ownedInstanced) im.dispose();
     for (const g of ownedGeometries) g.dispose();
     for (const m of ownedMaterials) m.dispose();
@@ -1219,6 +1303,7 @@ export function createRooftopKitbash(world = {}, mission = {}, options = {}) {
   root.userData = {
     biome: kind,
     uniforms,
+    modularPropsReady,
     update,
     dispose
   };

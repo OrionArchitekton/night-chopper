@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-23T04:16:03Z",
+  "generatedAt": "2026-11-25T20:16:41Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -57,7 +57,7 @@
       "scripts": [
         "bake_enemies_pbr.py"
       ],
-      "durationSeconds": 9.7,
+      "durationSeconds": 7.66,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/p4_enemies.log"
     },
     "p4b_rooftops": {
@@ -66,7 +66,7 @@
       "scripts": [
         "bake_rooftops_pbr.py"
       ],
-      "durationSeconds": 8.22,
+      "durationSeconds": 13.32,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/p4b_rooftops.log"
     },
     "p8_special_enemies": {
@@ -75,7 +75,7 @@
       "scripts": [
         "bake_special_enemies_pbr.py"
       ],
-      "durationSeconds": 7.49,
+      "durationSeconds": 4.94,
       "remoteLog": "/home/orion/work/night-chopper-atlas-bake/logs/p8_special_enemies.log"
     },
     "b1_aircraft": {
@@ -624,45 +624,45 @@
     },
     {
       "path": "public/atlas/enemies/enemy-drone.glb",
-      "bytes": 61584,
-      "sha256": "ccf29d2d490e643dff60fe3ef90d2b0131365a92a08d61878dfaec099c9724f2",
-      "tris": 1180
+      "bytes": 77548,
+      "sha256": "6794326ed9ada8e752926d0ac3eaf76120e6d46cb45fb0ebf6fbba920c2ff66a",
+      "tris": 1500
     },
     {
       "path": "public/atlas/enemies/enemy-dropship.glb",
-      "bytes": 50552,
-      "sha256": "00dda03fded6350dbd147566c965a6a60e3efd4a47501d1283e30191983e89e9",
+      "bytes": 55420,
+      "sha256": "76b33a982a073188373338c3b1103d0df4ddbd552c974467d23a187984420d40",
       "tris": 1048
     },
     {
       "path": "public/atlas/enemies/enemy-flak.glb",
-      "bytes": 47684,
-      "sha256": "da7c628d8773494e5118d90ac13309ec3dae50abff02c640e1ea94c0468fe3c9",
+      "bytes": 52212,
+      "sha256": "3b3a0067d2caa6daea48e6464698298cd4fa2bcf546575cce144a3c48ba37497",
       "tris": 1088
     },
     {
       "path": "public/atlas/enemies/enemy-gunship.glb",
-      "bytes": 56332,
-      "sha256": "71577de1f293938ab5e0f31232739db40665dcaae94e8ad819f62af4158cd2af",
+      "bytes": 61732,
+      "sha256": "f14d54e739af368b518bc8b0d435f1be9abcb3574d4561ee8b76d8a93af07224",
       "tris": 1208
     },
     {
       "path": "public/atlas/enemies/enemy-interceptor.glb",
-      "bytes": 50436,
-      "sha256": "ef6d1f8c18d863341d260515c65c74420802e3521ac4a45a0af492cbbea853c3",
+      "bytes": 55248,
+      "sha256": "5adb0fe6687cc351df8992ec4ec7ab8b64ac0edeb0744ef0211c376796c87102",
       "tris": 1108
     },
     {
       "path": "public/atlas/enemies/enemy-jammer.glb",
-      "bytes": 61984,
-      "sha256": "94fe096f2134b2f811d968fc6a564c4ca24a6f3e6839ab7ece99f187fb167e20",
-      "tris": 1438
+      "bytes": 56668,
+      "sha256": "09228ac7fbd8abc907ea50560451a1636c5d6b98af57f160e64e86482098a917",
+      "tris": 1112
     },
     {
       "path": "public/atlas/enemies/enemy-pylon.glb",
-      "bytes": 44236,
-      "sha256": "75f4c9cb19f91e2c229d2461b2224003584421e9a1f7da9e7d2152c81eee4025",
-      "tris": 864
+      "bytes": 46960,
+      "sha256": "a4bd0c83fb0e210cf336f5767d6bfe0da1598ce6fa4dc46ee092ded1d5091744",
+      "tris": 856
     },
     {
       "path": "public/atlas/fleet/fleet-cutter.glb",
@@ -749,6 +749,18 @@
       "tris": 1258
     },
     {
+      "path": "public/atlas/props/prop-bastion-tower.glb",
+      "bytes": 58744,
+      "sha256": "31cac2da0db22d3108e47f36f35253463111559239d102061978125abfc904ee",
+      "tris": 1058
+    },
+    {
+      "path": "public/atlas/props/prop-cooling-tower.glb",
+      "bytes": 84808,
+      "sha256": "d81d2f3ccf56433f02423289e2dca7e30d4decc8b1e34227f925577b4953a57a",
+      "tris": 1380
+    },
+    {
       "path": "public/atlas/props/prop-destructible-capacitor.glb",
       "bytes": 64524,
       "sha256": "7c9cad26768d20d939921ae12f0621fde56d109cb24bb9826e68012ce0bc20a3",
@@ -773,10 +785,22 @@
       "tris": 728
     },
     {
+      "path": "public/atlas/props/prop-fuel-manifold.glb",
+      "bytes": 71732,
+      "sha256": "e68d3480a199d7b786087be84f07c5e5442930f9bca3c88a747e2b728b5a1794",
+      "tris": 1480
+    },
+    {
       "path": "public/atlas/props/prop-harbor-tug.glb",
       "bytes": 69820,
       "sha256": "d334dca70d2c2960333b1816965eecb1cc97f2259669b524a61c5555e0a9f31c",
       "tris": 1260
+    },
+    {
+      "path": "public/atlas/props/prop-lookout-tower.glb",
+      "bytes": 68108,
+      "sha256": "a5b3cbe95796e1204ec10c39d7ed62bafa69cd6eeafcd5869431465776107afe",
+      "tris": 1058
     },
     {
       "path": "public/atlas/props/prop-rescue-basket.glb",
@@ -810,27 +834,107 @@
     },
     {
       "path": "public/atlas/props/roof-dish.glb",
-      "bytes": 28416,
-      "sha256": "542f56c133ba0b72fbcff53d9f12206f6c1601e7e07979b0e1d270ac7ada2fcf",
+      "bytes": 31416,
+      "sha256": "ff275ddb3367b13a462dff1b641cfc440145ac5078705af8e1c422396046f8dd",
       "tris": 648
     },
     {
       "path": "public/atlas/props/roof-hvac.glb",
-      "bytes": 39796,
-      "sha256": "bdc2f76b3a62b44640baf94120fe78cd3535e45bea4c27076df0b34e45d81dae",
+      "bytes": 43644,
+      "sha256": "36d2ae081dd2ee2e82beb459926bbd523784426a4abbcf5e56f5b1e29aec5bd9",
       "tris": 788
     },
     {
       "path": "public/atlas/props/roof-penthouse.glb",
-      "bytes": 31664,
-      "sha256": "36de2ef46e6bc704338cd568fead49b8e62c9ab7effcbbd973b23229ec3318a8",
+      "bytes": 35096,
+      "sha256": "2871926501e201ffa7485a20fc433c876dd316559ea308947e0b546f12272b07",
       "tris": 648
     },
     {
       "path": "public/atlas/props/roof-tank.glb",
-      "bytes": 51056,
-      "sha256": "a2634d546911e7d14503765dac411993be675e3ceb4bcf78ca289738534c67d5",
+      "bytes": 56060,
+      "sha256": "a52b764372829314d2d187b1e55b8aab36cfb3a55f486dc6a12d0c43a853f954",
       "tris": 960
+    },
+    {
+      "path": "public/atlas/props/tex/prop-bastion-tower-albedo.webp",
+      "bytes": 18186,
+      "sha256": "aa9e601247d8fab09376cc3a7f7d4826e1941ecae7056a9a85bf86c9b489e00a"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-bastion-tower-emissive.webp",
+      "bytes": 3982,
+      "sha256": "9465cc821e3d09db35f88421eccb2736c7911051a884a7a89a194fd3d610bdfc"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-bastion-tower-normal.webp",
+      "bytes": 10770,
+      "sha256": "8d2763d38c555fbf3ade8b2a5846047fd0003373da1231e94cc030bfdb5b689b"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-bastion-tower-orm.webp",
+      "bytes": 24964,
+      "sha256": "19d960844767a12bc1c187955d43e90efdc90695526da52f92172f14a571b6ba"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-cooling-tower-albedo.webp",
+      "bytes": 16360,
+      "sha256": "eb83e78c572154d1a68405915d66ddd66290a29b4fd547e1eed7f5b1c87f6c93"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-cooling-tower-emissive.webp",
+      "bytes": 2534,
+      "sha256": "39a082874b79a3d3cdaf206665e85c0d94bfcb8a7e3635e2d8bec45115a5b85e"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-cooling-tower-normal.webp",
+      "bytes": 10852,
+      "sha256": "d3ea465f0f13a81e51bfcc17860a7b6acfc84cfbdabeb9a22b20b92f6641e79a"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-cooling-tower-orm.webp",
+      "bytes": 26244,
+      "sha256": "497b1da819adf6ee59a04267a0afd93c1cc0fb13c5ee2b78083481227bb1e705"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-fuel-manifold-albedo.webp",
+      "bytes": 13002,
+      "sha256": "186f48f6475852acd3deb83baebb62f8e0a23d4569dd980c04dfc3ed4b8abff5"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-fuel-manifold-emissive.webp",
+      "bytes": 978,
+      "sha256": "62449c6892ef9bf4154200c083e19fcbd8f7b18f5b8a0c4ea66804355e3280ab"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-fuel-manifold-normal.webp",
+      "bytes": 7090,
+      "sha256": "4c79b192b2b5014d374db28bd4cb916c1482a0af69b23ee4243f68c136ad949a"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-fuel-manifold-orm.webp",
+      "bytes": 20804,
+      "sha256": "527cd4b07adf7c8d81f630fd2ec86257c5955f08ec731e9203985996c9c62537"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-lookout-tower-albedo.webp",
+      "bytes": 11316,
+      "sha256": "1ba8918f623c83dc37518d3079e2c8f245a6349758542db2c78d982bcdfbb8d8"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-lookout-tower-emissive.webp",
+      "bytes": 2574,
+      "sha256": "18f32d2158df66b8d9d514ff5ab697bd5c7dcac06933cfed39d1ba799ce47705"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-lookout-tower-normal.webp",
+      "bytes": 7990,
+      "sha256": "cdf71dfe33a337ee18d672b929cba7069b2847f667f3f84ed0bb2a34ed5d2625"
+    },
+    {
+      "path": "public/atlas/props/tex/prop-lookout-tower-orm.webp",
+      "bytes": 20082,
+      "sha256": "a109c2b8987860416461bb3a6593b2896eb84129726dab8d4721b584e9f105b1"
     },
     {
       "path": "public/atlas/tex/canal-hero-albedo.webp",
@@ -914,28 +1018,28 @@
     },
     {
       "path": "public/atlas/tex/enemy-drone-albedo.webp",
-      "bytes": 36788,
-      "sha256": "af2a1622a80905582561fcf7c5d5b72891710190cd04ae3cde4031b5a07e5c1c"
+      "bytes": 30748,
+      "sha256": "dd07df33830114ec40cd257d47d2c222144c519614693efd2882026208186152"
     },
     {
       "path": "public/atlas/tex/enemy-drone-emissive.webp",
-      "bytes": 11680,
-      "sha256": "9b7e90d72c7850f8c300f8935afcd76a2cf12561c6c46e99492e4fb74e8f177b"
+      "bytes": 7942,
+      "sha256": "8cab7c4f5d5ee55e0805e91a7c1290642e8e936010d77e508a6168a40e1a0aaf"
     },
     {
       "path": "public/atlas/tex/enemy-drone-normal.webp",
-      "bytes": 22016,
-      "sha256": "01dafebf4015cd507ebccfabc44a2e8bff315cfd8d0f49dbc966da432bd9a48a"
+      "bytes": 19728,
+      "sha256": "21152336477aeb7bfa8fc0e53c2cde95e54812f9b8a7b3dd1f921b3c21695607"
     },
     {
       "path": "public/atlas/tex/enemy-drone-orm.webp",
-      "bytes": 62450,
-      "sha256": "a748651683dbb3a626b8403690c2d89f51e5d39fd79b8e4af0532a24b0cd9aab"
+      "bytes": 57136,
+      "sha256": "72c009983ff7c109f9bc1e575f83e357a67a95006323fd38bd1e477c48e2fa0f"
     },
     {
       "path": "public/atlas/tex/enemy-dropship-albedo.webp",
-      "bytes": 10070,
-      "sha256": "83b4721ee53a3482220d8a7c92fa549aa30c5af6157a18d736dc52476c2ff83a"
+      "bytes": 10090,
+      "sha256": "d025bf92f0a01979e42553f423e3835ce627e1c1f879be475c9cdc847aa8bee1"
     },
     {
       "path": "public/atlas/tex/enemy-dropship-emissive.webp",
@@ -944,18 +1048,18 @@
     },
     {
       "path": "public/atlas/tex/enemy-dropship-normal.webp",
-      "bytes": 7606,
-      "sha256": "946796243a5aac53211cd9868a0a4125773685f29fa469380014ab30a0b76322"
+      "bytes": 7330,
+      "sha256": "a95357dfbd386edc347d08521d4f8a6138cd26c9a7c86c6acc60c61b44e2c06a"
     },
     {
       "path": "public/atlas/tex/enemy-dropship-orm.webp",
-      "bytes": 17184,
-      "sha256": "7478a819b635eef2d75da94f222e116678491e7c650266d71f3fecc49e62fbc8"
+      "bytes": 17746,
+      "sha256": "4e4bac0f701c59e8a115ab420a60696e99fd4438facad5a681e2e313892839d8"
     },
     {
       "path": "public/atlas/tex/enemy-flak-albedo.webp",
-      "bytes": 38374,
-      "sha256": "ad4a94fd5af83dec044126e163cb1a72dc40b991720abaed7d1015996d9a8fbd"
+      "bytes": 36774,
+      "sha256": "16d7735c27d460ec8de61dc512f6e2146688c0b1c15b891288e8d08a3fbe2b11"
     },
     {
       "path": "public/atlas/tex/enemy-flak-emissive.webp",
@@ -964,18 +1068,18 @@
     },
     {
       "path": "public/atlas/tex/enemy-flak-normal.webp",
-      "bytes": 27272,
-      "sha256": "67147e2a2bf573eea959bac4f03ce4f7487e35b947649ea4aa8ee175d71ebfd7"
+      "bytes": 27372,
+      "sha256": "d04b71c860a1214b2f49ac24e6e36f378b62441feace689e5aab740063536098"
     },
     {
       "path": "public/atlas/tex/enemy-flak-orm.webp",
-      "bytes": 55758,
-      "sha256": "3ce5671f7c8cfb85bd2a4704d035f6823a869f784566288081bf6c5beff68d20"
+      "bytes": 55388,
+      "sha256": "7bb334d14fec4171f052fd619d4aae7ef4029fe0e8d88bd4a976eed61f04847a"
     },
     {
       "path": "public/atlas/tex/enemy-gunship-albedo.webp",
-      "bytes": 27254,
-      "sha256": "966670fbe3c533ab25e3c273adcd7e34f18e907f5a5e35060738a21d4878c21b"
+      "bytes": 26714,
+      "sha256": "61da4a0a8819e76ff09e2103410ce8b5a379393f7c293c80944e3de1da17531c"
     },
     {
       "path": "public/atlas/tex/enemy-gunship-emissive.webp",
@@ -984,18 +1088,18 @@
     },
     {
       "path": "public/atlas/tex/enemy-gunship-normal.webp",
-      "bytes": 19318,
-      "sha256": "6b8f78913bfba833294c0a5671191d7a9b63634afde0274179642c478729c8d8"
+      "bytes": 19446,
+      "sha256": "4884551bf3a9adedc398775603785f1bf43391bd996e0798317a66cfee967116"
     },
     {
       "path": "public/atlas/tex/enemy-gunship-orm.webp",
-      "bytes": 50142,
-      "sha256": "0dd605f013cfa9333012b81f13b6c0a86c200c31a7743bc9f585f4f0333227b5"
+      "bytes": 50970,
+      "sha256": "cd85605b22c0f6966bf3fc82723f211f1fa57f8e66348e0954b590198260e0d3"
     },
     {
       "path": "public/atlas/tex/enemy-interceptor-albedo.webp",
-      "bytes": 25778,
-      "sha256": "6552ff10411ed42a9b5e39ffd954de044450e91780d14c878265483be7a78d00"
+      "bytes": 24730,
+      "sha256": "8823a1aff5b32121bcfc911402bbe125061a9a5e6eee5acf139eab3e46f6bbe7"
     },
     {
       "path": "public/atlas/tex/enemy-interceptor-emissive.webp",
@@ -1004,53 +1108,53 @@
     },
     {
       "path": "public/atlas/tex/enemy-interceptor-normal.webp",
-      "bytes": 21054,
-      "sha256": "d044839ac33005e5ae73cf93be4b7a838479b6dbd97b39bc4db9b7d1b51d4fdc"
+      "bytes": 21216,
+      "sha256": "e042c37558875d6afb4789feb2e35e4ebe95a31932970c619cd2b87dd4973775"
     },
     {
       "path": "public/atlas/tex/enemy-interceptor-orm.webp",
-      "bytes": 48120,
-      "sha256": "6579bbb9c7a7c2462f2d3c05957785151df431bfd2049bee95553fd09f7cebab"
+      "bytes": 47580,
+      "sha256": "c2b4425a5176875eb64b56babb24b02935613e6b75dc23eba0177f4dc0e0926c"
     },
     {
       "path": "public/atlas/tex/enemy-jammer-albedo.webp",
-      "bytes": 12100,
-      "sha256": "f1a3314514dd42688e8830027c4fc2f7647b5ac8d65e9d30473cd5ba4b0532fe"
+      "bytes": 9216,
+      "sha256": "6cbd702b627b2d4abae8850594f33770b46b226c7c46e3d010ff24ab56f8d4a9"
     },
     {
       "path": "public/atlas/tex/enemy-jammer-emissive.webp",
-      "bytes": 5368,
-      "sha256": "b176bf54e56f548bd9ad6aec9c3f1923446d163299660be2f75f8de84c66758b"
+      "bytes": 3180,
+      "sha256": "476be336b1d06d12f14af8bd43d10022af2a1c5460ed8eecd87d09341528f88f"
     },
     {
       "path": "public/atlas/tex/enemy-jammer-normal.webp",
-      "bytes": 7960,
-      "sha256": "c18450ec00810b35f43f15ec19b06b72f16e8f236fdbd7e5ef8324a136f16677"
+      "bytes": 6580,
+      "sha256": "76c49d1dc9d5d8ff6c59c2b366e615f73c323f53b165b3bce0d1b71c6746f839"
     },
     {
       "path": "public/atlas/tex/enemy-jammer-orm.webp",
-      "bytes": 18384,
-      "sha256": "6c590d171961f7be512c19c2a31ba9f304947a76d024e02ea92a1305840e18c8"
+      "bytes": 17470,
+      "sha256": "47ed12612e3d2188e0f2ef9d44e1a5ad0e7fca9f7625f165e123cf9a0e5d88fd"
     },
     {
       "path": "public/atlas/tex/enemy-pylon-albedo.webp",
-      "bytes": 12468,
-      "sha256": "231ed2eea17bb6a442760996ef51a23b808cb17428ca4ccca181c51634a62349"
+      "bytes": 10852,
+      "sha256": "8714817de4f2c84b22164674880c372e6e69d5c3170431a6205256b1d88d5b20"
     },
     {
       "path": "public/atlas/tex/enemy-pylon-emissive.webp",
-      "bytes": 6306,
-      "sha256": "946924bd259ded9fd1eb9e247e15f7d525b32cb7e4b5d1d8f72a7f4abfdbbacc"
+      "bytes": 3064,
+      "sha256": "59c6b7f85731beb6e75ef44e63756a41e1ddd9f08a3f70ba8930af8dcad76103"
     },
     {
       "path": "public/atlas/tex/enemy-pylon-normal.webp",
-      "bytes": 8282,
-      "sha256": "3f2b3d527e817108291e584ed70c2281191ae645b2b1d6a396d1bc09590298f2"
+      "bytes": 7744,
+      "sha256": "06e3a815aee4a40c6927efb590d57f0b63cf9e4f58d78944c7cf9d7cdc08af73"
     },
     {
       "path": "public/atlas/tex/enemy-pylon-orm.webp",
-      "bytes": 19538,
-      "sha256": "14a70e8beb4b4c8780064bed13bfe50d15f6dc462ab19b1e8904ee13b0fd4146"
+      "bytes": 19196,
+      "sha256": "a2268b6d7833445d03463bdf641a3e037e55128ab7256031e9fc82a90d36a00d"
     },
     {
       "path": "public/atlas/tex/fleet-cutter-albedo.webp",
@@ -1174,198 +1278,198 @@
     },
     {
       "path": "public/atlas/tex/prop-destructible-capacitor-albedo.webp",
-      "bytes": 12284,
-      "sha256": "69d97db4f192af81bfb7cc22cb6f9ea4baba7615904d4fa47dfa5f9d142812b3"
+      "bytes": 22438,
+      "sha256": "b9d3a6f4ecb26f572962d1d2200d01b2ee440614d0701780f13ead1b900fd7f5"
     },
     {
       "path": "public/atlas/tex/prop-destructible-capacitor-emissive.webp",
-      "bytes": 4000,
-      "sha256": "26457ea1e2ef8900749a73073caa42a4cc43c085fe987f832559665b4ceb313d"
+      "bytes": 13226,
+      "sha256": "dfaa23515b506bd502dd5781a992ae3b027bf9d3d3ea86e5bf252406755138d9"
     },
     {
       "path": "public/atlas/tex/prop-destructible-capacitor-normal.webp",
-      "bytes": 3484,
-      "sha256": "6d9379f2afda8400bb578efe24f0cb57605990fc42159f004205e272cbf4b6f9"
+      "bytes": 15026,
+      "sha256": "fc115094d67797c880ca57b3dd7f37b1e1a1e1a80a4ed002b7dec6a5ce146eaa"
     },
     {
       "path": "public/atlas/tex/prop-destructible-capacitor-orm.webp",
-      "bytes": 5502,
-      "sha256": "a9a0a82488723afa82556e785c90bbd83f6542d852dc23ac287a11cafc7e11c2"
+      "bytes": 27868,
+      "sha256": "2cb2df4d4810e7a0b697ff0a93f55b01d75ae3e52d6eecd7a173e9a1822ba29b"
     },
     {
       "path": "public/atlas/tex/prop-destructible-cryo-albedo.webp",
-      "bytes": 6924,
-      "sha256": "d87af2fc9cdc76902bd8a0e561f417e649c1c114eda35eca10dd19d21ca6567d"
+      "bytes": 13662,
+      "sha256": "74283062c3f945948aab3548d397a8ef541154a36c7aa536012e1e37a414ae68"
     },
     {
       "path": "public/atlas/tex/prop-destructible-cryo-emissive.webp",
-      "bytes": 954,
-      "sha256": "a025eee052d3e2c721506075fa741cfbd6fd7831e1c48ef9b1b92b99245ce314"
+      "bytes": 2818,
+      "sha256": "1f1f06d22c3a43c87702c44b227f4a8829f8e812d19522004e78ad39e22714da"
     },
     {
       "path": "public/atlas/tex/prop-destructible-cryo-normal.webp",
-      "bytes": 1674,
-      "sha256": "d12a85fecc49ccd20f780ea6a8274f55164e2b88a8d206e28874075a5b0f0c38"
+      "bytes": 9458,
+      "sha256": "38f55b56e0abee1bb45fb4efa5cb8d2e153a5156539da6ba4587fcb2dbdee0eb"
     },
     {
       "path": "public/atlas/tex/prop-destructible-cryo-orm.webp",
-      "bytes": 4094,
-      "sha256": "0e9d2a2a4830d0d8ca24cf8e8b8bac30b9f98e896b7f4be4cbb2a19993c4f3f8"
+      "bytes": 21674,
+      "sha256": "57139e46badd6522f729d6e83dedd007f8166e363bd1c2df26382a04adba3fc0"
     },
     {
       "path": "public/atlas/tex/prop-destructible-fuel-albedo.webp",
-      "bytes": 9292,
-      "sha256": "a3e6aeacbdb02d88980d3e6617ce2ff9b33bb94aa15d7b8375bc7c5ca0f94832"
+      "bytes": 18850,
+      "sha256": "6e6af0be72a963a398e475f5c63b2dbe3b6133d9876300f07504c40df3e1146f"
     },
     {
       "path": "public/atlas/tex/prop-destructible-fuel-emissive.webp",
-      "bytes": 714,
-      "sha256": "0f7afa22d623dabde4a735a50faae2c2ae7c0467160d32163b1991dfa00f5f07"
+      "bytes": 2388,
+      "sha256": "36611ad28a1b200fb6f03db13b162a75ddb4d8025c60a55e354d688a219d144e"
     },
     {
       "path": "public/atlas/tex/prop-destructible-fuel-normal.webp",
-      "bytes": 2142,
-      "sha256": "b3e15bd88dfa891d8ca7485d6ad32e5e8ec173be62ec92dc02c072fdb21b38df"
+      "bytes": 11218,
+      "sha256": "4fd80ad378a48989a9b19499dfcc3fd91d18f2c53b5e36a857d6ac090c56c28e"
     },
     {
       "path": "public/atlas/tex/prop-destructible-fuel-orm.webp",
-      "bytes": 4632,
-      "sha256": "fe9956c295b2d20cbe2eb160a6321d5ba1adb2c072d688f109547e423985a4be"
+      "bytes": 24568,
+      "sha256": "ff66645d09b038cb00565bd6e967082344ffca24c67cf60e73911745642a9c99"
     },
     {
       "path": "public/atlas/tex/prop-destructible-radar-albedo.webp",
-      "bytes": 8430,
-      "sha256": "b156dcb7d1bd85295de379d46b14c1d4b78dba0e09b944067a750da56c24e0a2"
+      "bytes": 15154,
+      "sha256": "37f1c4dc25e3f65de36931b1fc7d609cf2beb479f101709ed8333e505845f723"
     },
     {
       "path": "public/atlas/tex/prop-destructible-radar-emissive.webp",
-      "bytes": 1254,
-      "sha256": "82a05049342e46569b7be3414e07c181fabf738b23983b9f21c9d8869471fa22"
+      "bytes": 4446,
+      "sha256": "d5562cf75433284d1d7b0f71044c9b222c0dd8615ec66aeeae0875546dbbc0f0"
     },
     {
       "path": "public/atlas/tex/prop-destructible-radar-normal.webp",
-      "bytes": 2416,
-      "sha256": "d15757336b72cf66b50e14dc6b96fa66e97f14d3c0c1198679e50509d3375812"
+      "bytes": 11270,
+      "sha256": "dfaaeb4f7c9507ff2bee425aa095fa1d46a28991aacfee630d1648053a380fa2"
     },
     {
       "path": "public/atlas/tex/prop-destructible-radar-orm.webp",
-      "bytes": 4092,
-      "sha256": "694f1c498155a754309ae87d4b2fa050a12787058a5cd2be3aa978b4ae368884"
+      "bytes": 20432,
+      "sha256": "2f744371c0126a11209e1e7f15a427083cfcd355fa80d966ad8ae6ac2b86b232"
     },
     {
       "path": "public/atlas/tex/prop-harbor-tug-albedo.webp",
-      "bytes": 9294,
-      "sha256": "5c213451289071d0cde964987e90c9de7bc32fe217b42e8666924037aad9bb41"
+      "bytes": 17124,
+      "sha256": "ff8e6e9a48d54cc29a9eff737b50cc3da26015b5fb6d806725e4ada7e5e98079"
     },
     {
       "path": "public/atlas/tex/prop-harbor-tug-emissive.webp",
-      "bytes": 676,
-      "sha256": "293fa93fdae156bd11f49904c1c3bd805e7d0441850ab253ad2d1eaccec0e4d2"
+      "bytes": 1890,
+      "sha256": "33cb2551c42c83e2405e96c8dda68a0a5d568748e55116ae2be5bcf22f4b4ae4"
     },
     {
       "path": "public/atlas/tex/prop-harbor-tug-normal.webp",
-      "bytes": 2120,
-      "sha256": "e9a0e370d0ef61ae314db0fb77d6429e14ec57ef1dd09547bb62f47648a49a48"
+      "bytes": 8812,
+      "sha256": "af1cfdb87fe4ec50ac9c1bedc6bbf4b75227354e2cccee48d19e64483f55dca4"
     },
     {
       "path": "public/atlas/tex/prop-harbor-tug-orm.webp",
-      "bytes": 5046,
-      "sha256": "799e1e50ff7a117bd9c69a5fd975f7b3040c781f2cc80f4316f4b0451dedabb0"
+      "bytes": 24424,
+      "sha256": "40e5be32e0a470aeadb246cf45af571cd728237d7ec58b1846b40383a260993e"
     },
     {
       "path": "public/atlas/tex/prop-rescue-basket-albedo.webp",
-      "bytes": 5676,
-      "sha256": "3c97189c8a7cfe80ceda50eab9c114d32f7d0c58cbedfb51c82e59f0e9b06942"
+      "bytes": 8814,
+      "sha256": "a3f6ada2332a8ccfae0f0e9196ce8ec048e2ffe15bfefafb120663ddd9a8709b"
     },
     {
       "path": "public/atlas/tex/prop-rescue-basket-emissive.webp",
-      "bytes": 410,
-      "sha256": "6d686864ff86a84e3631e07bf0aaa441e4580fd52bcab71a6ec85cffb8ddb24e"
+      "bytes": 894,
+      "sha256": "a386de1a4486d832e8dd0d430c35b90d3405cd9fb489f328c9aa0bbdd8574ac3"
     },
     {
       "path": "public/atlas/tex/prop-rescue-basket-normal.webp",
-      "bytes": 3096,
-      "sha256": "57d040d6093458bab09dc43ad960810a4fc7cfae71c926bd647b1efa3157f491"
+      "bytes": 8250,
+      "sha256": "6c257b0c8e4e011ad2480b5b9ac2d7dfac672fb6d5e34a2e92b84a34eea6b1c4"
     },
     {
       "path": "public/atlas/tex/prop-rescue-basket-orm.webp",
-      "bytes": 4392,
-      "sha256": "77059ad149d50504b5f1e5742bc816d6e311c82b741a83f7e8ca95459eec0eee"
+      "bytes": 13730,
+      "sha256": "567a9fecc1f3cbea650975f970754f8c7a1e6eaf96b3e9191bcd9da4d2eaacf4"
     },
     {
       "path": "public/atlas/tex/prop-shipping-container-albedo.webp",
-      "bytes": 5214,
-      "sha256": "5d5d762df20312986ff574bb7b0c81fe803d64fcd570e0e1e726609b6e4199c2"
+      "bytes": 14062,
+      "sha256": "821f33ff9640804e0721d0c889b77e239213f81054335ba19714b7bca0e2c1f4"
     },
     {
       "path": "public/atlas/tex/prop-shipping-container-normal.webp",
-      "bytes": 4302,
-      "sha256": "28ecdf6eda0261e311c3b39251c65d9057b019b09d2be2dd4534eb41fcf47d75"
+      "bytes": 16518,
+      "sha256": "465a8d889711f2473dc1f610e8a9d1726d30121d8e3d286d70eadae820484a1f"
     },
     {
       "path": "public/atlas/tex/prop-shipping-container-orm.webp",
-      "bytes": 3684,
-      "sha256": "11cad2c6d412d2984ce000b7bf11f7714514d62b09c98fcb179bc3321193d8b4"
+      "bytes": 19468,
+      "sha256": "2c2c52e35981c4e7479560bf3f19bdc1e5401d53d6ab39765579af493f664ec1"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-sedan-albedo.webp",
-      "bytes": 5082,
-      "sha256": "840ccefffcdd3d1a1e9e238cd179a2897b2ca06be4e6303e96e31b1262be3708"
+      "bytes": 14028,
+      "sha256": "0b678057cee45af3f1e7b81d4b92015383b3842973b277e3dd3e6e1bdc9cb884"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-sedan-emissive.webp",
-      "bytes": 854,
-      "sha256": "398a927b319ad7f92c8d5bc2fcaa4187be190ff1e4e94509978a704c14401cc9"
+      "bytes": 2460,
+      "sha256": "c79cbf9582606c66ec00725bc6872f8ea576d32ba2c67b71e45fa45bba2bd5d4"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-sedan-normal.webp",
-      "bytes": 2558,
-      "sha256": "8681aaa852fabe42f54b92486939bebc5edd75edb6936c860fe7a7205ec08cf4"
+      "bytes": 10822,
+      "sha256": "4af97341f12e11e5d44c96545af48e8cc30acda90f36dbea62ac898a0a45fe40"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-sedan-orm.webp",
-      "bytes": 4102,
-      "sha256": "c2c6b02c2717aa5cf79391ddd3fd4a36832ba88da5ca6bb7fda3ab9d6dbe1057"
+      "bytes": 21632,
+      "sha256": "e3933248b7ec7cbf8dcb686d7f1eed1fe5a404150df92ff8c96c0aa15d067b07"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-truck-albedo.webp",
-      "bytes": 5202,
-      "sha256": "3a0caba750f1901e746490b5d44e53b4dab839d707571c76770966b17f0353ea"
+      "bytes": 14070,
+      "sha256": "76aed5e4da4e76620c11d370d45df2df54a4edb27c55a51ffa0742b7b8127559"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-truck-emissive.webp",
-      "bytes": 910,
-      "sha256": "f0a0dc75d52d37360b65481ee5eeba0d7582c5a97e5f67bb8b36b0d0d9c59a30"
+      "bytes": 3002,
+      "sha256": "129539ee98f6401803f752e01f79715407db525bfb3c38f7596685fed68fe52c"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-truck-normal.webp",
-      "bytes": 1996,
-      "sha256": "1def288f015f19582c28477fa9dbdb578c311ce41a6fe13f002a9d45889f3168"
+      "bytes": 8466,
+      "sha256": "0145656c157ccf5f1b54bf24c941526587eaecbb1d0660c984ab7f7fb0ff91cd"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-truck-orm.webp",
-      "bytes": 4326,
-      "sha256": "c055a8db67624d96c0375df026bdeedffc41c2faf8a8351527c6ed3c87fcf811"
+      "bytes": 22040,
+      "sha256": "9b56714c420f9212d8e14d14037018d756eb8ffc10741748fe6d71fe0d3dbaef"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-van-albedo.webp",
-      "bytes": 4754,
-      "sha256": "f5d09f52b9b3250107e0f300a0dda6c166c48805904d52487e6ccf43f7c0b21b"
+      "bytes": 13662,
+      "sha256": "c309ca6dc57202305161294624c0fb31eda9820d4cafdeb70ef8b0725333da43"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-van-emissive.webp",
-      "bytes": 1122,
-      "sha256": "839a7e75c795aa09d791a23f41e0f801e3706ffe80612a04e3a12158f9dbd6f0"
+      "bytes": 3628,
+      "sha256": "6d6b1e8e89f021c40079091990e789c39466afb5d15e593f525b3b27d23c4611"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-van-normal.webp",
-      "bytes": 2242,
-      "sha256": "40c860a5b9f00e4eab8634b92ffc472a2b0d7f5c49b090d011027e79fe51a179"
+      "bytes": 9498,
+      "sha256": "371333327cff73cbc249f6f7b9582b7bc1eec04d366ed8f575d5b57ec97193a0"
     },
     {
       "path": "public/atlas/tex/prop-vehicle-van-orm.webp",
-      "bytes": 4172,
-      "sha256": "5043ce2614a51e70c74d8f4ab30c06bd941e980ee532546494ad6d5777a5fc0f"
+      "bytes": 21136,
+      "sha256": "f52aed462e1c348db6549c7456b6e449a3faae5c91691e88f8ede01f7b2f03c7"
     },
     {
       "path": "public/atlas/tex/rain-hero-albedo.webp",
@@ -1389,78 +1493,78 @@
     },
     {
       "path": "public/atlas/tex/roof-dish-albedo.webp",
-      "bytes": 9118,
-      "sha256": "85720dc3dd338b8cfaa0d32e659a3add0052c826fcdfe24e18b0f3d81b1d7d26"
+      "bytes": 8808,
+      "sha256": "a8312f3add27bef80030f151bedf0186f337bd7d4a1cbc7a34c82b802d5d37ce"
     },
     {
       "path": "public/atlas/tex/roof-dish-emissive.webp",
-      "bytes": 1622,
-      "sha256": "5b1afbc53ebbff512e7fec118e181aa8dd1a9ce26ef204bc33b5006d1bb829cb"
+      "bytes": 1520,
+      "sha256": "a1258ae16211cc2f896078b0bdb5f9c92a81db4ae8f04d39aa8666480a70ed37"
     },
     {
       "path": "public/atlas/tex/roof-dish-normal.webp",
-      "bytes": 9714,
-      "sha256": "4e94fe672568864e6c70983fa89313838de41e9ba1a38430d73df1c49cf41dbf"
+      "bytes": 9730,
+      "sha256": "e87affab14e3300bcd4ae8574e223022fc4f494328d3a09ae87751f5ff3d4533"
     },
     {
       "path": "public/atlas/tex/roof-dish-orm.webp",
-      "bytes": 15208,
-      "sha256": "6b3a187f998a4311e3fe642db0078edf6b0cd98c5803f9c98c6f4e9947f1b3b2"
+      "bytes": 15088,
+      "sha256": "ae248041f53dfdce0ed6ccfa27df4166ae66e4daf12002cca99f2606f6369e08"
     },
     {
       "path": "public/atlas/tex/roof-hvac-albedo.webp",
-      "bytes": 8944,
-      "sha256": "aeba47d762fe1521a300409160fb2bd994fe832eadee84ea9edd1be2fedce819"
+      "bytes": 8946,
+      "sha256": "12c25383aafe1fcf474df9bfac2d3b3e2c2dcda7d739479bf934ec203f9ff2e3"
     },
     {
       "path": "public/atlas/tex/roof-hvac-emissive.webp",
-      "bytes": 790,
-      "sha256": "f5cbed504c1c534b9bbc3ded1279df9a08c1746b09772747c5a15dc5a7b4f14f"
+      "bytes": 786,
+      "sha256": "e27ef3e7e28933972ecf4ab156f39873495d5a7d61edf0af5591d929ca31cd82"
     },
     {
       "path": "public/atlas/tex/roof-hvac-normal.webp",
-      "bytes": 9410,
-      "sha256": "a4746d055d1f78ec11d0c9a2310a86aa8e2e4ce632b0812de2a79ad890d77a27"
+      "bytes": 9482,
+      "sha256": "8a4d2f5af9a910886f924cd51d1a2577f575d52d9b11671eae6c9ed24172fa1e"
     },
     {
       "path": "public/atlas/tex/roof-hvac-orm.webp",
-      "bytes": 15626,
-      "sha256": "feae7807a8b1f5094705991ebedb4f594b773b8da307d756f20c159a834d7fa5"
+      "bytes": 15682,
+      "sha256": "27c5b8abd8d9234a1e2ff3e9f11571cd2a6b16b10642ebfd5d11731fad4f606e"
     },
     {
       "path": "public/atlas/tex/roof-penthouse-albedo.webp",
-      "bytes": 6586,
-      "sha256": "86c6d7698adb66e9c33afd9d3d1760dc8e1342799736903e024bd3c478046e1b"
+      "bytes": 6172,
+      "sha256": "0de65256493f009e80b30ed000ceee56762433b8ab46a1710c1f97eea383fc99"
     },
     {
       "path": "public/atlas/tex/roof-penthouse-emissive.webp",
-      "bytes": 670,
-      "sha256": "e65953354c4de1bab0846bbdc88fddc504b649605bd308e860939e2b1d13221a"
+      "bytes": 664,
+      "sha256": "640f9474e23c45f9aeb525686790a37d416aa8a94926931fcaee38f5c89cfc5f"
     },
     {
       "path": "public/atlas/tex/roof-penthouse-normal.webp",
-      "bytes": 8820,
-      "sha256": "22a41146717d723d3385600a5375036922184b6fb22099954495007326afbc42"
+      "bytes": 8956,
+      "sha256": "2905d3cfc2c5fcc4bb11ae34450c30b4aae7c78bc5e7c5965d6dd8ae200a3323"
     },
     {
       "path": "public/atlas/tex/roof-penthouse-orm.webp",
-      "bytes": 13318,
-      "sha256": "1d706e3ce79823bd8638d5ec5726686a7e110c73c7bc20336afcb03a37ca6be4"
+      "bytes": 13196,
+      "sha256": "b1585b01f2273ff02c7c046de73dc2b01a043ff366ce85822a90a99e03f45374"
     },
     {
       "path": "public/atlas/tex/roof-tank-albedo.webp",
-      "bytes": 11776,
-      "sha256": "f83f318ac46d0923a309004adc05a0ae551f42fdaad9df602e6b760448859755"
+      "bytes": 11360,
+      "sha256": "97fd8b36d5fd218ceec195b22f3a4651933592faad77f3a2f874915b8799e89f"
     },
     {
       "path": "public/atlas/tex/roof-tank-normal.webp",
-      "bytes": 10478,
-      "sha256": "6b09e8edc4ab83d9633405602e996dba3c4989f9934063b4b71a026e2635f284"
+      "bytes": 10332,
+      "sha256": "e89d07a14bccc5a2e37636e59253d6cdd7e6b47bb80517d59ce0719ab7ab68bf"
     },
     {
       "path": "public/atlas/tex/roof-tank-orm.webp",
-      "bytes": 21368,
-      "sha256": "71ffda7a8dc7404604d12b5700ed6970db19473ce996f470539b991fdce68e1d"
+      "bytes": 21046,
+      "sha256": "f139a1d23e54127112b568ee0ba53448074c610082983560231b66d14410429a"
     },
     {
       "path": "public/atlas/tex/snow-hero-albedo.webp",

@@ -23,6 +23,20 @@ CHUNK_BIN = 0x004E4942
 
 DIELECTRIC_PREFIXES = ("helicopter-", "airplane-")
 
+LEGACY_ATLAS_TEX_STEMS = frozenset({
+    "crew-survivor",
+    "fleet-cutter", "fleet-telar", "fleet-tender", "fleet-train",
+    "enemy-drone", "enemy-dropship", "enemy-flak", "enemy-gunship",
+    "enemy-interceptor", "enemy-jammer", "enemy-pylon",
+    "canal-hero", "canyon-hero", "citadel-hero", "glacier-hero", "harbor-hero",
+    "islands-hero", "rain-hero", "snow-hero", "volcano-hero", "wildfire-hero",
+    "roof-dish", "roof-hvac", "roof-penthouse", "roof-tank",
+    "prop-destructible-capacitor", "prop-destructible-cryo",
+    "prop-destructible-fuel", "prop-destructible-radar",
+    "prop-harbor-tug", "prop-rescue-basket", "prop-shipping-container",
+    "prop-vehicle-sedan", "prop-vehicle-truck", "prop-vehicle-van",
+})
+
 
 def _srgb_to_linear(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
@@ -47,6 +61,23 @@ def _resolve_target(repo_root, glb_path):
             "tex_dir": repo_root / "public" / "gp01" / "tex",
             "url_prefix": f"/gp01/tex/{name}",
             "dielectric_cap": name.startswith(DIELECTRIC_PREFIXES),
+        }
+    if rel.startswith("public/atlas/landmarks/lod1/") and name.endswith("-lod1"):
+        base_key = name[:-5]
+        return {
+            "key": base_key,
+            "is_lod1": True,
+            "tex_dir": repo_root / "public" / "atlas" / "tex",
+            "url_prefix": f"/atlas/tex/{base_key}",
+            "dielectric_cap": False,
+        }
+    if rel.startswith("public/atlas/props/") and name not in LEGACY_ATLAS_TEX_STEMS:
+        return {
+            "key": name,
+            "is_lod1": False,
+            "tex_dir": repo_root / "public" / "atlas" / "props" / "tex",
+            "url_prefix": f"/atlas/props/tex/{name}",
+            "dielectric_cap": False,
         }
     if rel.startswith("public/atlas/"):
         return {

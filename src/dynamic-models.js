@@ -747,12 +747,14 @@ export function createRoleEnemy(type,compatibility=false,options={}){
    k.box(dark,[0,0,0],[.14,.04,2.35],[0,0,0],rHub);
    rotors.push(rHub);
   }
-  // Upper rotating octagonal EW radome saucer
+  // Dorsal Erieye-style rectangular phased-array AESA balance-beam radar pod
   const radome=new THREE.Group();radome.position.set(0,1.18,.1);root.add(radome);
-  k.cyl(dark,[0,-.44,0],[.22,.56,.22],[0,0,0],radome);
-  k.cyl(hull,[0,0,0],[2.05,.38,2.05],[0,0,0],radome);
-  k.mesh(k.geometry('ewRing',()=>new THREE.TorusGeometry(2.1,.11,6,20)),violet,[0,0,0],[1,1,1],[Math.PI/2,0,0],radome);
-  k.box(violet,[0,.24,0],[2.6,.12,.22],[0,0,0],radome);
+  k.box(dark,[-.32,-.42,0],[.14,.56,.22],[0,0,0],radome);
+  k.box(dark,[.32,-.42,0],[.14,.56,.22],[0,0,0],radome);
+  k.box(hull,[0,0,0],[.58,.36,2.85],[0,0,0],radome);
+  k.box(trim,[0,.20,0],[.46,.08,2.65],[0,0,0],radome);
+  k.box(violet,[-.31,0,0],[.05,.20,2.35],[0,0,0],radome);
+  k.box(violet,[.31,0,0],[.05,.20,2.35],[0,0,0],radome);
   // Spinning ventral radome dish beneath fuselage
   const ventralRadome=new THREE.Group();ventralRadome.position.set(0,-.74,-.15);root.add(ventralRadome);
   k.cyl(dark,[0,.20,0],[.14,.32,.14],[0,0,0],ventralRadome);
@@ -834,17 +836,20 @@ export function createRoleEnemy(type,compatibility=false,options={}){
  }
  if(type==='pylon'){
   const k=kit('Boss Shield Relay Pylon'),root=k.root;
-  const alloy=k.paint('#2c445c',0,finishes.alloy),dark=k.paint('#172432',0,finishes.graphite);
-  const coreMat=k.light('#76f8ff',.96),ringMat=k.light('#ffb869',.88);
-  const core=k.mesh(k.geometry('pylonCrystal',()=>new THREE.OctahedronGeometry(1.18,0)),coreMat,[0,0,0]);
+  const alloy=k.paint('#354652',0,finishes.alloy),dark=k.paint('#1a232b',0,finishes.graphite),trim=k.paint('#c8683a',0,finishes.enamel);
+  const coreMat=k.light('#ff9c4a',.94),ringMat=k.light('#ffd07a',.88);
+  // Grounded armored tactical relay mast + radiator fins + warm strobe emitter
+  k.cyl(dark,[0,-1.10,0],[1.05,.52,1.25]);
+  k.cyl(alloy,[0,0,0],[.48,2.35,.38]);
+  const core=k.box(coreMat,[0,.25,0],[.68,.95,.68]);
   core.userData.dynamic=true;
   for(let i=0;i<3;i++){
    const a=i*TAU/3;
-   k.box(alloy,[Math.cos(a)*1.45,1.25,Math.sin(a)*1.45],[.26,1.15,.52],[.25,-a,0]);
-   k.box(dark,[Math.cos(a)*1.45,-1.25,Math.sin(a)*1.45],[.26,1.15,.52],[-.25,-a,0]);
+   k.box(alloy,[Math.cos(a)*1.32,0,Math.sin(a)*1.32],[.26,2.10,.54],[0,-a,0]);
+   k.box(trim,[Math.cos(a)*1.46,.72,Math.sin(a)*1.46],[.18,.44,.34],[0,-a,0]);
   }
-  const ringA=k.mesh(k.geometry('pylonRingA',()=>new THREE.TorusGeometry(1.95,.12,6,22)),ringMat,[0,0,0],[1,1,1],[Math.PI/2,0,0]);
-  const ringB=k.mesh(k.geometry('pylonRingB',()=>new THREE.TorusGeometry(2.35,.09,6,22)),coreMat,[0,0,0],[1,1,1],[Math.PI/3,0,0]);
+  const ringA=k.mesh(k.geometry('pylonRingA',()=>new THREE.TorusGeometry(1.95,.10,6,22)),ringMat,[0,0,0],[1,1,1],[Math.PI/2,0,0]);
+  const ringB=k.mesh(k.geometry('pylonRingB',()=>new THREE.TorusGeometry(2.35,.08,6,22)),coreMat,[0,0,0],[1,1,1],[Math.PI/3,0,0]);
   ringA.userData.dynamic=true;ringB.userData.dynamic=true;
   root.userData.enemyType='pylon';
   const finished=k.finish((e,time,reduced)=>{
