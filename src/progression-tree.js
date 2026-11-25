@@ -203,7 +203,7 @@ function normalizeUpgradeMap(raw) {
 /** Check whether Storm Surge elite unlock conditions have been met in player progress. */
 export function isStormSurgeUnlocked(progress) {
   if (!isPlainRecord(progress)) return false;
-  if (progress.aceUnlocked === true) return true;
+  if (progress.campaignVictory === true) return true;
   if (isPlainRecord(progress.stormSurge) && Number(progress.stormSurge.clears) > 0) return true;
   if (isPlainRecord(progress.campaigns)) {
     for (const slot of Object.values(progress.campaigns)) {
@@ -211,7 +211,9 @@ export function isStormSurgeUnlocked(progress) {
         return true;
       }
     }
+    return false;
   }
+  if (progress.aceUnlocked === true) return true;
   return false;
 }
 
@@ -305,6 +307,78 @@ export function resolveLoadoutEffects(inputOrUpgrades, specializationsArg, extra
     maxRockets: 6 + upgrades.rockets * 4 + effects.bonusRockets,
     rocketCooldown: Math.max(0.28, Number(((0.8 - upgrades.rockets * 0.14) * effects.rocketCooldownMult).toFixed(4))),
     rocketDamageMult: effects.rocketDamageMult,
-    rocketSplashMult: Number((modSplashMult * effects.rocketSplashMult).toFixed(4))
+    rocketSplashMult: Number((modSplashMult * effects.rocketSplashMult).toFixed(4)),
+    hoverStealthScale: activeKeystones.rotor === 'acoustic_hover' ? 0.65 : 1,
+    maxSalvoLocks: activeKeystones.rockets === 'micro_salvo' ? 6 : 3,
+    salvoPaintMult: activeKeystones.rockets === 'micro_salvo' ? 0.8 : 1,
+    reactiveShockwave: activeKeystones.armor === 'reactive_shield',
+    bulkheadCabinGuard: activeKeystones.armor === 'rescue_bulkhead',
+    hyperCycleCritEvery: activeKeystones.guns === 'overclock_barrels' ? 6 : 0,
+    ionArcChain: activeKeystones.guns === 'ion_arc_rounds',
+    vectoredEvade: activeKeystones.rotor === 'vectored_thrusters',
+    thermobaricBlast: activeKeystones.rockets === 'thermobaric_warhead',
+  };
+}
+
+/**
+ * Deterministic external upgrade pod descriptor profile for Hangar and 3D aircraft views (GAME-24).
+ */
+export function getUpgradeVisualProfile(rawUpgrades = {}, rawSpecializations = {}, aircraft = 'helicopter') {
+  const upgrades = normalizeUpgradeMap(rawUpgrades);
+  const specs = cleanSpecializations(rawSpecializations);
+  const airframe = aircraft === 'airplane' ? 'airplane' : 'helicopter';
+  const pods = [];
+
+  if (upgrades.armor >= 1) {
+    pods.push({
+      id: 'armor_plates',
+      track: 'armor',
+      rank: upgrades.armor,
+      slot: 'hull_cheeks',
+      meshes: upgrades.armor,
+      keystone: upgrades.armor >= TRACK_MAX_RANK ? specs.armor : null,
+    });
+  }
+  if (upgrades.guns >= 1) {
+    pods.push({
+      id: 'twin_cannon_pods',
+      track: 'guns',
+      rank: upgrades.guns,
+      slot: airframe === 'airplane' ? 'wing_roots' : 'chin_turret',
+      meshes: 1 + upgrades.guns,
+      keystone: upgrades.guns >= TRACK_MAX_RANK ? specs.guns : null,
+    });
+  }
+  if (upgrades.rotor >= 1) {
+    pods.push({
+      id: 'afterburn_shroud',
+      track: 'rotor',
+      rank: upgrades.rotor,
+      slot: 'engine_nacelles',
+      meshes: upgrades.rotor,
+      keystone: upgrades.rotor >= TRACK_MAX_RANK ? specs.rotor : null,
+    });
+  }
+  if (upgrades.rockets >= 1) {
+    pods.push({
+      id: 'ordnance_racks',
+      track: 'rockets',
+      rank: upgrades.rockets,
+      slot: airframe === 'airplane' ? 'underwing_pylons' : 'stub_wings',
+      meshes: 2 * upgrades.rockets,
+      tubes: 2 + upgrades.rockets * 2,
+      keystone: upgrades.rockets >= TRACK_MAX_RANK ? specs.rockets : null,
+    });
+  }
+
+  const totalRanks = upgrades.armor + upgrades.guns + upgrades.rotor + upgrades.rockets;
+  const visibleMeshCount = pods.reduce((sum, pod) => sum + pod.meshes, 0);
+
+  return {
+    aircraft: airframe,
+    totalRanks,
+    podCount: pods.length,
+    visibleMeshCount,
+    pods,
   };
 }

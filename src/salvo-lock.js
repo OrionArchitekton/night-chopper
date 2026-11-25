@@ -148,7 +148,8 @@ export function stepSalvoSystem(
 
   const hold = Boolean(input.rocketHold);
   const wasHeld = Boolean(game.salvoHold);
-  const maxLocks = Math.min(MAX_SALVO_LOCKS, p.rockets);
+  const salvoCap = Math.max(MAX_SALVO_LOCKS, game.loadoutEffects?.maxSalvoLocks ?? MAX_SALVO_LOCKS);
+  const maxLocks = Math.min(salvoCap, p.rockets);
 
   const fireSingle = (chosenTarget) => {
     if (p.rockets <= 0) {
@@ -224,8 +225,12 @@ export function stepSalvoSystem(
   // Sustained hold: paint additional targets every SALVO_PAINT_INTERVAL
   if (hold && wasHeld) {
     game.salvoHoldTime += dt;
+    const paintInterval =
+      SALVO_PAINT_INTERVAL *
+      (game.pilotTraits?.salvoPaintMult ?? 1) *
+      (game.loadoutEffects?.salvoPaintMult ?? 1);
     if (p.rocketCd <= 0 && game.salvoLocks.length < maxLocks) {
-      const targetLocks = Math.min(maxLocks, 1 + Math.floor(game.salvoHoldTime / SALVO_PAINT_INTERVAL));
+      const targetLocks = Math.min(maxLocks, 1 + Math.floor(game.salvoHoldTime / paintInterval));
       while (game.salvoLocks.length < targetLocks) {
         if (!tryAcquireLock()) break;
       }
@@ -235,7 +240,7 @@ export function stepSalvoSystem(
 
   // Edge release: barrage if >=2 locks, else fire single homing rocket
   if (!hold && wasHeld) {
-    const locks = game.salvoLocks.slice(0, Math.min(MAX_SALVO_LOCKS, p.rockets));
+    const locks = game.salvoLocks.slice(0, Math.min(salvoCap, p.rockets));
     game.salvoHold = false;
     game.salvoHoldTime = 0;
     game.salvoLocks = [];
