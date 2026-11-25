@@ -18,6 +18,13 @@ export const DESTRUCTIBLE_PROP_BY_KIND = {
 export const HARBOR_TUG_KEY = 'prop-harbor-tug';
 export const SHIPPING_CONTAINER_KEY = 'prop-shipping-container';
 export const RESCUE_BASKET_KEY = 'prop-rescue-basket';
+export const SLING_POD_KEY = 'prop-sling-pod';
+export const MODULAR_TOWER_PROP_KEYS = [
+  'prop-bastion-tower',
+  'prop-lookout-tower',
+  'prop-cooling-tower',
+  'prop-fuel-manifold',
+];
 
 export const ALL_LIVING_WORLD_PROP_KEYS = [
   ...VEHICLE_PROP_KEYS,
@@ -25,6 +32,8 @@ export const ALL_LIVING_WORLD_PROP_KEYS = [
   HARBOR_TUG_KEY,
   SHIPPING_CONTAINER_KEY,
   RESCUE_BASKET_KEY,
+  SLING_POD_KEY,
+  ...MODULAR_TOWER_PROP_KEYS,
 ];
 
 const VEHICLE_TINT_PALETTE = [

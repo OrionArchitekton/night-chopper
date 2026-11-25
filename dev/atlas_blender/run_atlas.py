@@ -513,7 +513,7 @@ def _sync_outputs_back(args):
             continue
         local_dest.mkdir(parents=True, exist_ok=True)
         _run_cmd(
-            ["rsync", "-az", f"{args.host}:{remote_src}", f"{local_dest}/"],
+            ["rsync", "-azc", f"{args.host}:{remote_src}", f"{local_dest}/"],
             timeout=300,
             check=True,
         )
@@ -523,7 +523,7 @@ def _sync_outputs_back(args):
     if chk_f.returncode == 0:
         dest_f = REPO_ROOT / "src" / "textures" / "building-facades.webp"
         dest_f.parent.mkdir(parents=True, exist_ok=True)
-        _run_cmd(["rsync", "-az", f"{args.host}:{facade_remote}", str(dest_f)], timeout=120, check=True)
+        _run_cmd(["rsync", "-azc", f"{args.host}:{facade_remote}", str(dest_f)], timeout=120, check=True)
 
 
 def main(argv=None):

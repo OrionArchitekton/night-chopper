@@ -70,70 +70,37 @@ function shapeBank() {
   }};
 }
 
-function buildSaucer(s, escort) {
-  const {box,lens,tube,turned,panel,skin}=s;
+function buildDuctedRotorcraft(s, escort) {
+  const {box,lens,tube,turned,panel}=s;
   const paint=escort?colors.escort:colors.scout;
-  const width=escort?2.7:2.12, depth=escort?1.95:1.65;
-  // A continuous armored rim sandwiches a recessed belt. The dark gap and
-  // unequal upper and lower profiles remain readable seen edge-on from chase.
-  const extent=[width,1,depth];
-  turned('hull',colors.seam,[[.06,-.79],[.36,-.75],[.76,-.38],[.985,-.18],[.99,.15]],undefined,extent);
-  turned('hull',paint,[[1,-.02],[1.015,.12],[.97,.27],[.74,.52],[.44,.65],[.04,.65]],undefined,extent);
-  turned('hull',colors.steel,[[.975,-.23],[1.005,-.18],[1.005,-.13]],undefined,extent);
-  turned('hull',colors.vent,[[.03,.63],[.50,.64],[.52,.70],[.42,.78]],undefined,extent);
-  // Slight height and color changes separate eight removable panels. Each follows
-  // the actual turned surface, with an interrupted raised lip and a dark seam.
-  const surfaceY=r=>r<=.74?.65-(r-.44)*(.13/.30):.52-(r-.74)*(.25/.23);
-  const point=(a,r,h)=>[Math.sin(a)*width*r,surfaceY(r)+h,-Math.cos(a)*depth*r];
-  const sector=(shade,mid,angle,r0,r1,h)=>{
-    const ring=[r0,...(r0<.74&&r1>.74?[.74]:[]),r1],vertices=[];
-    for(let i=0;i<4;i++)for(let j=0;j<ring.length-1;j++){
-      const a=mid-angle/2+angle*i/4,b=a+angle/4;
-      const a0=point(a,ring[j],h),b0=point(b,ring[j],h),a1=point(a,ring[j+1],h),b1=point(b,ring[j+1],h);
-      vertices.push(a0,b0,b1,a0,b1,a1);
-    }
-    skin(shade,vertices);
-  };
-  for(let i=0;i<8;i++){
-    const a=(i+.5)*TAU/8;
-    sector(colors.seam,a,.72,.51,.958,.027);
-    // Matched plates run across the nose and tail. The scout's orange service
-    // covers mark the two outboard ducts; the escort carries blue armour there.
-    const plates=escort
-      ? ['#345568','#6a91a2','#6a91a2','#a2b5b5','#a2b5b5','#6a91a2','#6a91a2','#345568']
-      : ['#516573','#b76e39','#bec7c5','#62737b','#62737b','#bec7c5','#b76e39','#516573'];
-    sector(plates[i],a,.665,.55,.94,.042);
-    sector(i===3||i===4?colors.ochre:colors.steel,a,.57,.88,.92,.054);
-    if(i%2===1)for(let j=0;j<3;j++)sector(colors.vent,a-.19+j*.12,.045,.65,.82,.061);
-  }
-  lens('glass','#536975',[0,.71,-.08],[width*.46,escort?.76:.61,depth*.52]);
-  for(const side of [-1,1]){
-    const y=escort?1.18:1.09;
-    box('hull',colors.seam,[side*width*.24,y,-.13],[.085,.13,depth*.67],[0,0,side*.16]);
-  }
+  const span=escort?2.18:1.68;
+  const nose=escort?-2.08:-1.74;
+  const tail=escort?2.12:1.78;
+  // Faceted gunmetal military-SAR twin-ducted EW rotorcraft / quad-ducted UAV hull (-Z forward).
+  panel(colors.seam,[[0,nose],[.66,-.82],[.64,1.18],[.36,tail],[-.36,tail],[-.64,1.18],[-.66,-.82]],.32,-.26);
+  panel(paint,[[0,nose-.06],[.74,-.68],[.68,1.05],[.30,tail-.08],[-.30,tail-.08],[-.68,1.05],[-.74,-.68]],.26,.04);
+  lens('glass','#536975',[0,.34,nose*.48],[escort?.48:.40,escort?.32:.26,escort?.82:.68]);
+  box('hull',colors.steel,[0,.42,.18],[.18,.12,1.55]);
+  lens('hull',colors.vent,[0,-.26,nose*.76],[.26,.22,.26]);
+  lens('lamps','#ffd6ae',[0,-.28,nose*.86],[.15,.12,.10]);
   for(const side of [-1,1]) {
-    const x=side*(escort?2.58:1.49);
-    // Vertical duct shrouds with a real opening, inner lip, and separate vanes.
-    box('hull',colors.seam,[x*.76,.17,.32],[escort?1.9:1.2,.19,.52]);
-    turned('hull',paint,[[.43,.21],[.43,-.16],[.54,-.27],[.71,-.14],[.72,.19],[.64,.32],[.47,.32],[.43,.21]],[x,.20,.39],[1,1,1],12);
-    for (const angle of [0,Math.PI/3,2*Math.PI/3]) box('hull',colors.vent,[x,.29,.39],[.91,.04,.10],[0,angle,0]);
-    tube('hull',colors.steel,[x,.30,.39],[.13,.15,.13]);
-    box('hull',colors.ceramic,[side*width*.66,.46,-.32],[.32,.13,.83],[0,-side*.36,0]);
-    if (escort) {
-      panel(colors.escort,[[side*.48,.28],[side*1.04,.75],[side*1.52,2.07],[side*.78,1.75]],.17,.25);
-      box('lamps','#fff2cf',[side*2.63,.22,-.25],[.36,.14,.12]);
-    } else {
-      panel(colors.rust,[[side*.88,.50],[side*1.40,.58],[side*1.74,1.71],[side*.96,1.26]],.12,.24);
+    const x=side*span;
+    box('hull',colors.seam,[side*(span*.56),.08,-.06],[span*1.02,.18,.52],[0,side*-.08,0]);
+    panel(paint,[[side*.54,-.48],[side*(span-.24),-.28],[side*(span-.18),.38],[side*.52,.44]],.12,.14);
+    turned('hull',paint,[[.52,.18],[.52,-.16],[.64,-.24],[.78,-.12],[.79,.18],[.68,.28],[.54,.28],[.52,.18]],[x,.12,-.04],[1,1,1],12);
+    for (const angle of [0,Math.PI/3,2*Math.PI/3]) box('hull',colors.vent,[x,.18,-.04],[1.06,.04,.09],[0,angle,0]);
+    tube('hull',colors.steel,[x,.20,-.04],[.14,.20,.14]);
+    box('lamps',escort?'#fff2cf':'#ffd8b3',[side*(span+.72),.14,-.04],[.14,.12,.28]);
+    box('hull',paint,[side*.56,.58,tail-.36],[.11,escort?.78:.64,.76],[-.24,0,-side*.28]);
+    box('hull',colors.ceramic,[side*.62,.22,.64],[.22,.12,.88]);
+    if (!escort) {
+      const ax=side*1.28;
+      turned('hull',colors.seam,[[.30,.12],[.30,-.10],[.42,-.14],[.48,.12],[.36,.18],[.30,.12]],[ax,.18,1.12],[1,1,1],10);
+      tube('hull',colors.steel,[ax,.20,1.12],[.09,.14,.09]);
     }
   }
-  // Framed forward sensor and counter-rotating vent ring are separate draws.
-  lens('hull',colors.vent,[0,.13,-depth*.91],[.67,.34,.31]);
-  lens('lamps','#ffd6ae',[0,.14,-depth*1.065],[.50,.15,.115]);
-  for(const offset of [-.22,.22])box('hull',colors.seam,[offset,.15,-depth*1.116],[.06,.27,.10]);
-  for(let i=0;i<6;i++){
-    const a=i*TAU/6;
-    box('moving',colors.seam,[Math.sin(a)*width*.64,.585,Math.cos(a)*width*.64],[.32,.065,.18],[0,a,0]);
-  }
+  box('moving',colors.seam,[0,.62,.06],[escort?1.68:1.24,.11,.24]);
+  box('moving',colors.steel,[0,.69,.06],[.32,.08,.32]);
 }
 
 function buildWinged(s, type) {
@@ -171,13 +138,13 @@ function buildWinged(s, type) {
   }
 }
 
-const labels={drone:'Lens scout saucer',shield:'Twin-coil shield escort',chaser:'Pursuit dart',bomber:'Armored release carrier',interceptor:'Fork-tail interceptor'};
+const labels={drone:'Autonomous quad-ducted UAV',shield:'Twin-ducted EW escort rotorcraft',chaser:'Pursuit dart',bomber:'Armored release carrier',interceptor:'Fork-tail interceptor'};
 
 export function createOrdinaryAirframe(type, compatibility=false) {
   if(!labels[type]) throw new Error('Unknown ordinary airframe '+type);
   if(!templates.has(type)){
     const bank=shapeBank();
-    if(type==='drone'||type==='shield') buildSaucer(bank,type==='shield');
+    if(type==='drone'||type==='shield') buildDuctedRotorcraft(bank,type==='shield');
     else buildWinged(bank,type);
     templates.set(type,bank.finish());
   }
@@ -226,6 +193,7 @@ export function createOrdinaryAirframe(type, compatibility=false) {
   }
   root.name=labels[type];
   root.userData.enemyType=type;
+  root.userData.silhouetteClass=(type==='drone'||type==='shield')?'ducted-rotorcraft':'swept-wing-uav';
   root.userData.forward='-Z';
   root.userData.update=(e,time,reduced=false,hazards=[])=>{
     let bright=false;

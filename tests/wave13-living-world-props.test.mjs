@@ -53,13 +53,20 @@ test('Wave 13 Atlas assets: all 9 living-world prop GLBs and sidecar PBR maps ex
     const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8').trim());
     assert.equal((gltf.images || []).length, 0, `${key}.glb must have sidecar textures stripped for Node safety`);
 
+    const resolveSidecarPath = (slot) => {
+      const candidates = [
+        path.join(REPO_ROOT, 'public/atlas/tex', `${key}-${slot}.webp`),
+        path.join(REPO_ROOT, 'public/atlas/props/tex', `${key}-${slot}.webp`),
+      ];
+      return candidates.find((p) => fs.existsSync(p)) || candidates[0];
+    };
     for (const slot of ['albedo', 'normal', 'orm']) {
-      const sidecar = path.join(REPO_ROOT, 'public/atlas/tex', `${key}-${slot}.webp`);
+      const sidecar = resolveSidecarPath(slot);
       assert.ok(fs.existsSync(sidecar), `Missing sidecar ${key}-${slot}.webp`);
       assert.ok(fs.statSync(sidecar).size > 512, `${key}-${slot}.webp should be non-empty`);
     }
     if (key !== 'prop-shipping-container') {
-      const emissive = path.join(REPO_ROOT, 'public/atlas/tex', `${key}-emissive.webp`);
+      const emissive = resolveSidecarPath('emissive');
       assert.ok(fs.existsSync(emissive), `Missing emissive sidecar ${key}-emissive.webp`);
     }
   }

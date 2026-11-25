@@ -191,6 +191,11 @@ def quantize_glb(path: Path):
         if roles == {"INDICES"} and comp == COMP_UINT and atype == "SCALAR":
             if arr.size == 0 or int(arr.max()) <= 65534:
                 u16 = arr.astype("<u2")
+                if u16.size >= 9 and u16.size % 3 == 0:
+                    tris = u16.reshape((-1, 3))
+                    # Reorder triangles by min-vertex / topological locality for GPU post-transform vertex cache
+                    sort_key = tris.min(axis=1).astype(np.int64) * 65536 + np.median(tris, axis=1).astype(np.int64)
+                    u16 = tris[np.argsort(sort_key, kind="stable")].reshape((-1,)).astype("<u2")
                 acc["componentType"] = COMP_USHORT
                 acc.pop("normalized", None)
                 if "min" in acc and u16.size > 0:

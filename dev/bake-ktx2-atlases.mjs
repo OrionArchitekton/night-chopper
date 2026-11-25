@@ -13,6 +13,7 @@ const DEFAULT_ENCODER = process.env.KTX2_ENCODER_PATH
 
 const SOURCE_ROOTS = [
   'public/atlas/tex',
+  'public/atlas/props/tex',
   'public/gp01/tex',
   'src/textures',
 ];
@@ -57,6 +58,7 @@ export function encodingProfileFor(relOrFilename) {
   const spec = expectedKtx2SpecForStem(stem);
   const isGltfSidecar =
     norm.startsWith('public/atlas/tex/') ||
+    norm.startsWith('public/atlas/props/tex/') ||
     norm.startsWith('public/gp01/tex/') ||
     (!norm.includes('/') && !norm.startsWith('src/'));
   const isYFlip = norm.startsWith('src/textures/') ? true : !isGltfSidecar;
@@ -165,8 +167,12 @@ function createWebpDecoder() {
   };
 }
 
-async function isExistingKtx2Compliant(outPath, stem, srcWebpBuf) {
+export async function isExistingKtx2Compliant(outPath, stem, srcWebpBuf, srcMtimeMs = null) {
   try {
+    if (Number.isFinite(srcMtimeMs)) {
+      const ktx2Stat = await fs.stat(outPath);
+      if (srcMtimeMs > ktx2Stat.mtimeMs + 1) return false;
+    }
     const existingBuf = await fs.readFile(outPath);
     const kInfo = parseKtx2Binary(existingBuf);
     if (!kInfo.valid) return false;
@@ -198,11 +204,14 @@ export async function bakeAllKtx2Atlases({ rootDir = process.cwd(), force = fals
     for (let i = 0; i < sources.length; i++) {
       const item = sources[i];
       const outPath = path.join(outDir, `${item.stem}.ktx2`);
-      const srcBuf = await fs.readFile(item.abs);
+      const [srcBuf, srcStat] = await Promise.all([
+        fs.readFile(item.abs),
+        fs.stat(item.abs),
+      ]);
       totalWebp += srcBuf.byteLength;
 
       if (!force) {
-        const compliant = await isExistingKtx2Compliant(outPath, item.stem, srcBuf);
+        const compliant = await isExistingKtx2Compliant(outPath, item.stem, srcBuf, srcStat.mtimeMs);
         if (compliant) {
           skippedCount++;
           totalKtx2 += compliant.bytes;

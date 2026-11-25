@@ -38,6 +38,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from common import ensure_lightmap_uv2  # noqa: E402
 import bake_landmarks_crew as _blc  # noqa: E402
 from bake_landmarks_crew import (  # noqa: E402
     DualBuilder,
@@ -107,101 +108,102 @@ def _add_wheel_pair(b: DualBuilder, x: float, track_half: float, radius: float, 
 
 
 def _build_vehicle_sedan(b: DualBuilder):
-    """Modern 4-door coastal sedan (+X forward, Z=0 wheel contact)."""
+    """Modern 4-door coastal sedan (1:1 metric ~4.54m x 1.86m x 1.47m, +X forward, Z=0 wheel contact)."""
     # Dark chassis floorpan
-    b.box((0.0, 0.0, 0.24), (2.78, 1.24, 0.18), mat=4, bevel=0.02)
-    # Front and rear dark bumpers (offset along X so never coplanar with body)
-    b.box((1.43, 0.0, 0.30), (0.14, 1.32, 0.24), mat=2, bevel=0.03)
-    b.box((-1.43, 0.0, 0.32), (0.14, 1.32, 0.26), mat=2, bevel=0.03)
+    b.box((0.0, 0.0, 0.32), (4.24, 1.68, 0.22), mat=4, bevel=0.025)
+    # Front and rear dark bumpers
+    b.box((2.17, 0.0, 0.40), (0.20, 1.78, 0.32), mat=2, bevel=0.035)
+    b.box((-2.17, 0.0, 0.42), (0.20, 1.78, 0.34), mat=2, bevel=0.035)
     # Main sculpted lower body shell
-    b.box((0.0, 0.0, 0.48), (2.74, 1.34, 0.42), mat=0, bevel=0.06)
+    b.box((0.0, 0.0, 0.66), (4.18, 1.80, 0.56), mat=0, bevel=0.07)
     # Sculpted hood step (+X) and trunk deck (-X)
-    b.box((0.92, 0.0, 0.67), (0.86, 1.24, 0.12), mat=0, bevel=0.04)
-    b.box((-0.98, 0.0, 0.70), (0.68, 1.24, 0.12), mat=0, bevel=0.04)
-    # Greenhouse cabin shell & roof cap
-    b.box((-0.10, 0.0, 0.88), (1.38, 1.14, 0.38), mat=1, bevel=0.06)
-    b.box((-0.12, 0.0, 1.05), (1.16, 1.10, 0.08), mat=0, bevel=0.03)
+    b.box((1.38, 0.0, 0.92), (1.32, 1.68, 0.16), mat=0, bevel=0.045)
+    b.box((-1.48, 0.0, 0.95), (1.04, 1.68, 0.16), mat=0, bevel=0.045)
+    # Greenhouse cabin shell & roof cap (max Z ~ 1.47m)
+    b.box((-0.14, 0.0, 1.20), (2.10, 1.52, 0.50), mat=1, bevel=0.07)
+    b.box((-0.16, 0.0, 1.43), (1.76, 1.46, 0.08), mat=0, bevel=0.035)
     # Front & rear pillar ribs separating glass cleanly
-    for px in (-0.64, -0.06, 0.44):
-        b.box((px, 0.0, 0.88), (0.07, 1.17, 0.34), mat=0, bevel=0.01)
+    for px in (-0.98, -0.08, 0.68):
+        b.box((px, 0.0, 1.20), (0.09, 1.56, 0.46), mat=0, bevel=0.012)
     # Side mirrors
     for sy in (-1.0, 1.0):
-        b.box((0.40, sy * 0.71, 0.74), (0.12, 0.14, 0.08), mat=4, bevel=0.015)
+        b.box((0.62, sy * 0.95, 1.00), (0.16, 0.18, 0.10), mat=4, bevel=0.018)
     # Front radiator grille + headlights (+X)
-    b.box((1.39, 0.0, 0.48), (0.06, 0.66, 0.18), mat=4, bevel=0.01)
-    for sy in (-0.44, 0.44):
-        b.box((1.39, sy, 0.54), (0.08, 0.28, 0.13), mat=5, bevel=0.015)
+    b.box((2.12, 0.0, 0.66), (0.08, 0.92, 0.24), mat=4, bevel=0.012)
+    for sy in (-0.60, 0.60):
+        b.box((2.12, sy, 0.74), (0.10, 0.36, 0.16), mat=5, bevel=0.018)
     # Rear taillight bar (-X)
-    for sy in (-0.44, 0.44):
-        b.box((-1.39, sy, 0.58), (0.08, 0.32, 0.12), mat=6, bevel=0.015)
-    # 4 wheels
-    _add_wheel_pair(b, 0.90, 0.63, 0.26, 0.17)
-    _add_wheel_pair(b, -0.90, 0.63, 0.26, 0.17)
+    for sy in (-0.60, 0.60):
+        b.box((-2.12, sy, 0.78), (0.10, 0.42, 0.16), mat=6, bevel=0.018)
+    # 4 metric wheels resting at Z=0
+    _add_wheel_pair(b, 1.38, 0.84, 0.34, 0.22)
+    _add_wheel_pair(b, -1.38, 0.84, 0.34, 0.22)
 
 
 def _build_vehicle_van(b: DualBuilder):
-    """Coastal rescue/utility van (+X forward, Z=0 wheel contact)."""
+    """Coastal rescue/utility van (1:1 metric ~5.80m x 2.08m x 2.24m, +X forward, Z=0 wheel contact)."""
     # Undercarriage chassis + bumpers
-    b.box((0.0, 0.0, 0.26), (2.96, 1.30, 0.18), mat=4, bevel=0.02)
-    b.box((1.54, 0.0, 0.32), (0.14, 1.38, 0.24), mat=2, bevel=0.03)
-    b.box((-1.54, 0.0, 0.32), (0.14, 1.38, 0.24), mat=2, bevel=0.03)
+    b.box((0.0, 0.0, 0.38), (5.46, 1.88, 0.24), mat=4, bevel=0.025)
+    b.box((2.80, 0.0, 0.48), (0.20, 2.02, 0.34), mat=2, bevel=0.035)
+    b.box((-2.80, 0.0, 0.48), (0.20, 2.02, 0.34), mat=2, bevel=0.035)
     # Tall utility cargo hull
-    b.box((-0.20, 0.0, 0.80), (2.56, 1.40, 0.96), mat=0, bevel=0.06)
+    b.box((-0.36, 0.0, 1.28), (4.68, 2.04, 1.56), mat=0, bevel=0.07)
     # Forward cab nose (+X)
-    b.box((1.24, 0.0, 0.56), (0.48, 1.36, 0.48), mat=0, bevel=0.05)
-    # Cab windshield + side front windows (slightly proud of hull to avoid coplanar artifacts)
-    b.box((1.06, 0.0, 0.98), (0.28, 1.24, 0.38), mat=1, bevel=0.03)
-    b.box((0.76, 0.0, 0.98), (0.56, 1.43, 0.34), mat=1, bevel=0.02)
+    b.box((2.26, 0.0, 0.88), (0.92, 1.98, 0.76), mat=0, bevel=0.06)
+    # Cab windshield + side front windows
+    b.box((1.92, 0.0, 1.54), (0.52, 1.84, 0.58), mat=1, bevel=0.035)
+    b.box((1.38, 0.0, 1.54), (0.98, 2.08, 0.52), mat=1, bevel=0.025)
     # Side cargo body rub strips
     for sy in (-1.0, 1.0):
-        b.box((-0.34, sy * 0.715, 0.56), (1.84, 0.05, 0.10), mat=4, bevel=0.01)
-    # Roof rack rails + amber utility beacon bar
-    for sy in (-0.54, 0.54):
-        b.box((-0.24, sy, 1.34), (2.10, 0.06, 0.06), mat=4, bevel=0.01)
-    for rx in (-1.05, -0.35, 0.35):
-        b.box((rx, 0.0, 1.34), (0.06, 1.12, 0.05), mat=3, bevel=0.01)
-    b.box((0.78, 0.0, 1.35), (0.18, 0.78, 0.10), mat=7, bevel=0.02)
+        b.box((-0.62, sy * 1.035, 0.88), (3.42, 0.06, 0.14), mat=4, bevel=0.012)
+    # Roof rack rails + amber utility beacon bar (max Z ~ 2.24m)
+    for sy in (-0.78, 0.78):
+        b.box((-0.42, sy, 2.12), (3.85, 0.08, 0.08), mat=4, bevel=0.012)
+    for rx in (-1.95, -0.65, 0.65):
+        b.box((rx, 0.0, 2.12), (0.08, 1.62, 0.07), mat=3, bevel=0.012)
+    b.box((1.42, 0.0, 2.16), (0.32, 1.18, 0.16), mat=7, bevel=0.025)
     # Grille, headlights, taillights
-    b.box((1.50, 0.0, 0.52), (0.06, 0.70, 0.20), mat=4, bevel=0.01)
-    for sy in (-0.48, 0.48):
-        b.box((1.50, sy, 0.56), (0.08, 0.24, 0.14), mat=5, bevel=0.015)
-        b.box((-1.50, sy, 0.62), (0.08, 0.20, 0.28), mat=6, bevel=0.015)
-    # 4 heavy wheels
-    _add_wheel_pair(b, 0.98, 0.66, 0.28, 0.18)
-    _add_wheel_pair(b, -0.96, 0.66, 0.28, 0.18)
+    b.box((2.74, 0.0, 0.82), (0.08, 1.06, 0.30), mat=4, bevel=0.012)
+    for sy in (-0.70, 0.70):
+        b.box((2.74, sy, 0.88), (0.10, 0.34, 0.20), mat=5, bevel=0.018)
+        b.box((-2.74, sy, 0.98), (0.10, 0.28, 0.42), mat=6, bevel=0.018)
+    # 4 heavy metric wheels resting at Z=0
+    _add_wheel_pair(b, 1.82, 0.94, 0.40, 0.24)
+    _add_wheel_pair(b, -1.78, 0.94, 0.40, 0.24)
 
 
 def _build_vehicle_truck(b: DualBuilder):
-    """Cabover coastal freight box truck (+X forward, Z=0 wheel contact)."""
+    """Cabover coastal freight box truck (1:1 metric ~9.48m x 2.48m x 3.24m, +X forward, Z=0 wheel contact)."""
     # Heavy chassis frame rails + rear dock bumper
-    b.box((0.0, 0.0, 0.34), (3.52, 1.18, 0.22), mat=4, bevel=0.02)
-    b.box((1.82, 0.0, 0.36), (0.16, 1.44, 0.26), mat=2, bevel=0.03)
-    b.box((-1.80, 0.0, 0.34), (0.14, 1.44, 0.22), mat=4, bevel=0.02)
+    b.box((0.0, 0.0, 0.58), (9.04, 1.96, 0.34), mat=4, bevel=0.03)
+    b.box((4.60, 0.0, 0.62), (0.28, 2.42, 0.42), mat=2, bevel=0.04)
+    b.box((-4.60, 0.0, 0.58), (0.28, 2.42, 0.36), mat=4, bevel=0.03)
     # Forward cabover truck cab (+X)
-    b.box((1.24, 0.0, 0.88), (1.02, 1.42, 0.94), mat=0, bevel=0.05)
+    b.box((3.36, 0.0, 1.62), (2.24, 2.38, 1.82), mat=0, bevel=0.07)
     # Cab windshield + side windows
-    b.box((1.68, 0.0, 1.04), (0.18, 1.28, 0.42), mat=1, bevel=0.02)
-    b.box((1.24, 0.0, 1.04), (0.58, 1.45, 0.38), mat=1, bevel=0.02)
+    b.box((4.38, 0.0, 1.94), (0.28, 2.16, 0.74), mat=1, bevel=0.03)
+    b.box((3.38, 0.0, 1.94), (1.28, 2.42, 0.68), mat=1, bevel=0.03)
     # Cab roof aero wind deflector
-    b.box((1.12, 0.0, 1.46), (0.64, 1.24, 0.24), mat=0, bevel=0.04)
-    # Freight cargo box (-X) with corrugated side ribs + rear frame
-    b.box((-0.56, 0.0, 1.06), (2.44, 1.48, 1.22), mat=0, bevel=0.04)
-    for rx in (-1.52, -1.04, -0.56, -0.08, 0.40):
-        b.box((rx, 0.0, 1.06), (0.06, 1.52, 1.14), mat=3, bevel=0.01)
+    b.box((3.12, 0.0, 2.78), (1.52, 2.14, 0.48), mat=0, bevel=0.05)
+    # Freight cargo box (-X) with corrugated side ribs + rear frame (max Z ~ 3.24m)
+    b.box((-1.08, 0.0, 2.02), (6.36, 2.44, 2.44), mat=0, bevel=0.06)
+    for rx in (-3.65, -2.40, -1.15, 0.10, 1.35):
+        b.box((rx, 0.0, 2.02), (0.10, 2.50, 2.32), mat=3, bevel=0.015)
     # Rear roll-up door recess + locking bars
-    b.box((-1.79, 0.0, 1.06), (0.05, 1.26, 1.08), mat=3, bevel=0.01)
-    # Underslung diesel saddle tank
-    b.cyl((0.20, -0.66, 0.38), (0.76, -0.66, 0.38), 0.16, 0.16, segs=8, high_segs=14, mat=3)
-    b.cyl((0.20, 0.66, 0.38), (0.76, 0.66, 0.38), 0.16, 0.16, segs=8, high_segs=14, mat=3)
+    b.box((-4.28, 0.0, 2.02), (0.08, 2.12, 2.18), mat=3, bevel=0.015)
+    # Underslung diesel saddle tanks
+    b.cyl((0.95, -1.08, 0.66), (2.05, -1.08, 0.66), 0.28, 0.28, segs=8, high_segs=14, mat=3)
+    b.cyl((0.95, 1.08, 0.66), (2.05, 1.08, 0.66), 0.28, 0.28, segs=8, high_segs=14, mat=3)
     # Front grille, headlights, roof amber markers, rear taillights
-    b.box((1.77, 0.0, 0.62), (0.06, 0.84, 0.24), mat=4, bevel=0.01)
-    for sy in (-0.52, 0.52):
-        b.box((1.77, sy, 0.54), (0.08, 0.24, 0.14), mat=5, bevel=0.015)
-        b.box((-1.80, sy, 0.44), (0.08, 0.24, 0.14), mat=6, bevel=0.015)
-        b.box((1.58, sy * 0.72, 1.38), (0.08, 0.12, 0.08), mat=7, bevel=0.01)
-    # 4 truck wheels
-    _add_wheel_pair(b, 1.24, 0.68, 0.32, 0.22)
-    _add_wheel_pair(b, -1.06, 0.68, 0.32, 0.24)
+    b.box((4.50, 0.0, 1.12), (0.08, 1.48, 0.44), mat=4, bevel=0.015)
+    for sy in (-0.88, 0.88):
+        b.box((4.50, sy, 0.92), (0.10, 0.38, 0.24), mat=5, bevel=0.02)
+        b.box((-4.62, sy, 0.78), (0.10, 0.38, 0.24), mat=6, bevel=0.02)
+        b.box((4.12, sy * 1.12, 2.62), (0.12, 0.18, 0.12), mat=7, bevel=0.015)
+    # 6x4 metric truck wheels (front steer + tandem rear drive axles resting at Z=0)
+    _add_wheel_pair(b, 3.38, 1.08, 0.52, 0.30)
+    _add_wheel_pair(b, -2.18, 1.08, 0.52, 0.34)
+    _add_wheel_pair(b, -3.38, 1.08, 0.52, 0.34)
 
 
 def _build_destructible_fuel(b: DualBuilder):
@@ -401,18 +403,51 @@ def _build_rescue_basket(b: DualBuilder):
     b.sphere((0.0, -0.18, 0.86), (0.10, 0.10, 0.10), mat=18)
 
 
+def _build_sling_pod(b: DualBuilder):
+    """Armored SAR slung medevac/supply cargo pod (~1.54m x 2.24m x 1.24m, resting at Z=0)."""
+    # Twin tubular steel landing skids + crossbars resting on Z=0
+    for sx in (-0.62, 0.62):
+        b.cyl((sx, -1.02, 0.06), (sx, 1.02, 0.06), 0.06, 0.06, segs=8, high_segs=14, mat=4)
+        for sy in (-0.68, 0.68):
+            b.cyl((sx, sy, 0.06), (sx * 0.82, sy, 0.24), 0.045, 0.045, segs=6, high_segs=10, mat=3)
+    for sy in (-0.68, 0.0, 0.68):
+        b.box((0.0, sy, 0.16), (1.16, 0.09, 0.08), mat=4, bevel=0.01)
+    # Armored SAR orange/slate container hull + side stiffener ribs
+    b.box((0.0, 0.0, 0.56), (1.38, 2.04, 0.72), mat=15, bevel=0.06)
+    b.box((0.0, 0.0, 0.56), (1.44, 1.36, 0.48), mat=4, bevel=0.03)
+    for sy in (-0.72, -0.24, 0.24, 0.72):
+        b.box((0.0, sy, 0.56), (1.46, 0.08, 0.64), mat=3, bevel=0.012)
+    # 8 rubberized heavy corner impact bumpers
+    for sx in (-0.68, 0.68):
+        for sy in (-0.98, 0.98):
+            for sz in (0.24, 0.88):
+                b.box((sx, sy, sz), (0.16, 0.16, 0.14), mat=2, bevel=0.02)
+    # Top cargo hatch + 4 forged hoist shackles + 4-leg wire bridle to swivel ring
+    b.box((0.0, 0.0, 0.94), (0.96, 1.48, 0.08), mat=16, bevel=0.02)
+    apex = (0.0, 0.0, 1.18)
+    for sx in (-0.54, 0.54):
+        for sy in (-0.76, 0.76):
+            b.torus_ring((sx, sy, 0.96), 0.075, 0.022, maj_segs=10, min_segs=5, rot=(0.0, math.pi * 0.5, 0.0), mat=3)
+            b.beam((sx, sy, 0.96), apex, 0.022, segs=6, high_segs=10, mat=3)
+    b.torus_ring(apex, 0.10, 0.028, maj_segs=12, min_segs=6, rot=(math.pi * 0.5, 0.0, 0.0), mat=17)
+    # Dual high-vis SAR emerald & amber locator strobes
+    b.sphere((0.0, 0.88, 0.98), (0.09, 0.09, 0.09), mat=18)
+    b.sphere((0.0, -0.88, 0.98), (0.09, 0.09, 0.09), mat=7)
+
+
 # (slug, builder, target_tris, min_tris, max_tris, tex_size, uniform_scale)
 LIVING_WORLD_SPECS = [
     ('prop-vehicle-sedan', _build_vehicle_sedan, 860, 620, 1080, 256, 1.0),
     ('prop-vehicle-van', _build_vehicle_van, 860, 620, 1080, 256, 1.0),
-    ('prop-vehicle-truck', _build_vehicle_truck, 900, 660, 1140, 256, 1.0),
-    ('prop-destructible-fuel', _build_destructible_fuel, 960, 720, 1220, 256, 1.0),
-    ('prop-destructible-radar', _build_destructible_radar, 960, 720, 1220, 256, 1.0),
-    ('prop-destructible-cryo', _build_destructible_cryo, 960, 720, 1220, 256, 1.0),
-    ('prop-destructible-capacitor', _build_destructible_capacitor, 960, 720, 1220, 256, 1.0),
+    ('prop-vehicle-truck', _build_vehicle_truck, 940, 700, 1180, 256, 1.0),
+    ('prop-destructible-fuel', _build_destructible_fuel, 960, 720, 1220, 128, 1.0),
+    ('prop-destructible-radar', _build_destructible_radar, 960, 720, 1220, 128, 1.0),
+    ('prop-destructible-cryo', _build_destructible_cryo, 960, 720, 1220, 128, 1.0),
+    ('prop-destructible-capacitor', _build_destructible_capacitor, 960, 720, 1220, 128, 1.0),
     ('prop-harbor-tug', _build_harbor_tug, 1280, 960, 1600, 256, 0.5),
-    ('prop-shipping-container', _build_shipping_container, 820, 580, 1040, 256, 1.0),
-    ('prop-rescue-basket', _build_rescue_basket, 520, 380, 660, 192, 1.0),
+    ('prop-shipping-container', _build_shipping_container, 820, 580, 1040, 128, 1.0),
+    ('prop-rescue-basket', _build_rescue_basket, 520, 380, 660, 128, 1.0),
+    ('prop-sling-pod', _build_sling_pod, 840, 620, 1140, 128, 1.0),
 ]
 
 
@@ -477,6 +512,7 @@ def bake_all_living_world(out_dir: Path, samples: int = 36, only: set[str] | Non
                 low_obj.parent = root
                 low_obj.matrix_parent_inverse = Matrix.Identity(4)
 
+                ensure_lightmap_uv2(low_obj, island_margin=0.03)
                 out_path = out_root / f'{slug}.glb'
                 _export_glb([root, low_obj], out_path)
                 tris = _tri_count(low_obj)

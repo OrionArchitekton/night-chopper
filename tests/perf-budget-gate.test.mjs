@@ -97,8 +97,8 @@ test('runPerfBudgetGate validates dist chunks, KTX2/GLB assets, all-10-stage sta
   assert.equal(report.bundle.coreChunks.some((c) => c.startsWith('stage-biomes-')), false, 'stage-biomes must remain lazy');
   assert.ok(report.bundle.totalAppGzipBytes > report.bundle.coreTransferGzipBytes, 'totalAppGzipBytes must exceed coreTransferGzipBytes');
   assert.equal(report.assets.ktx2ValidCount, report.assets.ktx2TotalCount);
-  assert.ok(report.assets.ktx2ValidCount >= 251, `expected >= 251 valid KTX2s, found ${report.assets.ktx2ValidCount}`);
-  assert.equal(report.assets.glbQuantizedCount, 70);
+  assert.ok(report.assets.ktx2ValidCount >= 271, `expected >= 271 valid KTX2s, found ${report.assets.ktx2ValidCount}`);
+  assert.equal(report.assets.glbQuantizedCount, 85);
   assert.equal(report.stages.length, 10);
   for (const stage of report.stages) {
     assert.ok(stage.staticRenderables <= PERF_BUDGETS.high.maxDrawCalls, `${stage.name} exceeded static draw budget`);

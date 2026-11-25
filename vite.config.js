@@ -44,7 +44,7 @@ const WORLD_CHUNK_PATTERNS = [
 ];
 
 export default defineConfig({
-  plugins: [createDistKtx2DedupPlugin()],
+  plugins: [createDistKtx2DedupPlugin({ dedupeSubdirs: ['atlas/tex', 'atlas/props/tex', 'gp01/tex'] })],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 800,

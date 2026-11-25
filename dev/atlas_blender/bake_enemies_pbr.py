@@ -2,12 +2,11 @@
 
 Outputs under <out-dir>/atlas/enemies/ (default <repo>/public/atlas/enemies/):
   - enemy-interceptor.glb  (~1,400 tris, stealth forward-swept interceptor facing -Z in glTF)
-  - enemy-gunship.glb      (~1,500 tris, armored twin-pod assault gunship/bomber facing -Z)
-  - enemy-drone.glb        (~1,200 tris, hex-armored autonomous quad-ducted drone facing -Z)
-  - enemy-flak.glb         (~1,350 tris, armored hexagonal twin-barrel AA emplacement)
+  - enemy-gunship.glb      (~1,520 tris, armored twin-pod assault gunship/bomber facing -Z)
+  - enemy-drone.glb        (~1,220 tris, grounded twin-boom quad-ducted military-SAR UAV facing -Z)
+  - enemy-flak.glb         (~1,360 tris, armored hexagonal twin-barrel AA emplacement)
 
-Reuses the proven Blender 5.2.2 LTS Cycles OptiX DualBuilder high-to-low bake
-and glTF export pipeline from bake_landmarks_crew.py.
+Includes TEXCOORD_1 ('UVLightmap') secondary non-overlapping UV channel on all exported GLBs.
 """
 
 from __future__ import annotations
@@ -25,6 +24,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+from common import ensure_lightmap_uv2  # noqa: E402
 from bake_landmarks_crew import (  # noqa: E402
     DualBuilder,
     _bake_pair_into_images,
@@ -61,98 +61,88 @@ def _enemy_palette_materials():
 
 def _build_interceptor(b: DualBuilder):
     """Stealth swept-wing interceptor in Blender Z-up (+Y forward -> -Z in glTF)."""
-    # Main sleek fuselage + bevelled nosecone
     b.box((0.0, 0.15, 0.0), (1.05, 3.1, 0.54), mat=0, bevel=0.08)
     b.cyl((0.0, 1.65, -0.02), (0.0, 3.05, -0.06), 0.44, 0.08, segs=10, high_segs=20, mat=0)
     b.box((0.0, 1.55, 0.02), (0.48, 1.2, 0.18), mat=2, bevel=0.03)
-    # Recessed smoked canopy
     b.sphere((0.0, 0.85, 0.28), (0.38, 0.92, 0.26), mat=3)
     b.box((0.0, 0.85, 0.20), (0.82, 1.55, 0.12), mat=1, bevel=0.02)
-    # Twin side air intakes + swept main wings + wingtip rails
     for side in (-1.0, 1.0):
         b.box((side * 0.78, 0.30, -0.04), (0.46, 1.85, 0.44), mat=1, bevel=0.05)
         b.box((side * 1.95, -0.35, -0.02), (2.25, 1.35, 0.12), rot=(0.0, 0.0, side * -0.34), mat=0, bevel=0.03)
         b.box((side * 2.10, -0.10, 0.05), (1.65, 0.24, 0.06), rot=(0.0, 0.0, side * -0.34), mat=2, bevel=0.02)
         b.cyl((side * 3.02, -0.15, -0.06), (side * 3.02, -1.25, -0.06), 0.07, 0.07, segs=8, high_segs=14, mat=1)
-        # Canted twin tail fins
         b.box((side * 0.72, -1.45, 0.52), (0.10, 1.15, 0.88), rot=(0.0, side * 0.30, 0.0), mat=0, bevel=0.02)
         b.box((side * 0.82, -1.55, 0.72), (0.12, 0.48, 0.18), rot=(0.0, side * 0.30, 0.0), mat=2, bevel=0.01)
-        # Twin afterburner nozzles + glowing cores
         b.cyl((side * 0.36, -1.35, -0.02), (side * 0.36, -1.92, -0.02), 0.28, 0.22, segs=12, high_segs=20, mat=1)
         b.cyl((side * 0.36, -1.78, -0.02), (side * 0.36, -1.95, -0.02), 0.18, 0.16, segs=10, high_segs=16, mat=4)
-    # Nose sensor optic
     b.sphere((0.0, 2.35, -0.14), (0.12, 0.16, 0.10), mat=5)
 
 
 def _build_gunship(b: DualBuilder):
     """Armored twin-pod assault gunship/bomber (+Y forward -> -Z in glTF)."""
-    # Heavy armored hull + nose turret chin
     b.box((0.0, 0.10, 0.06), (1.42, 3.25, 0.96), mat=0, bevel=0.10)
     b.box((0.0, 1.95, -0.08), (1.05, 0.95, 0.62), mat=0, bevel=0.08)
     b.box((0.0, 1.35, 0.50), (0.94, 1.18, 0.42), rot=(-0.22, 0.0, 0.0), mat=3, bevel=0.04)
     b.box((0.0, 0.0, 0.62), (1.08, 1.85, 0.24), mat=1, bevel=0.04)
     b.box((0.0, 0.45, 0.76), (0.96, 0.42, 0.12), mat=2, bevel=0.02)
-    # Chin autocannon housing + barrels
     b.sphere((0.0, 2.15, -0.52), (0.28, 0.32, 0.24), mat=1)
     b.cyl((-0.10, 2.25, -0.54), (-0.10, 3.05, -0.58), 0.06, 0.05, segs=8, high_segs=14, mat=1)
     b.cyl((0.10, 2.25, -0.54), (0.10, 3.05, -0.58), 0.06, 0.05, segs=8, high_segs=14, mat=1)
     b.sphere((0.0, 2.48, -0.26), (0.14, 0.14, 0.12), mat=5)
-    # Stub wings, rocket pods, and twin ducted engine nacelles
     for side in (-1.0, 1.0):
         b.box((side * 1.65, 0.05, 0.04), (1.95, 1.25, 0.24), rot=(0.0, side * -0.10, side * -0.12), mat=0, bevel=0.04)
         b.box((side * 1.70, 0.35, 0.18), (1.45, 0.26, 0.08), mat=2, bevel=0.02)
-        # Underwing rocket pod
         b.cyl((side * 1.75, 0.80, -0.34), (side * 1.75, -0.55, -0.34), 0.32, 0.30, segs=12, high_segs=20, mat=1)
         b.cyl((side * 1.75, 0.85, -0.34), (side * 1.75, 0.72, -0.34), 0.26, 0.26, segs=10, high_segs=16, mat=2)
-        # Wingtip thruster nacelle + tail boom
         b.cyl((side * 2.55, 0.55, 0.10), (side * 2.55, -1.25, 0.10), 0.36, 0.30, segs=12, high_segs=20, mat=0)
         b.cyl((side * 2.55, -1.10, 0.10), (side * 2.55, -1.32, 0.10), 0.24, 0.22, segs=10, high_segs=16, mat=4)
         b.box((side * 0.92, -2.05, 0.18), (0.34, 1.65, 0.38), mat=0, bevel=0.04)
         b.box((side * 0.92, -2.70, 0.58), (0.14, 0.68, 0.76), mat=1, bevel=0.02)
-    # Horizontal tail bridge
     b.box((0.0, -2.72, 0.72), (1.98, 0.52, 0.12), mat=2, bevel=0.02)
 
 
 def _build_drone(b: DualBuilder):
-    """Compact hex-armored autonomous quad-ducted patrol drone (+Y forward -> -Z)."""
-    # Central armored core + dorsal dome
-    b.cyl((0.0, 0.0, -0.26), (0.0, 0.0, 0.28), 0.88, 0.72, segs=8, high_segs=16, mat=0, bevel=0.05)
-    b.dome((0.0, 0.0, 0.24), 0.62, 0.32, mat=1)
-    b.box((0.0, 0.15, 0.30), (0.78, 0.26, 0.14), mat=2, bevel=0.02)
-    # Forward glowing crimson sensor eye + twin sensor prongs
-    b.sphere((0.0, 0.82, 0.02), (0.26, 0.22, 0.22), mat=5)
-    b.torus_ring((0.0, 0.76, 0.02), 0.27, 0.06, rot=(math.pi / 2.0, 0.0, 0.0), mat=1)
-    # Dorsal comms mast
-    b.cyl((0.0, -0.32, 0.42), (0.0, -0.45, 0.96), 0.06, 0.025, segs=8, high_segs=14, mat=1)
-    b.sphere((0.0, -0.45, 0.98), (0.08, 0.08, 0.08), mat=5)
-    # 4 armored diagonal arms + ducted fan rings + glowing thruster hubs
+    """Grounded gunmetal twin-boom quad-ducted military-SAR recon UAV (+Y forward -> -Z)."""
+    # Faceted fuselage spine pod (no circular saucer dome)
+    b.box((0.0, 0.18, 0.04), (0.94, 2.48, 0.52), mat=0, bevel=0.08)
+    b.cyl((0.0, 1.38, -0.02), (0.0, 2.02, -0.08), 0.36, 0.12, segs=8, high_segs=16, mat=0)
+    b.box((0.0, 0.62, 0.32), (0.64, 0.88, 0.18), rot=(-0.18, 0.0, 0.0), mat=3, bevel=0.03)
+    b.box((0.0, -0.15, 0.32), (0.68, 0.92, 0.14), mat=2, bevel=0.02)
+    # Chin FLIR gimbal turret + crimson target optic
+    b.sphere((0.0, 1.48, -0.28), (0.20, 0.22, 0.18), mat=1)
+    b.sphere((0.0, 1.64, -0.30), (0.10, 0.10, 0.10), mat=5)
+    # Twin aft tail booms + H-tail stabilizer bridge
     for sx in (-1.0, 1.0):
-        for sy in (-1.0, 1.0):
-            ax, ay = sx * 1.18, sy * 1.12
-            b.beam((sx * 0.45, sy * 0.42, 0.0), (ax, ay, 0.04), 0.12, mat=1)
-            b.torus_ring((ax, ay, 0.04), 0.52, 0.12, mat=0)
-            b.cyl((ax, ay, -0.06), (ax, ay, 0.16), 0.18, 0.14, segs=10, high_segs=18, mat=1)
-            b.cyl((ax, ay, -0.10), (ax, ay, -0.02), 0.14, 0.12, segs=8, high_segs=14, mat=4)
-            b.box((ax, ay + sy * 0.52, 0.04), (0.26, 0.12, 0.14), mat=2, bevel=0.02)
+        b.box((sx * 0.68, -1.15, 0.10), (0.18, 1.65, 0.20), mat=1, bevel=0.02)
+        b.box((sx * 0.68, -1.85, 0.38), (0.10, 0.52, 0.62), mat=0, bevel=0.015)
+    b.box((0.0, -1.85, 0.56), (1.46, 0.34, 0.08), mat=2, bevel=0.015)
+    # Forward main shrouded tilt-ducts (wider span) + aft trim ducts (narrower span)
+    for sx in (-1.0, 1.0):
+        fx, fy = sx * 1.42, 0.64
+        b.beam((sx * 0.44, 0.54, 0.06), (fx, fy, 0.08), 0.11, mat=1)
+        b.torus_ring((fx, fy, 0.08), 0.54, 0.11, mat=0)
+        b.cyl((fx, fy, -0.04), (fx, fy, 0.18), 0.16, 0.13, segs=10, high_segs=18, mat=1)
+        b.cyl((fx, fy, -0.08), (fx, fy, -0.01), 0.13, 0.11, segs=8, high_segs=14, mat=4)
+
+        ax, ay = sx * 1.12, -1.08
+        b.beam((sx * 0.68, -1.02, 0.10), (ax, ay, 0.12), 0.09, mat=1)
+        b.torus_ring((ax, ay, 0.12), 0.40, 0.09, mat=0)
+        b.cyl((ax, ay, 0.02), (ax, ay, 0.20), 0.13, 0.10, segs=8, high_segs=16, mat=1)
+        b.cyl((ax, ay, -0.02), (ax, ay, 0.04), 0.10, 0.09, segs=8, high_segs=14, mat=4)
 
 
 def _build_flak(b: DualBuilder):
     """Armored hexagonal AA flak emplacement sitting on y=0 in glTF (z=0 in Blender)."""
-    # Heavy octagonal concrete/steel base plinth
     b.cyl((0.0, 0.0, 0.0), (0.0, 0.0, 0.52), 1.85, 1.62, segs=8, high_segs=16, mat=6, bevel=0.06)
     b.cyl((0.0, 0.0, 0.52), (0.0, 0.0, 0.88), 1.38, 1.24, segs=10, high_segs=20, mat=1, bevel=0.04)
-    # Armored rotating cupola
     b.box((0.0, -0.08, 1.38), (1.76, 1.92, 0.96), mat=0, bevel=0.09)
     b.box((0.0, -0.05, 1.88), (1.32, 1.35, 0.24), mat=2, bevel=0.04)
-    # Side ammo feed drums
     for side in (-1.0, 1.0):
         b.cyl((side * 1.12, -0.18, 1.36), (side * 0.86, -0.18, 1.36), 0.36, 0.36, segs=12, high_segs=20, mat=1)
         b.box((side * 1.16, -0.18, 1.36), (0.12, 0.42, 0.42), mat=2, bevel=0.02)
-    # Twin elevated heavy autocannon barrels (+Y forward -> -Z in glTF)
     for ox in (-0.36, 0.36):
         b.cyl((ox, 0.72, 1.48), (ox, 2.55, 2.32), 0.14, 0.095, segs=10, high_segs=18, mat=1)
         b.cyl((ox, 2.40, 2.25), (ox, 2.72, 2.40), 0.14, 0.12, segs=10, high_segs=18, mat=2)
-    # Target acquisition optic + dorsal radar array
     b.sphere((0.0, 0.92, 1.54), (0.20, 0.18, 0.18), mat=5)
     b.cyl((0.0, -0.58, 1.96), (0.0, -0.58, 2.52), 0.12, 0.10, segs=8, high_segs=14, mat=1)
     b.box((0.0, -0.58, 2.66), (1.42, 0.18, 0.56), rot=(-0.20, 0.0, 0.0), mat=0, bevel=0.03)
@@ -163,7 +153,7 @@ def _build_flak(b: DualBuilder):
 ENEMY_SPECS = [
     ('enemy-interceptor', _build_interceptor, 1380, 1100, 1650),
     ('enemy-gunship', _build_gunship, 1520, 1200, 1850),
-    ('enemy-drone', _build_drone, 1180, 950, 1450),
+    ('enemy-drone', _build_drone, 1220, 980, 1500),
     ('enemy-flak', _build_flak, 1360, 1080, 1650),
 ]
 
@@ -213,6 +203,7 @@ def bake_all_enemies(out_dir: Path, samples: int = 32):
             bpy.data.objects.remove(high_obj, do_unlink=True)
             low_obj.data.materials.clear()
             low_obj.data.materials.append(pbr_mat)
+            ensure_lightmap_uv2(low_obj, island_margin=0.03)
 
             root = bpy.data.objects.new(f'{slug}-root', None)
             scene.collection.objects.link(root)
