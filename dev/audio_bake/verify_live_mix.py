@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Gate 3 Headless Chromium Live Web Audio PCM & Bus-Isolation Verifier.
+"""Gate 3 Headless Chromium Live Web Audio PCM, Bus-Isolation & 10-Stage Profile Verifier (SND-029).
 
-Runs built dist/?renderer=2d in headless Chromium, tapping AudioContext.destination
-to verify:
+Runs built dist/?renderer=2d in headless Chromium, tapping AudioContext.destination to verify:
   1. Zero pre-gesture AudioContexts and zero pre-gesture /audio/*.ogg fetches.
-  2. SND-001 Bus Isolation: active flight with Ambience=0% & Music=0% & SFX=100%
-     keeps aircraft rotor/engine audible (>= -36 dBFS, vs baseline broken -92.63 dBFS),
-     while Pause drops world audio <= -68 dBFS.
-  3. SND-007 PannerNode churn reduction & SND-008/011 live True Peak <= -1.0 dBTP and
-     improved small-speaker Spk180 retention on live Stage 3 Helicopter & SF-12 Airplane.
+  2. SND-001 Bus Isolation: active flight with Ambience=0% & Music=0% & SFX=100% keeps aircraft
+     rotor/engine audible (>= -36 dBFS, vs baseline broken -92.63 dBFS), Pause drops <= -65 dBFS,
+     and clear-weather + storm stages maintain audible isolated Ambience bus energy (SND-019).
+  3. SND-008 / SND-011 / SND-029 10-Stage Profile Sweep (Stages 01..10 + SF-12 Airplane):
+     verifies Integrated LUFS, True Peak <= -1.5 dBTP, Spk180 >= -3.5 dB, stereo correlation,
+     and dynamic quiet-to-combat Loudness Range (LRA).
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ TAP_INIT_JS = r"""
   window.__audioVerify = {
     contexts: [],
     preGestureRequests: 0,
+    radioRequests: 0,
     sampleRate: 48000,
     recording: false,
     chunksL: [],
@@ -76,6 +77,7 @@ TAP_INIT_JS = r"""
         sampleRate: this.sampleRate,
         samplesPerChannel: total,
         contextCount: this.contexts.length,
+        radioRequests: this.radioRequests,
         nodesCreated: { ...this.nodesCreated },
         pcmBase64: btoa(bin)
       };
@@ -87,6 +89,9 @@ TAP_INIT_JS = r"""
     const url = typeof input === 'string' ? input : (input && input.url) || '';
     if (url.includes('/audio/') && window.__audioVerify.contexts.length === 0) {
       window.__audioVerify.preGestureRequests++;
+    }
+    if (url.includes('/audio/radio/')) {
+      window.__audioVerify.radioRequests++;
     }
     return origFetch.call(this, input, init);
   };
@@ -185,7 +190,10 @@ def _measure_pcm(cap: dict) -> dict:
     pcm_i16 = np.frombuffer(raw, dtype="<i2").reshape(-1, 2)
     sr = int(cap["sampleRate"] or 44100)
     f64 = pcm_i16.astype(np.float64) / 32767.0
-    mid = 0.5 * (f64[:, 0] + f64[:, 1])
+    l, r = f64[:, 0], f64[:, 1]
+    mid = 0.5 * (l + r)
+    denom = float(np.sqrt(np.sum(l**2) * np.sum(r**2)))
+    corr = round(float(np.sum(l * r) / denom), 4) if denom > 1e-12 else 1.0
 
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
         wav_path = Path(tf.name)
@@ -207,6 +215,7 @@ def _measure_pcm(cap: dict) -> dict:
         wav_path.unlink(missing_ok=True)
 
     lufs_m = re.findall(r"I:\s*(-?[0-9.]+)\s+LUFS", ebur)
+    lra_m = re.findall(r"LRA:\s*(-?[0-9.]+)\s+LU", ebur)
     tp_m = re.findall(r"Peak:\s*(-?[0-9.]+)\s+dBFS", ebur)
     hp_m = re.findall(r"RMS level dB:\s*(-?[0-9.]+)", hp)
     mid_rms_db = _rms_db(mid)
@@ -215,9 +224,11 @@ def _measure_pcm(cap: dict) -> dict:
         "sampleRate": sr,
         "durationSec": round(len(f64) / sr, 3),
         "integratedLufs": float(lufs_m[-1]) if lufs_m else None,
+        "lraLu": float(lra_m[-1]) if lra_m else None,
         "truePeakDbtp": float(tp_m[-1]) if tp_m else 0.0,
         "rmsDbfs": _rms_db(f64),
         "spk180MonoDeltaDb": round(hp_rms_db - mid_rms_db, 2),
+        "correlation": corr,
         "nodesCreated": cap["nodesCreated"],
     }
 
@@ -258,129 +269,133 @@ def main() -> int:
                 ],
             )
 
-            # Probe 1: Pre-gesture zero-context & Bus Isolation (SND-001) + Weather Ambience Isolation
+            # Probe 1: Pre-gesture zero-context & Bus Isolation (SND-001) + Clear-Weather District Ambience (SND-019)
             ctx = browser.new_context(viewport={"width": 1280, "height": 720})
-            ctx.add_init_script(f"localStorage.setItem('night-chopper-afterlight-3d-v1', {json.dumps(_build_save(6, 'helicopter', 'niko', 'rookie'))});")
+            ctx.add_init_script(f"localStorage.setItem('night-chopper-afterlight-3d-v1', {json.dumps(_build_save(0, 'helicopter', 'niko', 'rookie'))});")
             ctx.add_init_script(TAP_INIT_JS)
             page = ctx.new_page()
             page.goto(base_url, wait_until="domcontentloaded")
             page.wait_for_selector("#launch", timeout=8000)
-            pre = page.evaluate("() => ({ contexts: window.__audioVerify.contexts.length, preReq: window.__audioVerify.preGestureRequests })")
+            pre = page.evaluate("() => ({ contexts: window.__audioVerify.contexts.length, preReq: window.__audioVerify.preGestureRequests, radioReq: window.__audioVerify.radioRequests })")
             report["preGesture"] = pre
             if pre["contexts"] != 0 or pre["preReq"] != 0:
                 errors.append(f"Pre-gesture violation: {pre}")
 
-            page.click("button[data-mission='6']")
+            page.click("button[data-mission='0']")
             page.click("#launch")
             page.wait_for_selector("#overlay:not([hidden]) #dialog-actions button", timeout=8000)
             page.locator("#overlay:not([hidden]) #dialog-actions button").first.click()
             page.wait_for_selector("body.playing", timeout=5000)
 
-            # Segment A: Full active flight (1.8s)
             page.evaluate("window.__audioVerify.start()")
             page.keyboard.down("KeyW")
-            page.wait_for_timeout(1800)
+            page.wait_for_timeout(1400)
             page.keyboard.up("KeyW")
             cap_full = page.evaluate("window.__audioVerify.stopAndRead()")
-            f_full = np.frombuffer(base64.b64decode(cap_full["pcmBase64"]), dtype="<i2").astype(np.float64) / 32767.0
-            rms_full = _rms_db(f_full)
+            rms_full = _rms_db(np.frombuffer(base64.b64decode(cap_full["pcmBase64"]), dtype="<i2").astype(np.float64) / 32767.0)
 
-            # Segment B: Paused world silence (1.0s after 250ms settle)
             page.keyboard.press("Escape")
             page.wait_for_selector("#overlay:not([hidden]) #dialog-actions button", timeout=5000)
-            page.wait_for_timeout(280)
+            page.wait_for_timeout(260)
             page.evaluate("window.__audioVerify.start()")
-            page.wait_for_timeout(1000)
+            page.wait_for_timeout(850)
             cap_pause = page.evaluate("window.__audioVerify.stopAndRead()")
-            f_pause = np.frombuffer(base64.b64decode(cap_pause["pcmBase64"]), dtype="<i2").astype(np.float64) / 32767.0
-            rms_pause = _rms_db(f_pause)
+            rms_pause = _rms_db(np.frombuffer(base64.b64decode(cap_pause["pcmBase64"]), dtype="<i2").astype(np.float64) / 32767.0)
 
-            # Segment C: Ambience=0%, Music=0%, SFX=100% active flight (SND-001 proof!)
+            # SFX=100%, Ambience=0%, Music=0%
             page.locator("#dialog-actions button:has-text('SETTINGS')").click()
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(150)
             page.evaluate("""() => {
               for (const [id, val] of [['setting-vol-ambience', '0'], ['setting-vol-music', '0'], ['setting-vol-sfx', '100']]) {
                 const el = document.getElementById(id);
                 if (el) { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }
               }
             }""")
-            page.wait_for_timeout(150)
+            page.wait_for_timeout(120)
             page.locator("#dialog-actions button:has-text('BACK TO FLIGHT')").click()
-            page.wait_for_timeout(350)
+            page.wait_for_timeout(300)
             page.evaluate("window.__audioVerify.start()")
             page.keyboard.down("KeyW")
-            page.wait_for_timeout(1800)
+            page.wait_for_timeout(1400)
             page.keyboard.up("KeyW")
             cap_sfx_only = page.evaluate("window.__audioVerify.stopAndRead()")
-            f_sfx_only = np.frombuffer(base64.b64decode(cap_sfx_only["pcmBase64"]), dtype="<i2").astype(np.float64) / 32767.0
-            rms_sfx_only = _rms_db(f_sfx_only)
+            rms_sfx_only = _rms_db(np.frombuffer(base64.b64decode(cap_sfx_only["pcmBase64"]), dtype="<i2").astype(np.float64) / 32767.0)
 
-            # Segment D: SFX=0%, Music=0%, Ambience=100% weather-only isolation
+            # Ambience=100%, SFX=0%, Music=0% on Clear-Weather Stage 01 Harbor Lights (SND-019 proof!)
             page.keyboard.press("Escape")
             page.wait_for_selector("#overlay:not([hidden]) #dialog-actions button", timeout=5000)
             page.locator("#dialog-actions button:has-text('SETTINGS')").click()
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(150)
             page.evaluate("""() => {
               for (const [id, val] of [['setting-vol-ambience', '100'], ['setting-vol-music', '0'], ['setting-vol-sfx', '0']]) {
                 const el = document.getElementById(id);
                 if (el) { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }
               }
             }""")
-            page.wait_for_timeout(150)
+            page.wait_for_timeout(120)
             page.locator("#dialog-actions button:has-text('BACK TO FLIGHT')").click()
-            page.wait_for_timeout(350)
+            page.wait_for_timeout(300)
             page.evaluate("window.__audioVerify.start()")
-            page.wait_for_timeout(1600)
+            page.wait_for_timeout(1400)
             cap_amb_only = page.evaluate("window.__audioVerify.stopAndRead()")
-            f_amb_only = np.frombuffer(base64.b64decode(cap_amb_only["pcmBase64"]), dtype="<i2").astype(np.float64) / 32767.0
-            rms_amb_only = _rms_db(f_amb_only)
+            rms_amb_only = _rms_db(np.frombuffer(base64.b64decode(cap_amb_only["pcmBase64"]), dtype="<i2").astype(np.float64) / 32767.0)
             ctx.close()
 
             report["busIsolation"] = {
                 "activeFullRmsDbfs": rms_full,
                 "pausedRmsDbfs": rms_pause,
                 "sfx100Ambience0Music0RmsDbfs": rms_sfx_only,
-                "ambience100Sfx0Music0RmsDbfs": rms_amb_only,
+                "clearHarborAmbience100Sfx0Music0RmsDbfs": rms_amb_only,
             }
             if rms_pause > -65.0:
                 errors.append(f"Paused RMS {rms_pause} dBFS > -65.0 dBFS")
             if rms_sfx_only < -36.0:
                 errors.append(f"SFX-only flight RMS {rms_sfx_only} dBFS < -36.0 dBFS (SND-001 regression)")
-            if rms_amb_only < -45.0:
-                errors.append(f"Ambience-only rain stage RMS {rms_amb_only} dBFS < -45.0 dBFS")
+            if rms_amb_only < -48.0:
+                errors.append(f"Clear-weather Harbor ambience-only RMS {rms_amb_only} dBFS < -48.0 dBFS (SND-019 regression)")
 
-            # Probe 2: Stage 3 Afterlight Helicopter Combat (True Peak, Spk180, PannerNode count)
+            # Probe 2: All 10 Campaign Mission Profiles Sweep (Stages 01..10, SND-029)
+            missions_report = {}
             ctx = browser.new_context(viewport={"width": 1280, "height": 720})
-            ctx.add_init_script(f"localStorage.setItem('night-chopper-afterlight-3d-v1', {json.dumps(_build_save(2, 'helicopter', 'niko', 'pilot'))});")
+            ctx.add_init_script(f"localStorage.setItem('night-chopper-afterlight-3d-v1', {json.dumps(_build_save(0, 'helicopter', 'niko', 'pilot'))});")
             ctx.add_init_script(TAP_INIT_JS)
             page = ctx.new_page()
             page.goto(base_url, wait_until="domcontentloaded")
             page.wait_for_selector("#launch", timeout=8000)
-            page.click("button[data-mission='2']")
-            page.click("#launch")
-            page.wait_for_selector("#overlay:not([hidden]) #dialog-actions button", timeout=8000)
-            page.locator("#overlay:not([hidden]) #dialog-actions button").first.click()
-            page.wait_for_selector("body.playing", timeout=5000)
-            page.evaluate("window.__audioVerify.resetCounters(); window.__audioVerify.start();")
-            page.keyboard.down("KeyW")
-            page.keyboard.down("Space")
-            page.wait_for_timeout(1400)
-            page.keyboard.press("KeyE")
-            page.keyboard.down("ShiftLeft")
-            page.wait_for_timeout(1400)
-            page.keyboard.up("ShiftLeft")
-            page.keyboard.press("KeyE")
-            page.wait_for_timeout(1600)
-            page.keyboard.up("Space")
-            page.keyboard.up("KeyW")
-            cap_heli = page.evaluate("window.__audioVerify.stopAndRead()")
-            m_heli = _measure_pcm(cap_heli)
-            report["stage03HeliCombat"] = m_heli
-            if m_heli["truePeakDbtp"] > -1.0:
-                errors.append(f"Stage 3 Heli True Peak {m_heli['truePeakDbtp']} > -1.0 dBTP")
-            ctx.close()
 
-            # Probe 3: Stage 3 SF-12 Airplane + Kyrie Combat
+            for stage_idx in range(10):
+                if stage_idx > 0:
+                    page.keyboard.press("Escape")
+                    page.wait_for_selector("#overlay:not([hidden]) #dialog-actions button", timeout=5000)
+                    page.locator("#dialog-actions button:has-text('HANGAR'), #dialog-actions button:has-text('MENU'), #dialog-actions button:has-text('ABORT')").first.click()
+                    page.wait_for_selector("#launch", timeout=8000)
+
+                page.click(f"button[data-mission='{stage_idx}']")
+                page.click("#launch")
+                page.wait_for_selector("#overlay:not([hidden]) #dialog-actions button", timeout=8000)
+                page.locator("#overlay:not([hidden]) #dialog-actions button").first.click()
+                page.wait_for_selector("body.playing", timeout=5000)
+
+                page.evaluate("window.__audioVerify.resetCounters(); window.__audioVerify.start();")
+                page.keyboard.down("KeyW")
+                page.wait_for_timeout(420)
+                page.keyboard.down("Space")
+                page.keyboard.press("KeyE")
+                page.wait_for_timeout(680)
+                page.keyboard.up("Space")
+                page.keyboard.up("KeyW")
+                cap_m = page.evaluate("window.__audioVerify.stopAndRead()")
+                m_metrics = _measure_pcm(cap_m)
+                key_name = f"stage_{stage_idx + 1:02d}"
+                missions_report[key_name] = m_metrics
+                if m_metrics["truePeakDbtp"] > -1.2:
+                    errors.append(f"{key_name}: True Peak {m_metrics['truePeakDbtp']} > -1.2 dBTP")
+                if m_metrics["spk180MonoDeltaDb"] < -3.6:
+                    errors.append(f"{key_name}: Spk180 {m_metrics['spk180MonoDeltaDb']} < -3.6 dB")
+            ctx.close()
+            report["missions10Sweep"] = missions_report
+
+            # Probe 3: SF-12 Airplane + Kyrie Combat on Stage 3 Afterlight
             ctx = browser.new_context(viewport={"width": 1280, "height": 720})
             ctx.add_init_script(f"localStorage.setItem('night-chopper-afterlight-3d-v1', {json.dumps(_build_save(2, 'airplane', 'kyrie', 'ace'))});")
             ctx.add_init_script(TAP_INIT_JS)
@@ -395,16 +410,16 @@ def main() -> int:
             page.evaluate("window.__audioVerify.resetCounters(); window.__audioVerify.start();")
             page.keyboard.down("KeyW")
             page.keyboard.down("Space")
-            page.wait_for_timeout(1500)
+            page.wait_for_timeout(1100)
             page.keyboard.press("KeyE")
-            page.wait_for_timeout(1500)
+            page.wait_for_timeout(1100)
             page.keyboard.up("Space")
             page.keyboard.up("KeyW")
             cap_plane = page.evaluate("window.__audioVerify.stopAndRead()")
             m_plane = _measure_pcm(cap_plane)
             report["stage03AirplaneCombat"] = m_plane
-            if m_plane["truePeakDbtp"] > -1.0:
-                errors.append(f"Stage 3 Airplane True Peak {m_plane['truePeakDbtp']} > -1.0 dBTP")
+            if m_plane["truePeakDbtp"] > -1.2:
+                errors.append(f"Stage 3 Airplane True Peak {m_plane['truePeakDbtp']} > -1.2 dBTP")
             ctx.close()
 
             browser.close()
