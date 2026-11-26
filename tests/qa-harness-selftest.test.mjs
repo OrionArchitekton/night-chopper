@@ -44,7 +44,7 @@ test('QA harness: evaluateTickAltitudeEnvelope detects clean corridor vs Stage 9
   trapGame.lateMissionSlice.empOrigin = { x: 0, z: -24 };
   trapGame.lateMissionSlice.empSafeCeilingY = 27;
 
-  const trapEnv = evaluateTickAltitudeEnvelope(trapGame);
+  const trapEnv = evaluateTickAltitudeEnvelope(trapGame, { forceRawOverlay: true });
   assert.equal(trapEnv.mandateTrapConflict, true, 'Must catch contradictory Borealis EMP climb trap');
   assert.match(trapEnv.conflictDetail, /borealis_emp_safe_ceiling/);
 });

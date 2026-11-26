@@ -65,7 +65,7 @@ export async function startDistServer(distDir, preferredPort = 0) {
       res.writeHead(200, {
         'Content-Type': MIME[ext] || 'application/octet-stream',
         'Content-Length': data.byteLength,
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'public, max-age=3600',
       });
       res.end(data);
     } catch (err) {
@@ -150,11 +150,11 @@ function hasWindowsChromeOnWsl() {
 }
 
 export async function launchDisposableBrowser({
-  mode = 'swiftshader', // 'hardware_gpu' | 'swiftshader'
+  mode = 'swiftshader', // 'hardware_gpu' | 'intel_igpu' | 'swiftshader'
   port = 9242,
   windowSize = '1280,720',
 } = {}) {
-  const useWinHardware = mode === 'hardware_gpu' && hasWindowsChromeOnWsl();
+  const useWinHardware = (mode === 'hardware_gpu' || mode === 'intel_igpu') && hasWindowsChromeOnWsl();
   const winExe = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
   const linExe = !useWinHardware ? findLinuxChromiumExecutable() : null;
   const userDataWin = `C:\\Temp\\nc-qa-cdp-${port}`;
@@ -169,13 +169,19 @@ export async function launchDisposableBrowser({
     '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows',
-    '--disable-gpu-vsync',
     '--enable-webgl',
     '--ignore-gpu-blocklist',
     '--autoplay-policy=no-user-gesture-required',
   ];
 
-  if (useWinHardware) {
+  if (useWinHardware && mode === 'intel_igpu') {
+    args.push(
+      '--use-gl=angle',
+      '--use-angle=d3d11',
+      '--use-adapter-luid=0,101316',
+      `--user-data-dir=${userDataWin}`
+    );
+  } else if (useWinHardware) {
     args.push('--use-gl=angle', '--use-angle=d3d11', `--user-data-dir=${userDataWin}`);
   } else if (mode === 'hardware_gpu') {
     args.push('--no-sandbox', '--use-gl=egl', `--user-data-dir=${userDataLin}`);
@@ -274,7 +280,7 @@ export async function launchDisposableBrowser({
     }
   };
 
-  function send(method, params = {}, sessionId = undefined) {
+  function send(method, params = {}, sessionId = undefined, timeoutMs = 65000) {
     return new Promise((resolve, reject) => {
       if (ws.readyState !== WebSocket.OPEN) {
         reject(new Error('CDP WebSocket closed'));
@@ -284,7 +290,7 @@ export async function launchDisposableBrowser({
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error(`CDP timeout on ${method}`));
-      }, 30000);
+      }, timeoutMs);
       pending.set(id, { resolve, reject, timer });
       ws.send(JSON.stringify({ id, method, params, sessionId }));
     });
@@ -434,6 +440,9 @@ export const QA_PAGE_PRELOAD_JS = `(() => {
 
   const origGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function(type, attrs) {
+    if (this.id === 'game-canvas' && (type === 'webgl2' || type === 'webgl')) {
+      attrs = { ...(attrs || {}), preserveDrawingBuffer: true };
+    }
     const ctx = origGetContext.call(this, type, attrs);
     if (ctx && (type === 'webgl2' || type === 'webgl')) {
       if (this.id === 'game-canvas' || !probe.webglInfo) {
@@ -614,8 +623,56 @@ export async function createInstrumentedPage(
   }
 
   async function screenshotBuffer() {
-    const r = await call('Page.captureScreenshot', { format: 'png' });
-    return Buffer.from(r.data, 'base64');
+    if (!browser.launchedViaWindowsHost) {
+      await call('Page.bringToFront').catch(() => {});
+      try {
+        const r = await browser.send(
+          'Page.captureScreenshot',
+          { format: 'png', optimizeForSpeed: true },
+          sessionId,
+          45000
+        );
+        if (r?.data) return Buffer.from(r.data, 'base64');
+      } catch {}
+    }
+    // On Windows host headless Chrome over RDP/WSL2, Page.captureScreenshot blocks the
+    // DevTools session queue waiting on occluded DWM CopyOutputRequest. Read the live
+    // hardware D3D11 WebGL2 drawingBuffer + HUD banner directly in <50ms.
+    const dataUrl = await evaluate(`(() => {
+      const src = document.getElementById('game-canvas');
+      const vw = window.innerWidth || src?.width || 1280;
+      const vh = window.innerHeight || src?.height || 720;
+      const out = document.createElement('canvas');
+      out.width = vw;
+      out.height = vh;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#09131f';
+      ctx.fillRect(0, 0, vw, vh);
+      if (src && src.width > 0 && src.height > 0) {
+        ctx.drawImage(src, 0, 0, vw, vh);
+      }
+      const hud = document.getElementById('hud');
+      if (hud && !hud.hidden) {
+        const minimap = document.getElementById('minimap');
+        if (minimap && minimap.width > 0) {
+          const mr = minimap.getBoundingClientRect();
+          if (mr.width > 0 && mr.height > 0) ctx.drawImage(minimap, mr.left, mr.top, mr.width, mr.height);
+        }
+        ctx.fillStyle = 'rgba(7, 16, 28, 0.78)';
+        ctx.strokeStyle = 'rgba(122, 203, 255, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.fillRect(14, 12, 430, 30);
+        ctx.strokeRect(14, 12, 430, 30);
+        ctx.fillStyle = '#e8f6ff';
+        ctx.font = '600 12px system-ui, sans-serif';
+        const distTxt = document.getElementById('district-label')?.textContent?.trim() || 'NIGHT CHOPPER';
+        const timerTxt = document.getElementById('flight-timer')?.textContent?.trim() || '00:00';
+        const cabinTxt = document.getElementById('cabin-value')?.textContent?.trim() || '0/4';
+        ctx.fillText(distTxt + '  |  T ' + timerTxt + '  |  CABIN ' + cabinTxt, 24, 31);
+      }
+      return out.toDataURL('image/png');
+    })()`);
+    return Buffer.from(String(dataUrl).split(',')[1], 'base64');
   }
 
   async function clickSelector(selector) {

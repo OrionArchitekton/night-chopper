@@ -262,16 +262,18 @@ export async function runAudioAcceptanceProbe(repoRoot) {
     .map((f) => fs.readFileSync(f, 'utf8'))
     .join('\n');
 
+  const usesDeclarativeAudioDispatch =
+    /dispatchGameAudioEvent/.test(mainSrc) && /AUDIO_EVENT_CONTRACT/.test(audioSrc);
+
   for (const ev of allEvents) {
     const inMain = new RegExp(`['"]${ev}['"]`).test(mainSrc);
-    const inDeclarativeAudioMap = new RegExp(`EVENT_AUDIO_MAP[\\s\\S]{0,4000}['"]?${ev}['"]?\\s*:`).test(
-      nonAudioCombined
-    );
+    const inDeclarativeAudioMap =
+      new RegExp(`EVENT_AUDIO_MAP[\\s\\S]{0,4000}['"]?${ev}['"]?\\s*:`).test(nonAudioCombined) ||
+      (usesDeclarativeAudioDispatch && new RegExp(`\\b${ev}\\s*:`).test(audioSrc));
     if (!inMain && !inDeclarativeAudioMap) {
       unhandledInMain.push(ev);
       continue;
     }
-    // Check if near the event match in main.js there is an `audio.` call or declarative map
     let triggersAudio = inDeclarativeAudioMap;
     for (const m of mainSrc.matchAll(new RegExp(`['"]${ev}['"][\\s\\S]{0,260}`, 'g'))) {
       if (/\baudio\.(?:play|playUi|set|trigger)/.test(m[0])) {
@@ -365,7 +367,7 @@ export async function runAudioAcceptanceProbe(repoRoot) {
       mockCtx.currentTime += 2.0;
       const pannersBefore = mockCtx.nodes.filter((n) => n.kind === 'PannerNode').length;
       engine.setListener?.({ x: 0, y: 18, z: 0, angle: 0 });
-      engine.play('explosion', { x: 0.4, y: 18, z: 0.3, power: 1 });
+      engine.play('explosion', { distance: 0.5, angle: 0.4, pan: 0.25, power: 1 });
       const pannersAfter = mockCtx.nodes.filter((n) => n.kind === 'PannerNode').length;
       nearFieldUses3dPannerUnder2m = pannersAfter > pannersBefore;
       if (nearFieldUses3dPannerUnder2m) {

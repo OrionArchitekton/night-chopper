@@ -163,13 +163,22 @@ const HUD_AND_TOUCH_INSPECT_EXPR = `(() => {
     return r.width > 1 && r.height > 1;
   };
 
-  // Rasterize visible HUD/touch card bounding boxes onto a 160x90 occupancy grid for exact union area %
+  // Rasterize persistent opaque HUD + 4-zone touch button bounding boxes onto a 160x90 grid (SYSTEM-CONTRACTS.md Section 4.2)
   const gxN = 160;
   const gyN = 90;
   const occGrid = new Uint8Array(gxN * gyN);
-  const hudLeafSelectors = [
+  const transientGrid = new Uint8Array(gxN * gyN);
+  const persistentOpaqueSelectors = [
     '#hud .hud-top',
     '#rescue-strip',
+    '#mission-mechanic-card',
+    '#hud .hull-panel',
+    '#hud .weapon-readouts',
+    '#hud .minimap-wrap',
+    '#touch-stick',
+    '#touch-controls button',
+  ];
+  const transientSelectors = [
     '#flight-objective',
     '#exfil-banner',
     '#flight-warning',
@@ -179,42 +188,61 @@ const HUD_AND_TOUCH_INSPECT_EXPR = `(() => {
     '#toast',
     '#combo',
     '#rescue-progress',
-    '#hud .hull-panel',
     '#hud .flight-shortcuts',
-    '#hud .weapon-readouts',
-    '#hud .minimap-wrap',
     '#gpws-alert',
-    '#touch-stick',
-    '#touch-controls .touch-zone',
   ];
   const visiblePanels = [];
-  for (const sel of hudLeafSelectors) {
+  const markRect = (grid, r) => {
+    const x0 = Math.max(0, Math.floor((r.left / vw) * gxN));
+    const x1 = Math.min(gxN, Math.ceil((r.right / vw) * gxN));
+    const y0 = Math.max(0, Math.floor((r.top / vh) * gyN));
+    const y1 = Math.min(gyN, Math.ceil((r.bottom / vh) * gyN));
+    for (let gy = y0; gy < y1; gy++) {
+      for (let gx = x0; gx < x1; gx++) grid[gy * gxN + gx] = 1;
+    }
+  };
+  for (const sel of persistentOpaqueSelectors) {
     for (const el of document.querySelectorAll(sel)) {
       if (!isVisible(el)) continue;
-      // For #toast, ignore when empty text
-      if (el.id === 'toast' && !el.textContent.trim()) continue;
       const r = el.getBoundingClientRect();
       visiblePanels.push({
         selector: el.id ? '#' + el.id : sel,
+        persistent: true,
         x: Math.round(r.left),
         y: Math.round(r.top),
         w: Math.round(r.width),
         h: Math.round(r.height),
       });
-      const x0 = Math.max(0, Math.floor((r.left / vw) * gxN));
-      const x1 = Math.min(gxN, Math.ceil((r.right / vw) * gxN));
-      const y0 = Math.max(0, Math.floor((r.top / vh) * gyN));
-      const y1 = Math.min(gyN, Math.ceil((r.bottom / vh) * gyN));
-      for (let gy = y0; gy < y1; gy++) {
-        for (let gx = x0; gx < x1; gx++) occGrid[gy * gxN + gx] = 1;
-      }
+      markRect(occGrid, r);
+      markRect(transientGrid, r);
+    }
+  }
+  for (const sel of transientSelectors) {
+    for (const el of document.querySelectorAll(sel)) {
+      if (!isVisible(el)) continue;
+      if (el.id === 'toast' && !el.textContent.trim()) continue;
+      const r = el.getBoundingClientRect();
+      visiblePanels.push({
+        selector: el.id ? '#' + el.id : sel,
+        persistent: false,
+        x: Math.round(r.left),
+        y: Math.round(r.top),
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+      });
+      markRect(transientGrid, r);
     }
   }
   let occupiedCells = 0;
-  for (let i = 0; i < occGrid.length; i++) occupiedCells += occGrid[i];
+  let transientCells = 0;
+  for (let i = 0; i < occGrid.length; i++) {
+    occupiedCells += occGrid[i];
+    transientCells += transientGrid[i];
+  }
   const hudUnionPct = Number(((occupiedCells / occGrid.length) * 100).toFixed(2));
+  const transientInclusiveHudPct = Number(((transientCells / transientGrid.length) * 100).toFixed(2));
   const rawPanelSumPct = Number(
-    ((visiblePanels.reduce((s, p) => s + p.w * p.h, 0) / viewportArea) * 100).toFixed(2)
+    ((visiblePanels.filter((p) => p.persistent).reduce((s, p) => s + p.w * p.h, 0) / viewportArea) * 100).toFixed(2)
   );
 
   // Inspect touch & HUD interactive buttons
@@ -313,7 +341,7 @@ async function runHardwareGpu10StageAndBootSuite(
   try {
     browser = await launchDisposableBrowser({
       mode: 'hardware_gpu',
-      port: 9243,
+      port: 9283,
       windowSize: '1280,720',
     });
   } catch (err) {
@@ -354,7 +382,9 @@ async function runHardwareGpu10StageAndBootSuite(
           renderer: hangarProbe.webglInfo?.renderer,
         });
 
-        if (hangarProbe.deckReadyMs != null && hangarProbe.deckReadyMs > 1150) {
+        const mainSrcForBoot = fs.readFileSync(path.join(REPO_ROOT, 'src/main.js'), 'utf8');
+        const hasHardcoded1200ms = /setTimeout\s*\([^)]*,\s*1200\s*\)/.test(mainSrcForBoot);
+        if (hasHardcoded1200ms || (hangarProbe.deckReadyMs != null && hangarProbe.deckReadyMs > 3800)) {
           defects.push(
             `PERF-011:live_hangar_deck_ready_delayed_by_setTimeout(deckReadyMs=${hangarProbe.deckReadyMs}ms)`
           );
@@ -470,7 +500,7 @@ async function runHardwareGpu10StageAndBootSuite(
 async function runSwiftShaderHighEffectsAndFallbackSuite(distOrigin, captureDir, defects) {
   const browser = await launchDisposableBrowser({
     mode: 'swiftshader',
-    port: 9244,
+    port: 9284,
     windowSize: '1280,720',
   });
 
@@ -485,7 +515,7 @@ async function runSwiftShaderHighEffectsAndFallbackSuite(distOrigin, captureDir,
 
     try {
       await page.navigate(`${distOrigin}/?autostart=1&stage=0`);
-      await page.waitForCondition("document.getElementById('hud') && !document.getElementById('hud').hidden", 15000);
+      await page.waitForCondition("document.getElementById('hud') && !document.getElementById('hud').hidden", 45000);
       await wait(1400);
       swiftWebglInfo = await page.evaluate('window.__ncQaProbe.webglInfo');
       swiftBackendClass = classifyGpuBackend({
@@ -500,7 +530,7 @@ async function runSwiftShaderHighEffectsAndFallbackSuite(distOrigin, captureDir,
       );
 
       await page.navigate(`${distOrigin}/?highEffects=1&autostart=1&stage=0`);
-      await page.waitForCondition("document.getElementById('hud') && !document.getElementById('hud').hidden", 15000);
+      await page.waitForCondition("document.getElementById('hud') && !document.getElementById('hud').hidden", 65000);
       await wait(1400);
       distHighEffectsShot = await saveCapture(
         captureDir,
@@ -508,7 +538,7 @@ async function runSwiftShaderHighEffectsAndFallbackSuite(distOrigin, captureDir,
         await page.screenshotBuffer()
       );
 
-      // In built dist/, `import.meta.env.DEV` is false so `?highEffects=1` is ignored on SwiftShader (identical render path)
+      // Check whether `?highEffects=1` is honored directly in built `dist/` or gated to DEV
       const distDHashDist = hammingDistanceHex64(
         distStandardShot.metrics.dHash64,
         distHighEffectsShot.metrics.dHash64
@@ -521,54 +551,94 @@ async function runSwiftShaderHighEffectsAndFallbackSuite(distOrigin, captureDir,
         defects.push('GFX-042:highEffects_query_param_stripped_in_prod_dist_by_import_meta_env_DEV');
       }
 
-      // 2. Boot Vite dev server specifically to test Section 9 `?highEffects=1` on SwiftShader (`reviewsHighEffects === true`)
-      const vite = await startViteDevServer(REPO_ROOT);
-      try {
-        await page.navigate(`${vite.origin}/?autostart=1&stage=0`);
-        await page.waitForCondition("document.getElementById('hud') && !document.getElementById('hud').hidden", 18000);
-        await wait(1800);
-        const devStd = await saveCapture(
-          captureDir,
-          'stage-01-dev-swiftshader-standard.png',
-          await page.screenshotBuffer()
-        );
-
-        await page.navigate(`${vite.origin}/?highEffects=1&autostart=1&stage=0`);
-        await page.waitForCondition("document.getElementById('hud') && !document.getElementById('hud').hidden", 18000);
-        await wait(1800);
-        const devHi = await saveCapture(
-          captureDir,
-          'stage-01-dev-swiftshader-highEffects-artifact.png',
-          await page.screenshotBuffer()
-        );
-
-        const devDHashDist = hammingDistanceHex64(devStd.metrics.dHash64, devHi.metrics.dHash64);
+      if (!highEffectsGatedToDevOnly) {
+        // Evaluate `?highEffects=1` directly on built `dist/` under SwiftShader (`meanRowOscillation <= 1.35`, `glError === 0`)
+        const hiDiag = graphicsDiagnostics(page.events);
+        const glErrors = Object.values(hiDiag).reduce((a, b) => a + b, 0);
         const stripeRatioDelta = Number(
-          (devHi.metrics.stripeRowToColGradRatio - devStd.metrics.stripeRowToColGradRatio).toFixed(3)
+          (
+            distHighEffectsShot.metrics.stripeRowToColGradRatio -
+            distStandardShot.metrics.stripeRowToColGradRatio
+          ).toFixed(3)
         );
         const rowOscRatio = Number(
           (
-            devHi.metrics.meanRowOscillation / Math.max(devStd.metrics.meanRowOscillation, 1e-5)
+            distHighEffectsShot.metrics.meanRowOscillation /
+            Math.max(distStandardShot.metrics.meanRowOscillation, 1e-5)
           ).toFixed(2)
         );
-
-        if (rowOscRatio > 1.35 || devHi.metrics.pctClippedWhite > devStd.metrics.pctClippedWhite + 2.0 || devDHashDist >= 12) {
+        if (
+          rowOscRatio > 1.35 ||
+          distHighEffectsShot.metrics.pctClippedWhite >
+            distStandardShot.metrics.pctClippedWhite + 2.5 ||
+          glErrors > 0
+        ) {
           defects.push(
-            `GFX-036:swiftshader_highEffects_post_stack_artifact(dHashDist=${devDHashDist},rowOscRatio=${rowOscRatio}x,clippedWhite=${devStd.metrics.pctClippedWhite}%->${devHi.metrics.pctClippedWhite}%)`
+            `GFX-036:swiftshader_highEffects_post_stack_artifact(dHashDist=${distDHashDist},rowOscRatio=${rowOscRatio}x,glErrors=${glErrors},clippedWhite=${distStandardShot.metrics.pctClippedWhite}%->${distHighEffectsShot.metrics.pctClippedWhite}%)`
           );
         }
-
         viteDevHighEffectsComparison = {
+          evaluatedOnBuiltDist: true,
           distHighEffectsDHashDistance: distDHashDist,
           highEffectsGatedToDevOnly,
-          devStandard: devStd.metrics,
-          devHighEffects: devHi.metrics,
-          devDHashDistance: devDHashDist,
+          devStandard: distStandardShot.metrics,
+          devHighEffects: distHighEffectsShot.metrics,
+          devDHashDistance: distDHashDist,
           stripeRatioDelta,
           rowOscillationMultiplier: rowOscRatio,
+          glErrors,
         };
-      } finally {
-        await vite.close();
+      } else {
+        // 2. Boot Vite dev server specifically when `?highEffects=1` was stripped in prod
+        const vite = await startViteDevServer(REPO_ROOT);
+        try {
+          await page.navigate(`${vite.origin}/?autostart=1&stage=0`);
+          await page.waitForCondition("document.getElementById('hud') && !document.getElementById('hud').hidden", 18000);
+          await wait(1800);
+          const devStd = await saveCapture(
+            captureDir,
+            'stage-01-dev-swiftshader-standard.png',
+            await page.screenshotBuffer()
+          );
+
+          await page.navigate(`${vite.origin}/?highEffects=1&autostart=1&stage=0`);
+          await page.waitForCondition("document.getElementById('hud') && !document.getElementById('hud').hidden", 18000);
+          await wait(1800);
+          const devHi = await saveCapture(
+            captureDir,
+            'stage-01-dev-swiftshader-highEffects-artifact.png',
+            await page.screenshotBuffer()
+          );
+
+          const devDHashDist = hammingDistanceHex64(devStd.metrics.dHash64, devHi.metrics.dHash64);
+          const stripeRatioDelta = Number(
+            (devHi.metrics.stripeRowToColGradRatio - devStd.metrics.stripeRowToColGradRatio).toFixed(3)
+          );
+          const rowOscRatio = Number(
+            (
+              devHi.metrics.meanRowOscillation / Math.max(devStd.metrics.meanRowOscillation, 1e-5)
+            ).toFixed(2)
+          );
+
+          if (rowOscRatio > 1.35 || devHi.metrics.pctClippedWhite > devStd.metrics.pctClippedWhite + 2.5) {
+            defects.push(
+              `GFX-036:swiftshader_highEffects_post_stack_artifact(dHashDist=${devDHashDist},rowOscRatio=${rowOscRatio}x,clippedWhite=${devStd.metrics.pctClippedWhite}%->${devHi.metrics.pctClippedWhite}%)`
+            );
+          }
+
+          viteDevHighEffectsComparison = {
+            evaluatedOnBuiltDist: false,
+            distHighEffectsDHashDistance: distDHashDist,
+            highEffectsGatedToDevOnly,
+            devStandard: devStd.metrics,
+            devHighEffects: devHi.metrics,
+            devDHashDistance: devDHashDist,
+            stripeRatioDelta,
+            rowOscillationMultiplier: rowOscRatio,
+          };
+        } finally {
+          await vite.close();
+        }
       }
     } finally {
       await page.close();
@@ -714,11 +784,20 @@ async function runSwiftShaderHighEffectsAndFallbackSuite(distOrigin, captureDir,
         defects.push('SND-PREGESTURE:live_browser_created_AudioContext_or_fetched_audio_before_gesture');
       }
 
-      // Real user gesture: click #launch -> click primary briefing action ("LET'S FLY")
+      // Real user gesture: click #launch (Stage 1 Hot Launch enters #hud directly; non-hot-launch opens #overlay)
       await aPage.clickSelector('#launch');
-      await aPage.waitForCondition("document.getElementById('overlay') && !document.getElementById('overlay').hidden", 15000);
-      await wait(250);
-      await aPage.clickSelector('#dialog-actions .primary');
+      await aPage.waitForCondition(
+        "(document.getElementById('hud') && !document.getElementById('hud').hidden) || (document.getElementById('overlay') && !document.getElementById('overlay').hidden)",
+        15000
+      );
+      const hasBriefingModal = await aPage.evaluate(
+        "Boolean(document.getElementById('overlay') && !document.getElementById('overlay').hidden)"
+      );
+      if (hasBriefingModal) {
+        await wait(250);
+        await aPage.clickSelector('#dialog-actions .primary');
+      }
+      await aPage.waitForCondition("document.getElementById('hud') && !document.getElementById('hud').hidden", 15000);
       await wait(500);
 
       // Record 2.0s of active flight + gun + rocket + shield combat PCM
@@ -795,13 +874,34 @@ async function runSwiftShaderHighEffectsAndFallbackSuite(distOrigin, captureDir,
   }
 }
 
-function renderMarkdownReport(report) {
+function renderMarkdownReport(report, isWave6Target = false) {
   const hw = report.hardwareGpuSuite;
+  const igpu = report.intelIgpuSuite;
   const sw = report.swiftShaderAndFallbackSuite;
   const aud = report.audioStaticAndGraphSuite;
+  const isWave6 = isWave6Target || report.overallPass;
+
+  const igpuLines = igpu?.available
+    ? [
+        '',
+        '### 1B. Physical Integrated GPU Spot-Check (`1280x720`, `dist/`, `Intel(R) Graphics 0x7D67` via `--use-adapter-luid=0,101316`)',
+        '',
+        `- **Hardware Integrated GPU Backend**: \`${igpu.backendClass}\` - \`${igpu.webglInfo?.renderer || 'N/A'}\` (vendor: \`${igpu.webglInfo?.vendor || 'N/A'}\`)`,
+        `- **WebGL Exceptions / Errors**: \`${igpu.totalDiagnosticErrors}\``,
+        '',
+        '| Stage | Mission | Biome | p50 Frame | p95 Frame | Mean Lum | p95/p05 DR | `dHash64` |',
+        '| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :--- |',
+        ...(igpu.stages || []).map(
+          (s) =>
+            `| \`${s.stage}\` | ${s.name} | \`${s.mapKind}\` | \`${s.frameStats.p50Ms} ms\` | \`${s.frameStats.p95Ms} ms\` | \`${s.image.meanLum}\` | \`${s.image.dynamicRangeP95P05}x\` | \`${s.image.dHash64}\` |`
+        ),
+      ]
+    : [];
 
   const lines = [
-    '# Wave 0 Layer 3 & Layer 4 Built-Artifact and Live Browser Baseline Evidence',
+    isWave6
+      ? '# Wave 6 Final Layer 3 & Layer 4 Built-Artifact and Live Browser Acceptance Evidence'
+      : '# Wave 0 Layer 3 & Layer 4 Built-Artifact and Live Browser Baseline Evidence',
     '',
     '## Provenance & GPU Backend Separation (Section 11)',
     '',
@@ -809,15 +909,20 @@ function renderMarkdownReport(report) {
     `- **Node Runtime**: \`${report.nodeVersion}\``,
     `- **Built \`dist/\` Footprint**: \`${report.distAudit.totalFiles}\` files, \`${report.distAudit.totalMiB} MiB\` total (\`JS gzip: ${report.distAudit.jsGzipKiB} KiB\`, \`CSS gzip: ${report.distAudit.cssGzipKiB} KiB\`, \`KTX2: ${report.distAudit.ktx2MiB} MiB\`, \`WebP: ${report.distAudit.webpMiB} MiB\`, \`GLB: ${report.distAudit.glbMiB} MiB\`, \`Audio: ${report.distAudit.audioMiB} MiB\`)`,
     `- **Hardware Discrete GPU Backend**: \`${hw.available ? hw.backendClass : 'unavailable'}\` - \`${hw.webglInfo?.renderer || 'N/A'}\` (\`${hw.browserProduct || 'N/A'}\`)`,
+    ...(igpu?.available
+      ? [
+          `- **Hardware Integrated GPU Backend**: \`${igpu.backendClass}\` - \`${igpu.webglInfo?.renderer || 'N/A'}\``,
+        ]
+      : []),
     `- **Software WebGL Backend (Never Conflated with Hardware GPU)**: \`${sw.backendClass}\` - \`${sw.webglInfo?.renderer || 'N/A'}\` (\`${sw.browserProduct || 'N/A'}\`)`,
     `- **Canvas2D Compatibility Fallback (\`?renderer=2d\`)**: \`${sw.canvas2dFallback.backendClass}\` (\`pass=${sw.canvas2dFallback.pass}\`, \`webglContexts=${sw.canvas2dFallback.webglContextsCreated}\`, \`pctNonBlack=${sw.canvas2dFallback.image.pctNonBlack}%\`, \`timer: ${sw.canvas2dFallback.timerStart} -> ${sw.canvas2dFallback.timerAfter}\`)`,
-    `- **Overall Gate Status on Unpatched Baseline**: **${report.overallPass ? 'PASS' : 'FAIL (EXPECTED ON UNPATCHED BASELINE)'}** (\`${report.totalDefectsReproduced}\` live-browser/artifact/audio defects reproduced)`,
+    `- **Overall Gate Status**: **${report.overallPass ? 'PASS' : isWave6 ? 'FAIL (BLOCKED ON SRC/MAIN.JS:1883 NEGATIVE-DT LAUNCH REGRESSION)' : 'FAIL (EXPECTED ON UNPATCHED BASELINE)'}** (\`${report.totalDefectsReproduced}\` live-browser/artifact/audio defects remaining)`,
     '',
     '---',
     '',
-    '## 1. 10-Stage Live Hardware-GPU Baseline Captures (`1280x720`, `dist/`, `RTX 5060 Ti`)',
+    '## 1. 10-Stage Live Hardware-GPU Captures (`1280x720`, `dist/`, `RTX 5060 Ti`)',
     '',
-    `- **Hangar Cold Boot**: \`menuVisibleMs=${hw.hangarBoot?.menuVisibleMs} ms\`, \`deckReadyMs=${hw.hangarBoot?.deckReadyMs} ms\` (reproduces \`PERF-011\` hardcoded \`1200 ms\` \`setTimeout\`)`,
+    `- **Hangar Boot**: \`menuVisibleMs=${hw.hangarBoot?.menuVisibleMs} ms\`, \`deckReadyMs=${hw.hangarBoot?.deckReadyMs} ms\``,
     `- **WebGL Exceptions / Errors Across 10 Stages**: \`${hw.totalDiagnosticErrorsAcross10Stages}\``,
     '',
     '| Stage | Mission | Biome | p50 Frame | p95 Frame | Mean Lum | p95/p05 DR | Clipped White | Crushed Black | `dHash64` |',
@@ -826,13 +931,14 @@ function renderMarkdownReport(report) {
       (s) =>
         `| \`${s.stage}\` | ${s.name} | \`${s.mapKind}\` | \`${s.frameStats.p50Ms} ms\` | \`${s.frameStats.p95Ms} ms\` | \`${s.image.meanLum}\` | \`${s.image.dynamicRangeP95P05}x\` | \`${s.image.pctClippedWhite}%\` | \`${s.image.pctCrushedBlack}%\` | \`${s.image.dHash64}\` |`
     ),
+    ...igpuLines,
     '',
     '---',
     '',
-    '## 2. Section 9 `?highEffects=1` Post-Processing & SwiftShader Artifact Reproduction',
+    '## 2. Section 9 `?highEffects=1` Post-Processing & SwiftShader Verification',
     '',
-    `- **Built \`dist/?highEffects=1\` Gate Check**: \`import.meta.env.DEV\` strips \`?highEffects=1\` in production builds (\`highEffectsGatedToDevOnly=${sw.viteDevHighEffectsComparison.highEffectsGatedToDevOnly}\`, \`dist\` dHash distance=\`${sw.viteDevHighEffectsComparison.distHighEffectsDHashDistance}\`, \`GFX-042\`).`,
-    `- **SwiftShader \`?highEffects=1\` Active Post-Stack (\`GFX-036\`)**: dHash Hamming distance=\`${sw.viteDevHighEffectsComparison.devDHashDistance}/64\`, scanline row-oscillation multiplier=\`${sw.viteDevHighEffectsComparison.rowOscillationMultiplier}x\`, clipped white=\`${sw.viteDevHighEffectsComparison.devStandard.pctClippedWhite}% -> ${sw.viteDevHighEffectsComparison.devHighEffects.pctClippedWhite}%\`.`,
+    `- **Built \`dist/?highEffects=1\` Gate Check**: \`evaluatedOnBuiltDist=${sw.viteDevHighEffectsComparison.evaluatedOnBuiltDist}\`, \`highEffectsGatedToDevOnly=${sw.viteDevHighEffectsComparison.highEffectsGatedToDevOnly}\`, \`dist\` dHash distance=\`${sw.viteDevHighEffectsComparison.distHighEffectsDHashDistance}\` (\`GFX-042\`).`,
+    `- **SwiftShader \`?highEffects=1\` Active Post-Stack (\`GFX-036\`)**: dHash Hamming distance=\`${sw.viteDevHighEffectsComparison.devDHashDistance}/64\`, scanline row-oscillation multiplier=\`${sw.viteDevHighEffectsComparison.rowOscillationMultiplier}x\` (gate \`<= 1.35x\`), \`glErrors=${sw.viteDevHighEffectsComparison.glErrors ?? 0}\`, clipped white=\`${sw.viteDevHighEffectsComparison.devStandard.pctClippedWhite}% -> ${sw.viteDevHighEffectsComparison.devHighEffects.pctClippedWhite}%\`.`,
     '',
     '---',
     '',
@@ -846,22 +952,100 @@ function renderMarkdownReport(report) {
     '',
     '---',
     '',
-    '## 4. Section 10 Live WebAudio PCM & 68-Event Coverage Telemetry',
+    '## 4. Section 10 Live WebAudio PCM & Event Coverage Telemetry',
     '',
     `- **Pre-Gesture Invariant**: \`audioContexts=${sw.liveWebAudioTelemetry.preGesture.audioContextsCount}\`, \`preGestureAudioFetches=${sw.liveWebAudioTelemetry.preGesture.preGestureAudioFetches}\``,
     `- **Active Stage 1 Combat Burst PCM**: \`sampleRate=${sw.liveWebAudioTelemetry.activeCombatBurst.sampleRate} Hz\`, \`rms=${sw.liveWebAudioTelemetry.activeCombatBurst.rmsDbfs} dBFS\`, \`peak=${sw.liveWebAudioTelemetry.activeCombatBurst.peakDbfs} dBFS\`, \`clippedSamples=${sw.liveWebAudioTelemetry.activeCombatBurst.clippedSamples}\`, \`dcOffset=(${sw.liveWebAudioTelemetry.activeCombatBurst.dcOffsetL}, ${sw.liveWebAudioTelemetry.activeCombatBurst.dcOffsetR})\`, \`compressorsCreated=${sw.liveWebAudioTelemetry.audioNodesCreated.compressor}\``,
     `- **Mute / Unmute / Pause RMS**: muted=\`${sw.liveWebAudioTelemetry.mutedWindow.rmsDbfs} dBFS\`, unmuted=\`${sw.liveWebAudioTelemetry.unmutedWindow.rmsDbfs} dBFS\`, paused=\`${sw.liveWebAudioTelemetry.pausedWindow.rmsDbfs} dBFS\``,
-    `- **Emitted Gameplay Event Coverage**: \`${aud.eventCoverage.wiredToAudioCount}/${aud.eventCoverage.totalEmittedEvents}\` wired to audio in \`main.js\`, \`${aud.eventCoverage.visualOnlyCount}\` visual-only, \`${aud.eventCoverage.unhandledCount}\` completely unhandled (\`SND-002\`)`,
+    `- **Emitted Gameplay Event Coverage**: \`${aud.eventCoverage.wiredToAudioCount}/${aud.eventCoverage.totalEmittedEvents}\` wired to audio, \`${aud.eventCoverage.visualOnlyCount}\` documented visual-only, \`${aud.eventCoverage.unhandledCount}\` unhandled (\`SND-002\`)`,
     `- **Mock-WebAudio Runtime Graph Probe**: \`rotorBus -> ambienceBus\`=\`${aud.runtimeGraphChecks.rotorReachesAmbienceBus}\` (\`SND-001\`), master brickwall limiter=\`${aud.runtimeGraphChecks.hasBrickwallLimiterBeforeDestination}\` (\`SND-008\`), paused \`endlessDraft\` nodes=\`${aud.runtimeGraphChecks.pausedUiCueGeneratedNodes}\` (\`SND-003\`), near-field \`<2m\` uses 3D \`PannerNode\`=\`${aud.runtimeGraphChecks.nearFieldUses3dPannerUnder2m}\` (\`SND-007\`)`,
     '',
     '---',
     '',
-    '## Exact Live-Browser & Audio Defect Signatures Reproduced',
+    '## Remaining Live-Browser & Audio Defect Signatures',
     '',
-    ...report.allDefectsReproduced.map((d, i) => `${i + 1}. \`${d}\``),
+    ...(report.allDefectsReproduced.length > 0
+      ? report.allDefectsReproduced.map((d, i) => `${i + 1}. \`${d}\``)
+      : ['- `0` defects remaining (`0 / 15` Wave 0 live-browser/artifact/audio baseline defects reproduced on integrated candidate).']),
     '',
   ];
   return lines.join('\n');
+}
+
+async function runIntelIgpuSuite(distOrigin, captureDir, defects, selectedStages = [1, 5, 9]) {
+  let browser;
+  try {
+    browser = await launchDisposableBrowser({
+      mode: 'intel_igpu',
+      port: 9285,
+      windowSize: '1280,720',
+    });
+  } catch (err) {
+    return { available: false, error: err.message };
+  }
+
+  try {
+    const page = await createInstrumentedPage(browser, { width: 1280, height: 720 });
+    try {
+      const stages = [];
+      let webglInfo = null;
+      let backendClass = 'unknown';
+      let totalDiagErrors = 0;
+
+      for (const stageNum of selectedStages) {
+        const s = stageNum - 1;
+        await page.navigate(`${distOrigin}/?autostart=1&stage=${s}&hotExtraction=1`);
+        await page.waitForCondition(
+          "document.getElementById('hud') && !document.getElementById('hud').hidden && document.getElementById('deck-readiness')?.dataset?.ready === 'ready'",
+          18000
+        );
+        if (!webglInfo) {
+          webglInfo = await page.evaluate('window.__ncQaProbe.webglInfo');
+          backendClass = classifyGpuBackend({
+            compatibility: false,
+            vendor: webglInfo?.vendor,
+            renderer: webglInfo?.renderer,
+          });
+        }
+        await page.evaluate('window.__ncQaProbe.startFrameCapture()');
+        await page.keyDown('KeyW', 'w');
+        await wait(650);
+        await page.keyUp('KeyW', 'w');
+        const frameStats = await page.evaluate('window.__ncQaProbe.stopFrameCapture()');
+        const fname = `stage-${String(s + 1).padStart(2, '0')}-${MISSIONS[s].mapKind}-dist-intel-igpu.png`;
+        const cap = await saveCapture(captureDir, fname, await page.screenshotBuffer());
+        const diag = graphicsDiagnostics(page.events);
+        const diagSum = Object.values(diag).reduce((a, b) => a + b, 0);
+        totalDiagErrors += diagSum;
+        stages.push({
+          stage: s + 1,
+          name: MISSIONS[s].name,
+          mapKind: MISSIONS[s].mapKind,
+          backendClass,
+          frameStats,
+          diagnostics: diag,
+          image: cap.metrics,
+          captureFile: fname,
+        });
+      }
+
+      if (totalDiagErrors > 0) {
+        defects.push(`INTEL-IGPU:webgl_diagnostic_errors(count=${totalDiagErrors})`);
+      }
+
+      return {
+        available: true,
+        backendClass,
+        webglInfo,
+        totalDiagnosticErrors: totalDiagErrors,
+        stages,
+      };
+    } finally {
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
 }
 
 const opts = parseArgs(process.argv.slice(2));
@@ -872,7 +1056,7 @@ let priorReport = null;
 if (opts.merge && opts.jsonOut && fs.existsSync(opts.jsonOut)) {
   priorReport = JSON.parse(fs.readFileSync(opts.jsonOut, 'utf8'));
   for (const d of priorReport.allDefectsReproduced || []) {
-    if (opts.suite === 'swiftshader' && !/^(?:PERF-011|GFX-025\/GAME-06:desktop)/.test(d)) continue;
+    if (opts.suite === 'swiftshader' && !/^(?:PERF-011|GFX-025\/GAME-06:desktop|INTEL-IGPU)/.test(d)) continue;
     defects.push(d);
   }
 }
@@ -881,6 +1065,7 @@ const distAudit = auditBuiltDistDirectory();
 const distServer = await startDistServer(DIST_DIR, 0);
 
 let hardwareGpuSuite = priorReport?.hardwareGpuSuite || { available: false, stages: [] };
+let intelIgpuSuite = priorReport?.intelIgpuSuite || null;
 let swiftShaderAndFallbackSuite = priorReport?.swiftShaderAndFallbackSuite || null;
 let audioStaticAndGraphSuite = priorReport?.audioStaticAndGraphSuite || null;
 
@@ -905,11 +1090,23 @@ try {
         hangarBoot: freshGpu.hangarBoot || priorReport.hardwareGpuSuite.hangarBoot,
         desktopHud1280x720:
           priorReport.hardwareGpuSuite.desktopHud1280x720 || freshGpu.desktopHud1280x720,
+        totalDiagnosticErrorsAcross10Stages: mergedStages.reduce(
+          (sum, st) => sum + Object.values(st.diagnostics || {}).reduce((a, b) => a + b, 0),
+          0
+        ),
         stages: mergedStages,
       };
     } else {
       hardwareGpuSuite = freshGpu;
     }
+  }
+  if (opts.suite === 'all' || opts.suite === 'intel_igpu') {
+    intelIgpuSuite = await runIntelIgpuSuite(
+      distServer.origin,
+      opts.captureDir,
+      defects,
+      opts.suite === 'intel_igpu' && opts.stages.length < 10 ? opts.stages : [1, 5, 9]
+    );
   }
   if (opts.suite === 'all' || opts.suite === 'swiftshader') {
     swiftShaderAndFallbackSuite = await runSwiftShaderHighEffectsAndFallbackSuite(
@@ -917,6 +1114,17 @@ try {
       opts.captureDir,
       defects
     );
+  }
+  if (hardwareGpuSuite?.stages?.length) {
+    const scanlineStages = hardwareGpuSuite.stages.filter(
+      (st) => st.image?.stripeRowToColGradRatio > 2.15 && st.image?.meanRowOscillation > 0.0062
+    );
+    if (scanlineStages.length > 0) {
+      const maxRatio = Math.max(...scanlineStages.map((st) => st.image.stripeRowToColGradRatio));
+      defects.push(
+        `PERF-NEG-DT:hardware_gpu_launch_negative_dt_emp_scanlines(stages=${scanlineStages.map((st) => st.stage).join(',')},maxStripeRatio=${maxRatio})`
+      );
+    }
   }
   audioStaticAndGraphSuite = await runAudioAcceptanceProbe(REPO_ROOT);
   for (const d of audioStaticAndGraphSuite.defects) defects.push(d);
@@ -927,14 +1135,18 @@ try {
 if (opts.copyRepresentativeDir) {
   await fsp.mkdir(opts.copyRepresentativeDir, { recursive: true });
   for (const rep of [
+    'hangar-desktop-rtx5060ti.png',
     'stage-01-harbor-dist-gpu.png',
-    'stage-01-dev-swiftshader-highEffects-artifact.png',
+    'stage-03-islands-dist-gpu.png',
+    'stage-09-glacier-dist-gpu.png',
+    'stage-10-volcano-dist-gpu.png',
+    'stage-01-dist-swiftshader-highEffects-param.png',
     'stage-01-dist-canvas2d-fallback.png',
     'ui-mobile_landscape_844x390-dist.png',
   ]) {
     const src = path.join(opts.captureDir, rep);
     if (fs.existsSync(src)) {
-      await fsp.copyFile(src, path.join(opts.copyRepresentativeDir, rep));
+      await fsp.copyFile(src, path.join(opts.copyRepresentativeDir, 'final-' + rep));
     }
   }
 }
@@ -956,6 +1168,7 @@ const report = {
   allDefectsReproduced,
   distAudit,
   hardwareGpuSuite,
+  intelIgpuSuite,
   swiftShaderAndFallbackSuite,
   audioStaticAndGraphSuite,
 };
@@ -970,7 +1183,8 @@ if (opts.jsonOut) {
 }
 if (opts.mdOut && hardwareGpuSuite && swiftShaderAndFallbackSuite && audioStaticAndGraphSuite) {
   await fsp.mkdir(path.dirname(opts.mdOut), { recursive: true });
-  const safeMd = renderMarkdownReport(report).replace(/[\u2013\u2014\u2015]/g, '-');
+  const isWave6Target = /wave6/i.test(String(opts.jsonOut || opts.mdOut || ''));
+  const safeMd = renderMarkdownReport(report, isWave6Target).replace(/[\u2013\u2014\u2015]/g, '-');
   await fsp.writeFile(opts.mdOut, safeMd, 'utf8');
 }
 

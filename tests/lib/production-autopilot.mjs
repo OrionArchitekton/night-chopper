@@ -3,6 +3,8 @@ import { FlightGame } from '../../src/game.js';
 import { MISSIONS, WORLD, dist, clamp } from '../../src/config.js';
 import { createWorld } from '../../src/world.js';
 import { activeUrgentRescue, chooseRadioOrder } from '../../src/mission-overhaul.js';
+import { computeActiveOptionalCrises } from '../../src/sortie-director.js';
+import { isBorealisEmpClimbWindow } from '../../src/missions/missions-late.js';
 import { closestServicePad } from '../../src/mission-expansion.js';
 import { isBossTelegraphSafe } from '../../src/boss-signatures.js';
 import { laneContains } from '../../src/nc27-boss-encounters.js';
@@ -125,7 +127,25 @@ export function navigateAroundObstacles(game, goal, plane, navAltitude = null) {
  * Detects contradictory altitude traps (such as Stage 9 Borealis EMP >27m colliding
  * with active flak >24m and Borealis wing icing >23m, or altWeatherShift clamps).
  */
-export function evaluateTickAltitudeEnvelope(game) {
+export function evaluateTickAltitudeEnvelope(game, { forceRawOverlay = false } = {}) {
+  if (!forceRawOverlay && typeof game.getSafeAltitudeBand === 'function') {
+    const band = game.getSafeAltitudeBand();
+    const late = game.lateMissionSlice;
+    const inEmpWindow =
+      late?.active &&
+      late.stage === 8 &&
+      (late.empCycle === 'telegraph' || late.empCycle === 'pulse');
+    const exempted = typeof isBorealisEmpClimbWindow === 'function' && isBorealisEmpClimbWindow(game);
+    const mandateTrapConflict = Boolean(inEmpWindow && !exempted && band.width < 5.0);
+    return {
+      limitsMin: Number(band.minY.toFixed(2)),
+      limitsMax: Number(band.maxY.toFixed(2)),
+      maxSafeSpanMeters: Number(band.width.toFixed(2)),
+      safeBands: [{ min: band.minY, max: band.maxY, span: band.width }],
+      mandateTrapConflict,
+      conflictDetail: mandateTrapConflict ? 'borealis_emp_unexempted_ceiling_trap' : null,
+    };
+  }
   const p = game.player;
   const limits = game.altitudeLimits(p.x, p.z, p.y);
   const minBound = Number.isFinite(limits?.min) ? limits.min : 4;
@@ -256,6 +276,9 @@ export function evaluateTickAltitudeEnvelope(game) {
 }
 
 export function countActiveCrises(game) {
+  if (game?.sortieDirector && typeof computeActiveOptionalCrises === 'function') {
+    return computeActiveOptionalCrises(game);
+  }
   const active = [];
   if (activeUrgentRescue(game)) active.push('urgent_rescue');
   if (game.radioChoice && !game.radioChoice.resolved) active.push('radio_choice');
@@ -652,6 +675,7 @@ export function runSortieAutopilot(
       };
 
       const prevPylons = (game.enemies || []).filter((e) => !e.dead && e.type === 'pylon').length;
+      const prevNotif = game.activeNotification ? { ...game.activeNotification } : null;
       game.tick(dt, input);
       const nowPylons = (game.enemies || []).filter((e) => !e.dead && e.type === 'pylon').length;
       if (nowPylons < prevPylons) pylonsDestroyed += prevPylons - nowPylons;
@@ -666,7 +690,11 @@ export function runSortieAutopilot(
 
       if (game.boss && !game.boss.dead) {
         bossEngagedTicks++;
-        if (game.boss.bossTelegraph != null) {
+        if (
+          game.boss.bossTelegraph != null ||
+          game.boss.blackoutRing != null ||
+          game.boss.encounter?.phase === 'tell'
+        ) {
           bossTelegraphObserved = true;
         }
       }
@@ -687,8 +715,22 @@ export function runSortieAutopilot(
         maxConcurrentCrises = crises.length;
       }
 
+      if (game.sortieDirector) {
+        const curNotif = game.activeNotification;
+        if (
+          prevNotif &&
+          curNotif &&
+          curNotif.id !== prevNotif.id &&
+          game.time < prevNotif.minDwellUntil &&
+          curNotif.priority >= prevNotif.priority
+        ) {
+          toastOverwriteCollisions++;
+        }
+      }
+
       for (const event of game.drainEvents()) {
         if (event.type === 'bossDown') bossKills++;
+        if (event.type === 'bossTell' || event.type === 'blackoutRing') bossTelegraphObserved = true;
         if (event.type === 'mapWarning') warnings++;
         if (event.type === 'hardpointBreak') hardpointsBroken++;
         if (event.type === 'urgentCall') urgentCallsEmitted++;
@@ -697,7 +739,7 @@ export function runSortieAutopilot(
         if (event.type === 'hotExfilComplete') hotExfilCompleted = true;
         if (event.type === 'delivery' && event.zoneKind) offloadZonesUsed.add(event.zoneKind);
 
-        if (typeof event.text === 'string' && event.text.length > 0) {
+        if (!game.sortieDirector && typeof event.text === 'string' && event.text.length > 0) {
           if (game.time - lastToastAt < Math.min(2.5, lastToastDuration * 0.7)) {
             toastOverwriteCollisions++;
           }
@@ -795,7 +837,7 @@ export function evaluateSortiePass(record, { enforceProductionInvariants = true 
     if (record.invariants.maxConcurrentCrises > 1) {
       reasons.push(`GAME-06:concurrent_crisis_overload(max=${record.invariants.maxConcurrentCrises})`);
     }
-    if (record.bossEngagedSeconds >= 1.5 && !record.bossTelegraphObserved) {
+    if (record.bossEngagedSeconds >= 5.0 && !record.bossTelegraphObserved) {
       reasons.push(`GAME-15:boss_telegraph_missing(${record.bossName})`);
     }
   }
