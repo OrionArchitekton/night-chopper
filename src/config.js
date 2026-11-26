@@ -13,7 +13,7 @@ import {
   isStormSurgeUnlocked,
   getUpgradeVisualProfile
 } from './progression-tree.js';
-export const VERSION = '7.0.0';
+export const VERSION = '8.0.0';
 export {
   UPGRADE_TRACK_IDS,
   TRACK_MAX_RANK,
