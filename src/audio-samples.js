@@ -9,11 +9,29 @@
 
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
 
+export const DEFAULT_MAX_ONE_SHOTS = 16;
+
+export const CUE_PRIORITY = Object.freeze({
+  sam_lock_alert: 2,
+  boss_horn: 2,
+  blackout_surge: 2,
+  cabin_board: 1,
+  offload_chime: 1,
+  radio_squelch: 1,
+  missile_launch: 1,
+  water_splash: 1
+});
+
 export const ACOUSTIC_CUE_FILES = Object.freeze({
   rotor_main_loop: 'rotor_main_loop.ogg',
   rotor_turbine_loop: 'rotor_turbine_loop.ogg',
   prop_engine_loop: 'prop_engine_loop.ogg',
   rain_ambience_loop: 'rain_ambience_loop.ogg',
+  amb_harbor_loop: 'amb_harbor_loop.ogg',
+  amb_canal_loop: 'amb_canal_loop.ogg',
+  amb_islands_loop: 'amb_islands_loop.ogg',
+  amb_canyon_loop: 'amb_canyon_loop.ogg',
+  amb_citadel_loop: 'amb_citadel_loop.ogg',
   cannon_shot: 'cannon_shot.ogg',
   missile_launch: 'missile_launch.ogg',
   explosion_sub: 'explosion_sub.ogg',
@@ -24,7 +42,34 @@ export const ACOUSTIC_CUE_FILES = Object.freeze({
   radio_squelch: 'radio_squelch.ogg',
   sam_lock_alert: 'sam_lock_alert.ogg',
   blackout_surge: 'blackout_surge.ogg',
-  boss_horn: 'boss_horn.ogg'
+  boss_horn: 'boss_horn.ogg',
+  mus_pad_coastal: 'mus_pad_coastal.ogg',
+  mus_pad_glacial: 'mus_pad_glacial.ogg',
+  mus_pad_inferno: 'mus_pad_inferno.ogg',
+  mus_bass_analog: 'mus_bass_analog.ogg',
+  mus_felt_piano: 'mus_felt_piano.ogg',
+  mus_brass_swell: 'mus_brass_swell.ogg',
+  mus_taiko_kit: 'mus_taiko_kit.ogg',
+  mus_snare_brush: 'mus_snare_brush.ogg'
+});
+
+export const RADIO_VOICE_FILES = Object.freeze({
+  rad_cabin_full: 'rad_cabin_full.ogg',
+  rad_all_aboard: 'rad_all_aboard.ogg',
+  rad_radar_dark: 'rad_radar_dark.ogg',
+  rad_sam_spike: 'rad_sam_spike.ogg',
+  rad_blackout: 'rad_blackout.ogg',
+  rad_boss_inbound: 'rad_boss_inbound.ogg',
+  rad_shield_down: 'rad_shield_down.ogg',
+  rad_hot_exfil: 'rad_hot_exfil.ogg',
+  rad_wingmate: 'rad_wingmate.ogg',
+  rad_farp_ready: 'rad_farp_ready.ogg',
+  rad_train_alert: 'rad_train_alert.ogg',
+  rad_flood_surge: 'rad_flood_surge.ogg',
+  rad_fireline: 'rad_fireline.ogg',
+  rad_whiteout: 'rad_whiteout.ogg',
+  rad_emp_warn: 'rad_emp_warn.ogg',
+  rad_mission_win: 'rad_mission_win.ogg'
 });
 
 function decodeAudioBuffer(ctx, arrayBuffer) {
@@ -54,14 +99,16 @@ function decodeAudioBuffer(ctx, arrayBuffer) {
 }
 
 export class AcousticSampleBank {
-  constructor({ baseUrl = './audio', cues = ACOUSTIC_CUE_FILES } = {}) {
+  constructor({ baseUrl = './audio', cues = ACOUSTIC_CUE_FILES, maxOneShots = DEFAULT_MAX_ONE_SHOTS } = {}) {
     this.baseUrl = String(baseUrl || './audio').replace(/\/+$/, '');
     this.cues = { ...cues };
+    this.maxOneShots = clamp(Math.floor(Number.isFinite(maxOneShots) ? maxOneShots : DEFAULT_MAX_ONE_SHOTS), 4, 64);
     this.context = null;
     this.buffers = new Map();
     this.failed = new Set();
     this._loops = new Map();
     this._oneShots = new Set();
+    this._voiceSeq = 0;
     this._unlockPromise = null;
     this._disposed = false;
     this.ready = false;
@@ -131,11 +178,38 @@ export class AcousticSampleBank {
     return this._unlockPromise;
   }
 
+  _stealOneShotIfNeeded(incomingPriority) {
+    if (this._oneShots.size < this.maxOneShots) return true;
+    let victim = null;
+    for (const active of this._oneShots) {
+      if (active.priority > incomingPriority) continue;
+      if (
+        !victim
+        || active.priority < victim.priority
+        || (active.priority === victim.priority && active.seq < victim.seq)
+      ) {
+        victim = active;
+      }
+    }
+    if (!victim) return false;
+    victim.stopped = true;
+    this._oneShots.delete(victim);
+    try { victim.source.stop(); } catch { /* Already stopped. */ }
+    for (const node of victim.nodes) {
+      try { node.disconnect(); } catch { /* Already disconnected. */ }
+    }
+    return true;
+  }
+
   playOneShot(cueId, targetNode, opts = {}) {
     if (this._disposed || !targetNode) return null;
     const ctx = this.context;
     const buffer = this.buffers.get(cueId);
     if (!ctx || ctx.state !== 'running' || !buffer || typeof ctx.createBufferSource !== 'function') {
+      return null;
+    }
+    const priority = Number.isFinite(opts.priority) ? opts.priority : (CUE_PRIORITY[cueId] ?? 0);
+    if (!this._stealOneShotIfNeeded(priority)) {
       return null;
     }
     try {
@@ -187,6 +261,9 @@ export class AcousticSampleBank {
 
       const voice = {
         cueId,
+        priority,
+        volume,
+        seq: ++this._voiceSeq,
         source,
         gainNode,
         nodes,

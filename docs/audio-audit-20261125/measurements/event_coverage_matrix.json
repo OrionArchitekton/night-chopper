@@ -1,0 +1,682 @@
+{
+  "totalUniqueEmittedEvents": 128,
+  "emittedEvents": {
+    "actShift": [
+      "src/mission-overhaul.js:586"
+    ],
+    "afterlightLifeboat": [
+      "src/missions/afterlight-slice.js:281"
+    ],
+    "afterlightPhase": [
+      "src/missions/afterlight-slice.js:219"
+    ],
+    "afterlightPowerRestored": [
+      "src/missions/afterlight-slice.js:159"
+    ],
+    "afterlightSubstationDestroyed": [
+      "src/missions/afterlight-slice.js:179"
+    ],
+    "alertLockdown": [
+      "src/mission-expansion.js:254"
+    ],
+    "altWeatherShift": [
+      "src/mission-expansion.js:503"
+    ],
+    "ambushKill": [
+      "src/game.js:879"
+    ],
+    "approachGate": [
+      "src/game.js:1512"
+    ],
+    "barricadeCleared": [
+      "src/game.js:1285"
+    ],
+    "beaconHacked": [
+      "src/mission-expansion.js:473"
+    ],
+    "blackoutRing": [
+      "src/blackout-ring.js:14"
+    ],
+    "blackoutSurge": [
+      "src/missions/afterlight-slice.js:80"
+    ],
+    "bombWarning": [
+      "src/game.js:1097"
+    ],
+    "bossDown": [
+      "src/game.js:885"
+    ],
+    "bossIncoming": [
+      "src/game.js:1720"
+    ],
+    "bossPhaseShift": [
+      "src/mission-overhaul.js:775"
+    ],
+    "bossSignature": [
+      "src/boss-signatures.js:559",
+      "src/boss-signatures.js:627",
+      "src/game.js:1388",
+      "src/nc27-boss-encounters.js:189"
+    ],
+    "bossSpawn": [
+      "src/game.js:1709"
+    ],
+    "bossTell": [
+      "src/blackout-ring.js:47",
+      "src/boss-signatures.js:684",
+      "src/game.js:1043",
+      "src/game.js:1330",
+      "src/mission-expansion.js:653",
+      "src/nc27-boss-encounters.js:154"
+    ],
+    "cabinFull": [
+      "src/game.js:1542",
+      "src/game.js:1634"
+    ],
+    "canyonRadarLock": [
+      "src/missions/missions-early.js:286"
+    ],
+    "chainArc": [
+      "src/game.js:830"
+    ],
+    "chainBlast": [
+      "src/game.js:873",
+      "src/game.js:1126",
+      "src/game.js:1356"
+    ],
+    "complete": [
+      "src/game.js:1504"
+    ],
+    "contractComplete": [
+      "src/game.js:1394"
+    ],
+    "contractReset": [
+      "src/game.js:915"
+    ],
+    "crashImpact": [
+      "src/game.js:1991"
+    ],
+    "crit": [
+      "src/game.js:797"
+    ],
+    "delivery": [
+      "src/game.js:1421"
+    ],
+    "dropshipDeployed": [
+      "src/mission-expansion.js:282"
+    ],
+    "dropshipInbound": [
+      "src/mission-expansion.js:216"
+    ],
+    "dropshipIntercepted": [
+      "src/mission-expansion.js:341"
+    ],
+    "dryFire": [
+      "src/game.js:659",
+      "src/salvo-lock.js:156",
+      "src/salvo-lock.js:208"
+    ],
+    "earlyBossPhaseChanged": [
+      "src/missions/missions-early.js:183"
+    ],
+    "earlyFlightPrompt": [
+      "src/missions/missions-early.js:140"
+    ],
+    "earlyHotLaunchReady": [
+      "src/missions/missions-early.js:155"
+    ],
+    "earlyRadarSuppressed": [
+      "src/missions/missions-early.js:487"
+    ],
+    "earlyShortcutUnlocked": [
+      "src/missions/missions-early.js:467"
+    ],
+    "endlessDraft": [
+      "src/game.js:1486"
+    ],
+    "endlessWave": [
+      "src/game.js:1478"
+    ],
+    "enemyFire": [
+      "src/boss-signatures.js:560",
+      "src/game.js:1022",
+      "src/game.js:1048",
+      "src/game.js:1069",
+      "src/game.js:1091",
+      "src/game.js:1110",
+      "src/game.js:1389",
+      "src/nc27-boss-encounters.js:212"
+    ],
+    "enemyHit": [
+      "src/game.js:823"
+    ],
+    "escortCleared": [
+      "src/mission-expansion.js:439"
+    ],
+    "escortStalled": [
+      "src/mission-expansion.js:428"
+    ],
+    "escortStarted": [
+      "src/mission-expansion.js:413"
+    ],
+    "evade": [
+      "src/game.js:1797"
+    ],
+    "explosion": [
+      "src/game.js:841",
+      "src/game.js:918",
+      "src/game.js:1247",
+      "src/game.js:1258",
+      "src/game.js:1357"
+    ],
+    "farpCaptured": [
+      "src/mission-expansion.js:325",
+      "src/mission-expansion.js:359"
+    ],
+    "fire": [
+      "src/game.js:644"
+    ],
+    "firebreakBurned": [
+      "src/mission-overhaul.js:673"
+    ],
+    "firebreakSaved": [
+      "src/mission-overhaul.js:648"
+    ],
+    "firebreakWarn": [
+      "src/mission-overhaul.js:666"
+    ],
+    "flakCleared": [
+      "src/game.js:853"
+    ],
+    "flakWarning": [
+      "src/game.js:1000"
+    ],
+    "flare": [
+      "src/game.js:696",
+      "src/game.js:902"
+    ],
+    "frostlineWhiteout": [
+      "src/missions/missions-early.js:316"
+    ],
+    "gpwsPullUp": [
+      "src/game.js:1893"
+    ],
+    "hardpointBreak": [
+      "src/game.js:818"
+    ],
+    "hit": [
+      "src/game.js:916"
+    ],
+    "hitstop": [
+      "src/game.js:221"
+    ],
+    "hotExfil": [
+      "src/game.js:1450"
+    ],
+    "hotExfilComplete": [
+      "src/game.js:1427"
+    ],
+    "icingAlert": [
+      "src/mission-overhaul.js:625"
+    ],
+    "interceptorNearMiss": [
+      "src/interceptor-pass.js:108"
+    ],
+    "jammerDown": [
+      "src/game.js:848"
+    ],
+    "lateMissionBreach": [
+      "src/missions/missions-late.js:189"
+    ],
+    "lateMissionCalderaPhase": [
+      "src/missions/missions-late.js:258"
+    ],
+    "lateMissionConvoyLost": [
+      "src/missions/missions-late.js:698"
+    ],
+    "lateMissionEmpCountered": [
+      "src/missions/missions-late.js:758"
+    ],
+    "lateMissionEmpDisrupted": [
+      "src/missions/missions-late.js:935"
+    ],
+    "lateMissionEmpPulse": [
+      "src/missions/missions-late.js:776"
+    ],
+    "lateMissionEmpTelegraph": [
+      "src/missions/missions-late.js:728"
+    ],
+    "lateMissionFloodCleared": [
+      "src/missions/missions-late.js:213"
+    ],
+    "lateMissionFloodCrest": [
+      "src/missions/missions-late.js:522"
+    ],
+    "lateMissionFloodReceding": [
+      "src/missions/missions-late.js:543"
+    ],
+    "lateMissionFloodWarning": [
+      "src/missions/missions-late.js:498"
+    ],
+    "lateMissionHotExfilUnlocked": [
+      "src/missions/missions-late.js:858"
+    ],
+    "lateMissionPylonsRestored": [
+      "src/missions/missions-late.js:437"
+    ],
+    "lateMissionSmokeCleared": [
+      "src/missions/missions-late.js:244"
+    ],
+    "lose": [
+      "src/game.js:919"
+    ],
+    "mapActive": [
+      "src/game.js:349"
+    ],
+    "mapImpact": [
+      "src/game.js:456"
+    ],
+    "mapWarning": [
+      "src/game.js:346"
+    ],
+    "missileIntercept": [
+      "src/game.js:1218",
+      "src/game.js:1911",
+      "src/game.js:1918",
+      "src/mission-expansion.js:569"
+    ],
+    "perkApplied": [
+      "src/game.js:313"
+    ],
+    "pickup": [
+      "src/game.js:1740"
+    ],
+    "pickupDrop": [
+      "src/game.js:837",
+      "src/game.js:1948"
+    ],
+    "pylonsCleared": [
+      "src/game.js:862"
+    ],
+    "radarDestroyed": [
+      "src/game.js:1280"
+    ],
+    "radarJam": [
+      "src/game.js:1371"
+    ],
+    "radioChoice": [
+      "src/mission-overhaul.js:547"
+    ],
+    "radioDrop": [
+      "src/mission-expansion.js:766",
+      "src/mission-expansion.js:784"
+    ],
+    "radioOrder": [
+      "src/mission-overhaul.js:523"
+    ],
+    "radioOrderComplete": [
+      "src/mission-overhaul.js:567"
+    ],
+    "rescue": [
+      "src/game.js:1630"
+    ],
+    "respawn": [
+      "src/game.js:929"
+    ],
+    "rocket": [
+      "src/game.js:656",
+      "src/salvo-lock.js:127",
+      "src/salvo-lock.js:174"
+    ],
+    "runawayTrainWarning": [
+      "src/missions/missions-early.js:232"
+    ],
+    "salvoFire": [
+      "src/salvo-lock.js:253"
+    ],
+    "salvoLock": [
+      "src/salvo-lock.js:199"
+    ],
+    "samLaunch": [
+      "src/game.js:979"
+    ],
+    "samLock": [
+      "src/game.js:970"
+    ],
+    "scrape": [
+      "src/game.js:1873",
+      "src/game.js:1883"
+    ],
+    "seekerPod": [
+      "src/mission-overhaul.js:437"
+    ],
+    "shield": [
+      "src/game.js:663"
+    ],
+    "shieldBlock": [
+      "src/game.js:689",
+      "src/game.js:786",
+      "src/game.js:1335"
+    ],
+    "shieldHit": [
+      "src/game.js:1213"
+    ],
+    "signalAcquired": [
+      "src/game.js:1517"
+    ],
+    "slingDelivered": [
+      "src/mission-expansion.js:600"
+    ],
+    "slingLoaded": [
+      "src/mission-expansion.js:375"
+    ],
+    "spotted": [
+      "src/game.js:555"
+    ],
+    "spotterSaved": [
+      "src/mission-expansion.js:723"
+    ],
+    "start": [
+      "src/game.js:288"
+    ],
+    "streakBonus": [
+      "src/mission-expansion.js:736"
+    ],
+    "supplyCrate": [
+      "src/mission-expansion.js:551"
+    ],
+    "suppress": [
+      "src/game.js:734"
+    ],
+    "tenderCrossing": [
+      "src/game.js:337"
+    ],
+    "urgentCall": [
+      "src/mission-overhaul.js:474"
+    ],
+    "weatherFront": [
+      "src/game.js:388",
+      "src/game.js:400"
+    ],
+    "whiteoutPulse": [
+      "src/mission-overhaul.js:689"
+    ],
+    "winchTick": [
+      "src/game.js:1576",
+      "src/game.js:1597"
+    ],
+    "wingmateActive": [
+      "src/mission-expansion.js:675",
+      "src/mission-expansion.js:695",
+      "src/mission-expansion.js:710"
+    ],
+    "wingmateDoctrine": [
+      "src/game.js:295"
+    ],
+    "wingmateJoined": [
+      "src/game.js:1986"
+    ],
+    "wingmateOrder": [
+      "src/game.js:766"
+    ],
+    "wingmateRelay": [
+      "src/game.js:1684"
+    ],
+    "zoneUnlocked": [
+      "src/mission-expansion.js:592",
+      "src/mission-overhaul.js:399",
+      "src/missions/afterlight-slice.js:60",
+      "src/missions/missions-late.js:100"
+    ]
+  },
+  "mainLiteralAudioPlayCalls": {
+    "approachGate": [
+      1495
+    ],
+    "blackoutSurge": [
+      1491
+    ],
+    "boost": [
+      460
+    ],
+    "bossDown": [
+      1519
+    ],
+    "bossIncoming": [
+      1519
+    ],
+    "endlessDraft": [
+      608
+    ],
+    "enemyFire": [
+      1433
+    ],
+    "enemyHit": [
+      1436
+    ],
+    "fire": [
+      1432
+    ],
+    "flyby": [
+      1613,
+      1618
+    ],
+    "gpws": [
+      1449
+    ],
+    "hazardWarning": [
+      1461
+    ],
+    "hotZone": [
+      1422
+    ],
+    "levelUp": [
+      814
+    ],
+    "lose": [
+      867
+    ],
+    "perkPicked": [
+      620
+    ],
+    "radarDestroyed": [
+      1427
+    ],
+    "salvoFire": [
+      1444
+    ],
+    "salvoLock": [
+      1440
+    ],
+    "samLock": [
+      1434
+    ],
+    "shieldBlock": [
+      1462
+    ],
+    "thunder": [
+      1463
+    ],
+    "ui": [
+      172,
+      224,
+      740,
+      793,
+      1202,
+      1774,
+      1775,
+      1776,
+      1777,
+      1778,
+      1779,
+      1788,
+      1802,
+      1806,
+      1810,
+      1811
+    ],
+    "visorToggle": [
+      177
+    ],
+    "warning": [
+      1485,
+      1519
+    ],
+    "win": [
+      747
+    ],
+    "winchLatch": [
+      1607
+    ],
+    "winchTick": [
+      1431
+    ],
+    "wingmateDoctrine": [
+      185
+    ]
+  },
+  "audioJsPlaySwitchCases": [
+    "alertLockdown",
+    "altWeatherShift",
+    "ambushKill",
+    "approachGate",
+    "beaconHacked",
+    "blackoutRing",
+    "blackoutSurge",
+    "boost",
+    "bossDown",
+    "bossHorn",
+    "bossIncoming",
+    "bossPhaseShift",
+    "cabinBoard",
+    "chainBlast",
+    "crit",
+    "delivery",
+    "dropshipInbound",
+    "dropshipIntercepted",
+    "dryFire",
+    "endlessDraft",
+    "endlessWave",
+    "enemyFire",
+    "enemyHit",
+    "escortCleared",
+    "escortStalled",
+    "escortStarted",
+    "evade",
+    "explosion",
+    "farpCaptured",
+    "fire",
+    "flare",
+    "flyby",
+    "gpws",
+    "hardpointBreak",
+    "hazardWarning",
+    "hit",
+    "hotExfil",
+    "hotExfilComplete",
+    "hotZone",
+    "levelUp",
+    "lose",
+    "missileIntercept",
+    "offload",
+    "offloadChime",
+    "perfectRescue",
+    "perkPicked",
+    "pickup",
+    "radarDestroyed",
+    "radarJam",
+    "radioComms",
+    "radioSquelch",
+    "rescue",
+    "rocket",
+    "rookieGuard",
+    "salvoFire",
+    "salvoLock",
+    "samLaunch",
+    "samLock",
+    "scrape",
+    "shield",
+    "shieldBlock",
+    "slingDelivered",
+    "slingLoaded",
+    "splash",
+    "spotted",
+    "spotterSaved",
+    "streakBonus",
+    "supplyCrate",
+    "suppress",
+    "thunder",
+    "ui",
+    "visorToggle",
+    "warning",
+    "waterSplash",
+    "weatherFront",
+    "win",
+    "winchLatch",
+    "winchTick",
+    "wingmateActive",
+    "wingmateDoctrine",
+    "wingmateOrder"
+  ],
+  "audioJsSampleCueReferences": {
+    "blackout_surge": [
+      1631
+    ],
+    "boss_horn": [
+      1516,
+      1522,
+      1529
+    ],
+    "cabin_board": [
+      1505,
+      1510,
+      1557,
+      1562,
+      1588
+    ],
+    "cannon_shot": [
+      1385
+    ],
+    "explosion_sub": [
+      1419,
+      1425,
+      1475,
+      1536,
+      1686,
+      1716
+    ],
+    "missile_launch": [
+      1395,
+      1407,
+      1469
+    ],
+    "offload_chime": [
+      1548,
+      1563,
+      1572,
+      1600
+    ],
+    "prop_engine_loop": [
+      1083
+    ],
+    "rain_ambience_loop": [
+      1094
+    ],
+    "rotor_main_loop": [
+      1071
+    ],
+    "rotor_turbine_loop": [
+      1077
+    ],
+    "sam_lock_alert": [
+      1463,
+      1468
+    ],
+    "water_splash": [
+      1433
+    ],
+    "winch_hoist": [
+      1089
+    ]
+  }
+}

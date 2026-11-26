@@ -1,17 +1,21 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { REFLECTION_SKIP_LAYER } from './engine/gpu-lifecycle.js';
+
+export { REFLECTION_SKIP_LAYER };
+const DEPTH_READER_SKIP_BIT = 1 << 1;
 
 export function waterReflectionAllowed({ quality, compatibility, softwareGL, reviewSoftware = false }) {
-  return quality === 'high' && !compatibility && (!softwareGL || reviewSoftware);
+  return (quality === 'high' || quality === 'ultra') && !compatibility && (!softwareGL || reviewSoftware);
 }
 
-// Render the actual waterfront into a small linear HDR target. Reflector supplies
+// Render the actual waterfront into a bounded linear HDR target. Reflector supplies
 // its oblique near plane and mirrored camera; its mirror material is never drawn.
 // The game's water shader keeps absorption, Fresnel, waves, wakes and shore foam.
 export function createWaterReflection(water, { maxSize = 512, maxHz = 30, now = () => performance.now() } = {}) {
   const uniforms = water?.material?.uniforms;
   if (!uniforms?.uReflectionMap || !uniforms.uReflectionMatrix || !uniforms.uReflectionStrength) return null;
-  const bound = Math.min(512, Math.max(64, Math.floor(maxSize)));
+  const bound = Math.min(1024, Math.max(64, Math.floor(maxSize)));
   const hz = Math.min(60, Math.max(1, maxHz));
   const geometry = new THREE.PlaneGeometry(1, 1);
   const reflector = new Reflector(geometry, { textureWidth: bound, textureHeight: bound, multisample: 0, clipBias: .001 });
@@ -58,13 +62,17 @@ export function createWaterReflection(water, { maxSize = 512, maxHz = 30, now = 
     renderer.getViewport?.(viewport);
     renderer.getScissor?.(scissor);
     const calls = renderer.info.render.calls, triangles = renderer.info.render.triangles;
+    const savedSceneBg = scene.background;
     try {
       water.visible = false;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = false;
       renderer.info.autoReset = false;
+      if (scene.background === null && scene.userData?._passCSavedBackground) {
+        scene.background = scene.userData._passCSavedBackground;
+      }
       reflector.matrixWorld.copy(water.matrixWorld);
-      reflector.camera.layers.mask = camera.layers.mask;
+      reflector.camera.layers.mask = (camera.layers.mask | 1) & ~((1 << REFLECTION_SKIP_LAYER) | DEPTH_READER_SKIP_BIT);
       reflector.onBeforeRender(renderer, scene, camera);
       stats.updates++;
       stats.framePassDraws = stats.lastPassDraws = Math.max(0, renderer.info.render.calls - calls);
@@ -81,6 +89,7 @@ export function createWaterReflection(water, { maxSize = 512, maxHz = 30, now = 
     } finally {
       // Reflector's upstream implementation does not wrap failed draws in a
       // finally block. Restore state even if compilation/context loss throws.
+      scene.background = savedSceneBg;
       water.visible = state.visible;
       renderer.xr.enabled = state.xr;
       renderer.shadowMap.autoUpdate = state.shadowAuto;

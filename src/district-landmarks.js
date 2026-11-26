@@ -202,19 +202,47 @@ function canyonLandmark({ box, beam, quad }) {
   }
 }
 
-function snowLandmark({ box, beam }) {
-  // Polar Communications Array & Weather Mast beyond north ridge.
+function snowLandmark({ box, beam, quad, tri }) {
+  // Polar Communications Array & Weather Mast anchored into deep concrete ridge plinth.
   const z = -102, cx = 24;
+  // Deep stepped concrete foundation plinth extending down to y = -5.4m so no slope gap floats
+  box('#394b59', cx, -2.7, z, 20.6, 5.4, 13.4);
+  for (let px = cx - 8; px <= cx + 8; px += 4) {
+    box('#2d3d4a', px, -2.5, z + 6.75, 1.3, 5.0, .65);
+  }
   box('#4c6070', cx, 4.2, z, 18, 8.4, 11);
   box('#cfdce3', cx, 8.8, z, 18.8, .7, 11.6);
   box('#ffb870', cx - 6, 6.2, z + 5.6, 4.2, 1.3, .14, 'glow');
   box('#8ad8ef', cx + 4, 6.2, z + 5.6, 5.6, 1.3, .14, 'glow');
   for (const s of [-1, 1]) {
-    beam('#8ba2b0', [cx + s * 4.5, 9.0, z], [cx, 27.5, z], .55);
+    beam('#8ba2b0', [cx + s * 4.5, 9.0, z - 1.2], [cx, 27.5, z], .55);
     beam('#8ba2b0', [cx + s * 3.8, 9.0, z + 3.2], [cx, 27.5, z], .42);
+    beam('#6d8594', [cx + s * 2.2, 19.6, z + 0.6], [cx + s * 1.3, 21.8, z + 2.3], .28);
   }
-  box('#dce8ee', cx, 21.5, z + 1.8, 4.6, 4.6, 1.2);
-  box('#ff7158', cx, 28.4, z, .65, .75, .65, 'glow');
+  // Structural steel collar + 16-segment concave parabolic radar dish & feedhorn
+  const dy = 21.8, dz = z + 2.55, outerR = 3.15, innerR = 1.35, segs = 16;
+  box('#5d7483', cx, dy, z + 1.45, 2.6, 2.2, 1.9);
+  beam('#7b92a1', [cx, 20.2, z + 0.3], [cx, dy, dz - 0.3], .44);
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i * Math.PI * 2) / segs;
+    const a1 = ((i + 1) * Math.PI * 2) / segs;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const apex = [cx, dy, dz - 0.35];
+    const mid0 = [cx + c0 * innerR, dy + s0 * innerR, dz + 0.12];
+    const mid1 = [cx + c1 * innerR, dy + s1 * innerR, dz + 0.12];
+    const rim0 = [cx + c0 * outerR, dy + s0 * outerR, dz + 0.92];
+    const rim1 = [cx + c1 * outerR, dy + s1 * outerR, dz + 0.92];
+    const dishShade = i % 2 === 0 ? '#dce8ee' : '#c8d8e2';
+    tri(dishShade, apex, mid0, mid1);
+    quad(dishShade, mid0, rim0, rim1, mid1);
+    if (i % 4 === 0) {
+      beam('#89a0ae', rim0, [cx, dy, dz + 2.35], .11, 'solid', 'high');
+    }
+  }
+  beam('#4a6170', [cx, dy, dz - 0.3], [cx, dy, dz + 2.45], .22);
+  box('#8ef0ff', cx, dy, dz + 2.55, .52, .52, .36, 'glow');
+  box('#ff7158', cx, 28.4, z, .65, .75, .65, 'glow', 'high');
 }
 
 function rainLandmark({ box, beam, quad }) {
@@ -233,13 +261,36 @@ function rainLandmark({ box, beam, quad }) {
   beam('#7b909c', [cx - 32, 14.5, z], [cx + 32, 14.5, z], .45);
 }
 
-function wildfireLandmark({ box, beam }) {
-  // Elevated Fire-Watch Lookout Tower & Retardant Tanker Silos on the northern bluff.
+function wildfireLandmark({ box, beam, quad, tri }) {
+  // Elevated Fire-Watch Lookout Tower & Cylindrical Retardant Tanker Silos on the northern bluff.
   const z = -103, cx = -28;
+  box('#524842', cx - 12.5, 0.85, z, 15.6, 1.1, 7.6);
+  const segs = 16;
   for (const dx of [-16, -9]) {
-    box('#9e3c2c', cx + dx, 6.2, z, 5.2, 11.5, 5.2);
-    box('#e2d6be', cx + dx, 9.2, z, 5.4, 1.8, 5.4);
+    const sx = cx + dx;
+    const r = 2.65;
+    const baseY = 1.35;
+    const bandLo = 8.45;
+    const bandHi = 9.95;
+    const topY = 11.95;
+    const apex = [sx, 13.15, z];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i * Math.PI * 2) / segs;
+      const a1 = ((i + 1) * Math.PI * 2) / segs;
+      const x0 = sx + Math.cos(a0) * r, z0 = z + Math.sin(a0) * r;
+      const x1 = sx + Math.cos(a1) * r, z1 = z + Math.sin(a1) * r;
+      const bx0 = sx + Math.cos(a0) * (r + 0.08), bz0 = z + Math.sin(a0) * (r + 0.08);
+      const bx1 = sx + Math.cos(a1) * (r + 0.08), bz1 = z + Math.sin(a1) * (r + 0.08);
+      const redTone = i % 2 === 0 ? '#a63e2d' : '#943526';
+      quad(redTone, [x0, baseY, z0], [x1, baseY, z1], [x1, bandLo, z1], [x0, bandLo, z0]);
+      quad('#e5dac2', [bx0, bandLo, bz0], [bx1, bandLo, bz1], [bx1, bandHi, bz1], [bx0, bandHi, bz0]);
+      quad(redTone, [x0, bandHi, z0], [x1, bandHi, z1], [x1, topY, z1], [x0, topY, z0]);
+      tri(i % 2 === 0 ? '#b64a36' : '#9e3c2c', apex, [x1, topY, z1], [x0, topY, z0]);
+    }
+    box('#3d3835', sx, 13.3, z, .75, .38, .75);
   }
+  beam('#d2c6ae', [cx - 16, 12.1, z], [cx - 9, 12.1, z], .32);
+  beam('#7a8488', [cx - 16, 3.2, z + 2.55], [cx - 9, 3.2, z + 2.55], .28);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     beam('#7c5c48', [cx + sx * 4.4, 1, z + sz * 4.4], [cx + sx * 2.4, 21, z + sz * 2.4], .48);
   }
@@ -250,12 +301,35 @@ function wildfireLandmark({ box, beam }) {
   box('#ff6b44', cx, 27.1, z, .55, .65, .55, 'glow', 'high');
 }
 
-function glacierLandmark({ box, beam }) {
-  // Deep-Core Cryo Research Derrick & Geodesic Cryo Vault along the northern shelf.
+function glacierLandmark({ box, beam, quad, tri }) {
+  // Deep-Core Cryo Research Derrick & Faceted Geodesic Cryo Vault along the northern shelf.
   const z = -103, cx = 22;
-  box('#52788a', cx - 14, 5.5, z, 18, 11, 14);
-  box('#d4eef5', cx - 14, 11.6, z, 14, 3.2, 11);
-  box('#8ef6ff', cx - 14, 6.8, z + 7.1, 12, 1.6, .16, 'glow');
+  const vx = cx - 14;
+  box('#46697a', vx, 4.8, z, 17.6, 9.6, 14.2);
+  box('#8ef6ff', vx, 6.4, z + 7.15, 11.4, 1.4, .16, 'glow');
+  // 16-segment faceted geodesic cryo dome replacing flat placeholder box (GFX-005 / Section 9)
+  const segs = 16;
+  const baseR = 6.6;
+  const midR = 4.8;
+  const baseY = 9.65;
+  const midY = 12.65;
+  const apex = [vx, 14.45, z];
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i * Math.PI * 2) / segs;
+    const a1 = ((i + 1) * Math.PI * 2) / segs;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const b0 = [vx + c0 * baseR, baseY, z + s0 * baseR];
+    const b1 = [vx + c1 * baseR, baseY, z + s1 * baseR];
+    const m0 = [vx + c0 * midR, midY, z + s0 * midR];
+    const m1 = [vx + c1 * midR, midY, z + s1 * midR];
+    const domeTone = i % 2 === 0 ? '#a2cbd9' : '#8fbac9';
+    quad(domeTone, b0, b1, m1, m0);
+    tri(i % 2 === 0 ? '#b2d6e2' : '#9bc5d4', apex, m0, m1);
+    if (i % 4 === 0) {
+      beam('#597f91', b0, m0, .18);
+    }
+  }
   const dx = cx + 11;
   box('#395665', dx, 2.8, z, 13, 5.6, 13);
   for (const s of [-1, 1]) {
@@ -267,15 +341,51 @@ function glacierLandmark({ box, beam }) {
 }
 
 function volcanoLandmark({ box, beam, quad }) {
-  // Geothermal Turbine Hall & Magma Cooling Stacks on the outer caldera bench.
+  // Geothermal Turbine Hall & Hyperboloid Magma Cooling Towers on the outer caldera bench.
   const z = -105, cx = -22;
   box('#2b292e', cx, 4.8, z, 36, 9.6, 13);
   box('#584a48', cx, 10.1, z, 37, .9, 13.6);
-  for (let i = -1; i <= 1; i++) {
-    const sx = cx + i * 10;
-    box('#3b363c', sx, 16.2, z - 1.5, 4.6, 12.2, 4.6);
-    box('#ff8844', sx, 22.5, z - 1.5, 3.6, .5, 3.6, 'glow');
-    quad('#907a72', [sx - 1.5, 22.8, z - 1.5], [sx + 1.5, 22.8, z - 1.5], [sx + 3.2, 31.5, z - 1.5], [sx - 3.2, 31.5, z - 1.5], 'mist', 'motion');
+  const rings = [
+    [10.4, 2.85],
+    [13.4, 2.32],
+    [16.8, 1.92],
+    [19.8, 1.84],
+    [22.6, 2.22],
+  ];
+  const segs = 16;
+  for (let t = -1; t <= 1; t++) {
+    const sx = cx + t * 10;
+    const sz = z - 1.5;
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i * Math.PI * 2) / segs;
+      const a1 = ((i + 1) * Math.PI * 2) / segs;
+      const c0 = Math.cos(a0), s0 = Math.sin(a0);
+      const c1 = Math.cos(a1), s1 = Math.sin(a1);
+      if (i % 2 === 0) {
+        beam('#5a5154', [sx + c0 * 3.05, 9.6, sz + s0 * 3.05], [sx + c1 * 2.85, 10.55, sz + s1 * 2.85], .18, 'solid', 'high');
+      }
+      for (let rIdx = 0; rIdx < rings.length - 1; rIdx++) {
+        const [y0, rad0] = rings[rIdx];
+        const [y1, rad1] = rings[rIdx + 1];
+        const p00 = [sx + c0 * rad0, y0, sz + s0 * rad0];
+        const p10 = [sx + c1 * rad0, y0, sz + s1 * rad0];
+        const p11 = [sx + c1 * rad1, y1, sz + s1 * rad1];
+        const p01 = [sx + c0 * rad1, y1, sz + s0 * rad1];
+        const shade = (i + rIdx) % 2 === 0 ? '#433d43' : '#383339';
+        quad(shade, p00, p10, p11, p01);
+      }
+      const [topY, topR] = rings[rings.length - 1];
+      const innerR = topR * 0.78;
+      quad(
+        '#ff853d',
+        [sx + c0 * innerR, topY - 0.12, sz + s0 * innerR],
+        [sx + c1 * innerR, topY - 0.12, sz + s1 * innerR],
+        [sx + c1 * topR, topY + 0.08, sz + s1 * topR],
+        [sx + c0 * topR, topY + 0.08, sz + s0 * topR],
+        'glow'
+      );
+    }
+    quad('#907a72', [sx - 1.6, 22.8, sz], [sx + 1.6, 22.8, sz], [sx + 3.2, 31.5, sz], [sx - 3.2, 31.5, sz], 'mist', 'motion');
   }
   beam('#9c6850', [cx - 18, 7.2, z + 6.6], [cx + 18, 7.2, z + 6.6], .42);
   box('#ffaa55', cx, 5.8, z + 6.6, 24, .75, .14, 'glow');

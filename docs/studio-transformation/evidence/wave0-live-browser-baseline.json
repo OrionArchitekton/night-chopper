@@ -1,0 +1,1598 @@
+{
+  "schemaVersion": 1,
+  "version": "7.0.0",
+  "commitSha": "3f323822adf29182e476543bd861e0d04cedd88d",
+  "branch": "codex/nc-studio-qa",
+  "nodeVersion": "v22.22.0",
+  "executedAt": "2026-11-25T20:18:38.134Z",
+  "durationMs": 425039,
+  "rawCapturesDirectory": "/home/orion/.gemini/antigravity/brain/cf1bf2e0-de55-4992-9b23-fbae736d4078/scratch/baseline-captures",
+  "overallPass": false,
+  "totalDefectsReproduced": 15,
+  "allDefectsReproduced": [
+    "GAME-05:mobile_landscape_844x390_missing_touch_suppress_button_in_live_dom",
+    "GAME-05:mobile_portrait_390x844_missing_touch_suppress_button_in_live_dom",
+    "GFX-025/GAME-06:desktop_1280x720_hud_occupancy_exceeds_16pct(measured=32.35%)",
+    "GFX-025/GAME-06:mobile_landscape_844x390_hud_occupancy_exceeds_28pct(measured=57.41%)",
+    "GFX-025/GAME-06:mobile_portrait_390x844_hud_occupancy_exceeds_28pct(measured=51.49%)",
+    "GFX-036:swiftshader_highEffects_post_stack_artifact(dHashDist=11,rowOscRatio=3.24x,clippedWhite=0%->0%)",
+    "GFX-042:highEffects_query_param_stripped_in_prod_dist_by_import_meta_env_DEV",
+    "PERF-011:live_hangar_deck_ready_delayed_by_setTimeout(deckReadyMs=2390.2ms)",
+    "SND-001:runtime_graph_rotorBus_connected_into_ambienceBus",
+    "SND-002:unhandled_emitted_events_in_main(42/128)",
+    "SND-003:runtime_paused_endlessDraft_cue_produced_zero_audio_nodes",
+    "SND-007:near_field_sub_2m_cue_routes_through_3d_PannerNode_without_bypass",
+    "SND-008:missing_master_brickwall_limiter_before_destination",
+    "UI-HIT-TARGET:mobile_landscape_844x390_controls_below_44px([visor-toggle(54.6x16.8)])",
+    "UI-HIT-TARGET:mobile_portrait_390x844_controls_below_44px([visor-toggle(54.6x16.8)])"
+  ],
+  "distAudit": {
+    "totalFiles": 501,
+    "totalBytes": 24819916,
+    "totalMiB": 23.67,
+    "jsRawBytes": 2149990,
+    "jsGzipKiB": 696.3,
+    "cssRawBytes": 117380,
+    "cssGzipKiB": 24.27,
+    "ktx2MiB": 6.77,
+    "glbMiB": 6.12,
+    "webpMiB": 7.02,
+    "audioMiB": 0.39,
+    "bundles": [
+      {
+        "file": "assets/game-shared-j9siz0rj.js",
+        "rawBytes": 33072,
+        "gzipBytes": 11874,
+        "sha256": "87c8b38178a1d7af"
+      },
+      {
+        "file": "assets/index-DgOqXgol.js",
+        "rawBytes": 415347,
+        "gzipBytes": 135777,
+        "sha256": "ca14626595fecb76"
+      },
+      {
+        "file": "assets/index-dUme53UN.css",
+        "rawBytes": 117380,
+        "gzipBytes": 24854,
+        "sha256": "62540e480399d979"
+      },
+      {
+        "file": "assets/vendor-three-Bt_uW89K.js",
+        "rawBytes": 793353,
+        "gzipBytes": 236955,
+        "sha256": "cc9d59166e17e83a"
+      },
+      {
+        "file": "assets/view-OEgrk9Ab.js",
+        "rawBytes": 356839,
+        "gzipBytes": 117602,
+        "sha256": "0573849804c74a9e"
+      },
+      {
+        "file": "assets/world-scenery-hRfvucK5.js",
+        "rawBytes": 551379,
+        "gzipBytes": 210801,
+        "sha256": "0110aa23a9d7df48"
+      }
+    ]
+  },
+  "hardwareGpuSuite": {
+    "available": true,
+    "launchedViaWindowsHost": true,
+    "backendClass": "hardware_discrete_gpu",
+    "isHardwareGpu": true,
+    "webglInfo": {
+      "vendor": "Google Inc. (NVIDIA)",
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+      "maxSamples": 8,
+      "maxTextureSize": 16384,
+      "extensions": {
+        "bptc": true,
+        "rgtc": true,
+        "s3tc": true,
+        "s3tcSrgb": true,
+        "etc2": false,
+        "astc": false,
+        "parallelShaderCompile": true,
+        "timerQuery": true,
+        "colorBufferFloat": true
+      }
+    },
+    "hangarBoot": {
+      "menuVisibleMs": 110.4,
+      "deckReadyMs": 2390.2,
+      "preGestureAudioContexts": 0,
+      "preGestureAudioFetches": 0,
+      "hangarImage": {
+        "width": 1280,
+        "height": 720,
+        "bytes": 800381,
+        "sha256": "4512f7e0b57fb94e45e28a8a4d8c90aac5d7d79147aa57f58b9e9844083b07bb",
+        "dHash64": "43c3c14785458dad",
+        "meanLum": 0.2226,
+        "p05Lum": 0.0802,
+        "p50Lum": 0.1838,
+        "p95Lum": 0.6285,
+        "p99Lum": 0.87,
+        "dynamicRangeP95P05": 7.84,
+        "pctClippedWhite": 0,
+        "pctCrushedBlack": 0,
+        "pctNonBlack": 100,
+        "pctCyanDominant": 41.41,
+        "meanChromaRange": 0.1198,
+        "meanRowOscillation": 0.01183,
+        "stripeRowToColGradRatio": 1.413
+      }
+    },
+    "desktopHud1280x720": {
+      "viewport": [
+        1280,
+        720
+      ],
+      "touchModeActive": false,
+      "compatibilityClass": false,
+      "hudUnionPct": 32.35,
+      "rawPanelSumPct": 29.7,
+      "visiblePanelCount": 8,
+      "visiblePanels": [
+        {
+          "selector": "#hud .hud-top",
+          "x": 0,
+          "y": 0,
+          "w": 1280,
+          "h": 68
+        },
+        {
+          "selector": "#rescue-strip",
+          "x": 24,
+          "y": 70,
+          "w": 820,
+          "h": 48
+        },
+        {
+          "selector": "#flight-objective",
+          "x": 24,
+          "y": 154,
+          "w": 270,
+          "h": 73
+        },
+        {
+          "selector": "#toast",
+          "x": 923,
+          "y": 92,
+          "w": 335,
+          "h": 46
+        },
+        {
+          "selector": "#hud .hull-panel",
+          "x": 27,
+          "y": 585,
+          "w": 170,
+          "h": 112
+        },
+        {
+          "selector": "#hud .flight-shortcuts",
+          "x": 211,
+          "y": 625,
+          "w": 240,
+          "h": 66
+        },
+        {
+          "selector": "#hud .weapon-readouts",
+          "x": 549,
+          "y": 604,
+          "w": 515,
+          "h": 93
+        },
+        {
+          "selector": "#hud .minimap-wrap",
+          "x": 1078,
+          "y": 529,
+          "w": 175,
+          "h": 168
+        }
+      ],
+      "controls": [
+        {
+          "id": "touch-stick",
+          "visible": false,
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "id": "touch-climb",
+          "visible": false,
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "id": "touch-descend",
+          "visible": false,
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "id": "touch-flare",
+          "visible": false,
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "id": "touch-shield",
+          "visible": false,
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "id": "touch-wingmateCmd",
+          "visible": false,
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "id": "touch-boost",
+          "visible": false,
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "id": "touch-rocket",
+          "visible": false,
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "id": "touch-fire",
+          "visible": false,
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        },
+        {
+          "id": "visor-toggle",
+          "visible": true,
+          "x": 610.6,
+          "y": 75,
+          "w": 51.5,
+          "h": 16.8
+        },
+        {
+          "id": "game-sound",
+          "visible": true,
+          "x": 1156,
+          "y": 11.6,
+          "w": 44,
+          "h": 44
+        },
+        {
+          "id": "pause",
+          "visible": true,
+          "x": 1214,
+          "y": 11.6,
+          "w": 44,
+          "h": 44
+        }
+      ],
+      "missingIds": [
+        "touch-suppress"
+      ],
+      "undersizedIds": [
+        "visor-toggle(51.5x16.8)"
+      ],
+      "outOfViewportIds": [],
+      "overlappingPairs": []
+    },
+    "totalDiagnosticErrorsAcross10Stages": 0,
+    "stages": [
+      {
+        "stage": 1,
+        "name": "Harbor Lights",
+        "mapKind": "harbor",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 3,
+          "meanMs": 604.13,
+          "p50Ms": 187.7,
+          "p95Ms": 1593.6,
+          "p99Ms": 1593.6,
+          "approxFps": 1.7,
+          "longTaskCount": 7,
+          "maxLongTaskMs": 1510
+        },
+        "hudSnap": {
+          "district": "LEVEL 01 / HARBOR LIGHTS",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "LEVEL 1 · HARBOR LIGHTS \u2014 HARBOR WARDEN GUARDS THE FINAL RESCUE"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 885647,
+          "sha256": "2793bd76fc48341f71a549176cdc100e9b9289d6380a7f2af9885f1ee7e2fd19",
+          "dHash64": "3993b676a3832737",
+          "meanLum": 0.2758,
+          "p05Lum": 0.1007,
+          "p50Lum": 0.2854,
+          "p95Lum": 0.4555,
+          "p99Lum": 0.7732,
+          "dynamicRangeP95P05": 4.52,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 30.23,
+          "meanChromaRange": 0.1267,
+          "meanRowOscillation": 0.00508,
+          "stripeRowToColGradRatio": 1.562
+        },
+        "captureFile": "stage-01-harbor-dist-gpu.png"
+      },
+      {
+        "stage": 2,
+        "name": "Neon Crossing",
+        "mapKind": "canal",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 3,
+          "meanMs": 458.37,
+          "p50Ms": 62,
+          "p95Ms": 1281.6,
+          "p99Ms": 1281.6,
+          "approxFps": 2.2,
+          "longTaskCount": 5,
+          "maxLongTaskMs": 1207
+        },
+        "hudSnap": {
+          "district": "LEVEL 02 / NEON CROSSING",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "LEVEL 2 · NEON CROSSING \u2014 CROSSWIND GUARDS THE FINAL RESCUE"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 463281,
+          "sha256": "d1c79e83e736726a493dad5d341fd060f70dd25696f4f1928a4f7d6e1044e222",
+          "dHash64": "39338f0f0f078717",
+          "meanLum": 0.3225,
+          "p05Lum": 0.0958,
+          "p50Lum": 0.3431,
+          "p95Lum": 0.5347,
+          "p99Lum": 0.7683,
+          "dynamicRangeP95P05": 5.58,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0.65,
+          "pctNonBlack": 99.64,
+          "pctCyanDominant": 24.11,
+          "meanChromaRange": 0.1686,
+          "meanRowOscillation": 0.01394,
+          "stripeRowToColGradRatio": 5.216
+        },
+        "captureFile": "stage-02-canal-dist-gpu.png"
+      },
+      {
+        "stage": 3,
+        "name": "Afterlight",
+        "mapKind": "islands",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 12,
+          "meanMs": 263.01,
+          "p50Ms": 31.6,
+          "p95Ms": 2500,
+          "p99Ms": 2500,
+          "approxFps": 3.8,
+          "longTaskCount": 8,
+          "maxLongTaskMs": 4158
+        },
+        "hudSnap": {
+          "district": "LEVEL 03 / AFTERLIGHT",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 821767,
+          "sha256": "260ed142db3d9b1a9bcfcd38fc380826fbd0607b20a865293832ecf02c4b3644",
+          "dHash64": "39898953bd3b9f16",
+          "meanLum": 0.2566,
+          "p05Lum": 0.0987,
+          "p50Lum": 0.261,
+          "p95Lum": 0.4614,
+          "p99Lum": 0.8299,
+          "dynamicRangeP95P05": 4.67,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 57.88,
+          "meanChromaRange": 0.1811,
+          "meanRowOscillation": 0.00432,
+          "stripeRowToColGradRatio": 1.506
+        },
+        "captureFile": "stage-03-islands-dist-gpu.png"
+      },
+      {
+        "stage": 4,
+        "name": "Ember Ridge",
+        "mapKind": "canyon",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 11,
+          "meanMs": 210.39,
+          "p50Ms": 31.4,
+          "p95Ms": 1344.2,
+          "p99Ms": 1344.2,
+          "approxFps": 4.8,
+          "longTaskCount": 6,
+          "maxLongTaskMs": 1354
+        },
+        "hudSnap": {
+          "district": "LEVEL 04 / EMBER RIDGE",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "SLING POD LOADED (GENERATOR) · DELIVER TO RESCUE 02"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 1019073,
+          "sha256": "619a107be15e1646fbaef03676a0ed9eda25e84736333a6ba3b941f584bdcde5",
+          "dHash64": "39039a3d130b1716",
+          "meanLum": 0.3769,
+          "p05Lum": 0.1065,
+          "p50Lum": 0.4027,
+          "p95Lum": 0.6227,
+          "p99Lum": 0.8407,
+          "dynamicRangeP95P05": 5.84,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 10.42,
+          "meanChromaRange": 0.0847,
+          "meanRowOscillation": 0.00455,
+          "stripeRowToColGradRatio": 1.607
+        },
+        "captureFile": "stage-04-canyon-dist-gpu.png"
+      },
+      {
+        "stage": 5,
+        "name": "Frostline",
+        "mapKind": "snow",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 4,
+          "meanMs": 570.38,
+          "p50Ms": 93.9,
+          "p95Ms": 2094,
+          "p99Ms": 2094,
+          "approxFps": 1.8,
+          "longTaskCount": 5,
+          "maxLongTaskMs": 1985
+        },
+        "hudSnap": {
+          "district": "LEVEL 05 / FROSTLINE",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "SLING POD LOADED (CRYO) · DELIVER TO RESCUE 03"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 419840,
+          "sha256": "5739b37dbc5a7cbde47407df6527bf2361fd0dafd07811243336dfa262fa7cc7",
+          "dHash64": "21930f0f0f0f1f16",
+          "meanLum": 0.4669,
+          "p05Lum": 0.1153,
+          "p50Lum": 0.5552,
+          "p95Lum": 0.6696,
+          "p99Lum": 0.7605,
+          "dynamicRangeP95P05": 5.81,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 14.47,
+          "meanChromaRange": 0.103,
+          "meanRowOscillation": 0.00604,
+          "stripeRowToColGradRatio": 3.059
+        },
+        "captureFile": "stage-05-snow-dist-gpu.png"
+      },
+      {
+        "stage": 6,
+        "name": "Dawn Citadel",
+        "mapKind": "citadel",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 10,
+          "meanMs": 118.75,
+          "p50Ms": 31.6,
+          "p95Ms": 593.7,
+          "p99Ms": 593.7,
+          "approxFps": 8.4,
+          "longTaskCount": 7,
+          "maxLongTaskMs": 876
+        },
+        "hudSnap": {
+          "district": "LEVEL 06 / DAWN CITADEL",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "LEVEL 6 · DAWN CITADEL \u2014 DAYBREAK GUARDS THE FINAL RESCUE"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 478985,
+          "sha256": "531cf05fe1a628ec20a5d2277ef17b561461eca9b627341f08c92166e8b32406",
+          "dHash64": "3113030b11031b16",
+          "meanLum": 0.4379,
+          "p05Lum": 0.1105,
+          "p50Lum": 0.5122,
+          "p95Lum": 0.6315,
+          "p99Lum": 0.7683,
+          "dynamicRangeP95P05": 5.72,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 14.6,
+          "meanChromaRange": 0.0684,
+          "meanRowOscillation": 0.00436,
+          "stripeRowToColGradRatio": 2.181
+        },
+        "captureFile": "stage-06-citadel-dist-gpu.png"
+      },
+      {
+        "stage": 7,
+        "name": "Rainfall Basin",
+        "mapKind": "rain",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 8,
+          "meanMs": 278.94,
+          "p50Ms": 98.1,
+          "p95Ms": 1640.3,
+          "p99Ms": 1640.3,
+          "approxFps": 3.6,
+          "longTaskCount": 6,
+          "maxLongTaskMs": 1155
+        },
+        "hudSnap": {
+          "district": "LEVEL 07 / RAINFALL BASIN",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "LEVEL 7 · RAINFALL BASIN \u2014 DOWNPOUR GUARDS THE FINAL RESCUE"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 408296,
+          "sha256": "c8a892ee4e7283829a7e595bbff2debf22d814d1c3719545b7874b658da916f3",
+          "dHash64": "29130f0f0f0f1f16",
+          "meanLum": 0.3854,
+          "p05Lum": 0.1085,
+          "p50Lum": 0.4487,
+          "p95Lum": 0.5562,
+          "p99Lum": 0.7595,
+          "dynamicRangeP95P05": 5.13,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 10.81,
+          "meanChromaRange": 0.1168,
+          "meanRowOscillation": 0.00658,
+          "stripeRowToColGradRatio": 3.196
+        },
+        "captureFile": "stage-07-rain-dist-gpu.png"
+      },
+      {
+        "stage": 8,
+        "name": "Wildfire Reach",
+        "mapKind": "wildfire",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 13,
+          "meanMs": 88.48,
+          "p50Ms": 33.7,
+          "p95Ms": 360.9,
+          "p99Ms": 360.9,
+          "approxFps": 11.3,
+          "longTaskCount": 8,
+          "maxLongTaskMs": 1043
+        },
+        "hudSnap": {
+          "district": "LEVEL 08 / WILDFIRE REACH",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "LEVEL 8 · WILDFIRE REACH \u2014 FIREBRAND GUARDS THE FINAL RESCUE"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 903952,
+          "sha256": "c59fa207b34458ddb28162578cfd2359a4ef36f671e19136a3836f99baef3078",
+          "dHash64": "393b3e294f1b1b97",
+          "meanLum": 0.3268,
+          "p05Lum": 0.1026,
+          "p50Lum": 0.3558,
+          "p95Lum": 0.5034,
+          "p99Lum": 0.8133,
+          "dynamicRangeP95P05": 4.9,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 7.22,
+          "meanChromaRange": 0.1377,
+          "meanRowOscillation": 0.00445,
+          "stripeRowToColGradRatio": 1.598
+        },
+        "captureFile": "stage-08-wildfire-dist-gpu.png"
+      },
+      {
+        "stage": 9,
+        "name": "Polar Crown",
+        "mapKind": "glacier",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 3,
+          "meanMs": 609.77,
+          "p50Ms": 747.4,
+          "p95Ms": 971.4,
+          "p99Ms": 971.4,
+          "approxFps": 1.6,
+          "longTaskCount": 6,
+          "maxLongTaskMs": 1019
+        },
+        "hudSnap": {
+          "district": "LEVEL 09 / POLAR CROWN",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "LEVEL 9 · POLAR CROWN \u2014 BOREALIS GUARDS THE FINAL RESCUE"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 418241,
+          "sha256": "7060f98d29a8435e1cab7bb6000d6b9e33cbb1201bec691cc2d71275adbef149",
+          "dHash64": "21130f0f0f0f1f16",
+          "meanLum": 0.5039,
+          "p05Lum": 0.1173,
+          "p50Lum": 0.6061,
+          "p95Lum": 0.7155,
+          "p99Lum": 0.7595,
+          "dynamicRangeP95P05": 6.1,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 18.37,
+          "meanChromaRange": 0.0891,
+          "meanRowOscillation": 0.00469,
+          "stripeRowToColGradRatio": 2.489
+        },
+        "captureFile": "stage-09-glacier-dist-gpu.png"
+      },
+      {
+        "stage": 10,
+        "name": "Stormbreak Caldera",
+        "mapKind": "volcano",
+        "backendClass": "hardware_discrete_gpu",
+        "frameStats": {
+          "sampleCount": 20,
+          "meanMs": 194.49,
+          "p50Ms": 18.7,
+          "p95Ms": 2840,
+          "p99Ms": 2840,
+          "approxFps": 5.1,
+          "longTaskCount": 9,
+          "maxLongTaskMs": 5119
+        },
+        "hudSnap": {
+          "district": "LEVEL 10 / STORMBREAK CALDERA",
+          "cabinValue": "0/4",
+          "flightTimer": "00:00",
+          "toastText": "SLING POD LOADED (RETARDANT) · DELIVER TO RESCUE 02"
+        },
+        "diagnostics": {
+          "staleDeletes": 0,
+          "suppression": 0,
+          "otherGlErrors": 0,
+          "exceptions": 0,
+          "crashes": 0
+        },
+        "image": {
+          "width": 1280,
+          "height": 720,
+          "bytes": 853825,
+          "sha256": "595fe547b7cd9bb7654eb1167e422e11a6ce8c954585481f5088ec24e3e5ae85",
+          "dHash64": "39339723290b7776",
+          "meanLum": 0.3425,
+          "p05Lum": 0.1036,
+          "p50Lum": 0.3568,
+          "p95Lum": 0.5797,
+          "p99Lum": 0.8759,
+          "dynamicRangeP95P05": 5.59,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 8.76,
+          "meanChromaRange": 0.1309,
+          "meanRowOscillation": 0.00435,
+          "stripeRowToColGradRatio": 1.423
+        },
+        "captureFile": "stage-10-volcano-dist-gpu.png"
+      }
+    ]
+  },
+  "swiftShaderAndFallbackSuite": {
+    "backendClass": "software_webgl_swiftshader",
+    "webglInfo": {
+      "vendor": "Google Inc. (Google)",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "shadingLanguageVersion": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+      "maxSamples": 4,
+      "maxTextureSize": 8192,
+      "extensions": {
+        "bptc": true,
+        "rgtc": true,
+        "s3tc": true,
+        "s3tcSrgb": true,
+        "etc2": true,
+        "astc": true,
+        "parallelShaderCompile": false,
+        "timerQuery": false,
+        "colorBufferFloat": true
+      }
+    },
+    "distStandardImage": {
+      "width": 1280,
+      "height": 720,
+      "bytes": 499057,
+      "sha256": "89a991c7f36df0ddbcc3ad2320158d0c79bd5d5e60416df87df5e3fca86a5d1d",
+      "dHash64": "31838b17e8ca9887",
+      "meanLum": 0.2531,
+      "p05Lum": 0.0635,
+      "p50Lum": 0.176,
+      "p95Lum": 0.4536,
+      "p99Lum": 0.6725,
+      "dynamicRangeP95P05": 7.14,
+      "pctClippedWhite": 0,
+      "pctCrushedBlack": 0.57,
+      "pctNonBlack": 100,
+      "pctCyanDominant": 40.14,
+      "meanChromaRange": 0.114,
+      "meanRowOscillation": 0.00263,
+      "stripeRowToColGradRatio": 1.668
+    },
+    "distHighEffectsImage": {
+      "width": 1280,
+      "height": 720,
+      "bytes": 516373,
+      "sha256": "02b37bce4d1e5ef87b9f5bfa936097cd8d3f6d9ef4bec7f0cca7e6a2a8f7d011",
+      "dHash64": "3dcfce0c170f1f17",
+      "meanLum": 0.2941,
+      "p05Lum": 0.0899,
+      "p50Lum": 0.3275,
+      "p95Lum": 0.4663,
+      "p99Lum": 0.7087,
+      "dynamicRangeP95P05": 5.18,
+      "pctClippedWhite": 0,
+      "pctCrushedBlack": 0,
+      "pctNonBlack": 100,
+      "pctCyanDominant": 44.44,
+      "meanChromaRange": 0.1155,
+      "meanRowOscillation": 0.00276,
+      "stripeRowToColGradRatio": 1.458
+    },
+    "viteDevHighEffectsComparison": {
+      "distHighEffectsDHashDistance": 30,
+      "highEffectsGatedToDevOnly": true,
+      "devStandard": {
+        "width": 1280,
+        "height": 720,
+        "bytes": 495242,
+        "sha256": "9944db791008f823c630ef79fdf4d2e6843a05b140a89fa9efc5a385364a63aa",
+        "dHash64": "31838f170c8e8c97",
+        "meanLum": 0.2961,
+        "p05Lum": 0.088,
+        "p50Lum": 0.3206,
+        "p95Lum": 0.4751,
+        "p99Lum": 0.7107,
+        "dynamicRangeP95P05": 5.4,
+        "pctClippedWhite": 0,
+        "pctCrushedBlack": 0,
+        "pctNonBlack": 100,
+        "pctCyanDominant": 45.24,
+        "meanChromaRange": 0.1141,
+        "meanRowOscillation": 0.00279,
+        "stripeRowToColGradRatio": 1.515
+      },
+      "devHighEffects": {
+        "width": 1280,
+        "height": 720,
+        "bytes": 433533,
+        "sha256": "cd87057e812b27da2ae7563159c6dc95e7eb454915310bced8826445994bb558",
+        "dHash64": "31838f0f0f0f1f17",
+        "meanLum": 0.371,
+        "p05Lum": 0.1065,
+        "p50Lum": 0.4125,
+        "p95Lum": 0.5591,
+        "p99Lum": 0.6862,
+        "dynamicRangeP95P05": 5.25,
+        "pctClippedWhite": 0,
+        "pctCrushedBlack": 0,
+        "pctNonBlack": 100,
+        "pctCyanDominant": 25.15,
+        "meanChromaRange": 0.1417,
+        "meanRowOscillation": 0.00905,
+        "stripeRowToColGradRatio": 4.59
+      },
+      "devDHashDistance": 11,
+      "stripeRatioDelta": 3.075,
+      "rowOscillationMultiplier": 3.24
+    },
+    "canvas2dFallback": {
+      "pass": true,
+      "backendClass": "canvas2d_fallback",
+      "compatibility": true,
+      "webglContextsCreated": 0,
+      "canvas2dContextsCreated": 1,
+      "fatalHidden": true,
+      "timerStart": "00:00",
+      "timerAfter": "00:01",
+      "bearingStart": "NE · 50 m",
+      "bearingAfter": "E · 25 m",
+      "diagnostics": {
+        "staleDeletes": 0,
+        "suppression": 0,
+        "otherGlErrors": 0,
+        "exceptions": 0,
+        "crashes": 0
+      },
+      "image": {
+        "width": 1280,
+        "height": 720,
+        "bytes": 577932,
+        "sha256": "a628218ad69673c68390f24645d4f0be4a3b379a382f6b5a7f3c15581f202379",
+        "dHash64": "319389060a4c8eb6",
+        "meanLum": 0.2376,
+        "p05Lum": 0.0909,
+        "p50Lum": 0.1632,
+        "p95Lum": 0.6119,
+        "p99Lum": 0.9365,
+        "dynamicRangeP95P05": 6.73,
+        "pctClippedWhite": 0.42,
+        "pctCrushedBlack": 0,
+        "pctNonBlack": 100,
+        "pctCyanDominant": 65.61,
+        "meanChromaRange": 0.1742,
+        "meanRowOscillation": 0.00786,
+        "stripeRowToColGradRatio": 1.482
+      }
+    },
+    "mobileChecks": {
+      "mobile_landscape_844x390": {
+        "viewport": [
+          844,
+          390
+        ],
+        "touchModeActive": true,
+        "compatibilityClass": false,
+        "hudUnionPct": 57.41,
+        "rawPanelSumPct": 55.1,
+        "visiblePanelCount": 10,
+        "visiblePanels": [
+          {
+            "selector": "#hud .hud-top",
+            "x": 0,
+            "y": 0,
+            "w": 844,
+            "h": 68
+          },
+          {
+            "selector": "#rescue-strip",
+            "x": 24,
+            "y": 70,
+            "w": 524,
+            "h": 47
+          },
+          {
+            "selector": "#flight-objective",
+            "x": 262,
+            "y": 213,
+            "w": 320,
+            "h": 64
+          },
+          {
+            "selector": "#toast",
+            "x": 562,
+            "y": 92,
+            "w": 260,
+            "h": 46
+          },
+          {
+            "selector": "#hud .hull-panel",
+            "x": 128,
+            "y": 275,
+            "w": 118,
+            "h": 101
+          },
+          {
+            "selector": "#hud .weapon-readouts",
+            "x": 289,
+            "y": 304,
+            "w": 363,
+            "h": 72
+          },
+          {
+            "selector": "#touch-stick",
+            "x": 16,
+            "y": 278,
+            "w": 96,
+            "h": 96
+          },
+          {
+            "selector": "#touch-controls .touch-zone",
+            "x": 676,
+            "y": 282,
+            "w": 44,
+            "h": 94
+          },
+          {
+            "selector": "#touch-controls .touch-zone",
+            "x": 725,
+            "y": 232,
+            "w": 44,
+            "h": 144
+          },
+          {
+            "selector": "#touch-controls .touch-zone",
+            "x": 774,
+            "y": 218,
+            "w": 58,
+            "h": 158
+          }
+        ],
+        "controls": [
+          {
+            "id": "touch-stick",
+            "visible": true,
+            "x": 16,
+            "y": 278,
+            "w": 96,
+            "h": 96
+          },
+          {
+            "id": "touch-climb",
+            "visible": true,
+            "x": 676,
+            "y": 282,
+            "w": 44,
+            "h": 44
+          },
+          {
+            "id": "touch-descend",
+            "visible": true,
+            "x": 676,
+            "y": 332,
+            "w": 44,
+            "h": 44
+          },
+          {
+            "id": "touch-flare",
+            "visible": true,
+            "x": 725,
+            "y": 232,
+            "w": 44,
+            "h": 44
+          },
+          {
+            "id": "touch-shield",
+            "visible": true,
+            "x": 725,
+            "y": 282,
+            "w": 44,
+            "h": 44
+          },
+          {
+            "id": "touch-wingmateCmd",
+            "visible": true,
+            "x": 725,
+            "y": 332,
+            "w": 44,
+            "h": 44
+          },
+          {
+            "id": "touch-boost",
+            "visible": true,
+            "x": 781,
+            "y": 218,
+            "w": 44,
+            "h": 44
+          },
+          {
+            "id": "touch-rocket",
+            "visible": true,
+            "x": 781,
+            "y": 268,
+            "w": 44,
+            "h": 44
+          },
+          {
+            "id": "touch-fire",
+            "visible": true,
+            "x": 774,
+            "y": 318,
+            "w": 58,
+            "h": 58
+          },
+          {
+            "id": "visor-toggle",
+            "visible": true,
+            "x": 35,
+            "y": 94,
+            "w": 54.6,
+            "h": 16.8
+          },
+          {
+            "id": "game-sound",
+            "visible": true,
+            "x": 720,
+            "y": 11.5,
+            "w": 44,
+            "h": 44
+          },
+          {
+            "id": "pause",
+            "visible": true,
+            "x": 778,
+            "y": 11.5,
+            "w": 44,
+            "h": 44
+          }
+        ],
+        "missingIds": [
+          "touch-suppress"
+        ],
+        "undersizedIds": [
+          "visor-toggle(54.6x16.8)"
+        ],
+        "outOfViewportIds": [],
+        "overlappingPairs": [],
+        "image": {
+          "width": 1688,
+          "height": 780,
+          "bytes": 681818,
+          "sha256": "5f2ec92b38b0d4962ee0cef66bf09521e5f6f406c8c25749ae236e420a2f7d4b",
+          "dHash64": "6cab8c0e39fb582c",
+          "meanLum": 0.2785,
+          "p05Lum": 0.0948,
+          "p50Lum": 0.2532,
+          "p95Lum": 0.4907,
+          "p99Lum": 0.8759,
+          "dynamicRangeP95P05": 5.18,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 38.19,
+          "meanChromaRange": 0.1192,
+          "meanRowOscillation": 0.00768,
+          "stripeRowToColGradRatio": 1.115
+        }
+      },
+      "mobile_portrait_390x844": {
+        "viewport": [
+          390,
+          844
+        ],
+        "touchModeActive": true,
+        "compatibilityClass": false,
+        "hudUnionPct": 51.49,
+        "rawPanelSumPct": 47.71,
+        "visiblePanelCount": 10,
+        "visiblePanels": [
+          {
+            "selector": "#hud .hud-top",
+            "x": 0,
+            "y": 0,
+            "w": 390,
+            "h": 70
+          },
+          {
+            "selector": "#rescue-strip",
+            "x": 0,
+            "y": 70,
+            "w": 390,
+            "h": 78
+          },
+          {
+            "selector": "#flight-objective",
+            "x": 40,
+            "y": 471,
+            "w": 310,
+            "h": 69
+          },
+          {
+            "selector": "#toast",
+            "x": 12,
+            "y": 192,
+            "w": 366,
+            "h": 40
+          },
+          {
+            "selector": "#hud .hull-panel",
+            "x": 12,
+            "y": 564,
+            "w": 100,
+            "h": 76
+          },
+          {
+            "selector": "#hud .weapon-readouts",
+            "x": 118,
+            "y": 564,
+            "w": 260,
+            "h": 76
+          },
+          {
+            "selector": "#touch-stick",
+            "x": 22,
+            "y": 712,
+            "w": 112,
+            "h": 112
+          },
+          {
+            "selector": "#touch-controls .touch-zone",
+            "x": 202,
+            "y": 722,
+            "w": 48,
+            "h": 102
+          },
+          {
+            "selector": "#touch-controls .touch-zone",
+            "x": 257,
+            "y": 668,
+            "w": 48,
+            "h": 156
+          },
+          {
+            "selector": "#touch-controls .touch-zone",
+            "x": 312,
+            "y": 652,
+            "w": 64,
+            "h": 172
+          }
+        ],
+        "controls": [
+          {
+            "id": "touch-stick",
+            "visible": true,
+            "x": 22,
+            "y": 712,
+            "w": 112,
+            "h": 112
+          },
+          {
+            "id": "touch-climb",
+            "visible": true,
+            "x": 202,
+            "y": 722,
+            "w": 48,
+            "h": 48
+          },
+          {
+            "id": "touch-descend",
+            "visible": true,
+            "x": 202,
+            "y": 776,
+            "w": 48,
+            "h": 48
+          },
+          {
+            "id": "touch-flare",
+            "visible": true,
+            "x": 257,
+            "y": 668,
+            "w": 48,
+            "h": 48
+          },
+          {
+            "id": "touch-shield",
+            "visible": true,
+            "x": 257,
+            "y": 722,
+            "w": 48,
+            "h": 48
+          },
+          {
+            "id": "touch-wingmateCmd",
+            "visible": true,
+            "x": 257,
+            "y": 776,
+            "w": 48,
+            "h": 48
+          },
+          {
+            "id": "touch-boost",
+            "visible": true,
+            "x": 320,
+            "y": 652,
+            "w": 48,
+            "h": 48
+          },
+          {
+            "id": "touch-rocket",
+            "visible": true,
+            "x": 320,
+            "y": 706,
+            "w": 48,
+            "h": 48
+          },
+          {
+            "id": "touch-fire",
+            "visible": true,
+            "x": 312,
+            "y": 760,
+            "w": 64,
+            "h": 64
+          },
+          {
+            "id": "visor-toggle",
+            "visible": true,
+            "x": 113.7,
+            "y": 100,
+            "w": 54.6,
+            "h": 16.8
+          },
+          {
+            "id": "game-sound",
+            "visible": true,
+            "x": 283,
+            "y": 12.5,
+            "w": 44,
+            "h": 44
+          },
+          {
+            "id": "pause",
+            "visible": true,
+            "x": 334,
+            "y": 12.5,
+            "w": 44,
+            "h": 44
+          }
+        ],
+        "missingIds": [
+          "touch-suppress"
+        ],
+        "undersizedIds": [
+          "visor-toggle(54.6x16.8)"
+        ],
+        "outOfViewportIds": [],
+        "overlappingPairs": [],
+        "image": {
+          "width": 780,
+          "height": 1688,
+          "bytes": 773260,
+          "sha256": "8d5c0091fbb5d743e8208037d3d40831d0e311a130fb11a91a6c7ae841b63ae7",
+          "dHash64": "1d8e8e8ebcee0d1d",
+          "meanLum": 0.2592,
+          "p05Lum": 0.088,
+          "p50Lum": 0.216,
+          "p95Lum": 0.4878,
+          "p99Lum": 0.8338,
+          "dynamicRangeP95P05": 5.54,
+          "pctClippedWhite": 0,
+          "pctCrushedBlack": 0,
+          "pctNonBlack": 100,
+          "pctCyanDominant": 33.79,
+          "meanChromaRange": 0.1279,
+          "meanRowOscillation": 0.0052,
+          "stripeRowToColGradRatio": 1.047
+        }
+      }
+    },
+    "liveWebAudioTelemetry": {
+      "preGesture": {
+        "audioContextsCount": 0,
+        "audioContextStates": [],
+        "preGestureAudioFetches": 0
+      },
+      "activeCombatBurst": {
+        "sampleCount": 116736,
+        "sampleRate": 44100,
+        "rms": 0.132913,
+        "rmsDbfs": -17.53,
+        "peak": 0.519588,
+        "peakDbfs": -5.69,
+        "clippedSamples": 0,
+        "dcOffsetL": 0.000843,
+        "dcOffsetR": 0.000351,
+        "lrCorrelation": 0.9073
+      },
+      "mutedWindow": {
+        "sampleCount": 28672,
+        "sampleRate": 44100,
+        "rms": 0,
+        "rmsDbfs": -120,
+        "peak": 0,
+        "peakDbfs": -120,
+        "clippedSamples": 0,
+        "dcOffsetL": 0,
+        "dcOffsetR": 0,
+        "lrCorrelation": 0
+      },
+      "unmutedWindow": {
+        "sampleCount": 30720,
+        "sampleRate": 44100,
+        "rms": 0.079268,
+        "rmsDbfs": -22.02,
+        "peak": 0.249654,
+        "peakDbfs": -12.05,
+        "clippedSamples": 0,
+        "dcOffsetL": 0.000536,
+        "dcOffsetR": 0.000732,
+        "lrCorrelation": 0.9381
+      },
+      "pausedWindow": {
+        "sampleCount": 28672,
+        "sampleRate": 44100,
+        "rms": 0,
+        "rmsDbfs": -120,
+        "peak": 0,
+        "peakDbfs": -120,
+        "clippedSamples": 0,
+        "dcOffsetL": 0,
+        "dcOffsetR": 0,
+        "lrCorrelation": 0
+      },
+      "audioNodesCreated": {
+        "oscillator": 54,
+        "bufferSource": 56,
+        "panner": 49,
+        "stereoPanner": 15,
+        "compressor": 1
+      }
+    }
+  },
+  "audioStaticAndGraphSuite": {
+    "pass": false,
+    "eventCoverage": {
+      "totalEmittedEvents": 128,
+      "wiredToAudioCount": 45,
+      "visualOnlyCount": 41,
+      "unhandledCount": 42,
+      "wiredToAudio": [
+        "afterlightLifeboat",
+        "afterlightPhase",
+        "afterlightPowerRestored",
+        "afterlightSubstationDestroyed",
+        "alertLockdown",
+        "altWeatherShift",
+        "approachGate",
+        "blackoutSurge",
+        "bombWarning",
+        "bossDown",
+        "bossIncoming",
+        "bossSignature",
+        "bossTell",
+        "contractComplete",
+        "delivery",
+        "dropshipInbound",
+        "endlessWave",
+        "enemyFire",
+        "enemyHit",
+        "escortStalled",
+        "escortStarted",
+        "fire",
+        "gpwsPullUp",
+        "hardpointBreak",
+        "hit",
+        "hotExfil",
+        "hotExfilComplete",
+        "lose",
+        "mapActive",
+        "mapWarning",
+        "pickup",
+        "pylonsCleared",
+        "radarDestroyed",
+        "radarJam",
+        "radioOrderComplete",
+        "rescue",
+        "salvoFire",
+        "salvoLock",
+        "samLock",
+        "shield",
+        "shieldBlock",
+        "spotted",
+        "weatherFront",
+        "winchTick",
+        "zoneUnlocked"
+      ],
+      "visualOnlyInMain": [
+        "actShift",
+        "ambushKill",
+        "beaconHacked",
+        "bossPhaseShift",
+        "bossSpawn",
+        "cabinFull",
+        "chainBlast",
+        "complete",
+        "crit",
+        "dropshipIntercepted",
+        "dryFire",
+        "endlessDraft",
+        "escortCleared",
+        "evade",
+        "explosion",
+        "farpCaptured",
+        "firebreakBurned",
+        "firebreakSaved",
+        "firebreakWarn",
+        "flakWarning",
+        "flare",
+        "icingAlert",
+        "jammerDown",
+        "missileIntercept",
+        "radioChoice",
+        "radioOrder",
+        "rocket",
+        "samLaunch",
+        "scrape",
+        "seekerPod",
+        "slingDelivered",
+        "slingLoaded",
+        "spotterSaved",
+        "streakBonus",
+        "supplyCrate",
+        "suppress",
+        "urgentCall",
+        "whiteoutPulse",
+        "wingmateActive",
+        "wingmateDoctrine",
+        "wingmateOrder"
+      ],
+      "unhandledInMain": [
+        "barricadeCleared",
+        "blackoutRing",
+        "canyonRadarLock",
+        "chainArc",
+        "contractReset",
+        "crashImpact",
+        "dropshipDeployed",
+        "earlyBossPhaseChanged",
+        "earlyFlightPrompt",
+        "earlyHotLaunchReady",
+        "earlyRadarSuppressed",
+        "earlyShortcutUnlocked",
+        "flakCleared",
+        "frostlineWhiteout",
+        "hitstop",
+        "interceptorNearMiss",
+        "lateMissionBreach",
+        "lateMissionCalderaPhase",
+        "lateMissionConvoyLost",
+        "lateMissionEmpCountered",
+        "lateMissionEmpDisrupted",
+        "lateMissionEmpPulse",
+        "lateMissionEmpTelegraph",
+        "lateMissionFloodCleared",
+        "lateMissionFloodCrest",
+        "lateMissionFloodReceding",
+        "lateMissionFloodWarning",
+        "lateMissionHotExfilUnlocked",
+        "lateMissionPylonsRestored",
+        "lateMissionSmokeCleared",
+        "mapImpact",
+        "perkApplied",
+        "pickupDrop",
+        "radioDrop",
+        "respawn",
+        "runawayTrainWarning",
+        "shieldHit",
+        "signalAcquired",
+        "start",
+        "tenderCrossing",
+        "wingmateJoined",
+        "wingmateRelay"
+      ],
+      "unreachableSampleCues": []
+    },
+    "runtimeGraphChecks": {
+      "preUnlockContextNull": true,
+      "rotorReachesAmbienceBus": true,
+      "rotorReachesSfxOrAircraftBus": false,
+      "hasBrickwallLimiterBeforeDestination": false,
+      "pausedUiCueGeneratedNodes": 0,
+      "nearFieldUses3dPannerUnder2m": true
+    },
+    "defects": [
+      "SND-002:unhandled_emitted_events_in_main(42/128)",
+      "SND-001:runtime_graph_rotorBus_connected_into_ambienceBus",
+      "SND-008:missing_master_brickwall_limiter_before_destination",
+      "SND-003:runtime_paused_endlessDraft_cue_produced_zero_audio_nodes",
+      "SND-007:near_field_sub_2m_cue_routes_through_3d_PannerNode_without_bypass"
+    ]
+  }
+}

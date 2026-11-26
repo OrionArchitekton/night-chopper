@@ -5,11 +5,169 @@ import {
   loadAtlasTextureWithKtx2Fallback,
 } from './ktx2-loader.js';
 
+const KNOWN_BUNDLED_TEXTURE_STEMS = new Set([
+  'biome-asphalt-albedo', 'biome-asphalt-normal', 'biome-asphalt-orm',
+  'biome-basalt-albedo', 'biome-basalt-normal', 'biome-basalt-orm',
+  'biome-concrete-albedo', 'biome-concrete-normal', 'biome-concrete-orm',
+  'biome-sandstone-albedo', 'biome-sandstone-normal', 'biome-sandstone-orm',
+  'biome-snow-albedo', 'biome-snow-normal', 'biome-snow-orm',
+  'biome-stone-albedo', 'biome-stone-normal', 'biome-stone-orm',
+  'foliage-albedo', 'foliage-normal', 'foliage-orm',
+  'interiors-grid',
+  'vfx-downwash-col', 'vfx-downwash-neg', 'vfx-downwash-pos',
+  'vfx-explosion-col', 'vfx-explosion-neg', 'vfx-explosion-pos',
+  'vfx-flare-col', 'vfx-flare-neg', 'vfx-flare-pos',
+  'vfx-smoke-col', 'vfx-smoke-neg', 'vfx-smoke-pos',
+  'building-facades', 'copper-basin-rock', 'weathered-concrete',
+  'airframe-normal', 'airframe-orm', 'boss-armor-normal', 'boss-armor-orm', 'cockpit-mfd',
+  'canal', 'canal-low', 'canyon', 'canyon-low', 'citadel', 'citadel-low',
+  'glacier', 'glacier-low', 'harbor', 'harbor-low', 'islands', 'islands-low',
+  'rain', 'rain-low', 'snow', 'snow-low', 'volcano', 'volcano-low', 'wildfire', 'wildfire-low',
+]);
+
+const SORTED_BUNDLED_TEXTURE_STEMS = [...KNOWN_BUNDLED_TEXTURE_STEMS].sort(
+  (a, b) => b.length - a.length
+);
+
+export function resolveAtlasKtx2Url(webpUrl) {
+  if (typeof webpUrl !== 'string' || !webpUrl) return null;
+  const directAtlas = ktx2UrlFromWebpUrl(webpUrl);
+  if (directAtlas) return directAtlas;
+
+  const gp01Match = webpUrl.match(/^(.*)\/(?:gp01\/tex|atlas\/props\/tex)\/([^/?#]+)\.webp(?:[?#].*)?$/);
+  if (gp01Match) {
+    return `${gp01Match[1]}/ktx2/${gp01Match[2]}.ktx2`;
+  }
+
+  const fileMatch = webpUrl.match(/\/([^/?#]+)\.webp(?:[?#].*)?$/);
+  if (!fileMatch) return null;
+  const rawBase = fileMatch[1];
+  const originMatch = webpUrl.match(/^(https?:\/\/[^/]+)/i);
+  const originPrefix = originMatch ? originMatch[1] : '';
+
+  if (KNOWN_BUNDLED_TEXTURE_STEMS.has(rawBase)) {
+    return `${originPrefix}/ktx2/${rawBase}.ktx2`;
+  }
+  if (webpUrl.includes('/assets/')) {
+    for (const stem of SORTED_BUNDLED_TEXTURE_STEMS) {
+      if (
+        rawBase.startsWith(`${stem}-`) &&
+        /^[A-Za-z0-9_-]{6,12}$/.test(rawBase.slice(stem.length + 1))
+      ) {
+        return `${originPrefix}/ktx2/${stem}.ktx2`;
+      }
+    }
+  }
+  return null;
+}
+
 const SHARED_CACHE = new Map();
+const IDLE_LRU = new Map();
+let idleEstimatedBytes = 0;
 let registeredRenderer = null;
 
+const cacheConfig = {
+  maxIdleEntries: 0,
+  maxIdleBytes: 96 * 1024 * 1024,
+};
+
+function estimateTextureBytes(tex) {
+  const img = tex?.image || (Array.isArray(tex?.mipmaps) && tex.mipmaps[0]) || null;
+  const w = Number(img?.width || img?.naturalWidth || 256);
+  const h = Number(img?.height || img?.naturalHeight || 256);
+  const bpp = tex?.isCompressedTexture ? 1 : 4;
+  return Math.max(1024, Math.round(w * h * bpp * (4 / 3)));
+}
+
+function destroyCacheEntry(entry) {
+  if (!entry) return;
+  if (IDLE_LRU.delete(entry.key)) {
+    idleEstimatedBytes = Math.max(0, idleEstimatedBytes - (entry.estimatedBytes || 0));
+  }
+  if (entry.image) {
+    entry.image.onload = null;
+    entry.image.onerror = null;
+    entry.image = null;
+  }
+  entry.waiters.clear();
+  entry.texture?.dispose?.();
+  entry.texture = null;
+  if (SHARED_CACHE.get(entry.key) === entry) {
+    SHARED_CACHE.delete(entry.key);
+  }
+}
+
+function evictOverflowIdleEntries() {
+  for (const [key, entry] of IDLE_LRU) {
+    if (
+      IDLE_LRU.size <= cacheConfig.maxIdleEntries &&
+      idleEstimatedBytes <= cacheConfig.maxIdleBytes
+    ) {
+      break;
+    }
+    IDLE_LRU.delete(key);
+    idleEstimatedBytes = Math.max(0, idleEstimatedBytes - (entry.estimatedBytes || 0));
+    destroyCacheEntry(entry);
+  }
+}
+
+export function configureAtlasPbrCache({
+  maxIdleEntries,
+  maxIdleBytes,
+} = {}) {
+  if (Number.isFinite(maxIdleEntries)) {
+    cacheConfig.maxIdleEntries = Math.max(0, Math.floor(maxIdleEntries));
+  }
+  if (Number.isFinite(maxIdleBytes)) {
+    cacheConfig.maxIdleBytes = Math.max(0, Math.floor(maxIdleBytes));
+  }
+  evictOverflowIdleEntries();
+  return { ...cacheConfig };
+}
+
+export function flushAtlasPbrCache({ forceActive = false } = {}) {
+  let disposedCount = 0;
+  for (const entry of [...IDLE_LRU.values()]) {
+    destroyCacheEntry(entry);
+    disposedCount++;
+  }
+  IDLE_LRU.clear();
+  idleEstimatedBytes = 0;
+
+  if (forceActive) {
+    for (const entry of [...SHARED_CACHE.values()]) {
+      entry.refs = 0;
+      destroyCacheEntry(entry);
+      disposedCount++;
+    }
+    SHARED_CACHE.clear();
+  }
+  return disposedCount;
+}
+
+export function getAtlasPbrCacheStats() {
+  let activeEntries = 0;
+  let inFlightEntries = 0;
+  for (const entry of SHARED_CACHE.values()) {
+    if (entry.refs > 0) activeEntries++;
+    if (!entry.settled) inFlightEntries++;
+  }
+  return {
+    activeEntries,
+    idleEntries: IDLE_LRU.size,
+    inFlightEntries,
+    idleEstimatedBytes,
+    maxIdleEntries: cacheConfig.maxIdleEntries,
+    maxIdleBytes: cacheConfig.maxIdleBytes,
+  };
+}
+
 export function registerAtlasRenderer(renderer = null) {
-  registeredRenderer = renderer || null;
+  const next = renderer || null;
+  if (next === null || next !== registeredRenderer) {
+    flushAtlasPbrCache();
+  }
+  registeredRenderer = next;
 }
 
 export function getRegisteredAtlasRenderer() {
@@ -21,9 +179,10 @@ const SLOT_CONFIG = {
   normal: { colorSpace: THREE.NoColorSpace },
   orm: { colorSpace: THREE.NoColorSpace },
   emissive: { colorSpace: THREE.SRGBColorSpace },
+  lightmap: { colorSpace: THREE.SRGBColorSpace },
 };
 
-function applySidecarTexture(material, slot, tex) {
+function applySidecarTexture(material, slot, tex, extra = {}) {
   if (!material || !tex) return;
   if (slot === 'albedo') {
     material.map = tex;
@@ -52,6 +211,13 @@ function applySidecarTexture(material, slot, tex) {
   if (slot === 'emissive') {
     material.emissiveMap = tex;
     material.emissive?.set?.('#ffffff');
+    material.needsUpdate = true;
+    return;
+  }
+  if (slot === 'lightmap') {
+    tex.channel = Number.isInteger(extra.uvChannel) ? extra.uvChannel : 1;
+    material.lightMap = tex;
+    material.lightMapIntensity = Number.isFinite(extra.lightMapIntensity) ? extra.lightMapIntensity : 1.0;
     material.needsUpdate = true;
   }
 }
@@ -94,6 +260,7 @@ function configureTexture(tex, url, slot, {
   wrap = THREE.ClampToEdgeWrapping,
   repeat = 1,
   anisotropy = 4,
+  uvChannel = 0,
 } = {}) {
   const cfg = SLOT_CONFIG[slot] || SLOT_CONFIG.orm;
   tex.name = `atlas-pbr:${slot}:${url.split('/').pop() || slot}`;
@@ -101,6 +268,7 @@ function configureTexture(tex, url, slot, {
   tex.colorSpace = cfg.colorSpace;
   tex.wrapS = wrap;
   tex.wrapT = wrap;
+  tex.channel = uvChannel;
   tex.repeat.set(repeat, repeat);
   if (wrap === THREE.RepeatWrapping) {
     tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -111,16 +279,41 @@ function configureTexture(tex, url, slot, {
   return tex;
 }
 
+function releaseSharedEntry(entry) {
+  entry.refs = Math.max(0, entry.refs - 1);
+  if (entry.refs > 0) return;
+
+  if (
+    entry.ready &&
+    entry.texture &&
+    cacheConfig.maxIdleEntries > 0 &&
+    (entry.estimatedBytes || 0) <= cacheConfig.maxIdleBytes
+  ) {
+    if (!IDLE_LRU.has(entry.key)) {
+      IDLE_LRU.set(entry.key, entry);
+      idleEstimatedBytes += entry.estimatedBytes || 0;
+    }
+    evictOverflowIdleEntries();
+    return;
+  }
+
+  destroyCacheEntry(entry);
+}
+
 function acquireShared(url, slot, texOpts = {}) {
   const wrap = texOpts.wrap ?? THREE.ClampToEdgeWrapping;
   const repeat = texOpts.repeat ?? 1;
   const flipY = texOpts.flipY ?? false;
+  const uvChannel = texOpts.uvChannel ?? (slot === 'lightmap' ? 1 : 0);
   const renderer = texOpts.renderer ?? registeredRenderer;
-  const ktx2Url = ktx2UrlFromWebpUrl(url);
+  const ktx2Url = resolveAtlasKtx2Url(url);
   const ktx2Loader = ktx2Url && renderer ? getSharedKtx2Loader(renderer) : null;
   const modeKey = ktx2Loader ? 'k' : 'w';
-  const key = `${modeKey}|${slot}|fy:${flipY ? 1 : 0}|w:${wrap}|r:${repeat}|${url}`;
+  const key = `${modeKey}|${slot}|ch:${uvChannel}|fy:${flipY ? 1 : 0}|w:${wrap}|r:${repeat}|${url}`;
   let entry = SHARED_CACHE.get(key);
+  if (entry && IDLE_LRU.delete(key)) {
+    idleEstimatedBytes = Math.max(0, idleEstimatedBytes - (entry.estimatedBytes || 0));
+  }
   if (!entry) {
     if (ktx2Loader && ktx2Url) {
       const cfg = SLOT_CONFIG[slot] || SLOT_CONFIG.orm;
@@ -131,6 +324,7 @@ function acquireShared(url, slot, texOpts = {}) {
         settled: false,
         texture: null,
         image: null,
+        estimatedBytes: 0,
         waiters: new Set(),
       };
       SHARED_CACHE.set(key, entry);
@@ -140,7 +334,7 @@ function acquireShared(url, slot, texOpts = {}) {
         renderer,
         ktx2Loader,
         colorSpace: cfg.colorSpace,
-        flipY,
+        flipY: false,
         wrapS: wrap,
         wrapT: wrap,
         repeat,
@@ -155,7 +349,13 @@ function acquireShared(url, slot, texOpts = {}) {
             entry.waiters.clear();
             return;
           }
+          if (!tex.isCompressedTexture && flipY) {
+            tex.flipY = true;
+            tex.needsUpdate = true;
+          }
+          tex.channel = uvChannel;
           entry.texture = tex;
+          entry.estimatedBytes = estimateTextureBytes(tex);
           entry.ready = true;
           for (const fn of entry.waiters) fn(tex);
           entry.waiters.clear();
@@ -166,7 +366,7 @@ function acquireShared(url, slot, texOpts = {}) {
           if (SHARED_CACHE.get(key) === entry) SHARED_CACHE.delete(key);
         });
     } else {
-      const tex = configureTexture(new THREE.Texture(), url, slot, texOpts);
+      const tex = configureTexture(new THREE.Texture(), url, slot, { ...texOpts, uvChannel });
       entry = {
         key,
         refs: 0,
@@ -174,6 +374,7 @@ function acquireShared(url, slot, texOpts = {}) {
         settled: false,
         texture: tex,
         image: null,
+        estimatedBytes: 0,
         waiters: new Set(),
       };
       SHARED_CACHE.set(key, entry);
@@ -191,6 +392,7 @@ function acquireShared(url, slot, texOpts = {}) {
           }
           tex.image = img;
           tex.needsUpdate = true;
+          entry.estimatedBytes = estimateTextureBytes(tex);
           entry.ready = true;
           for (const fn of entry.waiters) fn(tex);
           entry.waiters.clear();
@@ -216,7 +418,8 @@ function acquireShared(url, slot, texOpts = {}) {
 }
 
 function loadIsolated(url, slot, createImage, onReady, texOpts = {}) {
-  const tex = configureTexture(new THREE.Texture(), url, slot, texOpts);
+  const uvChannel = texOpts.uvChannel ?? (slot === 'lightmap' ? 1 : 0);
+  const tex = configureTexture(new THREE.Texture(), url, slot, { ...texOpts, uvChannel });
   let settled = false;
   let released = false;
   let img = null;
@@ -258,7 +461,7 @@ function loadIsolated(url, slot, createImage, onReady, texOpts = {}) {
 }
 
 /**
- * Bind sidecar WebP PBR maps referenced in `material.userData.atlasPbr`.
+ * Bind sidecar WebP/KTX2 PBR maps referenced in `material.userData.atlasPbr`.
  * Returns an idempotent unbind/release callback, or null when headless or unmapped.
  */
 export function bindAtlasSidecarPbr(material, isDead = () => false, { createImage } = {}) {
@@ -268,26 +471,31 @@ export function bindAtlasSidecarPbr(material, isDead = () => false, { createImag
 
   let disposed = false;
   const cleanups = [];
+  const extraOpts = {
+    uvChannel: Number.isInteger(spec.lightMapChannel) ? spec.lightMapChannel : 1,
+    lightMapIntensity: spec.lightMapIntensity,
+  };
 
-  for (const slot of ['albedo', 'normal', 'orm', 'emissive']) {
+  for (const slot of ['albedo', 'normal', 'orm', 'emissive', 'lightmap']) {
     const url = spec[slot];
     if (typeof url !== 'string' || !url) continue;
+    const slotOpts = slot === 'lightmap' ? { uvChannel: extraOpts.uvChannel } : {};
 
     if (typeof createImage === 'function') {
       const cleanup = loadIsolated(url, slot, createImage, tex => {
-        if (!disposed && !isDead()) applySidecarTexture(material, slot, tex);
-      });
+        if (!disposed && !isDead()) applySidecarTexture(material, slot, tex, extraOpts);
+      }, slotOpts);
       cleanups.push(cleanup);
       continue;
     }
 
-    const entry = acquireShared(url, slot);
+    const entry = acquireShared(url, slot, slotOpts);
     let waiter = null;
     if (entry.ready) {
-      if (!disposed && !isDead()) applySidecarTexture(material, slot, entry.texture);
+      if (!disposed && !isDead()) applySidecarTexture(material, slot, entry.texture, extraOpts);
     } else if (!entry.settled) {
       waiter = tex => {
-        if (!disposed && !isDead()) applySidecarTexture(material, slot, tex);
+        if (!disposed && !isDead()) applySidecarTexture(material, slot, tex, extraOpts);
       };
       entry.waiters.add(waiter);
     }
@@ -300,18 +508,7 @@ export function bindAtlasSidecarPbr(material, isDead = () => false, { createImag
         entry.waiters.delete(waiter);
         waiter = null;
       }
-      entry.refs = Math.max(0, entry.refs - 1);
-      if (entry.refs === 0) {
-        if (entry.image) {
-          entry.image.onload = null;
-          entry.image.onerror = null;
-          entry.image = null;
-        }
-        entry.waiters.clear();
-        entry.texture?.dispose?.();
-        entry.texture = null;
-        if (SHARED_CACHE.get(entry.key) === entry) SHARED_CACHE.delete(entry.key);
-      }
+      releaseSharedEntry(entry);
     });
   }
 
@@ -400,18 +597,7 @@ export function bindBiomeTilePbr(
         entry.waiters.delete(waiter);
         waiter = null;
       }
-      entry.refs = Math.max(0, entry.refs - 1);
-      if (entry.refs === 0) {
-        if (entry.image) {
-          entry.image.onload = null;
-          entry.image.onerror = null;
-          entry.image = null;
-        }
-        entry.waiters.clear();
-        entry.texture?.dispose?.();
-        entry.texture = null;
-        if (SHARED_CACHE.get(entry.key) === entry) SHARED_CACHE.delete(entry.key);
-      }
+      releaseSharedEntry(entry);
     });
   }
 

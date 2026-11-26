@@ -167,7 +167,10 @@ function updateHarborLights(game, slice) {
       'Lift clear of South Quay and sweep toward the harbor beacons.'
     );
   }
-  if (slice.hotLaunchReady && ((game.rescues?.length ?? 0) > 0 || slice.elapsed >= 2.0)) {
+  const departedQuay = Boolean(
+    game.player && game.mission?.base && dist(game.player, game.mission.base) >= 12
+  );
+  if (slice.hotLaunchReady && (departedQuay || (game.rescuedCount ?? 0) > 0 || slice.elapsed >= 6.5)) {
     maybeShowFlightPrompt(
       game,
       slice,
@@ -186,7 +189,7 @@ function updateHarborLights(game, slice) {
     });
   }
 
-  if (slice.bossPhase !== 'inactive' || (game.rescuedCount ?? 0) > 0 || slice.elapsed >= 3.5) {
+  if (slice.bossPhase !== 'inactive' || (game.rescuedCount ?? 0) > 0 || (game.cargo ?? 0) > 0 || slice.elapsed >= 18.0) {
     maybeShowFlightPrompt(
       game,
       slice,
@@ -226,6 +229,18 @@ function updateNeonCrossing(game, slice) {
   if (!slice.trainPressureActive) return;
 
   slice.trainSpeedMult = slice.runawayTrainSpeedMult;
+  const train = (game.rescues || []).find((r) => r.platform?.type === 'train');
+  if (train && !slice.barricadeImpacted && (train.x ?? -76) >= 52) {
+    slice.barricadeImpacted = true;
+    train.escortStalledUntil = Math.max(train.escortStalledUntil || 0, (game.time || 0) + 4.0);
+    game.emit?.('trainBarricadeImpact', {
+      stage: CANAL_STAGE,
+      x: train.x,
+      y: train.y ?? 11.2,
+      z: train.z ?? -21,
+      text: 'SKYTRAIN HIT RAIL BARRICADE - BLAST BARRICADE TO CLEAR TRACK!',
+    });
+  }
   if (slice.elapsed - slice.lastWarningAt >= slice.warningInterval) {
     slice.lastWarningAt = slice.elapsed;
     slice.warningCount += 1;

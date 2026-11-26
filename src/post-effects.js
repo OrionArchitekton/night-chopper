@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
+export const DEPTH_READER_LAYER = 1;
+
 export const sharedDepthUniforms = {
   uDepthTex: { value: null },
   uInvRes: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
@@ -8,6 +10,218 @@ export const sharedDepthUniforms = {
   uCamFar: { value: 700.0 },
   uHasDepth: { value: 0.0 }
 };
+
+function hasVisibleLayerObject(root, layerIndex) {
+  let found = false;
+  const bit = 1 << layerIndex;
+  const visit = (node) => {
+    if (found || !node || node.visible === false) return;
+    if ((node.isMesh || node.isPoints || node.isLine) && (node.layers.mask & bit) !== 0) {
+      found = true;
+      return;
+    }
+    const children = node.children;
+    if (children) {
+      for (let i = 0; i < children.length; i++) {
+        visit(children[i]);
+        if (found) return;
+      }
+    }
+  };
+  visit(root);
+  return found;
+}
+
+export class SceneDepthRenderPass extends Pass {
+  constructor(scene, camera, {
+    composer = null,
+    mainDepthTexture = null,
+    width = 1280,
+    height = 720,
+    pixelRatio = 1
+  } = {}) {
+    super();
+    this.scene = scene;
+    this.camera = camera;
+    this.composer = composer;
+    this.mainDepthTexture = mainDepthTexture;
+    this.needsSwap = false;
+    this.clear = true;
+    this.logicalWidth = Math.max(1, width);
+    this.logicalHeight = Math.max(1, height);
+    this.pixelRatio = pixelRatio || 1;
+
+    const pw = Math.max(1, Math.round(this.logicalWidth * this.pixelRatio));
+    const ph = Math.max(1, Math.round(this.logicalHeight * this.pixelRatio));
+    this.sceneDepthTexture = null;
+    this.sceneDepthTarget = null;
+    this.depthCopyMaterial = null;
+    this.depthCopyQuad = null;
+
+    if (mainDepthTexture) {
+      const depthCopyTex = new THREE.DepthTexture(pw, ph, THREE.UnsignedIntType);
+      depthCopyTex.format = THREE.DepthFormat;
+      depthCopyTex.minFilter = THREE.NearestFilter;
+      depthCopyTex.magFilter = THREE.NearestFilter;
+      depthCopyTex.name = 'SceneReadOnlyDepthCopy';
+      this.sceneDepthTexture = depthCopyTex;
+
+      this.sceneDepthTarget = new THREE.WebGLRenderTarget(pw, ph, {
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        format: THREE.RGBAFormat,
+        type: THREE.UnsignedByteType,
+        samples: 0,
+        depthBuffer: true,
+        stencilBuffer: false,
+        depthTexture: depthCopyTex
+      });
+      this.sceneDepthTarget.texture.name = 'SceneReadOnlyDepthDummyColor';
+
+      this.depthCopyMaterial = new THREE.ShaderMaterial({
+        name: 'SceneDepthCopyShader',
+        glslVersion: THREE.GLSL3,
+        depthTest: true,
+        depthWrite: true,
+        depthFunc: THREE.AlwaysDepth,
+        colorWrite: false,
+        toneMapped: false,
+        uniforms: {
+          tDepth: { value: mainDepthTexture }
+        },
+        vertexShader: `
+          out vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position.xy, 0.0, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          uniform sampler2D tDepth;
+          in vec2 vUv;
+          out vec4 fragColor;
+          void main() {
+            float d = texture(tDepth, vUv).r;
+            gl_FragDepth = d;
+            fragColor = vec4(d, 0.0, 0.0, 1.0);
+          }
+        `
+      });
+      this.depthCopyQuad = new FullScreenQuad(this.depthCopyMaterial);
+    }
+  }
+
+  setDepthMetrics(width, height, pixelRatio = 1) {
+    this.logicalWidth = Math.max(1, width || 1280);
+    this.logicalHeight = Math.max(1, height || 720);
+    this.pixelRatio = pixelRatio || 1;
+  }
+
+  setSize(width, height) {
+    if (this.sceneDepthTarget) {
+      this.sceneDepthTarget.setSize(Math.max(1, Math.floor(width)), Math.max(1, Math.floor(height)));
+    }
+  }
+
+  render(renderer, writeBuffer, readBuffer /* , deltaTime, maskActive */) {
+    let targetBuffer = readBuffer;
+    if (this.composer?.renderTarget1 && this.composer?.renderTarget2 && !this.renderToScreen) {
+      this.composer.readBuffer = this.composer.renderTarget1;
+      this.composer.writeBuffer = this.composer.renderTarget2;
+      targetBuffer = this.composer.readBuffer;
+    }
+    const renderTarget = this.renderToScreen ? null : targetBuffer;
+    const prevAutoClear = renderer.autoClear;
+    const prevToneMapping = renderer.toneMapping;
+    const prevMask = this.camera.layers.mask;
+    const splitDepth = Boolean(
+      !this.renderToScreen &&
+      this.mainDepthTexture &&
+      this.sceneDepthTarget &&
+      this.sceneDepthTexture &&
+      hasVisibleLayerObject(this.scene, DEPTH_READER_LAYER)
+    );
+
+    try {
+      // GFX-006: Preserve unclipped linear HDR (> 1.0) across scene forward passes
+      // when rendering into EffectComposer; OutputPass applies AgXToneMapping once.
+      if (!this.renderToScreen && renderer.toneMapping !== undefined) {
+        renderer.toneMapping = THREE.NoToneMapping;
+      }
+      // Pass A: Render opaque / non-depth-reading scene objects with uDepthTex unbound
+      // so mainDepthTexture is never read and written in the same WebGL2 FBO pass.
+      syncSharedDepth(null, this.camera, this.logicalWidth, this.logicalHeight, this.pixelRatio);
+      if (splitDepth) {
+        this.camera.layers.disable(DEPTH_READER_LAYER);
+      }
+      renderer.autoClear = false;
+      renderer.setRenderTarget(renderTarget);
+      if (this.clear) {
+        renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+      }
+      renderer.render(this.scene, this.camera);
+
+      if (splitDepth) {
+        // Pass B: Copy resolved mainDepthTexture into read-only sceneDepthTarget.
+        this.depthCopyMaterial.uniforms.tDepth.value = this.mainDepthTexture;
+        renderer.setRenderTarget(this.sceneDepthTarget);
+        renderer.clear(false, true, false);
+        this.depthCopyQuad.render(renderer);
+
+        // Pass C: Render Layer 1 depth-reading surfaces (water, soft-depth VFX, searchlight)
+        // into renderTarget while safely sampling read-only sceneDepthTexture.
+        // Suppress scene.background Color during Pass C so Three.js WebGLBackground
+        // does not set forceClear = true and wipe Pass A color + depth buffers.
+        syncSharedDepth(this.sceneDepthTexture, this.camera, this.logicalWidth, this.logicalHeight, this.pixelRatio);
+        this.camera.layers.set(DEPTH_READER_LAYER);
+        renderer.setRenderTarget(renderTarget);
+        const savedAfterRender = this.scene.onAfterRender;
+        const savedBackground = this.scene.background;
+        if (typeof savedAfterRender === 'function') {
+          this.scene.onAfterRender = () => {};
+        }
+        if (this.scene.userData) {
+          this.scene.userData._passCSavedBackground = savedBackground;
+        }
+        this.scene.background = null;
+        try {
+          renderer.render(this.scene, this.camera);
+        } finally {
+          this.scene.background = savedBackground;
+          if (this.scene.userData) {
+            delete this.scene.userData._passCSavedBackground;
+          }
+          if (typeof savedAfterRender === 'function') {
+            this.scene.onAfterRender = savedAfterRender;
+          }
+        }
+      }
+    } finally {
+      this.camera.layers.mask = prevMask;
+      renderer.autoClear = prevAutoClear;
+      if (prevToneMapping !== undefined) {
+        renderer.toneMapping = prevToneMapping;
+      }
+      if (this.mainDepthTexture && !this.renderToScreen) {
+        syncSharedDepth(this.mainDepthTexture, this.camera, this.logicalWidth, this.logicalHeight, this.pixelRatio);
+      } else {
+        syncSharedDepth(null, this.camera, this.logicalWidth, this.logicalHeight, this.pixelRatio);
+      }
+    }
+  }
+
+  dispose() {
+    this.depthCopyQuad?.dispose?.();
+    this.depthCopyMaterial?.dispose?.();
+    this.sceneDepthTexture?.dispose?.();
+    this.sceneDepthTarget?.dispose?.();
+    this.depthCopyQuad = null;
+    this.depthCopyMaterial = null;
+    this.sceneDepthTexture = null;
+    this.sceneDepthTarget = null;
+  }
+}
 
 export function syncSharedDepth(depthTexture, camera, width, height, pr = 1) {
   sharedDepthUniforms.uDepthTex.value = depthTexture ?? null;
@@ -667,7 +881,10 @@ export const EnhancedFilmGradeShader = {
         col = mix(col, vec3(0.76, 0.91, 1.0), clamp(rim * (0.20 + 0.18 * crystal) * uFrost, 0.0, 0.46));
       }
       col *= clamp(uAutoExposure, 0.25, 3.0);
-      col = mix(col, col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0)), 0.14);
+      vec3 ldrCol = clamp(col, 0.0, 1.0);
+      vec3 hdrExcess = max(col - vec3(1.0), vec3(0.0));
+      vec3 curvedLdr = ldrCol * ldrCol * (3.0 - 2.0 * ldrCol);
+      col = mix(ldrCol, curvedLdr, 0.14) + hdrExcess;
       col *= mix(vec3(1.0), uBiomeTint, 0.22);
       if (uEmpPulse > 0.01) {
         col += vec3(0.32, 0.14, 0.55) * (0.28 + 0.35 * sin(uv.y * 120.0 + uTime * 20.0)) * uEmpPulse;

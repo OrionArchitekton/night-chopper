@@ -1,0 +1,140 @@
+{
+  "touchVisibleButtons": [
+    {
+      "id": "touch-climb",
+      "text": "\u25b2 UP",
+      "visible": true,
+      "rect": {
+        "x": 202,
+        "y": 722,
+        "width": 48,
+        "height": 48,
+        "top": 722,
+        "right": 250,
+        "bottom": 770,
+        "left": 202
+      }
+    },
+    {
+      "id": "touch-descend",
+      "text": "\u25bc DOWN",
+      "visible": true,
+      "rect": {
+        "x": 202,
+        "y": 776,
+        "width": 48,
+        "height": 48,
+        "top": 776,
+        "right": 250,
+        "bottom": 824,
+        "left": 202
+      }
+    },
+    {
+      "id": "touch-flare",
+      "text": "FLARE",
+      "visible": true,
+      "rect": {
+        "x": 257,
+        "y": 668,
+        "width": 48,
+        "height": 48,
+        "top": 668,
+        "right": 305,
+        "bottom": 716,
+        "left": 257
+      }
+    },
+    {
+      "id": "touch-shield",
+      "text": "SHIELD",
+      "visible": true,
+      "rect": {
+        "x": 257,
+        "y": 722,
+        "width": 48,
+        "height": 48,
+        "top": 722,
+        "right": 305,
+        "bottom": 770,
+        "left": 257
+      }
+    },
+    {
+      "id": "touch-wingmateCmd",
+      "text": "RELAY",
+      "visible": true,
+      "rect": {
+        "x": 257,
+        "y": 776,
+        "width": 48,
+        "height": 48,
+        "top": 776,
+        "right": 305,
+        "bottom": 824,
+        "left": 257
+      }
+    },
+    {
+      "id": "touch-boost",
+      "text": "BOOST",
+      "visible": true,
+      "rect": {
+        "x": 320,
+        "y": 652,
+        "width": 48,
+        "height": 48,
+        "top": 652,
+        "right": 368,
+        "bottom": 700,
+        "left": 320
+      }
+    },
+    {
+      "id": "touch-rocket",
+      "text": "ROCKET",
+      "visible": true,
+      "rect": {
+        "x": 320,
+        "y": 706,
+        "width": 48,
+        "height": 48,
+        "top": 706,
+        "right": 368,
+        "bottom": 754,
+        "left": 320
+      }
+    },
+    {
+      "id": "touch-fire",
+      "text": "FIRE",
+      "visible": true,
+      "rect": {
+        "x": 312,
+        "y": 760,
+        "width": 64,
+        "height": 64,
+        "top": 760,
+        "right": 376,
+        "bottom": 824,
+        "left": 312
+      }
+    }
+  ],
+  "gamepadCheck": {
+    "sampledNote": "Gamepad axes only drive moveX/moveZ + fire/rocket/shield/flare/boost/visor/doctrine/camera; vertical climb/descend/suppress absent in src/input.js:408-478",
+    "keys": [
+      "moveX",
+      "moveZ",
+      "vertical",
+      "climb",
+      "descend",
+      "suppress",
+      "firing",
+      "rocket",
+      "shield",
+      "flare"
+    ]
+  },
+  "pauseTitle": "HARBOR LIGHTS"
+}

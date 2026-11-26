@@ -1,5 +1,8 @@
 import { WORLD, PILOTS, clamp, dist, rng } from './config.js';
 import { airDistance, elevationTo } from './air-combat.js';
+import { samplePlatform } from './mission-dynamics.js';
+import { isBorealisEmpClimbWindow } from './missions/missions-late.js';
+import { canStartOptionalCrisis, markOptionalCrisisStarted } from './sortie-director.js';
 
 const angleTo = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
 
@@ -44,9 +47,56 @@ export function initStageExpansion(game) {
   game.blackoutRadarDim = false;
   game.bossShieldStripped = false;
   game.bonusSpotter = null;
+  game.blackoutGenerators = [];
+  game.blackoutGridCleared = false;
+  game.convoyVehicles = [];
+  game.tenderEscort = game.stage === 7 ? { active: true, bridgeCrossed: false, phase: 'pending', integrity: 100 } : null;
   game._expansionRandom = rng(941 + game.stage * 53);
 
   if (!game.missionOverhaul || game.endless) return;
+
+  // Blackout Perimeter Generator Ring (Stage 3 Afterlight & blackout mutators)
+  if (game.stage === 2 || game.mutator === 'blackout_grid') {
+    const genAngles = [0.42, 1.99, 3.56, 5.13];
+    for (let i = 0; i < genAngles.length; i++) {
+      const a = genAngles[i];
+      const pt = safeSpawnOffset(game, Math.cos(a) * 46, Math.sin(a) * 42, 10);
+      const gen = {
+        id: game.nextId++,
+        kind: 'generator',
+        ringIndex: i,
+        x: pt.x,
+        y: 16.5,
+        z: pt.z,
+        r: 2.5,
+        dead: false,
+      };
+      game.blackoutGenerators.push(gen);
+      game.destructibles.push(gen);
+    }
+  }
+
+  // Physical Armored Convoy Vehicles on convoy stages
+  const convoySite = game.rescues.find(r => r.platform?.type === 'convoy');
+  if (convoySite?.platform) {
+    for (let slot = 0; slot < 2; slot++) {
+      const startPt = convoySite.platform.path?.[0] || convoySite;
+      game.convoyVehicles.push({
+        id: game.nextId++,
+        slot,
+        siteIndex: convoySite.index,
+        x: startPt.x - slot * 6,
+        y: convoySite.y ?? 3.2,
+        z: startPt.z,
+        vx: 0,
+        vz: 0,
+        hp: 100,
+        maxHp: 100,
+        intact: true,
+        salvageAwarded: false,
+      });
+    }
+  }
 
   // 1. Capturable Forward FARP Pad (Stages >= 2)
   if (game.stage >= 2) {
@@ -80,13 +130,26 @@ export function initStageExpansion(game) {
     if (targetSite) {
       const kind = ['snow', 'glacier'].includes(game.mission.mapKind) ? 'cryo'
         : ['wildfire', 'volcano'].includes(game.mission.mapKind) ? 'retardant' : 'generator';
+      const spawnY = Number.isFinite(game.player?.y) ? game.player.y : 18;
       game.slingMission = {
         active: true,
         carrying: false,
         completed: false,
+        departedBase: false,
+        spawnY,
         targetSiteIndex: targetSite.index,
         kind,
-        radius: 10.5
+        radius: 10.5,
+        podPose: {
+          active: false,
+          kind,
+          x: game.mission.base.x,
+          y: Math.max(0.5, (game.mission.base.y ?? 1.5) + 0.6),
+          z: game.mission.base.z,
+          angleX: 0,
+          angleZ: 0,
+          cableLength: 4.2
+        }
       };
     }
   }
@@ -349,28 +412,62 @@ export function updateExpansion(game, dt) {
   if (!game?.missionOverhaul || game.endless || game.state !== 'playing') return;
   const p = game.player;
 
-  // 1. Check Forward FARP Pad Capture (only after combat engagement kills at least one guard)
+  // 1. Check Forward FARP Pad Capture (guard kills or 2 high-speed fixed-wing flyover passes)
   const farp = game.farpPad;
-  if (farp && !farp.captured && (farp.guardKills || 0) > 0) {
-    const guardsLeft = game.enemies.some(e => !e.dead && farp.guardIds.includes(e.id));
-    if (!guardsLeft) {
-      farp.captured = true;
-      const pts = game._addScore(300);
-      game.emit('farpCaptured', {
-        x: farp.x,
-        y: farp.y,
-        z: farp.z,
-        points: pts,
-        text: `FORWARD FARP CAPTURED · MID-MAP REARM & OFFLOAD ONLINE (+${pts})`
-      });
+  if (farp && !farp.captured) {
+    if (game.aircraft === 'airplane') {
+      const planeSpeed = Math.hypot(p.vx, p.vz);
+      const inFarpWindow = dist(p, farp) < 15 && p.y <= 25 && planeSpeed >= 18;
+      if (inFarpWindow && !farp._insidePass) {
+        farp._insidePass = true;
+        farp.flyoverPasses = (farp.flyoverPasses || 0) + 1;
+        if (farp.flyoverPasses >= 2) {
+          farp.captured = true;
+          for (const e of game.enemies) {
+            if (!e.dead && farp.guardIds.includes(e.id)) e.dead = true;
+          }
+          const pts = game._addScore(300);
+          game.emit('farpCaptured', {
+            x: farp.x,
+            y: farp.y,
+            z: farp.z,
+            points: pts,
+            passes: farp.flyoverPasses,
+            text: `FORWARD FARP CAPTURED ON FLYOVER · MID-MAP REARM & OFFLOAD ONLINE (+${pts})`
+          });
+        }
+      } else if (!inFarpWindow && dist(p, farp) >= 17) {
+        farp._insidePass = false;
+      }
+    }
+    if (!farp.captured && (farp.guardKills || 0) > 0) {
+      const guardsLeft = game.enemies.some(e => !e.dead && farp.guardIds.includes(e.id));
+      if (!guardsLeft) {
+        farp.captured = true;
+        const pts = game._addScore(300);
+        game.emit('farpCaptured', {
+          x: farp.x,
+          y: farp.y,
+          z: farp.z,
+          points: pts,
+          text: `FORWARD FARP CAPTURED · MID-MAP REARM & OFFLOAD ONLINE (+${pts})`
+        });
+      }
     }
   }
 
   // 2. Reverse Sling-Load Supply Run
   const sling = game.slingMission;
   if (sling && sling.active && !sling.completed) {
-    const nearLoadZone = dist(p, game.mission.base) < 12 || (farp?.captured && dist(p, farp) < 12);
-    if (!sling.carrying && nearLoadZone && p.y <= 24) {
+    const distFromBase = dist(p, game.mission.base);
+    if (!sling.departedBase && distFromBase >= 18) {
+      sling.departedBase = true;
+    }
+    const pickupRadius = game.aircraft === 'airplane' ? 16 : 12;
+    const baseMaxPickupY = sling.departedBase ? 24 : Math.min(16.5, (sling.spawnY ?? 18) - 1.5);
+    const atBaseLoad = distFromBase < pickupRadius && p.y <= baseMaxPickupY;
+    const atFarpLoad = Boolean(farp?.captured && dist(p, farp) < pickupRadius && p.y <= 25);
+    if (!sling.carrying && (atBaseLoad || atFarpLoad)) {
       sling.carrying = true;
       game.emit('slingLoaded', {
         x: p.x,
@@ -382,13 +479,31 @@ export function updateExpansion(game, dt) {
       });
     } else if (sling.carrying) {
       const site = game.rescues[sling.targetSiteIndex];
+      const dropRadius = game.aircraft === 'airplane' ? sling.radius + 5.5 : sling.radius;
       if (!site || site.status !== 'waiting') {
-        // Still allow delivery or convert to general drop at target coordinates if waiting; if rescued early, complete at site coords
-        if (site && dist(p, site) < sling.radius && p.y <= 28) {
+        if (site && dist(p, site) < dropRadius && p.y <= 28) {
           completeSlingDelivery(game, sling, site);
         }
-      } else if (dist(p, site) < sling.radius && p.y <= 28) {
+      } else if (dist(p, site) < dropRadius && p.y <= 28) {
         completeSlingDelivery(game, sling, site);
+      }
+    }
+    if (sling.podPose) {
+      const cableLength = sling.podPose.cableLength || 4.2;
+      if (sling.carrying) {
+        const angleX = Number.isFinite(p.cableAngleX) ? p.cableAngleX : clamp(-(p.vz || 0) * 0.018, -0.38, 0.38);
+        const angleZ = Number.isFinite(p.cableAngleZ) ? p.cableAngleZ : clamp((p.vx || 0) * 0.018, -0.38, 0.38);
+        sling.podPose.active = true;
+        sling.podPose.kind = sling.kind;
+        sling.podPose.angleX = angleX;
+        sling.podPose.angleZ = angleZ;
+        sling.podPose.x = p.x - Math.sin(angleZ) * cableLength;
+        sling.podPose.z = p.z + Math.sin(angleX) * cableLength;
+        sling.podPose.y = Math.max(0.5, p.y - Math.cos(angleX) * Math.cos(angleZ) * cableLength);
+      } else {
+        sling.podPose.active = false;
+        sling.podPose.angleX = 0;
+        sling.podPose.angleZ = 0;
       }
     }
   }
@@ -400,9 +515,10 @@ export function updateExpansion(game, dt) {
     if (!site || site.status !== 'waiting') {
       ed.active = false;
       ed.completed = true;
-    } else if (!ed.triggered && (game.rescuedCount >= 1 || game.time >= 20) && !game.bossSpawned) {
+    } else if (!ed.triggered && (game.rescuedCount >= 1 || game.time >= 20) && !game.bossSpawned && canStartOptionalCrisis(game, 'escort_defense')) {
       ed.triggered = true;
       ed.active = true;
+      markOptionalCrisisStarted(game, 'escort_defense');
       ed.raiderIds = [];
       for (let i = 0; i < 2; i++) {
         const pt = safeSpawnOffset(game, site.x + (i === 0 ? -18 : 18), site.z - 16, 16);
@@ -448,11 +564,14 @@ export function updateExpansion(game, dt) {
   }
 
   // 4. Capturable Sensor / Comms Beacons
+  const plane = game.aircraft === 'airplane';
   for (const beacon of game.sensorBeacons || []) {
     if (beacon.hacked) continue;
-    const inHackZone = dist(p, beacon) < beacon.radius && p.y <= 28;
+    const hackRadius = plane ? beacon.radius + 4.5 : beacon.radius;
+    const inHackZone = dist(p, beacon) < hackRadius && p.y <= 28;
     if (inHackZone) {
-      beacon.progress = Math.min(1, beacon.progress + dt / 1.5);
+      const hackSeconds = plane ? 0.52 : 1.5;
+      beacon.progress = Math.min(1, beacon.progress + dt / hackSeconds);
       if (beacon.progress >= 1) {
         beacon.hacked = true;
         const pts = game._addScore(250);
@@ -479,7 +598,7 @@ export function updateExpansion(game, dt) {
         });
       }
     } else {
-      beacon.progress = Math.max(0, beacon.progress - dt * 0.25);
+      beacon.progress = Math.max(0, beacon.progress - dt * (plane ? 0.08 : 0.25));
     }
   }
 
@@ -494,7 +613,16 @@ export function updateExpansion(game, dt) {
   // 6. Altitude-Shifting Weather Events
   const aw = game.altWeatherShift;
   if (aw) {
-    if (aw.mode === 'clear' && game.time >= aw.nextAt) {
+    const suppressWeatherShift = Boolean(
+      game.boss || game.bossSpawned || game.hotExtractionActive || isBorealisEmpClimbWindow(game)
+    );
+    if (suppressWeatherShift) {
+      if (aw.mode === 'active') {
+        aw.mode = 'clear';
+        aw.remaining = 0;
+        aw.nextAt = Math.max(aw.nextAt || 0, game.time + 20);
+      }
+    } else if (aw.mode === 'clear' && game.time >= aw.nextAt) {
       aw.mode = 'active';
       aw.hazard = aw.cycle % 2 === 0 ? 'high_lightning' : 'low_haze';
       aw.remaining = 18;
@@ -508,7 +636,12 @@ export function updateExpansion(game, dt) {
       });
     } else if (aw.mode === 'active') {
       aw.remaining = Math.max(0, aw.remaining - dt);
-      if (aw.hazard === 'high_lightning' && p.y > 22 && p.shield <= 0 && (p.evadeTimer ?? 0) <= 0) {
+      const localMinY = game.altitudeLimits?.(p.x, p.z, p.y, 2.4)?.min ?? 1.8;
+      const lightningCeiling = Math.max(22, localMinY + 6);
+      const activeFlak = !game.flakCeilingCleared && (game.enemies || []).some(e => !e.dead && e.type === 'flak');
+      const upperSafe = activeFlak ? Math.max(game.tacticalLinks?.flakCeilingMeters ?? 24, localMinY + 6) : 64;
+      const hazeFloor = Math.min(18, upperSafe - 6);
+      if (aw.hazard === 'high_lightning' && p.y > lightningCeiling && p.shield <= 0 && (p.evadeTimer ?? 0) <= 0) {
         p.energy = Math.max(0, p.energy - dt * 22);
         aw.boltCd -= dt;
         if (aw.boltCd <= 0) {
@@ -527,7 +660,7 @@ export function updateExpansion(game, dt) {
             damage: 18
           });
         }
-      } else if (aw.hazard === 'low_haze' && p.y < 18 && (p.winchBoost ?? 0) <= 0) {
+      } else if (aw.hazard === 'low_haze' && p.y < hazeFloor && (p.winchBoost ?? 0) <= 0) {
         p.energy = Math.max(0, p.energy - dt * 26);
       }
       if (aw.remaining <= 0) {
@@ -571,7 +704,47 @@ export function updateExpansion(game, dt) {
     }
   }
 
-  // 9. Biome Boss Environmental Hooks
+  // 9. Physical Armored Convoy Vehicles
+  if (game.convoyVehicles?.length) {
+    const convoySite = game.rescues.find(r => r.platform?.type === 'convoy');
+    for (const truck of game.convoyVehicles) {
+      if (!truck.intact) {
+        truck.vx = 0;
+        truck.vz = 0;
+        continue;
+      }
+      if (convoySite?.platform) {
+        const prevX = truck.x;
+        const prevZ = truck.z;
+        const sampled = samplePlatform(convoySite.platform, Math.max(0, game.time - truck.slot * 1.8));
+        truck.x = sampled.x - (sampled.vx === 0 && sampled.vz === 0 ? truck.slot * 5 : 0);
+        truck.z = sampled.z;
+        truck.vx = dt > 0 ? (truck.x - prevX) / dt : 0;
+        truck.vz = dt > 0 ? (truck.z - prevZ) / dt : 0;
+      }
+      const attackers = (game.enemies || []).filter(
+        e => !e.dead && e.type !== 'boss' && e.type !== 'pylon' && dist(e, truck) < 20
+      );
+      if (attackers.length > 0) {
+        const playerShielding = dist(p, truck) < 16 && p.shield > 0;
+        if (!playerShielding) {
+          truck.hp = Math.max(0, truck.hp - attackers.length * 14 * dt);
+          if (truck.hp <= 0) {
+            truck.intact = false;
+            game.emit('convoyTruckLost', {
+              x: truck.x,
+              y: truck.y,
+              z: truck.z,
+              slot: truck.slot,
+              text: `CONVOY TRUCK 0${truck.slot + 1} DISABLED BY RAIDERS`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // 10. Biome Boss Environmental Hooks
   updateBossEnvironmentalHooks(game, dt);
 }
 
@@ -579,6 +752,14 @@ function completeSlingDelivery(game, sling, site) {
   sling.carrying = false;
   sling.completed = true;
   sling.active = false;
+  if (sling.podPose) {
+    sling.podPose.active = false;
+    sling.podPose.x = site.x;
+    sling.podPose.y = site.y;
+    sling.podPose.z = site.z;
+    sling.podPose.angleX = 0;
+    sling.podPose.angleZ = 0;
+  }
   const p = game.player;
   const pts = game._addScore(400);
   p.hp = Math.min(p.maxHp, p.hp + 12);
@@ -610,9 +791,11 @@ function updateBossEnvironmentalHooks(game, dt) {
   if (!boss || boss.dead) return;
   const name = boss.name || game.bossName;
 
-  // Whiteout / Borealis Phase 2+ Freeze Ceiling (> 23 m)
+  // Whiteout / Borealis Phase 2+ Freeze Ceiling (> 23 m), paused during Borealis EMP climb/descent window
   if ((name === 'Whiteout' || name === 'Borealis') && (boss.phase || 0) >= 1) {
-    if (p.y > 23 && (p.winchBoost ?? 0) <= 0) {
+    if (isBorealisEmpClimbWindow(game)) {
+      p.icing = Math.max(0, (p.icing ?? 0) - dt * 0.35);
+    } else if (p.y > 23 && (p.winchBoost ?? 0) <= 0) {
       p.icing = clamp((p.icing ?? 0) + dt * 0.085, 0, 1);
     } else if (p.y < 17) {
       p.icing = Math.max(0, (p.icing ?? 0) - dt * 0.22);
@@ -665,6 +848,7 @@ export function triggerWingmateActive(game) {
   const relay = game.relay, pose = relay.pose, p = game.player;
   const doctrine = game.wingmateDoctrine || 'escort';
   const callsign = PILOTS[relay.pilot]?.callsign || 'Wingmate';
+  const duration = 2.0;
 
   if (doctrine === 'escort') {
     relay.pdShieldUntil = game.time + 6.0;
@@ -672,7 +856,22 @@ export function triggerWingmateActive(game) {
       if (s.enemy && !s.dead && airDistance(s, p) < 26) s.dead = true;
     }
     const text = `${callsign}: POINT-DEFENSE DOME ONLINE (6S)`;
+    game.wingmateAction = {
+      active: true,
+      mode: 'dome',
+      doctrine,
+      duration,
+      remaining: duration,
+      callsign,
+      origin: { x: pose.x, y: pose.y, z: pose.z },
+      target: { x: p.x, y: p.y, z: p.z },
+    };
     game.emit('wingmateActive', { doctrine, x: p.x, y: p.y, z: p.z, text });
+    game.emit('wingmateOrder', {
+      x: pose.x, y: pose.y, z: pose.z,
+      targetX: p.x, targetY: p.y, targetZ: p.z,
+      mode: 'dome', doctrine, duration, text,
+    });
     return { doctrine, text };
   }
 
@@ -691,8 +890,24 @@ export function triggerWingmateActive(game) {
         });
       }
     }
+    const targetPt = main || p;
     const text = main ? `${callsign}: BREAKER ROCKET SALVO AWAY!` : `${callsign}: BREAKER OVERWATCH READY`;
+    game.wingmateAction = {
+      active: true,
+      mode: 'strike',
+      doctrine,
+      duration,
+      remaining: duration,
+      callsign,
+      origin: { x: pose.x, y: pose.y, z: pose.z },
+      target: { x: targetPt.x, y: targetPt.y ?? 18, z: targetPt.z },
+    };
     game.emit('wingmateActive', { doctrine, x: pose.x, y: pose.y, z: pose.z, text });
+    game.emit('wingmateOrder', {
+      x: pose.x, y: pose.y, z: pose.z,
+      targetX: targetPt.x, targetY: targetPt.y ?? 18, targetZ: targetPt.z,
+      mode: 'strike', doctrine, duration, text,
+    });
     return { doctrine, text };
   }
 
@@ -707,7 +922,22 @@ export function triggerWingmateActive(game) {
     if (s.enemy && s.sam && !s.dead) s.homing = null;
   }
   const text = `${callsign}: PATHFINDER FLARE CORRIDOR · RADAR & ICE CLEAR`;
+  game.wingmateAction = {
+    active: true,
+    mode: 'corridor',
+    doctrine,
+    duration,
+    remaining: duration,
+    callsign,
+    origin: { x: pose.x, y: pose.y, z: pose.z },
+    target: { x: p.x, y: p.y, z: p.z },
+  };
   game.emit('wingmateActive', { doctrine, x: p.x, y: p.y, z: p.z, text });
+  game.emit('wingmateOrder', {
+    x: pose.x, y: pose.y, z: pose.z,
+    targetX: p.x, targetY: p.y, targetZ: p.z,
+    mode: 'corridor', doctrine, duration, text,
+  });
   return { doctrine, text };
 }
 

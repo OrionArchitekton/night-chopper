@@ -37,10 +37,12 @@ function bakeStaticGeoParts(parts, { keepVertexColors = true } = {}) {
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
   const c = new THREE.Color();
+  const allIndexed = parts.length > 0 && parts.every(pt => Boolean(pt.geo?.index));
+  const allHaveUv = parts.length > 0 && parts.every(pt => Boolean(pt.geo?.getAttribute('uv')));
   const geos = parts.map(({ geo, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], color = '#ffffff' }) => {
-    const owned = geo.index ? geo.toNonIndexed() : geo.clone();
+    const owned = allIndexed ? geo.clone() : (geo.index ? geo.toNonIndexed() : geo.clone());
     for (const attrName of Object.keys(owned.attributes)) {
-      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+      if (attrName !== 'position' && attrName !== 'normal' && (attrName !== 'uv' || !allHaveUv)) {
         owned.deleteAttribute(attrName);
       }
     }
@@ -65,24 +67,59 @@ function bakeStaticGeoParts(parts, { keepVertexColors = true } = {}) {
   return merged;
 }
 
-function createSculptedRockGeometry(variant = 0) {
-  const geo = new THREE.IcosahedronGeometry(1, 1);
-  const pos = geo.attributes.position;
+function smoothSeamNormals(geo) {
+  geo.computeVertexNormals();
+  const pos = geo.getAttribute('position');
+  const norm = geo.getAttribute('normal');
+  const groups = new Map();
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const n = 0.72 + 0.44 * hash2(Math.round(x * 10), Math.round(z * 10 + y * 5), 59 + variant * 31);
+    const key = `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
+    let list = groups.get(key);
+    if (!list) {
+      list = [];
+      groups.set(key, list);
+    }
+    list.push(i);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    let nx = 0, ny = 0, nz = 0;
+    for (const idx of list) {
+      nx += norm.getX(idx);
+      ny += norm.getY(idx);
+      nz += norm.getZ(idx);
+    }
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nx /= len; ny /= len; nz /= len;
+    for (const idx of list) norm.setXYZ(idx, nx, ny, nz);
+  }
+  norm.needsUpdate = true;
+}
+
+function createSculptedRockGeometry(variant = 0) {
+  const geo = new THREE.SphereGeometry(1, 16, 12);
+  const pos = geo.attributes.position;
+  const phase = variant * 1.93;
+  for (let i = 0; i < pos.count; i++) {
+    // Snap unit sphere coords before evaluating periodic lobe functions so UV-seam twins match exactly
+    const ux = Math.round(pos.getX(i) * 1e5) / 1e5;
+    const uy = Math.round(pos.getY(i) * 1e5) / 1e5;
+    const uz = Math.round(pos.getZ(i) * 1e5) / 1e5;
+    const lobeA = Math.sin(ux * 3.1 + uz * 2.4 + phase) * Math.cos(uy * 2.7 - ux * 1.8);
+    const lobeB = Math.cos(uz * 4.2 - uy * 2.2 + phase * 1.4) * 0.5;
+    const n = 0.86 + 0.19 * lobeA + 0.11 * lobeB;
     if (variant === 1) {
-      // Faceted columnar basalt / sharp shard
-      const tier = y > 0.25 ? 0.78 : 1.05;
-      pos.setXYZ(i, x * n * 0.88 * tier, y < 0 ? y * 0.65 : y * (1.05 + n * 0.25), z * n * 0.88 * tier);
+      // Sculpted basalt / glacier rib boulder
+      const tier = uy > 0.25 ? 0.84 : 1.04;
+      pos.setXYZ(i, ux * n * 0.92 * tier, uy < 0 ? uy * 0.62 : uy * (1.02 + n * 0.22), uz * n * 0.92 * tier);
     } else if (variant === 2) {
-      // Flat drift ledge / stepped shelf
-      pos.setXYZ(i, x * (1.12 * n), y < 0 ? y * 0.45 : Math.min(0.68, y * 0.72) * n, z * (1.05 * n));
+      // Broad weathered drift shelf / tabular boulder
+      pos.setXYZ(i, ux * (1.14 * n), uy < 0 ? uy * 0.45 : Math.min(0.72, uy * 0.76) * n, uz * (1.06 * n));
     } else {
-      pos.setXYZ(i, x * n, y * (y < 0 ? 0.55 : n * 0.85), z * n);
+      pos.setXYZ(i, ux * n, uy * (uy < 0 ? 0.54 : n * 0.86), uz * n);
     }
   }
-  geo.computeVertexNormals();
+  smoothSeamNormals(geo);
   return geo;
 }
 
@@ -531,7 +568,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
   const rockGeo2 = registerGeo(createSculptedRockGeometry(2));
   const surfGeo = registerGeo(createSurfWedgeGeometry());
   const boxGeo = registerGeo(new THREE.BoxGeometry(1, 1, 1));
-  const cylGeo = registerGeo(new THREE.CylinderGeometry(1, 1, 1, 12));
+  const cylGeo = registerGeo(new THREE.CylinderGeometry(1, 1, 1, 20));
   const discGeo = registerGeo(new THREE.CircleGeometry(1, 18));
   discGeo.rotateX(-Math.PI / 2);
 
@@ -927,7 +964,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
       { geo: boxGeo, pos: [0, 6.02, 0.5], scale: [0.13, 0.1, 1.1] }
     ], { keepVertexColors: false }));
     const lampUnits = lampPostItems.map(l => ({ x: l.x, y: 0, z: l.z, sx: 1, sy: 1, sz: 1 }));
-    addInstanced('remaster-lamp-posts', lampUnitGeo, trussMat, lampUnits, 'high', true);
+    addInstanced('remaster-lamp-posts', lampUnitGeo, trussMat, lampUnits, 'high', false);
   }
   const mergedCurbMat = registerMat(new THREE.MeshStandardMaterial({
     color: '#ffffff',
@@ -1124,7 +1161,7 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     ...parkedCarBodyItems,
     ...cabinetItems.map(c => ({ ...c, color: '#' + trussMat.color.getHexString() }))
   ];
-  addInstanced('remaster-yard-props', boxGeo, propStdMat, yardPropItems, 'high', true);
+  addInstanced('remaster-yard-props', boxGeo, propStdMat, yardPropItems, 'high', false);
   addInstanced('remaster-parked-cabins', boxGeo, propGlassMat, parkedCarCabItems, 'high', false);
 
   // Biome ground clutter (reeds, snags, talus, or ice crystal shards)
@@ -1438,9 +1475,9 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
     const beamGroup = new THREE.Group();
     beamGroup.name = 'remaster-lighthouse-beam';
     beamGroup.userData.tier = 'high';
-    const lx = kind === 'islands' ? 29 : 92;
-    const lz = kind === 'islands' ? 56 : 58;
-    const ly = kind === 'islands' ? 12.6 : 11.4;
+    const lx = kind === 'islands' ? 29 : 70;
+    const lz = kind === 'islands' ? 56 : 83;
+    const ly = kind === 'islands' ? 12.6 : 11.8;
     if (kind === 'harbor') {
       const towerMat = registerMat(new THREE.MeshStandardMaterial({ color: '#e5ecec', roughness: 0.48, metalness: 0.12 }));
       const baseTower = new THREE.Mesh(cylGeo, towerMat);

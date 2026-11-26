@@ -4,7 +4,7 @@ Quantizes mesh accessors safely in Python while preserving exact node hierarchy,
 pivot origins, and FLOAT32 vertex POSITIONs:
   - INDICES: UNSIGNED_INT (5125) -> UNSIGNED_SHORT (5123) when max <= 65534
   - NORMAL: VEC3 FLOAT32 (5126) -> normalized BYTE (5120), 4-byte padded
-  - TEXCOORD_0: VEC2 FLOAT32 (5126) -> normalized UNSIGNED_SHORT (5123) when UV in [0, 1]
+  - TEXCOORD_0 / TEXCOORD_1: VEC2 FLOAT32 (5126) -> normalized UNSIGNED_SHORT (5123) when UV in [0, 1]
   - POSITION remains FLOAT32 (5126) so transforms, rotor pivots, and Box3 stay exact
 Idempotent: running a second time detects zero further optimizable accessors.
 """
@@ -191,6 +191,11 @@ def quantize_glb(path: Path):
         if roles == {"INDICES"} and comp == COMP_UINT and atype == "SCALAR":
             if arr.size == 0 or int(arr.max()) <= 65534:
                 u16 = arr.astype("<u2")
+                if u16.size >= 9 and u16.size % 3 == 0:
+                    tris = u16.reshape((-1, 3))
+                    # Reorder triangles by min-vertex / topological locality for GPU post-transform vertex cache
+                    sort_key = tris.min(axis=1).astype(np.int64) * 65536 + np.median(tris, axis=1).astype(np.int64)
+                    u16 = tris[np.argsort(sort_key, kind="stable")].reshape((-1,)).astype("<u2")
                 acc["componentType"] = COMP_USHORT
                 acc.pop("normalized", None)
                 if "min" in acc and u16.size > 0:
@@ -220,7 +225,7 @@ def quantize_glb(path: Path):
             used_khr_quant = True
             any_changed = True
 
-        elif roles == {"TEXCOORD_0"} and comp == COMP_FLOAT and atype == "VEC2":
+        elif roles and roles.issubset({"TEXCOORD_0", "TEXCOORD_1"}) and comp == COMP_FLOAT and atype == "VEC2":
             if arr.size == 0 or (
                 np.all(np.isfinite(arr))
                 and float(arr.min()) >= -1e-4

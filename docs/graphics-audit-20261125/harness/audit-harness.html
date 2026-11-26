@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Night Chopper Graphics Audit Harness</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #071019; }
+    #game-canvas { display: block; width: 100vw; height: 100vh; }
+    #minimap, #world-labels, #target-lock, #salvo-locks, #target-pointer, #threat-pointer, #boss-hud, #hud { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <section id="hud" hidden>
+    <div id="toast" hidden></div>
+    <div id="boss-hud" hidden></div>
+    <canvas id="minimap" width="180" height="180"></canvas>
+    <div id="world-labels"></div>
+    <div id="target-pointer" hidden><span></span><small></small></div>
+    <div id="threat-pointer" hidden><span></span><small></small></div>
+    <div id="target-lock" hidden><span>LOCK</span></div>
+    <div id="salvo-locks"></div>
+  </section>
+  <script type="module" src="./audit-harness.js"></script>
+</body>
+</html>

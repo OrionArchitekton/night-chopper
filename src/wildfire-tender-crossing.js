@@ -51,3 +51,68 @@ export function updateTenderCrossing(hazard, tender, time) {
   }
   return notice;
 }
+
+/**
+ * Structured HUD & audio state query for Stage 8 Wildfire Tender Crossing (GAME-11 / SND-017).
+ */
+export function getTenderCrossingHudState(hazard, tender, time = 0) {
+  if (!hazard || tender?.platform?.type !== 'convoy') return null;
+  if (tender.status !== 'aboard' && tender.status !== 'safe') {
+    return {
+      active: false,
+      phase: 'standby',
+      badge: 'FOAM TENDER',
+      label: 'Rescue East-Road Crew to Arm Monitor',
+      countdownSeconds: null,
+      sprayRemaining: 0,
+      corridorOpen: false,
+    };
+  }
+  const state = hazard.tenderCrossing;
+  if (!state || state.phase === 'armed') {
+    const countdownSeconds = secondsToPass(tender);
+    return {
+      active: true,
+      phase: 'armed',
+      badge: 'PUMP PRIMED',
+      label: `East-road pass in ${countdownSeconds}s`,
+      countdownSeconds,
+      sprayRemaining: 0,
+      corridorOpen: false,
+    };
+  }
+  if (state.phase === 'spray') {
+    const sprayRemaining = Math.max(0, (state.sprayUntil ?? time) - time);
+    return {
+      active: true,
+      phase: 'spray',
+      badge: 'FOAM MONITOR',
+      label: `Spraying firebreak (${sprayRemaining.toFixed(1)}s)`,
+      countdownSeconds: 0,
+      sprayRemaining,
+      corridorOpen: false,
+      target: { ...state.target },
+    };
+  }
+  if (state.phase === 'open') {
+    return {
+      active: true,
+      phase: 'open',
+      badge: 'STEAM CORRIDOR',
+      label: 'East burn suppressed - cross now',
+      countdownSeconds: 0,
+      sprayRemaining: 0,
+      corridorOpen: true,
+      target: { ...state.target },
+    };
+  }
+  return {
+    active: false,
+    phase: 'spent',
+    badge: 'FOAM SPENT',
+    label: 'East burn re-igniting next cycle',
+    countdownSeconds: null,
+    sprayRemaining: 0,
+    corridorOpen: false,
+  };
+}

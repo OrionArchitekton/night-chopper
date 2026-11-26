@@ -12,11 +12,16 @@ const FOLIAGE_ATLAS_URLS = {
 
 const FOLIAGE_QUADRANTS = {
   pine: [0, 0],
+  palm: [0, 0],
   broadleaf: [1, 0],
   cypress: [0, 1],
   spruce: [1, 1],
   snag: [1, 1]
 };
+
+export function shouldRetirePolyhedralTrees(quality = 'high') {
+  return quality === 'high' || quality === 'medium';
+}
 
 const BIOME_FOLIAGE = {
   harbor: {
@@ -46,15 +51,15 @@ const BIOME_FOLIAGE = {
     ember: 0
   },
   islands: {
-    style: 'pine',
+    style: 'palm',
     count: 56,
-    fullness: 1.04,
-    minHeight: 4.0,
-    maxHeight: 6.5,
-    widthScale: 1.12,
-    bark: '#4e4139',
-    palette: ['#2c625b', '#3a7467', '#4b8673'],
-    roughness: 0.82,
+    fullness: 1.06,
+    minHeight: 4.4,
+    maxHeight: 7.2,
+    widthScale: 1.18,
+    bark: '#5c4a3c',
+    palette: ['#2c6c56', '#3c8064', '#529672'],
+    roughness: 0.76,
     frost: 0,
     ember: 0
   },
@@ -536,14 +541,22 @@ function createBranchingTrunkGeometry(style = 'pine') {
   const cTip = style === 'snag' ? [0.48, 0.42, 0.40] : [0.98, 0.95, 0.90];
   const cEmber = [1.0, 0.72, 0.42];
 
-  // Segmented tapered main trunk with subtle natural sway
-  const spine = [
-    [0, 0.0, 0, 0.115, cRoot],
-    [0.01, 0.22, -0.005, 0.068, cMid],
-    [-0.012, 0.48, 0.01, 0.048, cMid],
-    [0.008, 0.74, -0.006, 0.030, cTip],
-    [0, 0.94, 0, 0.012, cTip]
-  ];
+  //Segmented tapered main trunk with subtle natural sway
+  const spine = style === 'palm'
+    ? [
+        [0, 0.0, 0, 0.105, cRoot],
+        [0.032, 0.24, 0.012, 0.072, cMid],
+        [0.048, 0.52, -0.008, 0.056, cMid],
+        [0.022, 0.76, -0.014, 0.046, cTip],
+        [0, 0.90, 0, 0.052, cTip]
+      ]
+    : [
+        [0, 0.0, 0, 0.115, cRoot],
+        [0.01, 0.22, -0.005, 0.068, cMid],
+        [-0.012, 0.48, 0.01, 0.048, cMid],
+        [0.008, 0.74, -0.006, 0.030, cTip],
+        [0, 0.94, 0, 0.012, cTip]
+      ];
   for (let i = 0; i < spine.length - 1; i++) {
     const a = spine[i];
     const b = spine[i + 1];
@@ -551,12 +564,12 @@ function createBranchingTrunkGeometry(style = 'pine') {
   }
 
   // Primary branching limbs reaching into the foliage crown
-  const branchCount = style === 'snag' ? 6 : 5;
+  const branchCount = style === 'palm' ? 6 : style === 'snag' ? 6 : 5;
   for (let i = 0; i < branchCount; i++) {
-    const t = 0.34 + (i / branchCount) * 0.46;
-    const yaw = i * 2.399963 + 0.4;
-    const reach = style === 'cypress' ? 0.16 : (0.36 - (t - 0.34) * 0.28);
-    const rise = style === 'cypress' ? 0.22 : 0.14;
+    const t = style === 'palm' ? 0.86 : (0.34 + (i / branchCount) * 0.46);
+    const yaw = style === 'palm' ? (i * TAU) / branchCount : (i * 2.399963 + 0.4);
+    const reach = style === 'palm' ? 0.22 : style === 'cypress' ? 0.16 : (0.36 - (t - 0.34) * 0.28);
+    const rise = style === 'palm' ? 0.06 : style === 'cypress' ? 0.22 : 0.14;
     const p0 = [0, t, 0];
     const p1 = [Math.cos(yaw) * reach, t + rise, Math.sin(yaw) * reach];
     const endCol = style === 'snag' && i % 2 === 0 ? cEmber : cTip;
@@ -636,7 +649,17 @@ function createFoliageCardsGeometry(config) {
   const outer = config.ember > 0 ? [1.05, 0.94, 0.88] : [1.02, 1.04, 1.0];
   const f = config.fullness;
 
-  if (config.style === 'cypress') {
+  if (config.style === 'palm') {
+    for (let i = 0; i < 8; i++) {
+      const yaw = (i * TAU) / 8;
+      const pitch = i % 2 === 0 ? 1.18 : 1.04;
+      appendCamberedCard(out, [0, 0.84, 0], yaw, pitch, 0.48 * f, 0.78 * f, 0.16, inner, outer);
+    }
+    for (let i = 0; i < 4; i++) {
+      const yaw = (i * TAU) / 4 + 0.39;
+      appendCamberedCard(out, [0, 0.89, 0], yaw, 0.68, 0.38 * f, 0.54 * f, 0.11, inner, outer);
+    }
+  } else if (config.style === 'cypress') {
     for (let i = 0; i < 3; i++) {
       const yaw = (i * Math.PI) / 3;
       appendCamberedCard(out, [0, 0.22, 0], yaw, 0, 0.56 * f, 0.84, 0.08, inner, outer);
@@ -708,7 +731,7 @@ function attachFoliageWindAndWash(material, tag, uniforms, { frost = 0, ember = 
       'uniform vec2 uWindVec;',
       'uniform float uTime;',
       'uniform float uSwayAmp;',
-      isCard ? 'varying vec2 vFoliageCardUv;' : ''
+      isCard ? 'varying vec2 vFoliageCardUv;\nvarying float vFoliageWorldNormalY;' : ''
     ].filter(Boolean).join('\n') + '\n';
 
     const beginAnchor = '#include <begin_vertex>';
@@ -725,6 +748,8 @@ function attachFoliageWindAndWash(material, tag, uniforms, { frost = 0, ember = 
           fCol2 = instanceMatrix[2].xyz;
           fInstOrigin = instanceMatrix[3].xyz;
         #endif
+        ${isCard ? `vec3 fWorldNorm = normalize(mat3(modelMatrix) * normalize(fCol0 * objectNormal.x + fCol1 * objectNormal.y + fCol2 * objectNormal.z));
+        vFoliageWorldNormalY = fWorldNorm.y;` : ''}
         vec4 fWorldV = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
           fWorldV = instanceMatrix * fWorldV;
@@ -763,10 +788,11 @@ function attachFoliageWindAndWash(material, tag, uniforms, { frost = 0, ember = 
     }
 
     if (isCard && (frost > 0 || ember > 0) && shader.fragmentShader.includes('#include <emissivemap_fragment>')) {
-      shader.fragmentShader = `uniform float uTime;\nvarying vec2 vFoliageCardUv;\n` +
+      shader.fragmentShader = `uniform float uTime;\nvarying vec2 vFoliageCardUv;\nvarying float vFoliageWorldNormalY;\n` +
         shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          ${frost > 0 ? `float fFrostRim = smoothstep(0.55, 0.96, vFoliageCardUv.y) * ${frost.toFixed(2)};
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.94, 0.99), fFrostRim * 0.55);` : ''}
+          ${frost > 0 ? `float fUpwardSnow = smoothstep(0.14, 0.78, abs(vFoliageWorldNormalY));
+          float fFrostRim = clamp(smoothstep(0.36, 0.94, vFoliageCardUv.y) * (0.45 + 0.55 * fUpwardSnow) + fUpwardSnow * 0.28, 0.0, 1.0) * ${frost.toFixed(2)};
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.95, 1.0), fFrostRim * 0.68);` : ''}
           ${ember > 0 ? `float fEmberTip = pow(smoothstep(0.68, 1.0, vFoliageCardUv.y), 1.6) * ${ember.toFixed(2)};
           float fEmberGlow = 0.65 + 0.35 * sin(uTime * 4.2 + vFoliageCardUv.x * 14.0);
           totalEmissiveRadiance += vec3(1.0, 0.38, 0.08) * fEmberTip * fEmberGlow * 1.35;` : ''}
@@ -826,9 +852,14 @@ function collectPlacements(world, mission, config) {
     const sample = sampler.sample(x, z);
     if (sample.dLand > -1.4 || sample.dPad < minPadD) continue;
 
-    const h = config.minHeight + rand() * (config.maxHeight - config.minHeight);
-    const w = h * 0.56 * config.widthScale * (0.88 + rand() * 0.24);
+    const baseH = (config.minHeight + config.maxHeight) * 0.5;
+    const scaleJitter = 0.75 + rand() * 0.60;
+    const h = baseH * scaleJitter;
+    const w = h * 0.56 * config.widthScale * (0.82 + rand() * 0.36);
     const tone = config.palette[Math.floor(rand() * config.palette.length)];
+    const hueShift = (rand() - 0.5) * 0.06;
+    const satShift = (rand() - 0.5) * 0.08;
+    const lumShift = (rand() - 0.5) * 0.09;
     placements.push({
       x,
       y: sample.y - 0.08,
@@ -838,7 +869,10 @@ function collectPlacements(world, mission, config) {
       tiltZ: (rand() - 0.5) * 0.06,
       height: h,
       width: w,
-      tone
+      tone,
+      hueShift,
+      satShift,
+      lumShift
     });
   }
   return placements;
@@ -917,6 +951,9 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
     trunksMesh.setMatrixAt(i, dummy.matrix);
     cardsMesh.setMatrixAt(i, dummy.matrix);
     cInstance.set(p.tone);
+    if (p.hueShift || p.satShift || p.lumShift) {
+      cInstance.offsetHSL(p.hueShift || 0, p.satShift || 0, p.lumShift || 0);
+    }
     cardsMesh.setColorAt(i, cInstance);
   }
   trunksMesh.count = placements.length;
@@ -1102,6 +1139,7 @@ export function createFoliageCardCanopy(world = {}, mission = {}, options = {}) 
 
   root.userData = {
     biome: kind,
+    foliageStyle: config.style,
     trunks: trunksMesh,
     cards: cardsMesh,
     uniforms,

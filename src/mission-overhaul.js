@@ -1,7 +1,8 @@
-import { WORLD, clamp, dist } from './config.js';
+import { WORLD, clamp, dist, resolveLoadoutEffects } from './config.js';
 import { airDistance } from './air-combat.js';
 import { createSarMissionState } from './gameplay-state.js';
 import { applyRadioBranchExpansion } from './mission-expansion.js';
+import { canStartOptionalCrisis, markOptionalCrisisStarted } from './sortie-director.js';
 
 export const STAGE_TWISTS = [
   {
@@ -176,8 +177,8 @@ export function stageTwistFor(stage = 0) {
   return STAGE_TWISTS[index];
 }
 
-export function cabinCapacityFor(aircraft = 'helicopter', upgrades = {}, tacticalMod = 'standard') {
-  return createSarMissionState(0, { aircraft, upgrades, tacticalMod }).cabinCapacity;
+export function cabinCapacityFor(aircraft = 'helicopter', upgrades = {}, tacticalMod = 'standard', specializations = {}) {
+  return resolveLoadoutEffects({ aircraft, upgrades, tacticalMod, specializations }).cabinCapacity;
 }
 
 export function activeUrgentRescue(game) {
@@ -450,6 +451,8 @@ function triggerDynamicUrgentCall(game) {
   if (!game.urgentRescuesEnabled || game.endless) return;
   const maxCalls = game.totalRescues >= 6 ? 2 : 1;
   if ((game.midSortieUrgentCount || 0) >= maxCalls) return;
+  if (activeUrgentRescue(game)) return;
+  if (!canStartOptionalCrisis(game, 'mid_sortie_urgent')) return;
 
   const nextCallNum = (game.midSortieUrgentCount || 0) + 1;
   const minTime = nextCallNum === 1 ? 24 : 58;
@@ -468,6 +471,7 @@ function triggerDynamicUrgentCall(game) {
   const duration = 40;
   game.urgentSiteIndex = pick.index;
   pick.urgentUntil = game.time + duration;
+  markOptionalCrisisStarted(game, 'mid_sortie_urgent');
   const num = String(pick.index + 1).padStart(2, '0');
   const lines = URGENT_CALLOUTS[game.mission.mapKind] || URGENT_CALLOUTS.harbor;
   const flavor = lines[(nextCallNum - 1) % lines.length];
@@ -536,6 +540,7 @@ function maybeTriggerRadioOrder(game) {
   }
   if (game.radioOrderTriggered) return;
   if (game.time < 22 && game.rescuedCount < 1) return;
+  if (!canStartOptionalCrisis(game, 'radio_choice')) return;
   game.radioOrderTriggered = true;
 
   const options = buildRadioBranches(game);
@@ -544,6 +549,7 @@ function maybeTriggerRadioOrder(game) {
     expiresAt: game.time + 7.5,
     resolved: false
   };
+  markOptionalCrisisStarted(game, 'radio_choice');
   game.emit('radioChoice', {
     options,
     text: `RADIO DISPATCH · [1] ${options[0].short.toUpperCase()} (+${options[0].reward}) OR [2] ${options[1].short.toUpperCase()} (+${options[1].reward})`
@@ -603,8 +609,8 @@ export function updateStageOverhaul(game, dt) {
 
   clearExpiredZoneLocks(game);
   updateJammerEffects(game);
-  triggerDynamicUrgentCall(game);
   maybeTriggerRadioOrder(game);
+  triggerDynamicUrgentCall(game);
 
   // Stage 2 (Afterlight) searchlight corridor restore: flying briefly inside a searchlight illuminates a blacked-out capacitor lock if still locked
   // Stage 4 (Frostline) Rotor / Wing Icing buildup at sustained high/exposed altitude
@@ -698,6 +704,10 @@ export function bossDamageMultiplier(game, boss) {
   if (!boss || boss.type !== 'boss') return 1;
   const linkedPylons = (game.enemies || []).filter(e => !e.dead && e.type === 'pylon' && e.bossId === boss.id);
   if (linkedPylons.length > 0) return 0.42;
+  const linkedEscorts = (game.enemies || []).filter(e => !e.dead && e.bossGuardId === boss.id);
+  if (linkedEscorts.length > 0) return boss.phaseDefenseMode === 'ew_jammer_node' ? 0.55 : 0.62;
+  if ((boss.cryoArmorUntil ?? 0) > (game.time ?? 0) && (boss.coolantStaggerUntil ?? 0) <= (game.time ?? 0)) return 0.58;
+  if ((boss.thermalArmorUntil ?? 0) > (game.time ?? 0) && (boss.coolantStaggerUntil ?? 0) <= (game.time ?? 0)) return 0.55;
   return 1;
 }
 
@@ -713,6 +723,23 @@ function clearPylonLocation(game, boss, angle, radius = 20) {
   };
 }
 
+export const BOSS_DEFENSE_BY_STAGE = [
+  'relay_pylons',       // Stage 1: Harbor Warden
+  'wing_escort',        // Stage 2: Crosswind
+  'ew_jammer_node',     // Stage 3: Blackout
+  'relay_pylons',       // Stage 4: Redline
+  'cryo_vent_armor',    // Stage 5: Whiteout
+  'citadel_bastion',    // Stage 6: Daybreak
+  'ew_jammer_node',     // Stage 7: Maelstrom
+  'thermal_overcharge', // Stage 8: Firebrand
+  'relay_pylons',       // Stage 9: Borealis
+  'caldera_seeker_wing' // Stage 10: Tempest
+];
+
+export function bossDefenseModeForStage(stage = 0) {
+  return BOSS_DEFENSE_BY_STAGE[clamp(Math.floor(stage || 0), 0, BOSS_DEFENSE_BY_STAGE.length - 1)] || 'relay_pylons';
+}
+
 export function handleBossPhaseShift(game, boss) {
   if (!game.missionOverhaul || !boss || boss.dead || boss.type !== 'boss') return;
   const ratio = boss.hp / Math.max(1, boss.maxHp);
@@ -722,10 +749,12 @@ export function handleBossPhaseShift(game, boss) {
 
   boss.phaseMilestone = nextMilestone;
   boss.phase = Math.max(boss.phase || 0, nextMilestone);
+  const defenseMode = BOSS_DEFENSE_BY_STAGE[game.stage] || 'relay_pylons';
+  boss.phaseDefenseMode = defenseMode;
 
-  // Clear old leftover pylons before spawning fresh phase pylons
+  // Clear old leftover pylons/guards before spawning fresh phase defenses
   for (const e of game.enemies) {
-    if (!e.dead && e.type === 'pylon' && e.bossId === boss.id) e.dead = true;
+    if (!e.dead && (e.type === 'pylon' && e.bossId === boss.id)) e.dead = true;
   }
 
   // Reposition boss dynamically across the arena
@@ -737,36 +766,79 @@ export function handleBossPhaseShift(game, boss) {
     boss.z = targetZ;
   }
 
-  // Capacitor destructibles still intact empower boss shield pylons; destroying capacitors weakens pylons by 35%
   const activeCapCount = (game.destructibles || []).filter(d => !d.dead && d.kind === 'capacitor').length;
   const weakenRatio = game.capacitorWeakenedBoss ? (game.tacticalLinks?.pylonWeakenRatio ?? 0.35) : 0;
   const pylonHpScale = activeCapCount > 0 ? 1.4 : Math.max(0.25, 1 - weakenRatio);
 
-  // Deploy 2 shield relay pylons around the boss (unless Phase 1 stripped by Downed Spotter)
   const spawnedPylons = [];
   const skipPhase1Pylons = nextMilestone === 1 && game.bossShieldStripped;
-  if (!skipPhase1Pylons) {
-    for (let i = 0; i < 2; i++) {
-      const a = awayAngle + (i === 0 ? Math.PI * 0.45 : -Math.PI * 0.45);
-      const pos = clearPylonLocation(game, boss, a, 18);
-      const pylon = game.spawnEnemy(pos.x, pos.z, 'pylon');
-      pylon.bossId = boss.id;
-      pylon.hp = Math.round(pylon.hp * pylonHpScale);
-      pylon.maxHp = pylon.hp;
-      pylon.y = clamp(boss.y - 2 + i * 2, 12, 26);
-      spawnedPylons.push(pylon);
+  let phaseBanner = '';
+
+  if (defenseMode === 'relay_pylons') {
+    if (!skipPhase1Pylons) {
+      for (let i = 0; i < 2; i++) {
+        const a = awayAngle + (i === 0 ? Math.PI * 0.45 : -Math.PI * 0.45);
+        const pos = clearPylonLocation(game, boss, a, 18);
+        const pylon = game.spawnEnemy(pos.x, pos.z, 'pylon');
+        pylon.bossId = boss.id;
+        pylon.hp = Math.round(pylon.hp * pylonHpScale);
+        pylon.maxHp = pylon.hp;
+        pylon.y = clamp(boss.y - 2 + i * 2, 12, 26);
+        spawnedPylons.push(pylon);
+      }
     }
+    phaseBanner = skipPhase1Pylons
+      ? `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · SHIELD RELAYS PRE-STRIPPED!`
+      : `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · BREAK ${activeCapCount > 0 ? 'CAPACITOR-CHARGED ' : ''}RELAY PYLONS!`;
+  } else if (defenseMode === 'wing_escort' || defenseMode === 'caldera_seeker_wing') {
+    if (!skipPhase1Pylons) {
+      const count = defenseMode === 'caldera_seeker_wing' ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const a = awayAngle + (i === 0 ? 0.65 : -0.65);
+        const pos = clearPylonLocation(game, boss, a, 20);
+        const wing = game.spawnEnemy(pos.x, pos.z, 'interceptor');
+        wing.bossGuardId = boss.id;
+        wing.pass = { phase: 'patrol', bank: 0, direction: 0, remaining: 0, feedbackUntil: 0 };
+      }
+    }
+    phaseBanner = `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · DROP ESCORT INTERCEPTORS!`;
+  } else if (defenseMode === 'ew_jammer_node') {
+    if (!skipPhase1Pylons) {
+      const pos = clearPylonLocation(game, boss, awayAngle + 0.5, 19);
+      const jam = game.spawnEnemy(pos.x, pos.z, 'jammer');
+      jam.bossGuardId = boss.id;
+    }
+    phaseBanner = `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · DESTROY EW SHROUD NODE!`;
+  } else if (defenseMode === 'citadel_bastion') {
+    if (!skipPhase1Pylons) {
+      const pos = clearPylonLocation(game, boss, awayAngle + 0.4, 17);
+      const guard = game.spawnEnemy(pos.x, pos.z, 'shield');
+      guard.bossGuardId = boss.id;
+    }
+    phaseBanner = `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · FLANK BASTION AEGIS ESCORT!`;
+  } else if (defenseMode === 'cryo_vent_armor') {
+    if (!skipPhase1Pylons) {
+      boss.cryoArmorUntil = (game.time ?? 0) + 9.0;
+    }
+    phaseBanner = `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · CRYO SHELL ACTIVE - DUMP COOLANT OR ROCKET!`;
+  } else if (defenseMode === 'thermal_overcharge') {
+    if (!skipPhase1Pylons) {
+      boss.thermalArmorUntil = (game.time ?? 0) + 9.0;
+    }
+    phaseBanner = `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · HEAT SHIELD OVERCHARGED - COOLANT DOUSE!`;
   }
 
-  // Summon tactical wing escort (respecting arena cap)
-  const activeNonBoss = game.enemies.filter(e => !e.dead && e.type !== 'boss' && e.type !== 'pylon').length;
-  if (activeNonBoss < 3) {
-    const wingPos = clearPylonLocation(game, boss, awayAngle + Math.PI, 22);
-    if (dist(wingPos, game.player) > 18) {
-      const wingType = nextMilestone === 2 ? 'jammer' : 'interceptor';
-      const escort = game.spawnEnemy(wingPos.x, wingPos.z, wingType);
-      if (wingType === 'interceptor') {
-        escort.pass = { phase: 'patrol', bank: 0, direction: 0, remaining: 0, feedbackUntil: 0 };
+  // Summon tactical wing escort on relay_pylon stages if arena is light
+  if (defenseMode === 'relay_pylons') {
+    const activeNonBoss = game.enemies.filter(e => !e.dead && e.type !== 'boss' && e.type !== 'pylon').length;
+    if (activeNonBoss < 3) {
+      const wingPos = clearPylonLocation(game, boss, awayAngle + Math.PI, 22);
+      if (dist(wingPos, game.player) > 18) {
+        const wingType = nextMilestone === 2 ? 'jammer' : 'interceptor';
+        const escort = game.spawnEnemy(wingPos.x, wingPos.z, wingType);
+        if (wingType === 'interceptor') {
+          escort.pass = { phase: 'patrol', bank: 0, direction: 0, remaining: 0, feedbackUntil: 0 };
+        }
       }
     }
   }
@@ -774,14 +846,13 @@ export function handleBossPhaseShift(game, boss) {
   boss.cd = Math.min(boss.cd || 2, 1.35);
   game.emit('bossPhaseShift', {
     phase: nextMilestone + 1,
+    defenseMode,
     bossName: boss.name || game.bossName,
     pylonIds: spawnedPylons.map(p => p.id),
     capacitorBoosted: activeCapCount > 0,
     x: boss.x,
     y: boss.y,
     z: boss.z,
-    text: skipPhase1Pylons
-      ? `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · SHIELD RELAYS PRE-STRIPPED!`
-      : `${String(boss.name || game.bossName).toUpperCase()} PHASE ${nextMilestone + 1} · BREAK ${activeCapCount > 0 ? 'CAPACITOR-CHARGED ' : ''}RELAY PYLONS!`
+    text: phaseBanner
   });
 }

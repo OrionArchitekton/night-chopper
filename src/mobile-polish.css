@@ -95,9 +95,11 @@ body.touch .keyboard-specific { display: none !important; }
 .touch .touch-buttons #touch-fire { width: 64px; height: 64px; min-width: 44px; min-height: 44px; font-size: 12px; box-shadow: 0 3px 18px #e9915626; }
 .touch .touch-buttons button:active { background: #2a5367; border-color: #d1eff6; }
 .touch .touch-buttons #touch-fire:active { background: #ffd0a9; border-color: #ffe1c9; }
+.touch .touch-buttons #touch-suppress { color: #8ef5ff; font-variant-numeric: tabular-nums; }
 .touch .touch-buttons #touch-shield[data-ready=false],
 .touch .touch-buttons #touch-rocket[data-ready=false],
 .touch .touch-buttons #touch-flare[data-ready=false],
+.touch .touch-buttons #touch-suppress[data-ready=false],
 .touch .touch-buttons #touch-wingmateCmd[data-ready=false] { color: #a0b6c3; background: #102235e6; border-color: #7295a65c; box-shadow: none; }
 .touch .touch-buttons #touch-shield { font-variant-numeric: tabular-nums; }
 .touch .touch-buttons #touch-boost { position: relative; overflow: hidden; }
@@ -149,12 +151,12 @@ body.touch .keyboard-specific { display: none !important; }
   .touch .mission-copy b { font-size: 13px; line-height: 1.3; }
   .touch .footer-baseline > span:first-child { font-size: 7px; letter-spacing: .8px; }
 
-  .touch .hud-top { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 8px; padding-top: calc(10px + var(--safe-top)); padding-bottom: 10px; }
+  .touch .hud-top { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px 44px; gap: 6px; padding-top: calc(6px + var(--safe-top)); padding-bottom: 6px; }
   .touch .hud-brand, .touch .score-readout { display: none; }
-  .touch .mission-readout { border: 0; padding: 0; gap: 5px; }
+  .touch .mission-readout { border: 0; padding: 0; gap: 4px; }
   .touch .mission-readout > span { font-size: 8px; letter-spacing: .5px; }
   .touch .mission-readout strong { font-size: 11px; line-height: 1.3; }
-  .touch #rescue-strip { top: calc(70px + var(--safe-top)); right: max(17px, var(--safe-right)); gap: 10px; font-size: 8px; letter-spacing: .3px; min-height: 24px; }
+  .touch #rescue-strip { top: calc(56px + var(--safe-top)); right: max(17px, var(--safe-right)); gap: 8px; font-size: 8px; letter-spacing: .3px; min-height: 22px; }
   .touch .rescue-counter { white-space: nowrap; }
   .touch .rescue-counter > span { font-size: 19px; letter-spacing: 1px; margin-right: 5px; }
   .touch #flight-timer { margin-left: auto; font-size: 9px; }
@@ -236,12 +238,12 @@ body.touch .keyboard-specific { display: none !important; }
   .touch .mission-terrain { display: none; }
   .touch .footer-baseline { display: none; }
 
-  .touch .hud-top { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 9px; padding: calc(8px + var(--safe-top)) max(14px, var(--safe-right)) 5px max(14px, var(--safe-left)); }
+  .touch .hud-top { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px 44px; gap: 6px; padding: calc(4px + var(--safe-top)) max(12px, var(--safe-right)) 4px max(12px, var(--safe-left)); }
   .touch .hud-brand, .touch .score-readout { display: none; }
-  .touch .mission-readout { border: 0; padding-left: 0; gap: 4px; }
+  .touch .mission-readout { border: 0; padding-left: 0; gap: 3px; }
   .touch .mission-readout > span { font-size: 8px; letter-spacing: .6px; }
-  .touch .mission-readout strong { font-size: 11px; line-height: 1.3; max-width: none; }
-  .touch #rescue-strip { top: calc(61px + var(--safe-top)); left: max(14px, var(--safe-left)); right: max(14px, var(--safe-right)); gap: 14px; font-size: 8px; letter-spacing: .3px; min-height: 20px; }
+  .touch .mission-readout strong { font-size: 11px; line-height: 1.25; max-width: none; }
+  .touch #rescue-strip { top: calc(50px + var(--safe-top)); left: max(14px, var(--safe-left)); right: auto; gap: 10px; font-size: 8px; letter-spacing: .3px; min-height: 20px; }
   .touch .rescue-counter > span { font-size: 17px; margin-right: 5px; }
   .touch #flight-timer { margin-left: 0; font-size: 9px; }
   .touch #aircraft-status { display: none; }
@@ -261,7 +263,7 @@ body.touch .keyboard-specific { display: none !important; }
   .touch .touch-buttons { right: max(12px, var(--safe-right)); bottom: calc(14px + var(--safe-bottom)); gap: 5px; }
   .touch .touch-buttons button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 7.5px; }
   .touch .touch-buttons #touch-fire { width: 58px; height: 58px; min-width: 44px; min-height: 44px; font-size: 11px; }
-  .touch .hud-bottom { left: calc(max(14px, var(--safe-left)) + 114px); right: calc(max(14px, var(--safe-right)) + 178px); bottom: calc(14px + var(--safe-bottom)); gap: 12px; }
+  .touch .hud-bottom { left: calc(max(14px, var(--safe-left)) + 110px); right: calc(max(12px, var(--safe-right)) + 216px); bottom: calc(14px + var(--safe-bottom)); gap: 10px; }
   .touch .hull-panel { width: 118px; flex: 0 0 118px; padding: 7px 0; }
   .touch .hull-panel > .field-label { font-size: 7px; letter-spacing: 0; }
   .touch .hull-panel > .field-label > b { font-size: 7px; letter-spacing: 0; }
@@ -290,7 +292,7 @@ body.touch .keyboard-specific { display: none !important; }
   .touch #menu { grid-template-columns: 1fr; }
   .touch .hero { grid-column: 1; max-width: 370px; }
   .touch .menu-footer { grid-column: 1; grid-row: 3; }
-  .touch .hud-bottom { left: calc(max(14px, var(--safe-left)) + 112px); right: calc(max(14px, var(--safe-right)) + 178px); gap: 8px; }
+  .touch .hud-bottom { left: calc(max(14px, var(--safe-left)) + 108px); right: calc(max(12px, var(--safe-right)) + 216px); gap: 8px; }
   .touch .hull-panel { width: 96px; flex-basis: 96px; }
   .touch .hull-panel > .field-label { font-size: 6px; }
   .touch .weapon-readouts { gap: 9px; }

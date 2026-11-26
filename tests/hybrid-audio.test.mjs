@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AudioEngine } from '../src/audio.js';
+import { AudioEngine, computeSpatialCue, getHarmonicContext } from '../src/audio.js';
 import { AcousticSampleBank, ACOUSTIC_CUE_FILES } from '../src/audio-samples.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
@@ -211,13 +211,20 @@ test('Hybrid Audio manifest, Ogg Opus bank, SHA-256 checksums, size budget, peak
   assert.ok(sumBytes <= 1.6 * 1024 * 1024, `total public/audio bytes ${sumBytes} exceeds 1.6 MiB`);
   assert.ok(manifest.maxPeakDbfs < -0.8, `manifest maxPeakDbfs ${manifest.maxPeakDbfs} must be < -0.8 dBFS`);
 
-  // Verify zero banned long dashes across all WP-07 files
+  // Verify zero banned long dashes across all audio modules, scripts, manifests, tests, and Wave 0/1 evidence
   const wp07Files = [
     'dev/audio_bake/build_acoustic_bank.py',
+    'dev/audio_bake/build_radio_pack.py',
+    'dev/audio_bake/verify_audio_bank.py',
+    'dev/audio_bake/verify_live_mix.py',
+    'docs/studio-transformation/evidence/wave0-audio-verification.md',
     'public/audio/manifest.json',
     'public/licenses/AUDIO-PROVENANCE.md',
     'src/audio-samples.js',
     'src/audio.js',
+    'tests/audio-bank-quality.test.mjs',
+    'tests/audio-coverage.test.mjs',
+    'tests/audio-wave2-wave3.test.mjs',
     'tests/hybrid-audio.test.mjs'
   ];
   for (const rel of wp07Files) {
@@ -363,16 +370,31 @@ test('AudioEngine 4-bus mixer clamps & routes sfx/ambience/music/master, applies
     assert.ok(audio.musicFilter.connected.includes(audio.musicDuckGain));
     assert.ok(audio.musicDuckGain.connected.includes(audio.musicVolumeBus));
 
-    // Verify midrange de-masking parametric notch (~520 Hz, negative Q gain) on rotor/weather bed
+    // Verify midrange de-masking parametric notch (~520 Hz, single gentle -2.5..-4.0 dB pocket) on weather bed ONLY,
+    // while rotorBus routes through dedicated aircraftDuckGain -> aircraftBus -> sfxBus (SND-001, SND-008)
+    assert.ok(audio.aircraftBus, 'expected dedicated aircraftBus node');
+    assert.ok(audio.aircraftDuckGain, 'expected dedicated aircraftDuckGain node');
+    assert.ok(audio.rotorBus.connected.includes(audio.aircraftDuckGain), 'rotorBus must feed aircraftDuckGain');
+    assert.ok(audio.aircraftDuckGain.connected.includes(audio.aircraftBus), 'aircraftDuckGain must feed aircraftBus');
+    assert.ok(audio.aircraftBus.connected.includes(audio.sfxBus), 'aircraftBus must feed sfxBus (Effects slider), NOT ambienceBus');
+    assert.equal(audio.rotorBus.connected.includes(audio.ambienceDeMaskFilter), false, 'rotorBus must NOT feed ambienceDeMaskFilter');
+
     assert.ok(audio.ambienceDeMaskFilter, 'expected midrange de-masking filter');
     assert.equal(audio.ambienceDeMaskFilter.type, 'peaking');
     assert.ok(Math.abs(audio.ambienceDeMaskFilter.frequency.value - 520) <= 25);
     assert.ok(audio.ambienceDeMaskFilter.Q.value > 0.5);
-    assert.ok(audio.ambienceDeMaskFilter.gain.value < -2.0, 'expected negative dB gain cut on ~520 Hz notch');
-    assert.ok(audio.rotorBus.connected.includes(audio.ambienceDeMaskFilter));
+    assert.ok(audio.ambienceDeMaskFilter.gain.value <= -2.0 && audio.ambienceDeMaskFilter.gain.value >= -4.0, 'expected single gentle -2.0..-4.0 dB cut on ~520 Hz notch');
     assert.ok(audio.weatherBus.connected.includes(audio.ambienceDeMaskFilter));
     assert.ok(audio.ambienceDeMaskFilter.connected.includes(audio.ambienceDuckGain));
     assert.ok(audio.ambienceDuckGain.connected.includes(audio.ambienceBus));
+
+    // Verify post-compressor brickwall safety limiter (-1.5 dBFS, ratio >= 20, attack <= 1.5ms) (SND-008)
+    assert.ok(audio.limiter, 'expected post-compressor brickwall safety limiter');
+    assert.ok(audio.compressor.connected.includes(audio.limiter), 'compressor must feed brickwall limiter');
+    assert.ok(audio.limiter.connected.includes(audio.context.destination), 'limiter must feed ctx.destination');
+    assert.ok(Math.abs(audio.limiter.threshold.value - (-1.5)) < 0.01, `expected limiter threshold -1.5 dB, got ${audio.limiter.threshold.value}`);
+    assert.ok(audio.limiter.ratio.value >= 20, `expected brickwall ratio >= 20, got ${audio.limiter.ratio.value}`);
+    assert.ok(audio.limiter.attack.value <= 0.0015, `expected fast brickwall attack <= 1.5ms, got ${audio.limiter.attack.value}`);
 
     // Bus volume setters reflect directly onto Web Audio gains
     assert.ok(Math.abs(audio.sfxBus.gain.value - 0.7) < 1e-5);
@@ -457,11 +479,299 @@ test('AudioEngine integrates decoded AcousticSampleBank loops & one-shots in sim
       'expected explosion to layer explosion_sub Opus buffer'
     );
 
+    // SND-009: Switching to SF-12 airplane eliminates 100% of helicopter rotorMain and rotorTurbine bleed
+    audio.setAircraft('airplane');
+    for (let i = 0; i < 40; i++) audio.update(0.05);
+    assert.equal(audio._sampleLoops.rotorMain.gainNode.gain.value, 0, 'airplane must have 0 rotorMain gain');
+    assert.equal(audio._sampleLoops.rotorTurbine.gainNode.gain.value, 0, 'airplane must have 0 helicopter rotorTurbine bleed');
+    assert.ok(audio._sampleLoops.propEngine.gainNode.gain.value > 0.2, 'airplane must drive propEngine loop');
+
+    // SND-010: Startup spool, hull-damage stutter (< 35% HP), and shutdown coastdown
+    audio.setAircraft('helicopter');
+    audio.triggerStartupSpool();
+    assert.ok(audio._engineSpool < 0.5, 'startup spool starts from low RPM envelope');
+    for (let i = 0; i < 30; i++) audio.update(0.08);
+    assert.ok(audio._engineSpool > 0.9, 'startup spool ramps cleanly toward full flight RPM');
+
+    audio.setRotor({ speed: 0.6, active: true, hpRatio: 0.2 });
+    audio.update(0.032);
+    assert.ok(audio.getTelemetry().engineDamageFlutter > 0.3, 'hull HP < 35% engages mechanical rotor stutter telemetry');
+
+    audio.triggerShutdownCoastdown();
+    audio.update(0.25);
+    assert.ok(audio._engineCoastdown > 0, 'shutdown coastdown engages deceleration state');
+
     audio.dispose();
   } finally {
     if (prevWindow === undefined) delete globalThis.window;
     else globalThis.window = prevWindow;
     globalThis.fetch = prevFetch;
+    globalThis.AudioContext = prevAC;
+  }
+});
+
+test('Slice 2 (SND-003, SND-022, SND-028): Pause-safe uiBus plays endlessDraft, perkPicked, UI micro-cues, and slider previews while muting world audio', async () => {
+  const prevAC = globalThis.AudioContext;
+  const BaseMock = createRichMockAudioContext({ withDecode: false });
+  class TrackingMockAC extends BaseMock {
+    constructor() {
+      super();
+      this.oscillators = [];
+    }
+    createOscillator() {
+      const o = super.createOscillator();
+      this.oscillators.push(o);
+      return o;
+    }
+  }
+  globalThis.AudioContext = TrackingMockAC;
+
+  try {
+    const audio = new AudioEngine();
+    await audio.unlock();
+    assert.ok(audio.uiBus, 'expected dedicated uiBus node');
+    assert.ok(audio.uiBus.connected.includes(audio.sfxBus), 'uiBus must route into sfxBus');
+
+    // Enter pause (simulating Endless perk draft modal at src/main.js:608)
+    audio.setPaused(true);
+    assert.equal(audio.effectsBus.gain.value, 0, 'world effectsBus must ramp to 0 while paused');
+    assert.equal(audio.rotorBus.gain.value, 0, 'world rotorBus must ramp to 0 while paused');
+    assert.equal(audio.musicBus.gain.value, 0, 'world musicBus must ramp to 0 while paused');
+    assert.ok(audio.master.gain.value > 0, 'master gain must stay active while unmuted so uiBus is audible');
+    assert.ok(audio.uiBus.gain.value > 0, 'uiBus must stay active while paused');
+
+    // World combat cues must remain strictly blocked during pause
+    const oscBeforeWorld = audio.context.oscillators.length;
+    assert.equal(audio.play('explosion', { intensity: 1 }), false, 'world explosion must be blocked when paused');
+    assert.equal(audio.context.oscillators.length, oscBeforeWorld);
+
+    // SND-003: endlessDraft and perkPicked play cleanly while paused === true
+    audio.context.currentTime = 2.0;
+    assert.equal(audio.play('endlessDraft'), true, 'endlessDraft must play while paused');
+    assert.ok(audio.context.oscillators.length > oscBeforeWorld, 'endlessDraft must schedule oscillator voices onto uiBus');
+
+    audio.context.currentTime = 3.0;
+    const oscBeforePerk = audio.context.oscillators.length;
+    assert.equal(audio.play('perkPicked'), true, 'perkPicked must play while paused');
+    assert.ok(audio.context.oscillators.length > oscBeforePerk, 'perkPicked must schedule oscillator voices onto uiBus');
+
+    // SND-022: Tactile UI micro-cues & bus-accurate Settings slider preview
+    audio.context.currentTime = 4.0;
+    assert.equal(audio.playUi('uiHover'), true);
+    audio.context.currentTime = 4.2;
+    assert.equal(audio.playUi('uiSelect'), true);
+    audio.context.currentTime = 4.4;
+    assert.equal(audio.playUi('uiBack'), true);
+    audio.context.currentTime = 4.6;
+    assert.equal(audio.playUi('uiLaunch'), true);
+    audio.context.currentTime = 5.0;
+    assert.equal(audio.playSliderPreview('music'), true);
+
+    // Muting silences even UI sounds
+    audio.setMuted(true);
+    assert.equal(audio.master.gain.value, 0);
+    audio.context.currentTime = 6.0;
+    assert.equal(audio.playUi('uiSelect'), false);
+    audio.setMuted(false);
+    audio.setPaused(false);
+    assert.ok(audio.effectsBus.gain.value > 0.5, 'resuming restores world effectsBus');
+
+    // SND-028: Dynamic Range ('theater' | 'night') and Spatialization ('hrtf' | 'stereo') presets preserve user volumes
+    audio.setBusVolumes({ master: 0.75, music: 0.6, sfx: 0.85, ambience: 0.5 });
+    assert.equal(audio.setDynamicRangeMode('night'), 'night');
+    assert.ok(audio.compressor.threshold.value < -12, 'night/laptop preset tightens dynamic range threshold');
+    assert.deepEqual(audio.getBusVolumes(), { master: 0.75, music: 0.6, sfx: 0.85, ambience: 0.5 });
+    assert.equal(audio.setDynamicRangeMode('theater'), 'theater');
+    assert.equal(audio.setSpatialMode('stereo'), 'stereo');
+    assert.equal(audio.getSpatialMode(), 'stereo');
+    assert.equal(audio.setSpatialMode('hrtf'), 'hrtf');
+
+    audio.dispose();
+  } finally {
+    globalThis.AudioContext = prevAC;
+  }
+});
+
+test('Slice 3 (SND-007): Player self-fire allocates 0 PannerNodes, HRTF avoids double rolloff, Clean Stereo disables HRTF, and _oneShots caps at 16 with alert priority', async () => {
+  const prevWindow = globalThis.window;
+  const prevFetch = globalThis.fetch;
+  const prevAC = globalThis.AudioContext;
+
+  globalThis.window = globalThis;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    async arrayBuffer() { return new Uint8Array(256).buffer; }
+  });
+
+  const BaseMock = createRichMockAudioContext({ withDecode: true });
+  class SpatialMockAC extends BaseMock {
+    constructor() {
+      super();
+      this.hrtfPanners = [];
+    }
+    createPanner() {
+      const p = {
+        kind: 'hrtfPanner',
+        panningModel: 'equalpower',
+        distanceModel: 'inverse',
+        refDistance: 1,
+        maxDistance: 10000,
+        rolloffFactor: 1,
+        connected: [],
+        disconnected: false,
+        setPosition(x, y, z) { this.pos = [x, y, z]; },
+        connect(t) { this.connected.push(t); return t; },
+        disconnect() { this.disconnected = true; }
+      };
+      this.hrtfPanners.push(p);
+      return p;
+    }
+  }
+  globalThis.AudioContext = SpatialMockAC;
+
+  try {
+    const audio = new AudioEngine();
+    await audio.unlock();
+    await audio._sampleUnlockPromise;
+
+    // 1. Player self-fire at distance=0 must allocate ZERO HRTF PannerNodes and ZERO StereoPannerNodes
+    const hrtfBeforeSelf = audio.context.hrtfPanners.length;
+    const stereoBeforeSelf = audio.context.panners.length;
+    for (let i = 0; i < 8; i++) {
+      audio.context.currentTime = 1.0 + i * 0.1;
+      assert.equal(audio.play('fire', { distance: 0, angle: 0, pan: 0 }), true);
+    }
+    assert.equal(audio.context.hrtfPanners.length, hrtfBeforeSelf, 'player self-fire (distance < 2m) must allocate 0 HRTF PannerNodes');
+    assert.equal(audio.context.panners.length, stereoBeforeSelf, 'centered player self-fire must allocate 0 StereoPannerNodes');
+
+    // 2. Distant spatial threat in HRTF mode allocates directional PannerNode with rolloffFactor === 0 (single distance curve, no double attenuation)
+    audio.context.currentTime = 3.0;
+    const cue = computeSpatialCue({ x: 0, y: 18, z: 0, vx: 0, vz: 0 }, { x: 35, y: 18, z: -25, vx: -10, vz: 5 });
+    assert.ok(cue.distance > 40 && cue.volume > 0.14 && cue.volume < 1, 'computeSpatialCue must compute single-curve distance volume');
+    assert.equal(audio.play('enemyFire', cue), true);
+    assert.ok(audio.context.hrtfPanners.length > hrtfBeforeSelf, 'distant spatial threat in HRTF mode uses PannerNode');
+    const lastHrtf = audio.context.hrtfPanners[audio.context.hrtfPanners.length - 1];
+    assert.equal(lastHrtf.rolloffFactor, 0, 'HRTF PannerNode must use rolloffFactor=0 so distance attenuation is applied once, matching sample layers');
+
+    // 3. Clean Stereo mode eliminates HRTF PannerNodes globally while preserving StereoPannerNode
+    audio.setSpatialMode('stereo');
+    const hrtfBeforeStereo = audio.context.hrtfPanners.length;
+    const stereoBeforeMode = audio.context.panners.length;
+    audio.context.currentTime = 4.0;
+    assert.equal(audio.play('enemyFire', cue), true);
+    assert.equal(audio.context.hrtfPanners.length, hrtfBeforeStereo, 'Clean Stereo mode must allocate 0 HRTF PannerNodes');
+    assert.ok(audio.context.panners.length > stereoBeforeMode, 'Clean Stereo mode must preserve StereoPannerNode panning');
+
+    // 4. AcousticSampleBank._oneShots enforces 16-voice ceiling and protects priority>=2 survival alerts (sam_lock_alert, boss_horn)
+    const dest = audio.context.createGain();
+    const alertVoice = audio.samples.playOneShot('sam_lock_alert', dest, { volume: 0.8, priority: 2 });
+    const bossVoice = audio.samples.playOneShot('boss_horn', dest, { volume: 0.85, priority: 2 });
+    assert.ok(alertVoice && bossVoice);
+    for (let i = 0; i < 25; i++) {
+      audio.samples.playOneShot('cannon_shot', dest, { volume: 0.3, priority: 0 });
+    }
+    assert.ok(audio.samples._oneShots.size <= 16, `expected _oneShots.size <= 16, got ${audio.samples._oneShots.size}`);
+    assert.equal(alertVoice.stopped, false, 'high-priority sam_lock_alert must NOT be stolen by low-priority cannon bursts');
+    assert.equal(bossVoice.stopped, false, 'high-priority boss_horn must NOT be stolen by low-priority cannon bursts');
+
+    audio.dispose();
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+    globalThis.fetch = prevFetch;
+    globalThis.AudioContext = prevAC;
+  }
+});
+
+test('Slice 4 (SND-006, SND-021, SND-023, SND-025): Stingers pitch-lock 100% to mission scale, musicFamily drives 76-126 BPM suites + Hangar/Victory, and silence pockets enforce <=1.8s cap', async () => {
+  const prevAC = globalThis.AudioContext;
+  const BaseMock = createRichMockAudioContext({ withDecode: false });
+  class PitchTrackingAC extends BaseMock {
+    constructor() {
+      super();
+      this.oscillators = [];
+    }
+    createOscillator() {
+      const o = super.createOscillator();
+      this.oscillators.push(o);
+      return o;
+    }
+  }
+  globalThis.AudioContext = PitchTrackingAC;
+
+  const freqToPitchClass = (hz) => ((Math.round(69 + 12 * Math.log2(hz / 440)) % 12) + 12) % 12;
+
+  try {
+    const audio = new AudioEngine();
+    await audio.unlock();
+
+    // 1. SND-006: Verify 100% of tonal stinger oscillator pitches belong to active biome pitch-class set
+    const biomeCases = [
+      { biome: 'harbor', stage: 0, expectedRootPc: 2 },     // D Dorian
+      { biome: 'islands', stage: 2, expectedRootPc: 0 },    // C Minor (Afterlight)
+      { biome: 'canyon', stage: 3, expectedRootPc: 5 },     // F Minor (Ember Ridge)
+      { biome: 'snow', stage: 4, expectedRootPc: 4 },       // E Aeolian (Frostline)
+      { biome: 'wildfire', stage: 7, expectedRootPc: 9 },   // A Minor (Wildfire Reach)
+      { biome: 'volcano', stage: 9, expectedRootPc: 9 }     // A Minor (Stormbreak Caldera)
+    ];
+    const tonalCues = ['win', 'lose', 'cabinBoard', 'offloadChime', 'rescue', 'perfectRescue', 'campaignVictory'];
+
+    let clock = 2.0;
+    for (const bc of biomeCases) {
+      audio.setMissionAudioProfile({ stage: bc.stage, biome: bc.biome });
+      const harmony = getHarmonicContext(bc.biome, bc.stage);
+      assert.equal(harmony.rootMidi % 12, bc.expectedRootPc, `expected root pitch class ${bc.expectedRootPc} for ${bc.biome}`);
+      for (const cueName of tonalCues) {
+        clock += 2.0;
+        audio.context.currentTime = clock;
+        const before = audio.context.oscillators.length;
+        assert.equal(audio.play(cueName), true, `${cueName} should play on ${bc.biome}`);
+        const spawned = audio.context.oscillators.slice(before);
+        assert.ok(spawned.length > 0, `expected ${cueName} to spawn tonal oscillators`);
+        for (const osc of spawned) {
+          const pc = freqToPitchClass(osc.frequency.value);
+          assert.ok(
+            harmony.pitchClasses.has(pc),
+            `${cueName} on ${bc.biome} spawned pitch class ${pc} (${osc.frequency.value.toFixed(2)} Hz) outside scale [${[...harmony.pitchClasses]}]`
+          );
+        }
+      }
+    }
+
+    // 2. SND-023: Verify distinct BPM suites across Hangar (76 BPM), Glacial (78-86 BPM), Coastal (96 BPM), Afterlight (104 BPM), Canyon (110 BPM), and Caldera Finale (126 BPM)
+    audio.setMissionAudioProfile({ mode: 'hangar' });
+    const hangarBpm = audio.getActiveTempoBpm();
+    audio.setMissionAudioProfile({ stage: 4, biome: 'snow' });
+    const coldBpm = audio.getActiveTempoBpm();
+    audio.setMissionAudioProfile({ stage: 0, biome: 'harbor' });
+    const coastalBpm = audio.getActiveTempoBpm();
+    audio.setMissionAudioProfile({ stage: 2, biome: 'islands' });
+    const afterlightBpm = audio.getActiveTempoBpm();
+    audio.setMissionAudioProfile({ stage: 3, biome: 'canyon' });
+    const canyonBpm = audio.getActiveTempoBpm();
+    audio.setMissionAudioProfile({ stage: 9, biome: 'volcano' });
+    const finaleBpm = audio.getActiveTempoBpm();
+
+    assert.equal(hangarBpm, 76);
+    assert.ok(coldBpm >= 76 && coldBpm <= 88, `expected cold BPM 76..88, got ${coldBpm}`);
+    assert.ok(coastalBpm > coldBpm && afterlightBpm > coastalBpm && canyonBpm > afterlightBpm && finaleBpm >= 124,
+      `expected progressive tempo separation: cold=${coldBpm}, coastal=${coastalBpm}, afterlight=${afterlightBpm}, canyon=${canyonBpm}, finale=${finaleBpm}`);
+
+    // 3. SND-021 & SND-025: Blackout surge triggers >=12 dB vacuum drop for ~1.2s; max hold hard-clamped <= 1.8s
+    audio.context.currentTime = clock + 5.0;
+    assert.equal(audio.play('blackoutSurge'), true);
+    const blackoutDuck = audio.getDuckState();
+    assert.ok(blackoutDuck.musicDb <= -12, `blackoutSurge must drop music >= 12 dB, got ${blackoutDuck.musicDb}`);
+    assert.ok(blackoutDuck.ambienceDb <= -12, `blackoutSurge must drop ambience >= 12 dB, got ${blackoutDuck.ambienceDb}`);
+    assert.ok(blackoutDuck.hold >= 1.0 && blackoutDuck.hold <= 1.8, `blackout hold must be 1.0..1.8s, got ${blackoutDuck.hold}`);
+
+    // Guard against runaway silence pocket > 1.8s
+    audio.triggerSilencePocket({ duration: 9.5, musicDb: -18, ambienceDb: -18 });
+    assert.ok(audio.getDuckState().hold <= 1.8, 'silence pocket hold must never exceed 1.8s safety ceiling');
+
+    audio.dispose();
+  } finally {
     globalThis.AudioContext = prevAC;
   }
 });

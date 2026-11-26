@@ -1,11 +1,25 @@
 // Resolved rendering budgets are separate from the player's Auto/High/Performance
 // preference. Switching a tier never changes gameplay or the saved preference.
+const ULTRA = Object.freeze({
+  pixelRatio: 1.7, compatibilityPixelRatio: 1, shadows: true, shadowMapSize: 2048, samples: 4,
+  weatherScale: 1, weatherHz: 60, particleLimit: 360, burstScale: 1,
+  trailSegments: 22, washArcs: 12, driftCount: 20,
+  contactShadows: true, cloudDeck: true, foliageCards: true, kitbashScale: 1,
+  waterReflectionHz: 30, multiLights: 32
+});
 const HIGH = Object.freeze({
   pixelRatio: 1.7, compatibilityPixelRatio: 1, shadows: true, shadowMapSize: 2048, samples: 4,
   weatherScale: 1, weatherHz: 60, particleLimit: 360, burstScale: 1,
   trailSegments: 22, washArcs: 12, driftCount: 20,
   contactShadows: true, cloudDeck: true, foliageCards: true, kitbashScale: 1,
   waterReflectionHz: 60, multiLights: 32
+});
+const BALANCED = Object.freeze({
+  pixelRatio: 1.25, compatibilityPixelRatio: 1, shadows: true, shadowMapSize: 1024, samples: 0,
+  weatherScale: .8, weatherHz: 45, particleLimit: 260, burstScale: .82,
+  trailSegments: 18, washArcs: 10, driftCount: 14,
+  contactShadows: false, cloudDeck: true, foliageCards: true, kitbashScale: .7,
+  waterReflectionHz: 20, multiLights: 16
 });
 const MEDIUM = Object.freeze({
   pixelRatio: 1.35, compatibilityPixelRatio: 1, shadows: true, shadowMapSize: 1024, samples: 2,
@@ -28,4 +42,17 @@ const LOW = Object.freeze({
   contactShadows: false, cloudDeck: false, foliageCards: false, kitbashScale: 0,
   waterReflectionHz: 0, multiLights: 0
 });
-export const getRenderQuality = level => level === 'low' ? LOW : level === 'reduced' ? REDUCED : level === 'medium' ? MEDIUM : HIGH;
+
+export function getRenderQuality(level) {
+  switch (level) {
+    case 'ultra': return ULTRA;
+    case 'balanced': return BALANCED;
+    case 'medium': return MEDIUM;
+    case 'performance':
+    case 'reduced': return REDUCED;
+    case 'low_power':
+    case 'low-power':
+    case 'low': return LOW;
+    default: return HIGH;
+  }
+}

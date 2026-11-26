@@ -1,0 +1,247 @@
+diff --git a/src/air-combat.js b/src/air-combat.js
+index 5199c87..a6fbb68 100644
+--- a/src/air-combat.js
++++ b/src/air-combat.js
+@@ -1,5 +1,5 @@
+ import { clamp } from './config.js';
+-import { terrainHeight } from './altitude.js';
++import { terrainHeight, queryObstacleBox } from './altitude.js';
+ 
+ export function airDistance(a, b) {
+   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+@@ -84,7 +84,10 @@ function terrainEntry(start, end, game) {
+ 
+ export function worldEntry(start, end, game) {
+   let first = terrainEntry(start, end, game);
+-  for (const box of game.obstacles) first = Math.min(first, boxEntry(start, end, box));
++  const minX = Math.min(start.x, end.x), maxX = Math.max(start.x, end.x);
++  const minZ = Math.min(start.z, end.z), maxZ = Math.max(start.z, end.z);
++  const candidates = queryObstacleBox(game.obstacles, minX, maxX, minZ, maxZ);
++  for (let i = 0; i < candidates.length; i++) first = Math.min(first, boxEntry(start, end, candidates[i]));
+   return first;
+ }
+ 
+diff --git a/src/altitude.js b/src/altitude.js
+index f0e813d..d2d53be 100644
+--- a/src/altitude.js
++++ b/src/altitude.js
+@@ -4,6 +4,67 @@ export const CRUISE_ALTITUDE = 18;
+ export const MAX_ALTITUDE = 64;
+ export const HULL_CLEARANCE = 1.8;
+ const EPSILON = 1e-6;
++const GRID_CELL = 24;
++const obstacleGridCache = new WeakMap();
++
++export function getObstacleGrid(obstacles) {
++  if (!obstacles || obstacles.length < 8) return null;
++  let cached = obstacleGridCache.get(obstacles);
++  if (!cached || cached.length !== obstacles.length) {
++    const cells = new Map();
++    const seenStamps = new Uint32Array(obstacles.length);
++    for (let i = 0; i < obstacles.length; i++) {
++      const o = obstacles[i];
++      if (!o || !(o.w > 0) || !(o.d > 0)) continue;
++      const c0 = Math.floor((o.x - o.w * 0.5) / GRID_CELL);
++      const c1 = Math.floor((o.x + o.w * 0.5) / GRID_CELL);
++      const r0 = Math.floor((o.z - o.d * 0.5) / GRID_CELL);
++      const r1 = Math.floor((o.z + o.d * 0.5) / GRID_CELL);
++      for (let gx = c0; gx <= c1; gx++) {
++        for (let gz = r0; gz <= r1; gz++) {
++          const key = (gx + 1024) * 2048 + (gz + 1024);
++          let bucket = cells.get(key);
++          if (!bucket) { bucket = []; cells.set(key, bucket); }
++          bucket.push(i);
++        }
++      }
++    }
++    cached = { length: obstacles.length, cells, seenStamps, stamp: 0, candidates: [] };
++    obstacleGridCache.set(obstacles, cached);
++  }
++  return cached;
++}
++
++export function queryObstacleBox(obstacles, minX, maxX, minZ, maxZ) {
++  const grid = getObstacleGrid(obstacles);
++  if (!grid) return obstacles;
++  grid.stamp++;
++  if (grid.stamp >= 0xfffffffe) {
++    grid.seenStamps.fill(0);
++    grid.stamp = 1;
++  }
++  const stamp = grid.stamp;
++  const out = grid.candidates;
++  out.length = 0;
++  const c0 = Math.floor(minX / GRID_CELL);
++  const c1 = Math.floor(maxX / GRID_CELL);
++  const r0 = Math.floor(minZ / GRID_CELL);
++  const r1 = Math.floor(maxZ / GRID_CELL);
++  for (let gx = c0; gx <= c1; gx++) {
++    for (let gz = r0; gz <= r1; gz++) {
++      const bucket = grid.cells.get((gx + 1024) * 2048 + (gz + 1024));
++      if (!bucket) continue;
++      for (let k = 0; k < bucket.length; k++) {
++        const idx = bucket[k];
++        if (grid.seenStamps[idx] !== stamp) {
++          grid.seenStamps[idx] = stamp;
++          out.push(obstacles[idx]);
++        }
++      }
++    }
++  }
++  return out;
++}
+ 
+ function overlapsRect(x, z, rect, radius) {
+   return Math.abs(x - rect.x) < rect.w / 2 + radius && Math.abs(z - rect.z) < rect.d / 2 + radius;
+@@ -46,7 +107,9 @@ function deckBottom(site) {
+ export function altitudeLimits(game, x, z, y, radius) {
+   let min = terrainHeight(game.layout, game.mission.base, x, z, radius) + HULL_CLEARANCE;
+   let max = MAX_ALTITUDE;
+-  for (const solid of game.obstacles) {
++  const nearObstacles = queryObstacleBox(game.obstacles, x - radius, x + radius, z - radius, z + radius);
++  for (let i = 0; i < nearObstacles.length; i++) {
++    const solid = nearObstacles[i];
+     if (!overlapsRect(x, z, solid, radius)) continue;
+     if (y <= (solid.bottom ?? -Infinity) - HULL_CLEARANCE + EPSILON) max = Math.min(max, solid.bottom - HULL_CLEARANCE);
+     else min = Math.max(min, solid.h + HULL_CLEARANCE);
+@@ -64,7 +127,9 @@ export function altitudeLimits(game, x, z, y, radius) {
+ export function isBlocked(game, x, z, radius, y) {
+   if (y < 4 && y < terrainHeight(game.layout, game.mission.base, x, z, radius) + HULL_CLEARANCE - EPSILON) return true;
+   const low = y - HULL_CLEARANCE + EPSILON, high = y + HULL_CLEARANCE - EPSILON;
+-  for (const solid of game.obstacles) {
++  const nearObstacles = queryObstacleBox(game.obstacles, x - radius, x + radius, z - radius, z + radius);
++  for (let i = 0; i < nearObstacles.length; i++) {
++    const solid = nearObstacles[i];
+     if (solid.h > low && (solid.bottom ?? -Infinity) < high && overlapsRect(x, z, solid, radius)) return true;
+   }
+   for (const site of game.rescues) {
+diff --git a/src/game.js b/src/game.js
+index 6b5881f..9790f07 100644
+--- a/src/game.js
++++ b/src/game.js
+@@ -26,6 +26,15 @@ import { initEarlyMissionSlice, updateEarlyMissionSlice, onEarlyMissionSubsystem
+ import { initLateMissionSlice, updateLateMissionSlice, onLateMissionSubsystemDestroyed } from './missions/missions-late.js';
+ import { cleanSpecializations, getTrackMaxRank, resolveLoadoutEffects } from './progression-tree.js';
+ 
++function compactInPlace(arr, keepFn) {
++  let w = 0;
++  for (let i = 0; i < arr.length; i++) {
++    const v = arr[i];
++    if (keepFn(v)) arr[w++] = v;
++  }
++  arr.length = w;
++  return arr;
++}
+ const angleTo = (a,b) => Math.atan2(b.x-a.x, -(b.z-a.z));
+ const angleDelta = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
+ const turn = (a,b,t) => a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*Math.min(1,t);
+@@ -228,8 +237,15 @@ export class FlightGame {
+   isRescueLocked(rescue){return !!this.getRescueLock(rescue);}
+   get target(){
+     if(this.hotExtractionActive)return this.mission.base;
+-    const pending=this.rescues.filter(r=>r.status==='waiting').sort((a,b)=>dist(this.player,a)-dist(this.player,b));
+-    if((this.cabinFull||(this.cargo>0&&this.inBaseServiceZone))&&pending.length>0)return closestServicePad(this);
++    let nearestAny=null,nearestAnyDist=Infinity,nearestUnlocked=null,nearestUnlockedDist=Infinity;
++    for(let i=0;i<this.rescues.length;i++){
++      const r=this.rescues[i];
++      if(r.status!=='waiting')continue;
++      const d=dist(this.player,r);
++      if(d<nearestAnyDist){nearestAnyDist=d;nearestAny=r;}
++      if(!this.isRescueLocked(r)&&d<nearestUnlockedDist){nearestUnlockedDist=d;nearestUnlocked=r;}
++    }
++    if((this.cabinFull||(this.cargo>0&&this.inBaseServiceZone))&&nearestAny)return closestServicePad(this);
+     const evacuation=this.contract.type==='critical-evacuation'&&this.contract.status==='active';
+     if(evacuation&&this.contract.progress===1)return this.mission.base;
+     if(this.finalRescueLocked&&this.boss)return this.boss;
+@@ -239,11 +255,10 @@ export class FlightGame {
+     if(evacuation)return this.rescues[this.contract.siteIndex];
+     if(this.contract.type==='signal-sweep'&&this.contract.status==='active')return this.rescues[this.contract.siteIndex];
+     if(!this.finalRescueLocked&&this.cableRescue?.status==='waiting'&&!this.isRescueLocked(this.cableRescue))return this.cableRescue;
+-    const unlocked=pending.find(r=>!this.isRescueLocked(r));
+-    if(unlocked)return unlocked;
+-    const firstLock=pending[0]?this.getRescueLock(pending[0]):null;
++    if(nearestUnlocked)return nearestUnlocked;
++    const firstLock=nearestAny?this.getRescueLock(nearestAny):null;
+     if(firstLock?.target)return firstLock.target;
+-    return pending[0]||this.mission.base;
++    return nearestAny||this.mission.base;
+   }
+   pickupAltitude(rescue){return skyhookAltitude(rescue);}
+   rescueAltitudeRange(rescue){return rescueAltitudeRange(rescue,this.aircraft==='airplane');}
+@@ -1133,7 +1148,7 @@ export class FlightGame {
+       }
+     }
+     this.samLock=maxSamLock;this.samLockSource=samLockSource;
+-    this.enemies=this.enemies.filter(e=>!e.dead);
++    compactInPlace(this.enemies,e=>!e.dead);
+     this.spawnClock-=dt;
+     // Reinforcements are bounded and never arrive on top of the player.
+     const escortCap=this.riskMod==='hot_skies'?3:2;
+@@ -1249,7 +1264,7 @@ export class FlightGame {
+       }
+       if(s.life<=0)s.dead=true;
+     }
+-    this.shots=this.shots.filter(s=>!s.dead);
++    compactInPlace(this.shots,s=>!s.dead);
+     for(const h of this.hazards){
+       h.age+=dt;
+       if(h.age>=h.delay&&!h.hit){
+@@ -1258,7 +1273,7 @@ export class FlightGame {
+         this.emit('explosion',{x:h.x,y:h.y,z:h.z,big:false,kind:h.kind});
+       }
+     }
+-    this.hazards=this.hazards.filter(h=>h.age<h.life);
++    compactInPlace(this.hazards,h=>h.age<h.life);
+   }
+   detonateDestructible(canister,source=null){
+     if(!canister||canister.dead)return;
+@@ -1738,7 +1753,7 @@ export class FlightGame {
+   }
+   updatePickups(dt){
+     for(const item of this.pickups){item.life-=dt;if(airDistance(item,this.player)<7){if(item.kind==='repair'){this.player.hp=Math.min(this.player.maxHp,this.player.hp+30);this.player.rotorStress=0;this.player.avionicsGlitch=0;this.player.winchStrain=0;}else this.player.rockets=Math.min(this.maxRockets,this.player.rockets+2);item.life=0;this._addScore(50);this.emit('pickup',{x:item.x,z:item.z,kind:item.kind});}}
+-    this.pickups=this.pickups.filter(p=>p.life>0);
++    compactInPlace(this.pickups,p=>p.life>0);
+   }
+   updateFlight(dt,input){
+     const p=this.player,plane=this.aircraft==='airplane',kind=this.mission.mapKind;
+diff --git a/src/los-occlusion.js b/src/los-occlusion.js
+index 0e06db1..e911050 100644
+--- a/src/los-occlusion.js
++++ b/src/los-occlusion.js
+@@ -1,3 +1,5 @@
++import { queryObstacleBox } from './altitude.js';
++
+ const EPS = 1e-8;
+ const END_EPS = 1e-4;
+ 
+@@ -16,8 +18,11 @@ export function rayAabbDistance(ox, oy, oz, dx, dy, dz, maxDist, obstacles) {
+   const ny = dy / dirLen;
+   const nz = dz / dirLen;
+ 
+-  for (let i = 0; i < obstacles.length; i++) {
+-    const o = obstacles[i];
++  const reach = Number.isFinite(best) ? best : 512;
++  const ex = ox + nx * reach, ez = oz + nz * reach;
++  const candidates = queryObstacleBox(obstacles, Math.min(ox, ex), Math.max(ox, ex), Math.min(oz, ez), Math.max(oz, ez));
++  for (let i = 0; i < candidates.length; i++) {
++    const o = candidates[i];
+     if (!o) continue;
+     const hw = o.w * 0.5;
+     const hd = o.d * 0.5;
+diff --git a/src/main.js b/src/main.js
+index bf52815..08348b7 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -1566,7 +1566,11 @@ function frame(now){
+         controls.aimActive=true;
+       }
+       const prevAngle=game.player.angle;
+-      while(accumulator>=1/60&&game.state==='playing'){game.tick(1/60,controls);accumulator-=1/60;}handleEvents();
++      while(accumulator>=1/60&&game.state==='playing'){
++        game.tick(1/60,controls);
++        accumulator-=1/60;
++        if(controls){controls.rocket=false;controls.shield=false;controls.flare=false;controls.suppress=false;controls.wingmateCmd=false;controls.wingmateDoctrine=false;controls.radioChoice=null;controls.wheelTrimDelta=0;}
++      }handleEvents();
+       if(game.pendingDraft&&game.state==='playing')showEndlessDraft();
+       const threat=game.boss?1:game.enemies.filter(e=>dist(e,game.player)<48).length*.14;
+       const surfaceKind=view?.flightEffects?.userData?.getSurfaceKind?.()||'dust';

@@ -209,25 +209,25 @@ const profiles = {
   // Rake the sandstone across and from behind. Front faces on the near wall
   // stay in cool skylight while the far crest takes on the dusty blue haze.
   canyon: {
-    sky: '#5189a2', haze: '#a6bdc6', density: .0048, glow: '#ebcb9d', glowStrength: .44,
-    key: '#fff0d9', keyPower: 3.15, from: [-95, 57, -30], exposure: 1.00,
-    overhead: '#c6d1dc', bounce: '#6f655b', ambient: .69, rim: '#bdcbd4', rimPower: .12, env: .76,
+    sky: '#4b829c', haze: '#9fb6bf', density: .0044, glow: '#ebcb9d', glowStrength: .44,
+    key: '#fff0d9', keyPower: 3.25, from: [-95, 57, -30], exposure: 1.00,
+    overhead: '#bfd0dc', bounce: '#63584f', ambient: .58, rim: '#bdcbd4', rimPower: .12, env: .76,
     stars: 0, cloudCover: .31, cloudLight: '#dfd7c6', cloudShade: '#66849b',
     sunRadiance: 24, groundRadiance: .25, cloudOpacity: .72
   },
   snow: {
-    sky: '#273b56', haze: '#90a4b2', density: .0066, glow: '#baabb1', glowStrength: .33,
-    key: '#e0e9f0', keyPower: 1.78, from: [-78, 51, -80], exposure: .98,
-    overhead: '#c4d2dc', bounce: '#8695a3', ambient: .91, rim: '#b6c6d2', rimPower: .10, env: .74,
-    stars: .06, cloudCover: .71, cloudLight: '#bec9d2', cloudShade: '#465d78',
-    sunRadiance: 2, groundRadiance: .35, cloudOpacity: .94
+    sky: '#1d324d', haze: '#6f8799', density: .0046, glow: '#baabb1', glowStrength: .33,
+    key: '#eaf3fa', keyPower: 2.75, from: [-78, 51, -80], exposure: .96,
+    overhead: '#9cb4c8', bounce: '#4d6172', ambient: .54, rim: '#b6c6d2', rimPower: .10, env: .72,
+    stars: .06, cloudCover: .66, cloudLight: '#bec9d2', cloudShade: '#3d5470',
+    sunRadiance: 2, groundRadiance: .29, cloudOpacity: .90
   },
   // A low east key splits the gate faces and reaches across the convoy street.
   // Keep the fill and exposure down so pale stone leaves room for the tracer.
   citadel: {
-    sky: '#566986', haze: '#a5a5a3', density: .0055, glow: '#efbd8f', glowStrength: .48,
-    key: '#ffe1bd', keyPower: 2.85, from: [98, 56, -46], exposure: .98,
-    overhead: '#bdc6d0', bounce: '#665c59', ambient: .65, rim: '#b5becb', rimPower: .12,
+    sky: '#4d607e', haze: '#989998', density: .0048, glow: '#efbd8f', glowStrength: .48,
+    key: '#ffe1bd', keyPower: 2.95, from: [98, 56, -46], exposure: .97,
+    overhead: '#b5c0cc', bounce: '#584f4c', ambient: .56, rim: '#b5becb', rimPower: .12,
     stars: .025, bloom: .25, env: .72, cloudCover: .44, cloudLight: '#d2b9a7', cloudShade: '#596780',
     sunRadiance: 18, groundRadiance: .21, cloudOpacity: .82
   },
@@ -246,11 +246,11 @@ const profiles = {
     sunRadiance: 4, groundRadiance: .18, cloudOpacity: .94
   },
   glacier: {
-    sky: '#42647c', haze: '#b1c5cd', density: .0058, glow: '#deddd2', glowStrength: .35,
-    key: '#eef3f6', keyPower: 2.35, from: [69, 91, -49], exposure: .98,
-    overhead: '#ccdae2', bounce: '#91a7b4', ambient: .86, rim: '#b8cad5', rimPower: .12,
-    stars: 0, bloom: .22, env: .78, cloudCover: .48, cloudLight: '#dfedf0', cloudShade: '#65869b',
-    sunRadiance: 9, groundRadiance: .42, cloudOpacity: .82
+    sky: '#2c4d68', haze: '#849eab', density: .0044, glow: '#deddd2', glowStrength: .34,
+    key: '#edf4f8', keyPower: 2.55, from: [69, 91, -49], exposure: .92,
+    overhead: '#9fb8ca', bounce: '#556e80', ambient: .52, rim: '#b8cad5', rimPower: .11,
+    stars: 0, bloom: .21, env: .74, cloudCover: .46, cloudLight: '#dfedf0', cloudShade: '#56788e',
+    sunRadiance: 9, groundRadiance: .34, cloudOpacity: .80
   },
   volcano: {
     sky: '#322e43', haze: '#82777c', density: .0062, glow: '#ca8d74', glowStrength: .56,

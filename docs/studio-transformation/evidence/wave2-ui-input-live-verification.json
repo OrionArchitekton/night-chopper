@@ -1,0 +1,71 @@
+{
+  "desktop_1280x720": {
+    "errors": [],
+    "hangarDisclosure": {
+      "hasLongDash": false,
+      "modHiddenInitial": true,
+      "advBtnVisible": true,
+      "modVisibleAfterToggle": true,
+      "stormLocked": true
+    },
+    "freshHotLaunchAndHud": {
+      "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "overlayHidden": true,
+      "bodyPlaying": true,
+      "mechanicVisible": true,
+      "mechanicBadge": "HARBOR SAR",
+      "mechanicLabel": "CUTTER DECK H",
+      "visibleStripPills": 6,
+      "occupancyPct": 15.49,
+      "within16PctBudget": true,
+      "hasLongDash": false
+    },
+    "settingsWave2": {
+      "qualityOptions": [
+        "auto",
+        "ultra",
+        "high",
+        "balanced",
+        "performance",
+        "low"
+      ],
+      "hasAudioPreset": true,
+      "hasSpatialAudio": true,
+      "hasRadioVoice": true,
+      "hasAssistLives": true,
+      "hasHighContrast": true,
+      "climbAfterRebind": "KEY: T",
+      "climbAfterReset": "KEY: R",
+      "hasLongDash": false
+    },
+    "screenshots": [
+      "/home/orion/.gemini/antigravity/brain/651b12c0-86bd-4ac8-8282-8770130bceaa/ui-wave2-settings-assist-remap-1280x720.png",
+      "/home/orion/.gemini/antigravity/brain/651b12c0-86bd-4ac8-8282-8770130bceaa/ui-wave2-desktop-hud-1280x720.png"
+    ]
+  },
+  "mobile_portrait_390x844": {
+    "errors": [],
+    "minTouchTargetPx": 44,
+    "visibleStripPills": 4,
+    "mechanicBadge": "TENDER 0%",
+    "occupancyPct": 24.76,
+    "within28PctBudget": true,
+    "controlOverlaps": [],
+    "hudPanelOverlapArea": 0.0,
+    "withinViewportWidth": true,
+    "screenshot": "/home/orion/.gemini/antigravity/brain/651b12c0-86bd-4ac8-8282-8770130bceaa/ui-wave2-mobile-portrait-390x844.png"
+  },
+  "mobile_landscape_844x390": {
+    "errors": [],
+    "minTouchTargetPx": 44,
+    "visibleStripPills": 4,
+    "mechanicLabel": "CONVOY 100%",
+    "mechanicDetail": "Safe lagoon band 5.0-16.5m | EMPs 0/0",
+    "occupancyPct": 27.09,
+    "within28PctBudget": true,
+    "controlOverlaps": [],
+    "hudBottomOverlapArea": 0.0,
+    "withinViewport": true,
+    "screenshot": "/home/orion/.gemini/antigravity/brain/651b12c0-86bd-4ac8-8282-8770130bceaa/ui-wave2-mobile-landscape-844x390.png"
+  }
+}

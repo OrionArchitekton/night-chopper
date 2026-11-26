@@ -256,6 +256,21 @@ export function computeSmartAltitudeCommand(game, input = {}, dt = 1 / 60) {
     return { command, mode: 'smart_shelter', targetY };
   }
 
+  const wantsTerrainContour = Boolean(
+    p.lowCover === true ||
+    input?.terrainContour === true ||
+    game?.settings?.terrainContour === true
+  );
+  if (wantsTerrainContour) {
+    const contourTarget = clamp(
+      Math.max(limitsNow.min + 3.2, maxAheadMin + 2.8, Math.min(py, 12.5)),
+      limitsNow.min + 2.2,
+      Math.min(13.2, ceilingSafe)
+    );
+    const command = pdCommand(contourTarget, py, vy, { kp: 0.24, kd: 0.14, deadband: 0.4, maxCmd: 0.5 });
+    return { command, mode: 'terrain_contour', targetY: contourTarget };
+  }
+
   const mapKind = game?.mission?.mapKind;
   const baseCruise = ELEVATED_CRUISE_MAPS.has(mapKind)
     ? Math.min(FLAK_CEILING_SAFE_Y, CRUISE_ALTITUDE + 2)

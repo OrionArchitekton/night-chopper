@@ -1,0 +1,900 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "night-chopper-afterlight-3d",
+  "repository": "OrionArchitekton/night-chopper",
+  "auditedCommit": "4d15f5905ea6d9090221573881b4846c6dc89bc7",
+  "auditDate": "2026-11-25",
+  "auditBranch": "codex/night-chopper-gameplay-audit-20261125-agy",
+  "baselineScore": 6.6,
+  "targetScore": 8.8,
+  "summaryCounts": {
+    "total": 26,
+    "bySeverity": {
+      "BLOCKING": 7,
+      "WARNING": 15,
+      "INFO": 4
+    },
+    "byPriority": {
+      "P0": 6,
+      "P1": 11,
+      "P2": 7,
+      "P3": 2
+    },
+    "byClassification": {
+      "quick_win": 17,
+      "foundational_redesign": 9
+    }
+  },
+  "waves": [
+    {
+      "id": "wave-1",
+      "name": "Truth, Trust & P0 Quick Wins",
+      "targetDays": "1-3",
+      "items": ["GAME-01", "GAME-02", "GAME-03", "GAME-04", "GAME-05", "GAME-26"]
+    },
+    {
+      "id": "wave-2",
+      "name": "Wire Promised Set-Pieces & First-Impression Clarity",
+      "targetDays": "4-8",
+      "items": ["GAME-07", "GAME-08", "GAME-09", "GAME-10", "GAME-11", "GAME-12", "GAME-13", "GAME-14"]
+    },
+    {
+      "id": "wave-3",
+      "name": "Single Sortie Director, Rescue Drama & Boss Unification",
+      "targetDays": "9-18",
+      "items": ["GAME-06", "GAME-15", "GAME-16", "GAME-17", "GAME-22", "GAME-23"]
+    },
+    {
+      "id": "wave-4",
+      "name": "Fixed-Wing Mastery, Co-Pilot Soul, Mission Variety & Family Assist",
+      "targetDays": "19-28",
+      "items": ["GAME-18", "GAME-19", "GAME-20", "GAME-21", "GAME-24", "GAME-25"]
+    }
+  ],
+  "items": [
+    {
+      "id": "GAME-01",
+      "title": "Campaign smoke suite tests missionOverhaul: false instead of the shipped game",
+      "severity": "BLOCKING",
+      "priority": "P0",
+      "classification": "quick_win",
+      "wave": "wave-1",
+      "complexity": "S",
+      "currentBehavior": "tests/campaign-smoke.mjs:49 runs FlightGame with default missionOverhaul=false, urgentRescues=false, and omits fromInputController=true, leaving real-campaign systems untested end-to-end.",
+      "supportingEvidence": [
+        "tests/campaign-smoke.mjs:49 vs src/main.js:590",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json"
+      ],
+      "proposedImprovement": "Upgrade campaign-smoke.mjs to execute both stock and missionOverhaul:true, urgentRescues:true, hotExtraction:true, fromInputController:true sweeps across all 10 stages.",
+      "implementationApproach": "Extend autopilot script in tests/campaign-smoke.mjs to destroy zone-lock targets and relay pylons and assert zero frame-1 sling loads and positive safe altitude bands.",
+      "expectedPlayerImpact": "Prevents broken stage slices, conflicting altitude traps, and keystone regressions from shipping under green smoke tests.",
+      "affectedSystems": ["Automated Testing", "Simulation Loop"],
+      "targetFiles": ["tests/campaign-smoke.mjs", "package.json"],
+      "dependencies": [],
+      "crossDisciplineTags": ["qa", "simulation"],
+      "acceptanceCriteria": [
+        "node tests/campaign-smoke.mjs runs 10-stage overhaul-enabled sweeps for both helicopter and airplane across Rookie and Ace.",
+        "Smoke suite fails on frame-1 sling trigger or zero safe altitude corridor."
+      ],
+      "regressionRisks": [
+        "Overhaul AI script must handle destructible capacitors/barricades deterministically to avoid flaky CI timeouts."
+      ],
+      "validationMethod": {
+        "automated": ["node tests/campaign-smoke.mjs passes 100% under overhaul flags"],
+        "manual": ["Verify injecting a broken zone-lock or frame-1 trigger fails smoke script"]
+      }
+    },
+    {
+      "id": "GAME-02",
+      "title": "Frame-1 Sling-Load auto-triggers at spawn on Stages 2-10 with zero 3D pod visual",
+      "severity": "BLOCKING",
+      "priority": "P0",
+      "classification": "quick_win",
+      "wave": "wave-1",
+      "complexity": "S",
+      "currentBehavior": "src/mission-expansion.js:372-382 sets sling.carrying=true on tick 1 (t=0.016s) for Stages 2-10 because player spawns at base (dist=0 < 12, y=18 <= 24), overwriting intro toasts with zero 3D pod mesh.",
+      "supportingEvidence": [
+        "src/mission-expansion.js:372-382",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json (frame1SlingLoadStages: 2..10)",
+        "docs/gameplay-audit-20261125/evidence/screenshots/05-stage03-blackout-nvg.png",
+        "docs/gameplay-audit-20261125/evidence/screenshots/08-stage09-polar-crown-ace.png"
+      ],
+      "proposedImprovement": "Require departure (>22m from base or >=12s mission elapsed) plus intentional low hover to pick up the sling pod, and attach a visible 3D crate/pod below the aircraft when carrying.",
+      "implementationApproach": "Add sling.armed check after leaving base radius or time threshold in mission-expansion.js, and mount a low-poly slung crate group driven by cableAngleX/Z in view.js.",
+      "expectedPlayerImpact": "Preserves stage intro clarity on takeoff and turns optional sling delivery into a readable, visible choice.",
+      "affectedSystems": ["Expansion Objectives", "3D View", "HUD Alerts"],
+      "targetFiles": ["src/mission-expansion.js", "src/view.js", "src/main.js"],
+      "dependencies": ["GAME-01"],
+      "crossDisciplineTags": ["gameplay", "3d-vfx"],
+      "acceptanceCriteria": [
+        "Idle hovering at spawn for t=0..5s never sets slingMission.carrying=true on Stages 2-10.",
+        "When carrying a sling pod, a visible 3D pod mesh renders underneath player aircraft in WebGL2."
+      ],
+      "regressionRisks": [
+        "Players who fly straight out may skip optional sling pickup unless pad ring is clearly marked."
+      ],
+      "validationMethod": {
+        "automated": ["Real-campaign test asserts slingMission.carrying===false during first 2s idle at spawn"],
+        "manual": ["Launch Stages 2 and 3 in Chromium and verify mission title toast remains visible >=4s"]
+      }
+    },
+    {
+      "id": "GAME-03",
+      "title": "Contradictory altitude envelopes trap Stage 9 players between EMP, flak, and icing",
+      "severity": "BLOCKING",
+      "priority": "P0",
+      "classification": "quick_win",
+      "wave": "wave-1",
+      "complexity": "S",
+      "currentBehavior": "Stage 9 Borealis EMP prompt commands climbing >27 m while mission-expansion.js:614 applies icing >23 m and game.js:990 fires high-alt flak >24 m; global altWeatherShift forces >18 m conflict.",
+      "supportingEvidence": [
+        "src/missions/missions-late.js:735 vs src/mission-expansion.js:614 vs src/game.js:990",
+        "docs/gameplay-audit-20261125/evidence/supplement-sim.json (icingLevel=0.51, flaks=4 in 6s at 28m)"
+      ],
+      "proposedImprovement": "Route Stage 9 EMP altitude evasion either to a safe low cover (<13 m) or suppress icing and flak during EMP climb windows; constrain altWeatherShift so it never conflicts with active mission ceilings/winch floors.",
+      "implementationApproach": "Update empSafeCeilingY / counter check in missions-late.js (e.g., <13.5 m arctic shelf cover or clear sky ceiling with temp suppression) and add altitude band arbitration in mission-expansion.js.",
+      "expectedPlayerImpact": "Restores fairness: following urgent HUD boss instructions reliably rewards evasion instead of killing the player.",
+      "affectedSystems": ["Boss Encounters", "Altitude Hazards", "Weather Shifts"],
+      "targetFiles": ["src/missions/missions-late.js", "src/mission-expansion.js", "src/game.js", "src/smart-flight.js"],
+      "dependencies": ["GAME-01"],
+      "crossDisciplineTags": ["balance", "level-design"],
+      "acceptanceCriteria": [
+        "Across all 10 stages and active phases, an uninterrupted >=5 m safe altitude band exists on every simulation tick.",
+        "Obeying Borealis EMP instruction incurs 0 flak bursts and 0 icing buildup."
+      ],
+      "regressionRisks": [
+        "Must update Stage 9 unit assertions in tests/missions-late.test.mjs and smartAltitude cruise targets."
+      ],
+      "validationMethod": {
+        "automated": ["Add cross-stage >=5m safe-corridor invariant test to campaign smoke and missions-late tests"],
+        "manual": ["Play Stage 9 Borealis Phase 2+ and counter EMP via altitude without taking flak or ice damage"]
+      }
+    },
+    {
+      "id": "GAME-04",
+      "title": "Rank-3 Specialist Keystones fail to apply live hull, rocket, and damage bonuses",
+      "severity": "BLOCKING",
+      "priority": "P0",
+      "classification": "quick_win",
+      "wave": "wave-1",
+      "complexity": "S",
+      "currentBehavior": "src/main.js:590 passes upgrades without specializations into new FlightGame() before attachProgressionState(); salvo-lock.js:116,167 ignores rocketDamageMult; gameplay-state vs progression-tree disagree on armor cabin bonus.",
+      "supportingEvidence": [
+        "src/main.js:283-299,590",
+        "src/salvo-lock.js:116,167",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json (maxHp 220 vs 255, rockets 18 vs 20, salvo dmg 95 vs 123.5)"
+      ],
+      "proposedImprovement": "Pass specializations and stormSurge directly into FlightGame constructor; multiply rocketDamageMult & rocketSplashMult inside salvo-lock.js and game.js; unify cabinCapacity resolution in one helper.",
+      "implementationApproach": "Update startMission call sites in main.js, add rocketDamageMult factor in stepSalvoSystem, and align createSarMissionState cabin calculation with resolveLoadoutEffects.",
+      "expectedPlayerImpact": "Makes late-game Rank-3 builds tangibly stronger and eliminates silent upgrade stat loss.",
+      "affectedSystems": ["Progression Tree", "Ordnance Salvo", "SAR Cabin State"],
+      "targetFiles": ["src/main.js", "src/game.js", "src/salvo-lock.js", "src/progression-tree.js", "src/gameplay-state.js"],
+      "dependencies": ["GAME-01"],
+      "crossDisciplineTags": ["progression", "combat"],
+      "acceptanceCriteria": [
+        "Live FlightGame created via startMission matches resolveLoadoutEffects() across maxHp, rockets, cabinCapacity, rocketDamageMult, and rocketSplashMult.",
+        "Evac Bulkhead consistently provides +1 seat over Reactive Hull."
+      ],
+      "regressionRisks": [
+        "Check cabin capacity bounds in tests/sar-extraction.test.mjs and tests/progression-tree.test.mjs."
+      ],
+      "validationMethod": {
+        "automated": ["Integration test running all 8 keystones through startMission -> stepSalvoSystem"],
+        "manual": ["Verify HUD displays 255-scaled survivability and faster boss TTK with Thermobaric + Reactive"]
+      }
+    },
+    {
+      "id": "GAME-05",
+      "title": "Touch and Gamepad inputs omit Coolant and Gamepad omits vertical climb/descend",
+      "severity": "BLOCKING",
+      "priority": "P0",
+      "classification": "quick_win",
+      "wave": "wave-1",
+      "complexity": "S",
+      "currentBehavior": "index.html:166 has 8 touch buttons with zero #touch-suppress Coolant control; src/input.js:408-478 leaves gp.climb, gp.descend, and gp.suppress permanently false.",
+      "supportingEvidence": [
+        "index.html:166",
+        "src/input.js:408-478",
+        "docs/gameplay-audit-20261125/evidence/screenshots/12-mobile-touch-controls-active.png",
+        "docs/gameplay-audit-20261125/evidence/playtest-telemetry.json:800-813"
+      ],
+      "proposedImprovement": "Add >=44px #touch-suppress Coolant button in mobile controls and map standard gamepad D-pad/shoulder buttons for Climb, Descend, and Coolant purge.",
+      "implementationApproach": "Add touch-suppress to index.html and FlightInput touch listeners; map standard controller buttons in _pollGamepad() with clear pause/settings legend.",
+      "expectedPlayerImpact": "Unlocks full vertical control and thermal/icing counterplay on phones, tablets, and controllers.",
+      "affectedSystems": ["Input Controller", "Mobile Touch UI", "Gamepad Mapping"],
+      "targetFiles": ["index.html", "src/input.js", "src/main.js", "src/mobile-polish.css"],
+      "dependencies": [],
+      "crossDisciplineTags": ["input", "mobile", "accessibility"],
+      "acceptanceCriteria": [
+        "#touch-suppress button renders >=44x44px in coarse touch mode and decrements Coolant cooldown.",
+        "_pollGamepad() sets climb, descend, and suppress cleanly on standard controller inputs."
+      ],
+      "regressionRisks": [
+        "Touch cluster layout on 390x844 must not overlap #touch-boost or #touch-rocket."
+      ],
+      "validationMethod": {
+        "automated": ["Extend tests/input.test.mjs with synthetic gamepad climb/descend/suppress and touch button assertions"],
+        "manual": ["Tap COOLANT on 390x844 mobile viewport in Stage 8/9 and test controller Climb/Descend"]
+      }
+    },
+    {
+      "id": "GAME-06",
+      "title": "Triple-stacked mechanic soup floods one toast slot and causes cognitive overload",
+      "severity": "BLOCKING",
+      "priority": "P0",
+      "classification": "foundational_redesign",
+      "wave": "wave-3",
+      "complexity": "L",
+      "currentBehavior": "Four independent rule modules fire 6-11 interrupting text alerts in 45s into one overwritten #toast slot while #expansion-status hides concurrent side missions behind an if/else chain.",
+      "supportingEvidence": [
+        "src/game.js:1973-1975",
+        "src/main.js:1137-1161,1465-1518",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json"
+      ],
+      "proposedImprovement": "Build a unified Single Sortie Director enforcing maxConcurrentCrises=1, queueing side events smoothly with >=18s spacing, muting altWeatherShift during bosses, and separating radio strip from critical alerts.",
+      "implementationApproach": "Introduce src/sortie-director.js wrapping overhaul, expansion, and biome slices under one priority scheduler and dedicated HUD card channel.",
+      "expectedPlayerImpact": "Replaces stressful spam with clean readable pacing where players understand every siren and optional objective.",
+      "affectedSystems": ["Sortie Orchestration", "Mission Overhaul", "Mission Expansion", "HUD"],
+      "targetFiles": ["src/sortie-director.js", "src/game.js", "src/mission-overhaul.js", "src/mission-expansion.js", "src/main.js"],
+      "dependencies": ["GAME-01", "GAME-02", "GAME-11"],
+      "crossDisciplineTags": ["systems-design", "ui-ux", "architecture"],
+      "acceptanceCriteria": [
+        "No two priority alerts overwrite #toast within <2.5s across a 60s simulated sortie.",
+        "Concurrent optional side crises remain <=1 outside Hot Extraction."
+      ],
+      "regressionRisks": [
+        "Must preserve scoring opportunities needed to reach Gold/S rank within ~3 minutes."
+      ],
+      "validationMethod": {
+        "automated": ["Campaign smoke invariant checks maxConcurrentCrises<=1 and toast dwell spacing"],
+        "manual": ["Full playthrough of Stages 6, 8, and 9 verifying zero unreadable alert collisions"]
+      }
+    },
+    {
+      "id": "GAME-07",
+      "title": "Stage 7 Flood Surge locks dry 9 m rooftops while 3D water remains static at -0.75 m",
+      "severity": "BLOCKING",
+      "priority": "P1",
+      "classification": "quick_win",
+      "wave": "wave-2",
+      "complexity": "M",
+      "currentBehavior": "missions-late.js raises floodCrestY to 9.5 m and locks rooftops as submerged while rendered 3D water in view.js stays fixed at y=-0.75 m.",
+      "supportingEvidence": [
+        "src/missions/missions-late.js:518-550",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json",
+        "docs/gameplay-audit-20261125/evidence/screenshots/07-stage07-rainfall-basin.png"
+      ],
+      "proposedImprovement": "Animate Stage 7 3D water plane Y and shore foam cleanly with game.lateMissionSlice.floodCrestY and expose live flood crest gauge via getLateMissionHudState.",
+      "implementationApproach": "Update water group transform smoothly per frame in view.js for rain biome while rendering flood-crest bar on HUD.",
+      "expectedPlayerImpact": "Makes Rainfall Basin's rising flood race viscerally readable and urgent.",
+      "affectedSystems": ["3D Water", "Stage 7 Slice", "HUD"],
+      "targetFiles": ["src/view.js", "src/district-water.js", "src/missions/missions-late.js", "src/main.js"],
+      "dependencies": ["GAME-11"],
+      "crossDisciplineTags": ["3d-vfx", "level-design"],
+      "acceptanceCriteria": [
+        "3D water mesh Y tracks floodCrestY within +-0.2 m across rising and drain states.",
+        "Low rescue sites below flood crest appear visually covered by dark water before Floodgate clear."
+      ],
+      "regressionRisks": [
+        "Avoid Z-fighting between rising water mesh and road/foundation plinth geometry."
+      ],
+      "validationMethod": {
+        "automated": ["Render unit check asserting waterGroup.position.y >= 4.0 when floodCrestY >= 4.5"],
+        "manual": ["Observe streets flooding visually between t=5s and t=50s in Stage 7 WebGL"]
+      }
+    },
+    {
+      "id": "GAME-08",
+      "title": "Stage 4 Canyon SAM lock progress is overwritten to 0 on the same simulation tick",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "quick_win",
+      "wave": "wave-2",
+      "complexity": "S",
+      "currentBehavior": "updateEarlyMissionSlice sets game.samLock at game.js:1973, then updateEnemies() at game.js:1135,1979 unconditionally overwrites this.samLock = maxSamLock (0).",
+      "supportingEvidence": [
+        "src/game.js:1135,1973,1979",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json (sliceLock=1.0, gameSamLock=0.0)"
+      ],
+      "proposedImprovement": "Combine Math.max(maxSamLock, this.earlySlice?.radarLockProgress || 0) at game.js:1135 and spawn an actual ridge SAM projectile when canyonRadarLock reaches 1.0.",
+      "implementationApproach": "Merge lock level before SAM sonar/threat telemetry reads it, and tie northern canyon radar destruction to disabling the ceiling lock.",
+      "expectedPlayerImpact": "Turns Ember Ridge's canyon ceiling into real tactical cover-flying instead of dead telemetry.",
+      "affectedSystems": ["Stage 4 Slice", "Enemy AI / SAM", "Threat HUD"],
+      "targetFiles": ["src/game.js", "src/missions/missions-early.js"],
+      "dependencies": ["GAME-01"],
+      "crossDisciplineTags": ["level-design", "combat"],
+      "acceptanceCriteria": [
+        "Hovering above 22 m in Stage 4 raises game.samLock to >=0.7 within 3s and fires a real homing missile unless radar is destroyed or altitude drops."
+      ],
+      "regressionRisks": [
+        "Ensure smartAltitude default cruise target stays safely below 22 m for Stage 4 helicopters."
+      ],
+      "validationMethod": {
+        "automated": ["Test in tests/missions-early.test.mjs proving game.samLock > 0.5 at y=25m on Stage 4"],
+        "manual": ["Climb >24 m in Ember Ridge and verify audio lock alarm, red triangle, and flare break"]
+      }
+    },
+    {
+      "id": "GAME-09",
+      "title": "Stage 2 Runaway Express speed multiplier is ignored and train simply parks",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "quick_win",
+      "wave": "wave-2",
+      "complexity": "S",
+      "currentBehavior": "missions-early.js:228 computes trainSpeedMult=1.45, which updateMovingRescues() at game.js:323 ignores while sampling samplePlatform(r.platform, this.time).",
+      "supportingEvidence": [
+        "src/missions/missions-early.js:228",
+        "src/game.js:323",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json (sampleEvery5s constant 6 m/s then stopped)"
+      ],
+      "proposedImprovement": "Integrate virtual trainClock using trainSpeedMult in updateMovingRescues() and link rail barricade health to track impact / dramatic stall spark feedback.",
+      "implementationApproach": "Track trainElapsed += dt * trainSpeedMult for Stage 2 train platform and reward pre-impact barricade breach with +300 points.",
+      "expectedPlayerImpact": "Makes Neon Crossing's elevated train chase genuinely urgent and interactive.",
+      "affectedSystems": ["Stage 2 Slice", "Moving Platforms"],
+      "targetFiles": ["src/game.js", "src/missions/missions-early.js", "src/view.js"],
+      "dependencies": ["GAME-11"],
+      "crossDisciplineTags": ["level-design", "physics"],
+      "acceptanceCriteria": [
+        "Stage 2 Skytrain speed scales cleanly by 1.45x during train_intercept phase."
+      ],
+      "regressionRisks": [
+        "Match platform velocity clamp so helicopter hover-assist catches accelerated train easily."
+      ],
+      "validationMethod": {
+        "automated": ["Unit test verifying higher train delta-x per second when trainSpeedMult=1.45"],
+        "manual": ["Shoot barricade ahead of accelerated Skytrain in browser"]
+      }
+    },
+    {
+      "id": "GAME-10",
+      "title": "Stage 5 Swinging Gondola is hidden behind an unchecked opt-in modal box",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "quick_win",
+      "wave": "wave-2",
+      "complexity": "M",
+      "currentBehavior": "main.js:417,442 hides Frostline cable car behind an unchecked #cable-route checkbox and slice.pendulumOffset/windForce have no physics consumers.",
+      "supportingEvidence": [
+        "src/main.js:417,442",
+        "src/missions/missions-early.js:359",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json (defaultGondolaActive: false)"
+      ],
+      "proposedImprovement": "Enable Stage 5 Cable Gondola by default on Mission 5 launch, wire pendulum sway & crosswind gust physics cleanly, and keep steady option only inside Co-Pilot Assist.",
+      "implementationApproach": "Call game.enableCableRescue() automatically in Stage 5 init unless steady assist is enabled, and couple pendulumOffset into cablePose / view.",
+      "expectedPlayerImpact": "Every player experiences Frostline's signature vertical cableway rescue over the ice canyon.",
+      "affectedSystems": ["Stage 5 Slice", "Frostline Cable Physics", "Briefing Modal"],
+      "targetFiles": ["src/main.js", "src/game.js", "src/frostline-cable.js", "src/missions/missions-early.js"],
+      "dependencies": ["GAME-11"],
+      "crossDisciplineTags": ["level-design", "ui-ux"],
+      "acceptanceCriteria": [
+        "Starting Stage 5 normally results in game.cableRescue truthy without checking modal flags."
+      ],
+      "regressionRisks": [
+        "Verify collider clearance in tests/frostline-cable.test.mjs for Helicopter and Airplane paths."
+      ],
+      "validationMethod": {
+        "automated": ["Test verifying default Stage 5 FlightGame has active gondola rescue"],
+        "manual": ["Launch Stage 5 cleanly and rescue survivor directly from moving cable car"]
+      }
+    },
+    {
+      "id": "GAME-11",
+      "title": "Exported Early/Late Mission HUD state helpers have zero callers in src/main.js",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "quick_win",
+      "wave": "wave-2",
+      "complexity": "S",
+      "currentBehavior": "getEarlyMissionHudState (missions-early.js:540) and getLateMissionHudState (missions-late.js:965) are tested in isolation but never imported or displayed in src/main.js.",
+      "supportingEvidence": [
+        "src/missions/missions-early.js:540",
+        "src/missions/missions-late.js:965",
+        "grep src/main.js -> 0 callers"
+      ],
+      "proposedImprovement": "Import both helpers in src/main.js and render their live status into one dedicated HUD Mission Mechanic card slot.",
+      "implementationApproach": "Query getLateMissionHudState(game) || getEarlyMissionHudState(game) inside updateHUD() and display badge/detail cleanly.",
+      "expectedPlayerImpact": "Exposes Flood Crest level, Fire Tender %, Icebreaker HP, and Gate state cleanly in-flight.",
+      "affectedSystems": ["HUD", "Mission Slices"],
+      "targetFiles": ["src/main.js", "index.html", "src/flight-hud.css"],
+      "dependencies": ["GAME-06", "GAME-22"],
+      "crossDisciplineTags": ["ui-ux", "telemetry"],
+      "acceptanceCriteria": [
+        "HUD displays active Stage 6-10 progress meter matching getLateMissionHudState(game) badge."
+      ],
+      "regressionRisks": [
+        "Keep card height <= 56px so mobile layout stays unoccluded."
+      ],
+      "validationMethod": {
+        "automated": ["Playwright test asserts Flood Crest / Tender badge appears in HUD on Stages 7 and 8"],
+        "manual": ["Verify live percentage updates during Stage 8 tender escort"]
+      }
+    },
+    {
+      "id": "GAME-12",
+      "title": "Stage 1 Hot Launch is still gated by a 1,349-char modal and collides 3 prompts in 3.5s",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "quick_win",
+      "wave": "wave-2",
+      "complexity": "M",
+      "currentBehavior": "main.js:599 enters Stage 1 with autoStart=false behind a dense 5-block dialog; Stage 1 prompts fire on 0.4s/1.8s/3.5s wall-clock timers; Flight School & HTML retain stale '2-4' / '0/2' cabin copy.",
+      "supportingEvidence": [
+        "src/main.js:599,653",
+        "index.html:113",
+        "src/missions/missions-early.js:183-195",
+        "docs/gameplay-audit-20261125/evidence/playtest-telemetry.json:71-87"
+      ],
+      "proposedImprovement": "Auto-launch Stage 1 directly on first campaign start, collapse advanced Hangar rows by default for new players, trigger Stage 1 tips on player distance/pickup milestones, and fix stale cabin text.",
+      "implementationApproach": "Set autoStart=true on Stage 0 fresh launch, replace timer prompts in missions-early.js with spatial/progress gates, and fix '4-6'/'0/4' copy.",
+      "expectedPlayerImpact": "Delivers instant <3s airborne excitement for first-time players without reading walls of text.",
+      "affectedSystems": ["Onboarding", "Hangar Menu", "Stage 1 Slice", "Copy"],
+      "targetFiles": ["src/main.js", "src/missions/missions-early.js", "index.html", "src/hangar.css"],
+      "dependencies": ["GAME-02", "GAME-06"],
+      "crossDisciplineTags": ["onboarding", "ui-ux"],
+      "acceptanceCriteria": [
+        "Fresh save clicking #launch on Level 1 enters active playing state without blocking modal.",
+        "Stage 1 onboarding emits 0 prompt overwrites while stationary for first 5s; zero '2-4' or '0/2' cabin strings remain."
+      ],
+      "regressionRisks": [
+        "Preserve briefing contract selection on replay sorties and Hangar mode inspection."
+      ],
+      "validationMethod": {
+        "automated": ["Playwright fresh-boot flow verifies click(#launch) reaches active canvas play cleanly"],
+        "manual": ["Time a first-time tester from page load to first Harbor Lights survivor hoist"]
+      }
+    },
+    {
+      "id": "GAME-13",
+      "title": "Forward Extraction Vessels exist in math only with zero 3D mesh or radar icon",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "quick_win",
+      "wave": "wave-2",
+      "complexity": "M",
+      "currentBehavior": "MISSION_REGISTRY places forwardVessel (Coast Guard Cutter, Lifeboat, Rescue Barge) on Stages 1,2,3,5,7, and activeServiceZoneKind() resolves distance, yet view.js renders nothing at those coordinates.",
+      "supportingEvidence": [
+        "src/missions/registry.js:12,70,129",
+        "src/game.js:214",
+        "src/view.js:2800,2982 (farpPad only)"
+      ],
+      "proposedImprovement": "Render an illuminated 3D Cutter/Barge mesh with glowing [H] extraction ring, floating world label, and square radar blip whenever game.extractionZones.forwardVessel exists.",
+      "implementationApproach": "Extend view.js farp/base marker builder to instantiate forwardVesselMesh and update world label + minimap square projection.",
+      "expectedPlayerImpact": "Makes offshore extraction shortcuts visible and deeply tactical across maritime stages.",
+      "affectedSystems": ["3D View", "Minimap", "Extraction Zones"],
+      "targetFiles": ["src/view.js", "src/main.js", "src/world.js"],
+      "dependencies": [],
+      "crossDisciplineTags": ["3d-vfx", "level-design", "ui-ux"],
+      "acceptanceCriteria": [
+        "Stages 1, 2, 3, 5, and 7 render non-null 3D vessel deck, floating badge, and radar square at forwardVessel coordinates."
+      ],
+      "regressionRisks": [
+        "Keep vessel placement clear of map borders and helicopter/airplane collision bounds."
+      ],
+      "validationMethod": {
+        "automated": ["Add forwardVessel render verification to tests/campaign-render.test.mjs"],
+        "manual": ["Land/fly over offshore Coast Guard Cutter on Stage 1 and verify offload repair"]
+      }
+    },
+    {
+      "id": "GAME-14",
+      "title": "Storm Surge NG+ mode unlocks at Stage 1 and ignores configured combat/wind multipliers",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "quick_win",
+      "wave": "wave-2",
+      "complexity": "S",
+      "currentBehavior": "main.js:241-249 lets fresh Stage 1 saves launch Storm Surge immediately, while STORM_SURGE_CONFIG multipliers (1.25x enemy/boss HP, 1.2x fire rate, 1.4x wind) have 0 references in game.js.",
+      "supportingEvidence": [
+        "src/main.js:241-249,585",
+        "src/progression-tree.js:118-130",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json (boss 320==320, drone 64==64)"
+      ],
+      "proposedImprovement": "Gate Storm Surge button enabled state behind isStormSurgeUnlocked(progress) and wire STORM_SURGE_CONFIG HP, fire-rate, and wind multipliers into FlightGame.",
+      "implementationApproach": "Disable/lock storm_surge mode pill cleanly until Victory/clear in syncMenu(), and apply multipliers in game.js constructor rules + windAt().",
+      "expectedPlayerImpact": "Protects new-player onboarding clutter and rewards Stage 10 completion with true intense NG+ replay challenge.",
+      "affectedSystems": ["Hangar Modes", "Difficulty Scaling", "Progression"],
+      "targetFiles": ["src/main.js", "src/game.js", "src/progression-tree.js"],
+      "dependencies": ["GAME-01"],
+      "crossDisciplineTags": ["progression", "balance"],
+      "acceptanceCriteria": [
+        "Fresh save renders Storm Surge button disabled/locked with unlock tooltip.",
+        "Unlocked Storm Surge run spawns 1.25x enemy & boss HP, 1.2x faster fire cadence, and 1.4x stronger crosswinds."
+      ],
+      "regressionRisks": [
+        "Adjust automated QA scripts that previously tested Storm Surge on unseeded storage."
+      ],
+      "validationMethod": {
+        "automated": ["Unit test comparing Pilot vs Storm Surge spawned enemy maxHp, fire cooldown, and wind magnitude"],
+        "manual": ["Verify new save locks Storm Surge; beaten save plays noticeably harder Storm Surge Level 1"]
+      }
+    },
+    {
+      "id": "GAME-15",
+      "title": "Split boss engine bypasses 3D ground telegraphs on Stages 1, 6, and 10 and repeats 2 pylons",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "foundational_redesign",
+      "wave": "wave-3",
+      "complexity": "L",
+      "currentBehavior": "game.js:1039-1055 skips updateBiomeBossTelegraph whenever boss.encounter exists (Harbor Warden, Daybreak, Tempest), leaving bossTelegraph=null; mission-overhaul spawns identical dual cyan pylons across maps.",
+      "supportingEvidence": [
+        "src/game.js:478,1039-1055",
+        "src/view.js:2729",
+        "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json (bossTelegraphActivatedAfter15sCombat: false on Stages 1, 6, 10)"
+      ],
+      "proposedImprovement": "Unify nc27-boss-encounters and boss-signatures so all 10 bosses project legible 3D ground danger shapes, clear Core Open punish windows, and biome-unique shield mechanics.",
+      "implementationApproach": "Merge telegraph emission and coreOpen vulnerability states into one boss controller and replace generic dual-crystal spawns with per-boss environmental weakpoints.",
+      "expectedPlayerImpact": "Delivers dramatic, fair spatial boss duels on the opening, midpoint, and final battles.",
+      "affectedSystems": ["Boss Encounters", "3D Telegraphs", "Mission Overhaul"],
+      "targetFiles": ["src/game.js", "src/boss-signatures.js", "src/nc27-boss-encounters.js", "src/mission-overhaul.js", "src/view.js", "src/main.js"],
+      "dependencies": ["GAME-06", "GAME-17"],
+      "crossDisciplineTags": ["combat", "boss-design", "3d-vfx"],
+      "acceptanceCriteria": [
+        "All 10 bosses produce non-null bossTelegraph shapes in 3D view and enter staggered Core Open windows.",
+        "No two consecutive stages rely on the same dual relay-pylon immunity loop."
+      ],
+      "regressionRisks": [
+        "Maintain existing counterplay rules in tests/boss-encounters-all10.test.mjs."
+      ],
+      "validationMethod": {
+        "automated": ["All-10 boss test asserts bossTelegraph & coreOpen coverage across Stages 1-10"],
+        "manual": ["Fight Harbor Warden, Daybreak, and Tempest in Chromium verifying ground telegraphs"]
+      }
+    },
+    {
+      "id": "GAME-16",
+      "title": "Rescue experience lacks human survivor animation, hoist basket drama, and radio warmth",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "foundational_redesign",
+      "wave": "wave-3",
+      "complexity": "L",
+      "currentBehavior": "Rooftop sites emphasize rings over human silhouettes, hoist cable lacks an animated descending/ascending rescue harness/basket, and software mode drops winchCable entirely.",
+      "supportingEvidence": [
+        "src/view.js:749",
+        "docs/gameplay-audit-20261125/evidence/screenshots/03-stage01-active-flight-and-combat.png",
+        "docs/gameplay-audit-20261125/evidence/screenshots/11-canvas2d-fallback.png"
+      ],
+      "proposedImprovement": "Add subtle waving/signal animations on waiting roof survivors, an ascending hoist basket along winchCable, Canvas2D winch line rendering, and warm celebratory offload callouts.",
+      "implementationApproach": "Drive per-evacuee visibility + subtle vertex/group wave cycle in view.js synced to remainingEvacuees and cableTension.",
+      "expectedPlayerImpact": "Connects gameplay directly to Night Chopper's core hero fantasy: pulling real people out of danger.",
+      "affectedSystems": ["3D / 2D View", "Rescue Feedback", "Audio"],
+      "targetFiles": ["src/view.js", "src/rescue-feedback.js", "src/main.js"],
+      "dependencies": ["GAME-06", "GAME-13"],
+      "crossDisciplineTags": ["game-feel", "3d-vfx", "narrative"],
+      "acceptanceCriteria": [
+        "Rooftop visible survivor figures decrement step-by-step on partial boarding and ascend in animated basket.",
+        "?renderer=2d renders visible winch tether during active hover."
+      ],
+      "regressionRisks": [
+        "Keep instanced/low-poly survivor draw calls strictly within render budget."
+      ],
+      "validationMethod": {
+        "automated": ["Render test checking roof survivor figure count === site.remainingEvacuees"],
+        "manual": ["Capture Stage 1 close-cam rescue pickup on helicopter and airplane"]
+      }
+    },
+    {
+      "id": "GAME-17",
+      "title": "Combat aiming parallax, flat patrol AI, and thin cannon impact feel limit depth",
+      "severity": "WARNING",
+      "priority": "P1",
+      "classification": "foundational_redesign",
+      "wave": "wave-3",
+      "complexity": "L",
+      "currentBehavior": "Elevated air targets at y=18-24 m create 3D mouse raycast parallax unless Space auto-aims; standard drones orbit predictably without telegraphed attack runs.",
+      "supportingEvidence": [
+        "src/game.js:618-624,1072-1113",
+        "docs/gameplay-audit-20261125/evidence/screenshots/03-stage01-active-flight-and-combat.png"
+      ],
+      "proposedImprovement": "Add screen-space 3D cursor aim-lock halo within 18px radius for responsive mouse targeting at any height, plus crisp hit-spark/armor-clink feedback and telegraphed patrol dive pairs.",
+      "implementationApproach": "Project active air enemies into screen coordinates inside view.aimAt() for soft target acquisition highlight while preserving manual projectile lead.",
+      "expectedPlayerImpact": "Makes mouse-driven cannon dogfighting snappy, crunchy, and rewarding even between rocket salvos.",
+      "affectedSystems": ["Combat / Weapons", "Enemy AI", "3D Targeting"],
+      "targetFiles": ["src/view.js", "src/game.js", "src/main.js", "src/audio.js"],
+      "dependencies": ["GAME-15"],
+      "crossDisciplineTags": ["combat", "game-feel", "ai"],
+      "acceptanceCriteria": [
+        "view.aimAt highlights targets at y=6..28 m smoothly within cursor tolerance.",
+        "Distinct visual + acoustic cues differentiate shield deflects, hull hits, and crits."
+      ],
+      "regressionRisks": [
+        "Avoid overly aggressive auto-snapping on Ace difficulty where deliberate target selection matters."
+      ],
+      "validationMethod": {
+        "automated": ["Raycast parallax test across elevation bands 6m, 18m, 26m in view tests"],
+        "manual": ["Clear a Stage 4 air wing using mouse aim only without Space"]
+      }
+    },
+    {
+      "id": "GAME-18",
+      "title": "Airplane flight fights small arena scale, dead soft-bank code, and stationary FARP hovers",
+      "severity": "WARNING",
+      "priority": "P2",
+      "classification": "foundational_redesign",
+      "wave": "wave-4",
+      "complexity": "L",
+      "currentBehavior": "computeArenaSoftBank (smart-flight.js:284) has 0 callers in game.js; 31-54 m/s fixed-wing jets hit the ~210 m arena edge in ~4.3s and fight stationary FARP/sling hover objectives.",
+      "supportingEvidence": [
+        "src/smart-flight.js:284",
+        "src/game.js:1803-1820",
+        "src/mission-expansion.js:355",
+        "docs/gameplay-audit-20261125/evidence/screenshots/06-stage04-airplane-ember-ridge.png"
+      ],
+      "proposedImprovement": "Wire computeArenaSoftBank into updateFlight(), widen jet boundary cushions slightly, and convert FARP/Sling capture into fast low-pass touch-and-go credit for Airplanes.",
+      "implementationApproach": "Apply soft-bank steering inside Airplane updateFlight branch and detect high-speed flyby passes through FARP/Sling radii.",
+      "expectedPlayerImpact": "Makes Airplane feel fluid, fast, and viable across every tactical objective instead of stalling against boundaries.",
+      "affectedSystems": ["Flight Physics", "Expansion Objectives"],
+      "targetFiles": ["src/game.js", "src/smart-flight.js", "src/mission-expansion.js", "src/gameplay-state.js"],
+      "dependencies": ["GAME-06", "GAME-13"],
+      "crossDisciplineTags": ["flight-feel", "vehicle-parity"],
+      "acceptanceCriteria": [
+        "Airplane captures FARPs and completes sling drops while maintaining speed >=25 m/s in <=2 passes.",
+        "computeArenaSoftBank prevents abrupt edge snapping."
+      ],
+      "regressionRisks": [
+        "Verify helicopter stationary physics remain untouched."
+      ],
+      "validationMethod": {
+        "automated": ["Campaign-smoke Airplane run asserts FARP/Sling completion without decelerating below 18 m/s"],
+        "manual": ["Complete Stage 4 and Stage 6 flying Airplane smoothly"]
+      }
+    },
+    {
+      "id": "GAME-19",
+      "title": "Pilot choice (Niko vs Kyrie) lacks gameplay identity, dialogue, or co-pilot synergy",
+      "severity": "WARNING",
+      "priority": "P2",
+      "classification": "foundational_redesign",
+      "wave": "wave-4",
+      "complexity": "M",
+      "currentBehavior": "Niko vs Kyrie alters colors and beam visuals without distinct passive rescue/flight flavor, inverse wingmate pairing, or warm sibling banter.",
+      "supportingEvidence": [
+        "src/config.js (PILOTS)",
+        "src/game.js:630,644",
+        "src/wingmate-relay.js"
+      ],
+      "proposedImprovement": "Give Niko (+10% winch stability/grace) and Kyrie (+10% boost/lock speed) light asymmetric identity, always deploying the unpicked sibling as vocal wingmate co-pilot.",
+      "implementationApproach": "Spawn inverse sibling metadata in createWingmateRelay() and emit non-intrusive 1-line sibling callouts on rescue chains & boss breaks.",
+      "expectedPlayerImpact": "Strengthens character attachment and rewards replaying the campaign as both heroes.",
+      "affectedSystems": ["Pilots", "Wingmate", "Radio Dialogue"],
+      "targetFiles": ["src/config.js", "src/wingmate-relay.js", "src/game.js", "src/main.js"],
+      "dependencies": ["GAME-06", "GAME-21"],
+      "crossDisciplineTags": ["narrative", "characters", "replayability"],
+      "acceptanceCriteria": [
+        "Picking Niko deploys Kyrie (Bluejay) as active wingmate and applies subtle Sunbird passive, and vice versa."
+      ],
+      "regressionRisks": [
+        "Keep passive bonuses small (<=10%) so neither sibling invalidates score leaderboards."
+      ],
+      "validationMethod": {
+        "automated": ["Unit test verifying inverse sibling wingmate assignment and passive modifiers"],
+        "manual": ["Compare Stage 1 runs as Niko vs Kyrie"]
+      }
+    },
+    {
+      "id": "GAME-20",
+      "title": "Uniform 10-stage win loop (Clear Zones -> 2 Pylons -> Boss -> Exfil) flattens variety",
+      "severity": "WARNING",
+      "priority": "P2",
+      "classification": "foundational_redesign",
+      "wave": "wave-4",
+      "complexity": "XL",
+      "currentBehavior": "Every mission shares identical structural progression (rescue N-1 -> boss -> 2 cyan pylons -> final survivor -> 50s Exfil), diluting stage uniqueness.",
+      "supportingEvidence": [
+        "src/game.js:1713-1721",
+        "src/mission-overhaul.js",
+        "docs/gameplay-audit-20261125/02-level-mission-scorecards.md"
+      ],
+      "proposedImprovement": "Differentiate campaign pacing into 4 structural mission templates (Disaster Race, Stealth Blackout Extraction, Convoy Fortress Siege, Multi-Phase Boss Finale) across the 10 stages while keeping 75 rescues.",
+      "implementationApproach": "Parameterize mission victory/lock state in SortieDirector so Stage 2/7/3/6 highlight distinct objective sequences.",
+      "expectedPlayerImpact": "Eliminates mid-campaign sameness and makes every biome launch genuinely surprising.",
+      "affectedSystems": ["Campaign Structure", "Sortie Director", "Missions"],
+      "targetFiles": ["src/sortie-director.js", "src/missions/registry.js", "src/missions/missions-early.js", "src/missions/missions-late.js", "src/mission-overhaul.js", "src/game.js"],
+      "dependencies": ["GAME-06", "GAME-07", "GAME-08", "GAME-09", "GAME-10", "GAME-15"],
+      "crossDisciplineTags": ["level-design", "campaign-pacing"],
+      "acceptanceCriteria": [
+        "At least 3 distinct structural win-condition flows ship across Stages 1-10 while total evacuees equal 75."
+      ],
+      "regressionRisks": [
+        "Ensure Hangar dispatch cards and pause objectives update copy cleanly per template."
+      ],
+      "validationMethod": {
+        "automated": ["Assert sum(totalRescues)===75 across all templates in campaign smoke"],
+        "manual": ["End-to-end campaign check contrasting Stages 2, 3, 6, 7, and 10 flow"]
+      }
+    },
+    {
+      "id": "GAME-21",
+      "title": "Wingmate Relay (G) and Doctrine (B) arrive unceremoniously with faint 3D agency",
+      "severity": "WARNING",
+      "priority": "P2",
+      "classification": "quick_win",
+      "wave": "wave-4",
+      "complexity": "M",
+      "currentBehavior": "Wingmate commands [G] and doctrine shifts [B] have minimal onboarding and weak 3D visual presence when ordered.",
+      "supportingEvidence": [
+        "src/game.js:765,1985",
+        "src/main.js:1069-1079",
+        "docs/gameplay-audit-20261125/evidence/screenshots/03-stage01-active-flight-and-combat.png"
+      ],
+      "proposedImprovement": "Add a clear first-join tactical prompt and distinctive 3D action tracers / cyan point-defense bubble when triggering [G] or cycling [B].",
+      "implementationApproach": "Attach transient 3D order arc & point-defense shield sphere in view.js synced to relay.pdShieldUntil and wingmateOrder events.",
+      "expectedPlayerImpact": "Encourages active team-command play instead of forgetting [G] and [B] exist.",
+      "affectedSystems": ["Wingmate System", "3D VFX", "HUD"],
+      "targetFiles": ["src/view.js", "src/wingmate-relay.js", "src/main.js"],
+      "dependencies": ["GAME-19"],
+      "crossDisciplineTags": ["ui-ux", "3d-vfx"],
+      "acceptanceCriteria": [
+        "Pressing [G] displays visible 3D wingmate strike beam or dome effect for >=1.5s."
+      ],
+      "regressionRisks": [
+        "Keep cooldowns balanced so wingmate remains tactical support rather than passive auto-clear."
+      ],
+      "validationMethod": {
+        "automated": ["Verify wingmateOrder event payload includes action coordinates & mode"],
+        "manual": ["Test Escort/Breaker/Pathfinder switches visually in Stage 3"]
+      }
+    },
+    {
+      "id": "GAME-22",
+      "title": "Top status strip packs 18+ competing badges and portrait mobile clips bottom HUD panels",
+      "severity": "WARNING",
+      "priority": "P2",
+      "classification": "quick_win",
+      "wave": "wave-3",
+      "complexity": "M",
+      "currentBehavior": "#rescue-strip packs 18+ badges wrapping onto 2 rows; on 390x844 mobile portrait, #toast overlaps row 2 of #rescue-strip and .weapon-readouts clips horizontally off-screen.",
+      "supportingEvidence": [
+        "index.html:111-133,165",
+        "docs/gameplay-audit-20261125/evidence/screenshots/04-stage02-frame1-sling-collision.png",
+        "docs/gameplay-audit-20261125/evidence/screenshots/10-mobile-touch-portrait-390x844.png",
+        "docs/gameplay-audit-20261125/evidence/playtest-telemetry.json:781-822"
+      ],
+      "proposedImprovement": "Consolidate #rescue-strip to 6 persistent indicators, relocate situational aero/stealth flags to quiet micro-tags, and fix responsive flex wrapping at <=480px width.",
+      "implementationApproach": "Refactor flight-hud.css and mobile-polish.css grids, reserve vertical clear zone below top strip dynamically, and retain all .cb-shape accessibility icons.",
+      "expectedPlayerImpact": "Reclaims gameplay screen space and removes all mobile HUD clipping and overlap.",
+      "affectedSystems": ["HUD Layout", "Responsive CSS"],
+      "targetFiles": ["index.html", "src/flight-hud.css", "src/mobile-polish.css", "src/main.js"],
+      "dependencies": ["GAME-05", "GAME-06", "GAME-11"],
+      "crossDisciplineTags": ["ui-ux", "responsive", "accessibility"],
+      "acceptanceCriteria": [
+        "Zero bounding-box intersections between #toast, #rescue-strip, #flight-objective, and .hud-bottom across 1280x800, 768x1024, and 390x844.",
+        "All HUD elements stay strictly within [0, innerWidth] at 390x844."
+      ],
+      "regressionRisks": [
+        "Ensure touch buttons stay >=44px without encroaching central reticle."
+      ],
+      "validationMethod": {
+        "automated": ["Playwright bounding-box geometry assertions across 3 viewports"],
+        "manual": ["Review screenshots via web-render-reviewer"]
+      }
+    },
+    {
+      "id": "GAME-23",
+      "title": "Audio mix lacks crisis priority ducking, boss musical motifs, and human voice-radio cues",
+      "severity": "INFO",
+      "priority": "P2",
+      "classification": "foundational_redesign",
+      "wave": "wave-3",
+      "complexity": "M",
+      "currentBehavior": "Simultaneous hazard/alert events fire un-ducked chimes atop BVI rotor audio, and boss music lacks distinct biome melodic motifs.",
+      "supportingEvidence": [
+        "src/audio.js",
+        "src/main.js:1452-1519"
+      ],
+      "proposedImprovement": "Implement 3-tier SFX priority ducking in audio.js (-4 dB bed attenuation on SAM/Boss/Rescue alerts) plus per-boss synth interval signatures.",
+      "implementationApproach": "Add short bus gain envelope ducking inside AudioEngine.play and parameterize boss motif intervals by mapKind.",
+      "expectedPlayerImpact": "Makes urgent warnings unmistakable and rescues emotionally warm without ear fatigue.",
+      "affectedSystems": ["WebAudio Engine", "SFX Mixing"],
+      "targetFiles": ["src/audio.js", "src/main.js"],
+      "dependencies": ["GAME-06"],
+      "crossDisciplineTags": ["audio", "game-feel"],
+      "acceptanceCriteria": [
+        "High-priority cues duck ambient/rotor gain smoothly within safe WebAudio exponential envelope limits."
+      ],
+      "regressionRisks": [
+        "Avoid WebAudio gain clicks or muted slider bypass."
+      ],
+      "validationMethod": {
+        "automated": ["Extend tests/hybrid-audio.test.mjs with priority ducking assertions"],
+        "manual": ["Headphone check during Stage 10 tempest encounter"]
+      }
+    },
+    {
+      "id": "GAME-24",
+      "title": "Mission transitions are text-heavy dialogs with static Hangar aircraft presentation",
+      "severity": "INFO",
+      "priority": "P2",
+      "classification": "foundational_redesign",
+      "wave": "wave-4",
+      "complexity": "M",
+      "currentBehavior": "Post-mission transition overlays show dense metric cards while Hangar aircraft mesh hides installed Armor/Gun/Rocket visual rank attachments.",
+      "supportingEvidence": [
+        "src/main.js:750-860",
+        "src/view.js (menu aircraft display)"
+      ],
+      "proposedImprovement": "Mount toggleable 3D upgrade pods (twin cannon barrels, cheek armor, wing rocket pods) per upgrade rank on the aircraft model and simplify debrief to visual medal target bars.",
+      "implementationApproach": "Wire view.setUpgrades() child groups for Hangar & Flight models and add next-medal time/damage bar in transition summary.",
+      "expectedPlayerImpact": "Creates tactile upgrade pride and crisp replay targets after every sortie.",
+      "affectedSystems": ["Hangar Presentation", "3D Airframe", "Debrief UI"],
+      "targetFiles": ["src/main.js", "src/view.js", "src/sortie-dialog.css"],
+      "dependencies": ["GAME-04"],
+      "crossDisciplineTags": ["ui-ux", "3d-art", "progression"],
+      "acceptanceCriteria": [
+        "view.setUpgrades({armor:3,guns:3,rockets:3}) shows additional pod meshes vs {armor:0,guns:0,rockets:0}."
+      ],
+      "regressionRisks": [
+        "Keep triangle additions <1,500 tris to hold draw call/FPS budget."
+      ],
+      "validationMethod": {
+        "automated": ["Render unit check comparing Rank-0 vs Rank-3 visible mesh counts"],
+        "manual": ["Inspect Hangar chopper silhouettes after purchasing each rank"]
+      }
+    },
+    {
+      "id": "GAME-25",
+      "title": "Family accessibility lacks modular Assist Mode toggles and custom keybindings",
+      "severity": "INFO",
+      "priority": "P3",
+      "classification": "quick_win",
+      "wave": "wave-4",
+      "complexity": "M",
+      "currentBehavior": "Rookie mode offers one-shot Auto-Guard only; younger children hitting late-stage intensity cannot enable granular calm-hazard / infinite-lives Assist Mode, and keys are hardcoded.",
+      "supportingEvidence": [
+        "src/main.js:649,656",
+        "src/input.js"
+      ],
+      "proposedImprovement": "Add dignified Co-Pilot Assist switches in Settings (Infinite Lives, Calm Hazards -35% speed, Auto-Hover Winch Lock) and single-key rebinding saved in settings.",
+      "implementationApproach": "Persist assist flags & custom keyMap inside saveStore settings cleanly without altering core competitive records.",
+      "expectedPlayerImpact": "Lets younger kids enjoy the whole 10-stage rescue journey alongside older siblings cleanly.",
+      "affectedSystems": ["Accessibility", "Settings", "Input"],
+      "targetFiles": ["src/main.js", "src/input.js", "src/game.js", "src/save-store.js"],
+      "dependencies": ["GAME-05"],
+      "crossDisciplineTags": ["accessibility", "family-ux"],
+      "acceptanceCriteria": [
+        "Infinite Lives and Calm Hazards persist across reloads and let Stage 10 be completed without frustrating hard-resets."
+      ],
+      "regressionRisks": [
+        "Tag assisted clears clearly so unassisted Ace/Storm Surge prestige stays intact."
+      ],
+      "validationMethod": {
+        "automated": ["Settings save round-trip + Assist Mode survival tests"],
+        "manual": ["Toggle Co-Pilot Assist in Settings and test full Stage 9 survival"]
+      }
+    },
+    {
+      "id": "GAME-26",
+      "title": "Shipped HTML/config contains raw U+2013 en-dashes (NC-07 mark) against house rule",
+      "severity": "INFO",
+      "priority": "P3",
+      "classification": "quick_win",
+      "wave": "wave-1",
+      "complexity": "S",
+      "currentBehavior": "index.html:101, src/config.js, and src/main.js contain raw U+2013/U+2014 dashes in shipped DOM copy and aircraft labels.",
+      "supportingEvidence": [
+        "index.html:101",
+        "src/main.js:462,653",
+        "docs/gameplay-audit-20261125/evidence/playtest-telemetry.json:83"
+      ],
+      "proposedImprovement": "Normalize all shipped UI, title, config, and toast strings to ASCII hyphens or middot separators with an automated CI grep guard.",
+      "implementationApproach": "Clean literal U+2013/U+2014 glyphs in index.html, src/*.js, and src/*.css.",
+      "expectedPlayerImpact": "Aligns live game copy cleanly with Orion estate typography standards.",
+      "affectedSystems": ["UI Copy", "Config", "HTML"],
+      "targetFiles": ["index.html", "src/config.js", "src/main.js", "src/missions/missions-early.js"],
+      "dependencies": [],
+      "crossDisciplineTags": ["house-style", "qa"],
+      "acceptanceCriteria": [
+        "rg -P '[\\x{2013}\\x{2014}\\x{2015}]' index.html src/ public/ returns 0 matches."
+      ],
+      "regressionRisks": [
+        "Update any string-matching unit assertions referencing old characters."
+      ],
+      "validationMethod": {
+        "automated": ["Run zero-long-dash regex scan in CI and npm test"],
+        "manual": ["Verify top-left HUD crest shows NC-07 cleanly"]
+      }
+    }
+  ]
+}

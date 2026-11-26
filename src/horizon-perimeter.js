@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WORLD } from './config.js';
 import { HORIZON_PROFILES, sampleHorizonSurfaceHeight } from './horizon-landscape.js';
 import { createConiferCrownGeometry } from './vegetation-geometry.js';
@@ -15,13 +15,15 @@ function bakePerimeterParts(parts) {
   const s = new THREE.Vector3();
   const c = new THREE.Color();
   const geos = parts.map(({ geo, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], color = '#ffffff' }) => {
-    const owned = geo.index ? geo.toNonIndexed() : geo.clone();
-    for (const attrName of Object.keys(owned.attributes)) {
-      if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
-        owned.deleteAttribute(attrName);
+    const base = geo.clone();
+    for (const attrName of Object.keys(base.attributes)) {
+      if (attrName !== 'position' && attrName !== 'normal') {
+        base.deleteAttribute(attrName);
       }
     }
-    if (!owned.getAttribute('normal')) owned.computeVertexNormals();
+    if (!base.getAttribute('normal')) base.computeVertexNormals();
+    const owned = base.index ? base : mergeVertices(base, 1e-4);
+    if (owned !== base) base.dispose();
     p.set(...pos);
     e.set(...rot);
     q.setFromEuler(e);
@@ -55,94 +57,142 @@ function hash2(x, z, seed = 29) {
   return n - Math.floor(n);
 }
 
-function createSteppedButteGeometry() {
-  const sides = 9;
-  const rings = [
-    [1.18, 0.0],
-    [1.02, 0.22],
-    [0.86, 0.28],
-    [0.82, 0.56],
-    [0.64, 0.63],
-    [0.60, 0.94],
-    [0.54, 1.0]
-  ];
+function smoothRingJitter(angle, seed, amp = 0.14) {
+  return 1.0
+    + amp * 0.55 * Math.sin(angle * 3.0 + seed * 1.13)
+    + amp * 0.30 * Math.cos(angle * 5.0 - seed * 0.77)
+    + amp * 0.15 * Math.sin(angle * 8.0 + seed * 2.05);
+}
+
+function buildIndexedLatheWithCreases(bands, sides, { capTop = true, capBottom = false, radialJitter = 0.14, seed = 41 } = {}) {
+  // Each band is [r0, y0, r1, y1] or smooth ring sequence; crease splits occur
+  // between distinct bands (>40 deg slope steps) while every ring shares 100% of
+  // its circumferential vertices across >=3 triangles for silky lateral shading.
   const positions = [];
-  const pushTri = (a, b, c) => positions.push(...a, ...b, ...c);
-  const ringPts = rings.map(([r, y], ri) => {
-    const pts = [];
+  const indices = [];
+
+  const pushRing = (r, y, ri) => {
+    const baseIdx = positions.length / 3;
     for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * TAU + ri * 0.04;
-      const jitter = 0.84 + 0.30 * hash2(i, ri, 41);
-      pts.push([Math.cos(a) * r * jitter, y, Math.sin(a) * r * jitter]);
+      const a = (i / sides) * TAU + ri * 0.018;
+      const jit = smoothRingJitter(a, seed + ri * 0.35, radialJitter);
+      positions.push(Math.cos(a) * r * jit, y, Math.sin(a) * r * jit);
     }
-    return pts;
-  });
-  for (let ri = 0; ri < ringPts.length - 1; ri++) {
-    const aRing = ringPts[ri], bRing = ringPts[ri + 1];
+    return baseIdx;
+  };
+
+  const stitchRings = (ringA, ringB) => {
     for (let i = 0; i < sides; i++) {
       const n = (i + 1) % sides;
-      pushTri(aRing[i], bRing[n], bRing[i]);
-      pushTri(aRing[i], aRing[n], bRing[n]);
+      indices.push(ringA + i, ringB + n, ringB + i);
+      indices.push(ringA + i, ringA + n, ringB + n);
+    }
+  };
+
+  for (let bi = 0; bi < bands.length; bi++) {
+    const seg = bands[bi];
+    let prevRing = pushRing(seg[0][0], seg[0][1], bi * 3);
+    for (let k = 1; k < seg.length; k++) {
+      const nextRing = pushRing(seg[k][0], seg[k][1], bi * 3 + k);
+      stitchRings(prevRing, nextRing);
+      prevRing = nextRing;
     }
   }
-  const top = ringPts[ringPts.length - 1];
-  const capCenter = [0, 1.01, 0];
-  for (let i = 0; i < sides; i++) {
-    pushTri(capCenter, top[i], top[(i + 1) % sides]);
+
+  if (capTop) {
+    const lastSeg = bands[bands.length - 1];
+    const [topR, topY] = lastSeg[lastSeg.length - 1];
+    const capRing = pushRing(topR, topY, 99);
+    const centerIdx = positions.length / 3;
+    positions.push(0, topY + 0.012, 0);
+    for (let i = 0; i < sides; i++) {
+      const n = (i + 1) % sides;
+      indices.push(centerIdx, capRing + i, capRing + n);
+    }
   }
+
+  if (capBottom) {
+    const [botR, botY] = bands[0][0];
+    const botRing = pushRing(botR, botY, 101);
+    const botCenter = positions.length / 3;
+    positions.push(0, botY, 0);
+    for (let i = 0; i < sides; i++) {
+      const n = (i + 1) % sides;
+      indices.push(botCenter, botRing + n, botRing + i);
+    }
+  }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
   return geo;
 }
 
+function createSteppedButteGeometry() {
+  // 28 radial segments (>=24) with smooth cliff faces and crisp >42 deg plateau ledges
+  const bands = [
+    [[1.18, 0.0], [1.08, 0.12], [1.01, 0.23]],
+    [[1.01, 0.23], [0.86, 0.28]],
+    [[0.86, 0.28], [0.84, 0.43], [0.81, 0.57]],
+    [[0.81, 0.57], [0.65, 0.63]],
+    [[0.65, 0.63], [0.62, 0.80], [0.59, 0.95]],
+    [[0.59, 0.95], [0.54, 1.0]]
+  ];
+  return buildIndexedLatheWithCreases(bands, 28, { capTop: true, radialJitter: 0.16, seed: 41 });
+}
+
 function createSeaArchGeometry() {
+  const steps = 18;
+  const crossSides = 14;
   const positions = [];
-  const pushTri = (a, b, c) => positions.push(...a, ...b, ...c);
-  const steps = 14;
-  const crossSides = 6;
-  const sections = [];
+  const indices = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
-    const u = (t - 0.5) * 2.0; // -1..1
+    const u = (t - 0.5) * 2.0;
     const archY = 1.0 - u * u * 1.12;
-    const thickness = 0.16 + Math.pow(Math.abs(u), 1.7) * 0.34;
-    const depth = 0.28 + Math.pow(Math.abs(u), 1.4) * 0.42;
+    const thickness = 0.17 + Math.pow(Math.abs(u), 1.7) * 0.34;
+    const depth = 0.29 + Math.pow(Math.abs(u), 1.4) * 0.42;
     const cx = u * 1.0;
-    const ring = [];
     for (let k = 0; k < crossSides; k++) {
       const a = (k / crossSides) * TAU;
-      const jag = 0.86 + 0.24 * hash2(i, k, 73);
-      ring.push([
+      const jag = smoothRingJitter(a + i * 0.22, 73, 0.14);
+      positions.push(
         cx + Math.cos(a) * thickness * 0.45 * jag,
         archY + Math.sin(a) * thickness * 0.85 * jag,
         Math.cos(a + 1.1) * depth * jag
-      ]);
+      );
     }
-    sections.push(ring);
   }
   for (let i = 0; i < steps; i++) {
-    const a = sections[i], b = sections[i + 1];
+    const aBase = i * crossSides;
+    const bBase = (i + 1) * crossSides;
     for (let k = 0; k < crossSides; k++) {
       const n = (k + 1) % crossSides;
-      pushTri(a[k], b[k], b[n]);
-      pushTri(a[k], b[n], a[n]);
+      indices.push(aBase + k, bBase + k, bBase + n);
+      indices.push(aBase + k, bBase + n, aBase + n);
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
   return geo;
 }
 
 function createCypressCrownGeometry() {
-  const geo = new THREE.ConeGeometry(0.42, 1.0, 7, 3);
+  const geo = new THREE.ConeGeometry(0.42, 1.0, 14, 4);
   geo.translate(0, 0.5, 0);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const ang = Math.atan2(z, x);
     const bulge = Math.sin(Math.min(1, y * 1.1) * Math.PI) * 0.32 + 0.72;
-    const jitter = 0.9 + 0.18 * hash2(Math.round(x * 10), Math.round(y * 10 + z * 7), 19);
+    const jitter = smoothRingJitter(ang + y * 1.4, 19, 0.10);
     pos.setXYZ(i, x * bulge * jitter, y, z * bulge * jitter);
   }
   geo.computeVertexNormals();
@@ -150,42 +200,55 @@ function createCypressCrownGeometry() {
 }
 
 function createIcebergGeometry() {
-  const geo = new THREE.CylinderGeometry(0.68, 1.04, 1.0, 8, 2);
-  geo.translate(0, 0.5, 0);
+  // 24-sided indexed tabular/sculpted iceberg with crisp upper table crease
+  const bands = [
+    [[1.06, 0.0], [0.94, 0.34], [0.82, 0.68], [0.72, 0.94]],
+    [[0.72, 0.94], [0.66, 1.0]]
+  ];
+  const geo = buildIndexedLatheWithCreases(bands, 24, { capTop: true, radialJitter: 0.19, seed: 97 });
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const n = 0.76 + 0.42 * hash2(Math.round(x * 6), Math.round(z * 6 + y * 3), 97);
-    const crownTilt = y > 0.75 ? x * 0.16 : 0;
-    pos.setXYZ(i, x * n, y + crownTilt, z * n);
+    const x = pos.getX(i), y = pos.getY(i);
+    if (y > 0.72) pos.setY(i, y + x * 0.11);
   }
   geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
   return geo;
 }
 
 function createSnagGeometry() {
-  const positions = [];
-  const pushTri = (a, b, c) => positions.push(...a, ...b, ...c);
+  const parts = [];
   const trunk = (x0, y0, z0, x1, y1, z1, r0, r1) => {
-    const segs = 5;
-    for (let i = 0; i < segs; i++) {
-      const a0 = (i / segs) * TAU, a1 = ((i + 1) / segs) * TAU;
-      const p0 = [x0 + Math.cos(a0) * r0, y0, z0 + Math.sin(a0) * r0];
-      const p1 = [x0 + Math.cos(a1) * r0, y0, z0 + Math.sin(a1) * r0];
-      const p2 = [x1 + Math.cos(a1) * r1, y1, z1 + Math.sin(a1) * r1];
-      const p3 = [x1 + Math.cos(a0) * r1, y1, z1 + Math.sin(a0) * r1];
-      pushTri(p0, p2, p1);
-      pushTri(p0, p3, p2);
+    const segs = 8;
+    const positions = [];
+    const indices = [];
+    for (let ring = 0; ring < 2; ring++) {
+      const cx = ring ? x1 : x0, cy = ring ? y1 : y0, cz = ring ? z1 : z0;
+      const rad = ring ? r1 : r0;
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * TAU;
+        positions.push(cx + Math.cos(a) * rad, cy, cz + Math.sin(a) * rad);
+      }
     }
+    for (let i = 0; i < segs; i++) {
+      const n = (i + 1) % segs;
+      indices.push(i, segs + n, segs + i);
+      indices.push(i, n, segs + n);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    parts.push(g);
   };
   trunk(0, 0, 0, 0.08, 1.0, 0.03, 0.12, 0.03);
   trunk(0.03, 0.44, 0.01, 0.38, 0.72, 0.14, 0.055, 0.015);
   trunk(0.05, 0.62, 0.02, -0.32, 0.86, -0.18, 0.05, 0.015);
   trunk(0.06, 0.75, 0.02, 0.16, 0.94, -0.26, 0.035, 0.012);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.computeVertexNormals();
-  return geo;
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  return merged;
 }
 
 function createShipHullGeo() {

@@ -62,12 +62,17 @@ const radiance = `
       // Full image height describes the upper hemisphere: bottom = horizon,
       // top = zenith. Camera translation never moves the infinite backdrop.
       float longitude = atan(d.z, d.x) - atan(sunDirection.z, sunDirection.x) + backdropYaw;
-      float u = fract(longitude / 6.28318530718 * backdropAzimuthRepeat + .5);
+      float rawTile = longitude / 6.28318530718 * backdropAzimuthRepeat + .5;
+      float tileIdx = floor(rawTile);
+      float fTile = fract(rawTile);
+      float u = backdropAzimuthRepeat > 1.05
+        ? (mod(tileIdx, 2.0) > 0.5 ? 1.0 - fTile : fTile)
+        : fTile;
       float v = asin(clamp(d.y, 0.0, 1.0)) / 1.57079632679;
-      vec3 photo = texture2D(backdropPhoto, vec2(u, v)).rgb;
-      // Match the wrap at the actual seam, with a continuous derivative. No
-      // landscape is painted into these images; all silhouettes remain 3D.
-      float seam = 1.0 - smoothstep(0.0, .018, min(u, 1.0 - u));
+      vec3 photo = texture2D(backdropPhoto, vec2(clamp(u, 0.0015, 0.9985), v)).rgb;
+      // Match the wrap at single-tile seam with a continuous derivative; multi-tile
+      // repeats already meet with C0 mirror symmetry at both u=0 and u=1.
+      float seam = backdropAzimuthRepeat > 1.05 ? 0.0 : (1.0 - smoothstep(0.0, .018, min(u, 1.0 - u)));
       if (seam > 0.0) {
         vec3 edge = texture2D(backdropPhoto, vec2(.001, v)).rgb;
         edge += texture2D(backdropPhoto, vec2(.999, v)).rgb;
@@ -124,7 +129,8 @@ const radiance = `
         float below = smoothstep(0.0, .7, -d.y);
         float horizonBand = exp(-max(-d.y, 0.0) * 4.8);
         float sunReflect = pow(max(dot(vec3(d.x, -d.y, d.z), sunDirection), 0.0), 22.0);
-        vec3 bounceCol = mix(horizon * 0.96, ground * (groundRadiance * 1.45) + glow * (groundGlow * 1.55), below);
+        vec3 cloudHorizon = mix(horizon, mix(cloudShade, cloudLight, 0.52), cloudCover * cloudOpacity * 0.48);
+        vec3 bounceCol = mix(cloudHorizon * 0.96, ground * (groundRadiance * 1.45) + glow * (groundGlow * 1.55), below);
         bounceCol += glow * strength * horizonBand * (0.20 + night * 0.16);
         bounceCol += sunColor * sunReflect * (0.26 + 0.14 * (1.0 - night)) * horizonBand;
         result = bounceCol;

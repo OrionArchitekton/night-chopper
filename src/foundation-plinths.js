@@ -307,6 +307,49 @@ export function createFoundationPlinths(world = {}, mission = {}, sampler = null
     roughnessMap: pbr.roughnessMap
   });
   plinthMat.name = `foundation-plinth-mat-${kind}`;
+  if (hasWater) {
+    const uWaterY = { value: waterLevel };
+    plinthMat.userData.uWaterLevel = uWaterY;
+    plinthMat.customProgramCacheKey = () => `foundation-plinth-tidal-v1-${kind}`;
+    plinthMat.onBeforeCompile = (shader) => {
+      if (!shader?.vertexShader?.includes('#include <begin_vertex>') ||
+          !shader?.fragmentShader?.includes('#include <color_fragment>') ||
+          !shader?.fragmentShader?.includes('#include <roughnessmap_fragment>')) {
+        return;
+      }
+      if (!shader.uniforms) shader.uniforms = {};
+      shader.uniforms.uWaterLevel = uWaterY;
+      shader.vertexShader = 'varying float vPlinthWorldY;\nvarying vec2 vPlinthWorldXZ;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 plinthLocal = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          plinthLocal = instanceMatrix * plinthLocal;
+        #endif
+        vec4 plinthWorld = modelMatrix * plinthLocal;
+        vPlinthWorldY = plinthWorld.y;
+        vPlinthWorldXZ = plinthWorld.xz;`
+      );
+      shader.fragmentShader = 'uniform float uWaterLevel;\nvarying float vPlinthWorldY;\nvarying vec2 vPlinthWorldXZ;\n' + shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float tideNoise = sin(vPlinthWorldXZ.x * 0.55 + vPlinthWorldXZ.y * 0.41) * 0.14;
+          float tideRelY = (vPlinthWorldY - uWaterLevel) + tideNoise;
+          float tideWet = 1.0 - smoothstep(-0.15, 1.25, tideRelY);
+          float algaeBand = smoothstep(-0.20, 0.12, tideRelY) * (1.0 - smoothstep(0.32, 0.95, tideRelY));
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.63, 0.64), tideWet * 0.88);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.76, 0.86, 0.78), algaeBand * 0.35);`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          float rTideNoise = sin(vPlinthWorldXZ.x * 0.55 + vPlinthWorldXZ.y * 0.41) * 0.14;
+          float rTideWet = 1.0 - smoothstep(-0.15, 1.25, (vPlinthWorldY - uWaterLevel) + rTideNoise);
+          roughnessFactor = mix(roughnessFactor, 0.18, rTideWet * 0.92);`
+        );
+    };
+  }
 
   const aoTexture = createContactAoTexture(64);
   const aoGeo = new THREE.PlaneGeometry(1, 1);

@@ -11,7 +11,17 @@ function finishRing(game, boss, phase) {
   boss.blackoutRing = phase === 'interrupted'
     ? { phase, endedAt: game.time, openWindow: true, _coreOpened: false }
     : { phase, endedAt: game.time };
-  game.emit('blackoutRing', { bossId: boss.id, phase });
+  game.emit('blackoutRing', {
+    bossId: boss.id,
+    bossName: boss.name,
+    phase,
+    x: boss.x,
+    y: boss.y,
+    z: boss.z,
+    radius: 36,
+    openWindow: phase === 'interrupted',
+    bossPhase: boss.phase || 1,
+  });
 }
 
 export function getBlackoutRingProfile({ reduceMotion = false, phase = 1 } = {}) {
@@ -44,7 +54,17 @@ export function advanceBlackoutRing(game, boss, dt, engaged) {
   if (!boss.abilityTell) {
     boss.abilityTell = true;
     boss.warning = Math.max(boss.warning, CHARGE);
-    game.emit('bossTell', { bossName: boss.name, beat: 'ring' });
+    game.emit('bossTell', {
+      bossName: boss.name,
+      bossId: boss.id,
+      beat: 'ring',
+      x: boss.x,
+      y: boss.y,
+      z: boss.z,
+      radius: 36,
+      chargeSeconds: CHARGE,
+      bossPhase: boss.phase || 1,
+    });
   }
   if (boss.abilityCd <= 0) {
     finishRing(game, boss, 'released');

@@ -1,10 +1,22 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { finishFlightGlass, makeFlightReflection } from './flight-glazing.js';
 import { finishBossMaterial } from './boss-finishes.js';
-import { finishAirframePaint } from './airframe-finishes.js';
-import { bindAtlasSidecarPbr } from './atlas-pbr.js';
+import {
+  classifyAirframeMaterialSlot,
+  finishAirframeHardware,
+  finishAirframePaint,
+} from './airframe-finishes.js';
+import {
+  bindAtlasSidecarPbr,
+  getRegisteredAtlasRenderer,
+  resolveAtlasKtx2Url,
+} from './atlas-pbr.js';
+import {
+  getSharedKtx2Loader,
+  loadAtlasTextureWithKtx2Fallback,
+} from './ktx2-loader.js';
+import { getSharedMeshoptGltfLoader } from './dynamic-models.js';
 
 export const MODEL_KEYS = [
   'helicopter-niko',
@@ -103,6 +115,92 @@ function disposeTree(root) {
   m.forEach(x => x.dispose());
 }
 
+function toFloatAttribute(attr, itemSize) {
+  if (!attr) return null;
+  if (!attr.normalized && attr.array instanceof Float32Array && !attr.isInterleavedBufferAttribute) {
+    return attr.clone();
+  }
+  const out = new Float32Array(attr.count * itemSize);
+  for (let i = 0; i < attr.count; i++) {
+    const base = i * itemSize;
+    out[base] = attr.getX(i);
+    if (itemSize > 1) out[base + 1] = attr.getY(i);
+    if (itemSize > 2) out[base + 2] = attr.getZ(i);
+    if (itemSize > 3) out[base + 3] = attr.getW(i);
+  }
+  return new THREE.BufferAttribute(out, itemSize);
+}
+
+function cloneIndexedFloatGeometry(srcGeo, matrix) {
+  const g = new THREE.BufferGeometry();
+  const posAttr = toFloatAttribute(srcGeo.getAttribute('position'), 3);
+  g.setAttribute('position', posAttr);
+
+  const normAttr = toFloatAttribute(srcGeo.getAttribute('normal'), 3);
+  if (normAttr) g.setAttribute('normal', normAttr);
+
+  const uvAttr = toFloatAttribute(srcGeo.getAttribute('uv'), 2);
+  if (uvAttr) {
+    g.setAttribute('uv', uvAttr);
+  } else {
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(posAttr.count * 2), 2));
+  }
+
+  if (srcGeo.index) {
+    g.setIndex(srcGeo.index.clone());
+  } else {
+    const idx = posAttr.count > 65535
+      ? new Uint32Array(posAttr.count)
+      : new Uint16Array(posAttr.count);
+    for (let i = 0; i < posAttr.count; i++) idx[i] = i;
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+  }
+
+  g.applyMatrix4(matrix);
+  if (!g.getAttribute('normal')) g.computeVertexNormals();
+  return g;
+}
+
+function mergeSlotBucket(grp, scene, bucketChildren, matFactory, colorResolver) {
+  if (bucketChildren.length <= 1) return;
+  const col = new THREE.Color();
+  const parts = [];
+  for (const c of bucketChildren) {
+    c.updateMatrix();
+    const g = cloneIndexedFloatGeometry(c.geometry, c.matrix);
+    const count = g.getAttribute('position').count;
+    const rgb = new Float32Array(count * 3);
+    colorResolver(c, col);
+    for (let i = 0; i < count; i++) col.toArray(rgb, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    parts.push(g);
+  }
+  const mergedGeo = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  if (!mergedGeo) return;
+  mergedGeo.computeBoundingSphere();
+
+  const first = bucketChildren[0];
+  const mergedMat = matFactory(first);
+  const mergedMesh = new THREE.Mesh(mergedGeo, mergedMat);
+  mergedMesh.name = first.name;
+
+  const usedElsewhere = new Set();
+  for (const c of bucketChildren) grp.remove(c);
+  scene.traverse(o => {
+    if (o.isMesh) {
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (m) usedElsewhere.add(m);
+      }
+    }
+  });
+  for (const c of bucketChildren) {
+    c.geometry.dispose();
+    if (!usedElsewhere.has(c.material)) c.material.dispose();
+  }
+  grp.add(mergedMesh);
+}
+
 function optimizeGp01Template(scene, key) {
   if (!scene) return;
   const isBoss = key.startsWith('boss');
@@ -114,86 +212,106 @@ function optimizeGp01Template(scene, key) {
       groups.push(o);
     }
   });
-  const col = new THREE.Color();
+
   for (const grp of groups) {
-    const isRotor = /^(main-rotor|tail-rotor|propeller)/.test(grp.name);
-    const paintChildren = grp.children.filter(c => {
-      if (!c.isMesh || !c.geometry || !c.material || Array.isArray(c.material)) return false;
+    if (isBoss) {
+      const carbonChildren = grp.children.filter(c => {
+        if (!c.isMesh || !c.geometry || !c.material || Array.isArray(c.material)) return false;
+        const m = c.material;
+        return !m.map && !m.normalMap && !m.roughnessMap && !m.aoMap && m.name === 'Carbon belly';
+      });
+      const alloyChildren = grp.children.filter(c => {
+        if (!c.isMesh || !c.geometry || !c.material || Array.isArray(c.material)) return false;
+        const m = c.material;
+        return !m.map && !m.normalMap && !m.roughnessMap && !m.aoMap && m.name === 'Machined alloy';
+      });
+      mergeSlotBucket(
+        grp,
+        scene,
+        carbonChildren,
+        first => new THREE.MeshStandardMaterial({
+          name: 'Carbon belly',
+          color: '#ffffff',
+          vertexColors: true,
+          roughness: 0.50,
+          metalness: 0.36,
+          side: first.material.side,
+        }),
+        (_c, col) => col.set('#293944')
+      );
+      mergeSlotBucket(
+        grp,
+        scene,
+        alloyChildren,
+        first => new THREE.MeshStandardMaterial({
+          name: 'Machined alloy',
+          color: '#ffffff',
+          vertexColors: true,
+          roughness: 0.28,
+          metalness: 0.68,
+          side: first.material.side,
+        }),
+        (_c, col) => col.set('#BDCDC9')
+      );
+      continue;
+    }
+
+    const paintChildren = [];
+    const cockpitHwChildren = [];
+    for (const c of grp.children) {
+      if (!c.isMesh || !c.geometry || !c.material || Array.isArray(c.material)) continue;
       const m = c.material;
-      if (isBoss) {
-        return !m.map && !m.normalMap && !m.roughnessMap && !m.aoMap
-          && (m.name === 'Carbon belly' || m.name === 'Machined alloy');
+      if (m.map || m.normalMap || m.roughnessMap || m.aoMap || m.userData?.atlasPbr) continue;
+      if (m.name === 'Enamel upper panels' || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) continue;
+      const slot = classifyAirframeMaterialSlot(m);
+      if (slot === 'paint') {
+        paintChildren.push(c);
+      } else if (slot === 'cockpitHardware') {
+        cockpitHwChildren.push(c);
       }
-      return !m.map && !m.normalMap && !m.roughnessMap && !m.aoMap
-        && m.name !== 'Enamel upper panels'
-        && !/glass|mfd|flight suit|visor/i.test(m.name)
-        && m.userData?.previewSurfaceKind !== 5
-        && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial
-        && (isRotor || m.metalness < .55) && !(m.emissive?.getHex() > 0);
-    });
-    if (paintChildren.length <= 1) continue;
-    const parts = [];
-    for (const c of paintChildren) {
-      c.updateMatrix();
-      const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
-      for (const attrName of Object.keys(g.attributes)) {
-        if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') g.deleteAttribute(attrName);
-      }
-      if (!g.getAttribute('normal')) g.computeVertexNormals();
-      if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
-      g.applyMatrix4(c.matrix);
-      const count = g.getAttribute('position').count;
-      const rgb = new Float32Array(count * 3);
-      if (isBoss) {
-        col.set(c.material.name === 'Machined alloy' ? '#BDCDC9' : '#293944');
-      } else {
-        col.copy(c.material.color);
-      }
-      for (let i = 0; i < count; i++) col.toArray(rgb, i * 3);
-      g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
-      parts.push(g);
     }
-    const mergedGeo = mergeGeometries(parts, false);
-    for (const p of parts) p.dispose();
-    if (!mergedGeo) continue;
-    mergedGeo.computeBoundingSphere();
-    const first = paintChildren[0];
-    const mergedMat = new THREE.MeshStandardMaterial(isBoss ? {
-      name: 'Carbon alloy trim',
-      color: '#ffffff',
-      vertexColors: true,
-      roughness: .48,
-      metalness: .40,
-      side: first.material.side
-    } : {
-      name: first.material.name,
-      color: '#ffffff',
-      vertexColors: true,
-      roughness: .52,
-      metalness: isRotor ? .28 : 0.05
-    });
-    const mergedMesh = new THREE.Mesh(mergedGeo, mergedMat);
-    mergedMesh.name = first.name;
-    const usedElsewhere = new Set();
-    for (const c of paintChildren) grp.remove(c);
-    scene.traverse(o => {
-      if (o.isMesh) {
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) usedElsewhere.add(m);
-      }
-    });
-    for (const c of paintChildren) {
-      c.geometry.dispose();
-      if (!usedElsewhere.has(c.material)) c.material.dispose();
-    }
-    grp.add(mergedMesh);
+
+    mergeSlotBucket(
+      grp,
+      scene,
+      paintChildren,
+      first => new THREE.MeshStandardMaterial({
+        name: first.material.name,
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 0.48,
+        metalness: 0.04,
+        side: first.material.side,
+      }),
+      (c, col) => col.copy(c.material.color)
+    );
+
+    mergeSlotBucket(
+      grp,
+      scene,
+      cockpitHwChildren,
+      first => new THREE.MeshStandardMaterial({
+        name: first.material.name,
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 0.64,
+        metalness: 0.16,
+        side: first.material.side,
+      }),
+      (c, col) => col.copy(c.material.color)
+    );
   }
 }
 
 /** Cache owns geometry/template materials and shared PBR maps. Each live visual owns only cloned materials. */
 export class GP01Assets {
-  constructor(load = url => new GLTFLoader().loadAsync(url)) {
+  constructor(load = null, { ktx2Loader = null, renderer = null, createImage = null } = {}) {
     this.reflection = makeFlightReflection();
-    this.load = load;
+    this.gltfLoader = typeof load === 'function' ? null : getSharedMeshoptGltfLoader();
+    this.load = typeof load === 'function' ? load : (url => this.gltfLoader.loadAsync(url));
+    this._ktx2Loader = ktx2Loader;
+    this._renderer = renderer;
+    this._createImage = createImage;
     this.qualityTier = 'high';
     this.pending = new Map();
     this.templates = new Map();
@@ -212,19 +330,69 @@ export class GP01Assets {
     return this.qualityTier;
   }
 
+  _canRequestPbrMaps() {
+    const activeRenderer = this._renderer || getRegisteredAtlasRenderer();
+    const ktx2Loader = this._ktx2Loader || (activeRenderer ? getSharedKtx2Loader(activeRenderer) : null);
+    return Boolean(ktx2Loader || typeof this._createImage === 'function' || typeof Image !== 'undefined');
+  }
+
   _ensureBrowserPbrMaps() {
-    if (this.disposed || this._pbrRequested || typeof Image === 'undefined') return;
+    if (this.disposed || this._pbrRequested || !this._canRequestPbrMaps()) return;
     this._pbrRequested = true;
+    const activeRenderer = this._renderer || getRegisteredAtlasRenderer();
+    const activeKtx2Loader = this._ktx2Loader || (activeRenderer ? getSharedKtx2Loader(activeRenderer) : null);
+
     for (const [id, spec] of Object.entries(PBR_TEXTURE_SPECS)) {
+      const wrapMode = spec.repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+      const ktx2Url = activeKtx2Loader ? resolveAtlasKtx2Url(spec.url) : null;
+
+      if (activeKtx2Loader && ktx2Url) {
+        const entry = { texture: null, ready: false };
+        this._pbrMaps.set(id, entry);
+        loadAtlasTextureWithKtx2Fallback({
+          ktx2Url,
+          webpUrl: spec.url,
+          renderer: activeRenderer,
+          ktx2Loader: activeKtx2Loader,
+          colorSpace: spec.colorSpace,
+          flipY: false,
+          wrapS: wrapMode,
+          wrapT: wrapMode,
+          repeat: 1,
+          name: 'GP01 PBR ' + id,
+          createImage: this._createImage,
+          allowProceduralFallback: false,
+        })
+          .then(tex => {
+            if (!tex || this.disposed) {
+              tex?.dispose?.();
+              return;
+            }
+            if (!tex.isCompressedTexture) {
+              tex.flipY = true;
+              tex.needsUpdate = true;
+            }
+            entry.texture = tex;
+            entry.ready = true;
+            const waiters = this._pbrBindings.get(id);
+            if (waiters) {
+              for (const apply of waiters) apply(tex);
+              waiters.clear();
+            }
+          })
+          .catch(() => {});
+        continue;
+      }
+
       const texture = new THREE.Texture();
       texture.name = 'GP01 PBR ' + id;
       texture.colorSpace = spec.colorSpace;
-      texture.wrapS = texture.wrapT = spec.repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+      texture.wrapS = texture.wrapT = wrapMode;
       texture.anisotropy = 4;
       const entry = { texture, ready: false };
       this._pbrMaps.set(id, entry);
       try {
-        const img = new Image();
+        const img = typeof this._createImage === 'function' ? this._createImage(spec.url) : new Image();
         this._pbrImages.add(img);
         img.onload = () => {
           this._pbrImages.delete(img);
@@ -241,7 +409,9 @@ export class GP01Assets {
         img.onerror = () => {
           this._pbrImages.delete(img);
         };
-        img.src = spec.url;
+        if (typeof img.src !== 'string' || !img.src) {
+          img.src = spec.url;
+        }
       } catch {
         // Keep geometry/shader fallback cleanly if Image decoding is unavailable.
       }
@@ -249,11 +419,11 @@ export class GP01Assets {
   }
 
   _bindBrowserPbrMap(id, isDead, apply) {
-    if (this.disposed || typeof Image === 'undefined') return;
+    if (this.disposed || !this._canRequestPbrMaps()) return;
     this._ensureBrowserPbrMaps();
     const entry = this._pbrMaps.get(id);
     if (!entry) return;
-    if (entry.ready) {
+    if (entry.ready && entry.texture) {
       if (!isDead()) apply(entry.texture);
       return;
     }
@@ -337,19 +507,38 @@ export class GP01Assets {
       asset: key,
       status: 'loading',
       visual,
+      controlDeflection: { aileron: 0, elevator: 0, rudder: 0 },
+      setControlSurfaces(state = {}) {
+        const scale = state.reduced ? 0.35 : 1;
+        const clampD = (val, lim) => Math.max(-lim, Math.min(lim, val));
+        this.controlDeflection.aileron = clampD((Number(state.bank) || 0) * 0.72 * scale, 0.42);
+        this.controlDeflection.elevator = clampD(-(Number(state.pitch) || 0) * 0.9 * scale, 0.36);
+        this.controlDeflection.rudder = clampD((Number(state.yaw) || 0) * 0.55 * scale, 0.34);
+        if (!loaded) {
+          fallback.userData?.setControlSurfaces?.(state);
+          return;
+        }
+        if (root.userData.model && key.startsWith('airplane')) {
+          root.userData.model.rotation.set(
+            this.controlDeflection.elevator * 0.08,
+            this.controlDeflection.rudder * 0.06,
+            -this.controlDeflection.aileron * 0.09
+          );
+        }
+      },
       animate(time, reduced = false, damage = 0, boost = false) {
         if (!loaded) {
           if (fallback.userData.rotor) fallback.userData.rotor.rotation.y = time * (boost ? 72 : 54);
           if (fallback.userData.tailRotor) fallback.userData.tailRotor.rotation.x = time * 70;
           if (fallback.userData.propeller) fallback.userData.propeller.rotation.z = time * (boost ? 96 : 65);
-          for (const bm of fallback.userData.bladeMaterials || []) bm.opacity = reduced ? 1 : (boost ? .42 : .74);
+          for (const bm of fallback.userData.bladeMaterials || []) bm.opacity = reduced ? 1 : (boost ? .06 : .085);
           return;
         }
         for (const r of rotors) {
           spin.setFromAxisAngle(axis, time * (reduced ? 12 : r.speed * (boost ? 1.25 : 1)));
           r.node.quaternion.copy(r.rest).multiply(spin);
         }
-        for (const bm of bladeMats) bm.opacity = reduced ? 1 : (boost ? .44 : .78);
+        for (const bm of bladeMats) bm.opacity = reduced ? 1 : (boost ? .06 : .085);
         for (let i = 0; i < materials.length; i++) {
           const m = materials[i];
           if (m.emissive && saved[i]) {
@@ -383,6 +572,7 @@ export class GP01Assets {
       const paintMats = [];
       const bossArmorMats = [];
       const mfdMats = [];
+      const isBoss = key.startsWith('boss');
 
       model.traverse(o => {
         if (o.isMesh) {
@@ -390,48 +580,75 @@ export class GP01Assets {
           o.receiveShadow = true;
           const convert = m => {
             if (!clones.has(m)) {
-              const isGlass = m.userData?.previewSurfaceKind === 5 || /glass/i.test(m.name);
-              const isMfd = /mfd/i.test(m.name);
-              const isCrewWear = /(flight suit|visor)/i.test(m.name);
-              const isPaint = !key.startsWith('boss') && !isGlass && !isMfd && !isCrewWear
-                && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial
-                && m.metalness < .55 && !(m.emissive?.getHex() > 0);
+              const rawSlot = classifyAirframeMaterialSlot(m);
+              const nodeMetal = !isBoss && rawSlot === 'paint'
+                && (/skid|exhaust|hub|mast|strut|tail-rotor|main-rotor|propeller/i.test(o.name || '')
+                  || /main-rotor|tail-rotor|propeller/i.test(o.parent?.name || ''));
+              const slot = nodeMetal ? 'metal' : rawSlot;
+              const isPaint = !isBoss && slot === 'paint' && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial;
               let n;
               if (isPaint) {
                 n = new THREE.MeshPhysicalMaterial({
-                  color: m.color, map: m.map, normalMap: m.normalMap, normalScale: m.normalScale,
-                  roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, aoMap: m.aoMap,
-                  aoMapIntensity: m.aoMapIntensity, emissive: m.emissive,
+                  color: m.color,
+                  map: m.map,
+                  normalMap: m.normalMap,
+                  normalScale: m.normalScale,
+                  roughnessMap: m.roughnessMap,
+                  metalnessMap: m.metalnessMap,
+                  aoMap: m.aoMap,
+                  aoMapIntensity: m.aoMapIntensity,
+                  emissive: m.emissive,
                   emissiveMap: m.emissiveMap,
-                  emissiveIntensity: m.emissiveIntensity, roughness: Math.max(.18, m.roughness),
-                  metalness: Math.min(.7, m.metalness), transparent: m.transparent,
-                  opacity: m.opacity, side: m.side, vertexColors: m.vertexColors,
-                  clearcoat: .68, clearcoatRoughness: .16, ior: 1.5, reflectivity: .65,
+                  emissiveIntensity: m.emissiveIntensity,
+                  roughness: 0.28,
+                  metalness: 0.04,
+                  transparent: m.transparent,
+                  opacity: m.opacity,
+                  side: m.side,
+                  vertexColors: m.vertexColors,
+                  clearcoat: 0.78,
+                  clearcoatRoughness: 0.14,
+                  ior: 1.5,
+                  reflectivity: 0.68,
                 });
                 n.name = m.name;
                 n.userData = { ...m.userData };
               } else {
                 n = m.clone();
-                if (!isMfd && !isCrewWear) {
-                  n.roughness = Math.max(.18, n.roughness);
-                  n.metalness = Math.min(.7, n.metalness);
+                if (slot === 'metal') {
+                  n.metalness = Math.max(0.80, m.metalness || 0);
+                  n.roughness = Math.min(0.28, Math.max(0.18, m.roughness || 0.24));
+                } else if (slot !== 'avionics' && slot !== 'crew' && slot !== 'cockpitHardware') {
+                  n.roughness = Math.max(0.18, n.roughness);
+                  n.metalness = Math.min(0.7, n.metalness);
                 }
               }
 
-              if (key.startsWith('boss')) {
+              if (isBoss) {
                 finishBossMaterial(n, key, this.reflection);
                 if (n.name === 'Enamel upper panels' || n.name === 'Identity stripe') {
                   bossArmorMats.push(n);
                 }
-              } else if (isMfd) {
+              } else if (slot === 'avionics') {
                 mfdMats.push(n);
-              } else if (isGlass) {
-                n.roughness = .16;
-                n.metalness = .35;
+              } else if (slot === 'glass') {
+                n.roughness = 0.16;
+                n.metalness = 0.38;
+                n.color?.multiplyScalar?.(0.62);
                 finishFlightGlass(n, this.reflection);
-              } else if (!isCrewWear) {
-                if (finishAirframePaint(n)) paintMats.push(n);
+              } else if (slot === 'metal' || slot === 'cockpitHardware') {
+                finishAirframeHardware(n);
+              } else if (slot !== 'crew' && slot !== 'emissive') {
+                if (finishAirframePaint(n)) {
+                  if (n.isMeshPhysicalMaterial) {
+                    n.clearcoat = 0.78;
+                    n.clearcoatRoughness = 0.14;
+                    n.roughness = 0.28;
+                  }
+                  paintMats.push(n);
+                }
               }
+
               if (n.transparent && n.side === THREE.DoubleSide) n.forceSinglePass = true;
               clones.set(m, n);
             }
@@ -454,14 +671,13 @@ export class GP01Assets {
         }
       }
 
-      // Attach shared PBR maps strictly in browser runtime (no-op in headless Node)
-      // and never overwrite sidecar-mapped or embedded GLB textures.
+      // Attach shared PBR maps via KTX2-first loader (or Image fallback) without clobbering sidecars.
       for (const mat of paintMats) {
         if (!mat.userData?.atlasPbr && !mat.normalMap) {
           unbinders.push(this._bindBrowserPbrMap('airframeNormal', isDead, tex => {
             if (mat.normalMap) return;
             mat.normalMap = tex;
-            mat.normalScale.set(.55, .55);
+            mat.normalScale.set(0.55, 0.55);
             mat.needsUpdate = true;
           }));
         }
@@ -470,7 +686,7 @@ export class GP01Assets {
             if (mat.roughnessMap || mat.aoMap) return;
             mat.roughnessMap = tex;
             mat.aoMap = tex;
-            mat.aoMapIntensity = .65;
+            mat.aoMapIntensity = 0.65;
             mat.needsUpdate = true;
           }));
         }
@@ -480,7 +696,7 @@ export class GP01Assets {
           unbinders.push(this._bindBrowserPbrMap('bossArmorNormal', isDead, tex => {
             if (mat.normalMap) return;
             mat.normalMap = tex;
-            mat.normalScale.set(.85, .85);
+            mat.normalScale.set(0.85, 0.85);
             mat.needsUpdate = true;
           }));
         }
@@ -489,7 +705,7 @@ export class GP01Assets {
             if (mat.roughnessMap || mat.aoMap) return;
             mat.roughnessMap = tex;
             mat.aoMap = tex;
-            mat.aoMapIntensity = .85;
+            mat.aoMapIntensity = 0.85;
             mat.needsUpdate = true;
           }));
         }
@@ -512,10 +728,10 @@ export class GP01Assets {
       // Art-only scale; root remains under the existing view transform and never enters simulation.
       const bounds = new THREE.Box3().setFromObject(model);
       const size = bounds.getSize(new THREE.Vector3());
-      model.scale.setScalar((key.startsWith('boss') ? 11 : key.startsWith('airplane') ? 9 : 8.8) / Math.max(size.x, size.z));
+      model.scale.setScalar((isBoss ? 11 : key.startsWith('airplane') ? 9 : 8.8) / Math.max(size.x, size.z));
       model.updateMatrixWorld(true);
 
-      if (!key.startsWith('boss')) {
+      if (!isBoss) {
         const wp = new THREE.Vector3();
         for (const r of rotors) {
           if (!/^(main-rotor|propeller)/.test(r.node.name)) continue;
@@ -533,7 +749,7 @@ export class GP01Assets {
           if (!root.userData.blurMount) {
             const box = new THREE.Box3().setFromObject(r.node);
             const sz = box.getSize(new THREE.Vector3());
-            const rad = Math.max(.35, Math.min(isProp ? 1.35 : 3.9, Math.max(sz.x, sz.z) * .48));
+            const rad = Math.max(0.35, Math.min(isProp ? 1.35 : 3.9, Math.max(sz.x, sz.z) * 0.48));
             r.node.getWorldPosition(wp);
             visual.worldToLocal(wp);
             root.userData.blurMount = { pos: [wp.x, wp.y, wp.z], rad, isProp };
@@ -567,7 +783,7 @@ export class GP01Assets {
     this._pbrImages.clear();
     this._pbrBindings.clear();
     for (const entry of this._pbrMaps.values()) {
-      entry.texture.dispose();
+      entry.texture?.dispose?.();
     }
     this._pbrMaps.clear();
     this.templates.forEach(disposeTree);

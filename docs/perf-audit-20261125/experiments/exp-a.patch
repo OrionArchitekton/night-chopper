@@ -1,0 +1,75 @@
+diff --git a/src/view.js b/src/view.js
+index 6804c3b..326d4e7 100644
+--- a/src/view.js
++++ b/src/view.js
+@@ -898,6 +898,10 @@ export class FlightView {
+       }
+       target=new THREE.WebGLRenderTarget(w,h,targetOpts);
+       this.composer=new EffectComposer(this.renderer,target);
++      if(this.composer.renderTarget2&&this.composer.renderTarget2!==target){
++        this.composer.renderTarget2.dispose();
++        this.composer.renderTarget2=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:0,depthBuffer:false});
++      }
+       this.renderPass=new RenderPass(this.scene,this.camera);
+       this.bloomPass=new UnrealBloomPass(new THREE.Vector2(w,h),.38,.48,1.08);
+       // A non-finite scene texel can spread across the entire view as the
+@@ -2958,11 +2962,22 @@ export class FlightView {
+     }
+   }
+   drawRadar(){
+-    const c=this.rctx,w=this.radar.width,h=this.radar.height,g=this.game;const X=x=>(x+113)/226*w,Z=z=>(z+95)/184*h;c.clearRect(0,0,w,h);c.fillStyle='#0d2535';
+-    const land=this.world.radarLand||[{x:0,z:-5,w:200,d:160}];for(const r of land)c.fillRect(X(r.x-r.w/2),Z(r.z-r.d/2),r.w/226*w,r.d/184*h);
+-    c.strokeStyle='#86c7d22c';c.lineWidth=1;
+-    for(const r of this.world.roads?.segments||[]){c.beginPath();c.moveTo(X(r.x1),Z(r.z1));c.lineTo(X(r.x2),Z(r.z2));c.stroke();}
+-    for(const b of this.world.obstacles){if(b.h>18){c.fillStyle='#a1bac43c';c.fillRect(X(b.x-b.w/2),Z(b.z-b.d/2),b.w/226*w,b.d/184*h);}}
++    const c=this.rctx,w=this.radar.width,h=this.radar.height,g=this.game;const X=x=>(x+113)/226*w,Z=z=>(z+95)/184*h;
++    if(!this._radarBg||this._radarBgWorld!==this.world||this._radarBg.width!==w||this._radarBg.height!==h){
++      const bg=typeof document!=='undefined'?document.createElement('canvas'):null;
++      if(bg){
++        bg.width=w;bg.height=h;
++        const bc=bg.getContext('2d');
++        bc.fillStyle='#0d2535';
++        const land=this.world.radarLand||[{x:0,z:-5,w:200,d:160}];for(const r of land)bc.fillRect(X(r.x-r.w/2),Z(r.z-r.d/2),r.w/226*w,r.d/184*h);
++        bc.strokeStyle='#86c7d22c';bc.lineWidth=1;
++        for(const r of this.world.roads?.segments||[]){bc.beginPath();bc.moveTo(X(r.x1),Z(r.z1));bc.lineTo(X(r.x2),Z(r.z2));bc.stroke();}
++        for(const b of this.world.obstacles){if(b.h>18){bc.fillStyle='#a1bac43c';bc.fillRect(X(b.x-b.w/2),Z(b.z-b.d/2),b.w/226*w,b.d/184*h);}}
++        this._radarBg=bg;this._radarBgWorld=this.world;
++      }
++    }
++    c.clearRect(0,0,w,h);
++    if(this._radarBg)c.drawImage(this._radarBg,0,0);
+     const p=g.player;
+     c.save();
+     c.strokeStyle='#6ec4d81c';c.lineWidth=1;
+diff --git a/src/water-reflection.js b/src/water-reflection.js
+index 8fad752..bcdbf56 100644
+--- a/src/water-reflection.js
++++ b/src/water-reflection.js
+@@ -59,13 +59,26 @@ export function createWaterReflection(water, { maxSize = 512, maxHz = 30, now =
+     renderer.getScissor?.(scissor);
+     const calls = renderer.info.render.calls, triangles = renderer.info.render.triangles;
+     try {
++      const hidden = [];
++      scene.traverse((obj) => {
++        if (!obj.visible || obj === water) return;
++        const n = obj.name || '';
++        if (obj.isPoints || n === 'VFX system' || n.startsWith('atlas-traffic:') || n === 'pad-rings-yellow') {
++          hidden.push(obj);
++          obj.visible = false;
++        }
++      });
+       water.visible = false;
+       renderer.shadowMap.autoUpdate = false;
+       renderer.shadowMap.needsUpdate = false;
+       renderer.info.autoReset = false;
+       reflector.matrixWorld.copy(water.matrixWorld);
+       reflector.camera.layers.mask = camera.layers.mask;
+-      reflector.onBeforeRender(renderer, scene, camera);
++      try {
++        reflector.onBeforeRender(renderer, scene, camera);
++      } finally {
++        for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
++      }
+       stats.updates++;
+       stats.framePassDraws = stats.lastPassDraws = Math.max(0, renderer.info.render.calls - calls);
+       stats.framePassTriangles = stats.lastPassTriangles = Math.max(0, renderer.info.render.triangles - triangles);

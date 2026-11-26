@@ -1,33 +1,95 @@
 import * as THREE from 'three';
 
+export const WORLD_BIOME_IDENTITY = Object.freeze({
+  harbor: Object.freeze({
+    crownArchetype: 'maritime_gable',
+    waterAbsorption: Object.freeze({ deepColor: '#122f42', shallowColor: '#4a98a3', beerCoeffs: Object.freeze([0.46, 0.17, 0.095]), waveTimeScale: 1.0, wetBase: 0.48 }),
+    surfaceRoughness: Object.freeze({ ground: 0.72, roof: 0.66, road: 0.44 }),
+  }),
+  canal: Object.freeze({
+    crownArchetype: 'setback_neon',
+    waterAbsorption: Object.freeze({ deepColor: '#0e2338', shallowColor: '#3d8b9e', beerCoeffs: Object.freeze([0.54, 0.21, 0.11]), waveTimeScale: 0.88, wetBase: 0.52 }),
+    surfaceRoughness: Object.freeze({ ground: 0.64, roof: 0.58, road: 0.36 }),
+  }),
+  islands: Object.freeze({
+    crownArchetype: 'storm_cupola',
+    waterAbsorption: Object.freeze({ deepColor: '#091b2e', shallowColor: '#3b8394', beerCoeffs: Object.freeze([0.58, 0.24, 0.12]), waveTimeScale: 1.7, wetBase: 0.62 }),
+    surfaceRoughness: Object.freeze({ ground: 0.76, roof: 0.62, road: 0.42 }),
+  }),
+  canyon: Object.freeze({
+    crownArchetype: 'mesa_sunshade',
+    waterAbsorption: Object.freeze({ deepColor: '#2d3a3f', shallowColor: '#6d827c', beerCoeffs: Object.freeze([0.62, 0.36, 0.28]), waveTimeScale: 0.75, wetBase: 0.0 }),
+    surfaceRoughness: Object.freeze({ ground: 0.88, roof: 0.82, road: 0.76 }),
+  }),
+  snow: Object.freeze({
+    crownArchetype: 'alpine_aframe',
+    waterAbsorption: Object.freeze({ deepColor: '#1d3f52', shallowColor: '#6999a8', beerCoeffs: Object.freeze([0.38, 0.15, 0.08]), waveTimeScale: 0.92, wetBase: 0.12 }),
+    surfaceRoughness: Object.freeze({ ground: 0.68, roof: 0.64, road: 0.52 }),
+  }),
+  citadel: Object.freeze({
+    crownArchetype: 'ashlar_crenel',
+    waterAbsorption: Object.freeze({ deepColor: '#1e3a44', shallowColor: '#5c9189', beerCoeffs: Object.freeze([0.42, 0.19, 0.13]), waveTimeScale: 0.84, wetBase: 0.08 }),
+    surfaceRoughness: Object.freeze({ ground: 0.80, roof: 0.76, road: 0.68 }),
+  }),
+  rain: Object.freeze({
+    crownArchetype: 'monsoon_eave',
+    waterAbsorption: Object.freeze({ deepColor: '#1c3440', shallowColor: '#4d797c', beerCoeffs: Object.freeze([0.64, 0.31, 0.22]), waveTimeScale: 1.0, wetBase: 0.88 }),
+    surfaceRoughness: Object.freeze({ ground: 0.46, roof: 0.38, road: 0.22 }),
+  }),
+  wildfire: Object.freeze({
+    crownArchetype: 'ember_baffle',
+    waterAbsorption: Object.freeze({ deepColor: '#2c2d29', shallowColor: '#65695b', beerCoeffs: Object.freeze([0.72, 0.48, 0.38]), waveTimeScale: 0.8, wetBase: 0.0 }),
+    surfaceRoughness: Object.freeze({ ground: 0.90, roof: 0.84, road: 0.78 }),
+  }),
+  glacier: Object.freeze({
+    crownArchetype: 'cryo_vault',
+    waterAbsorption: Object.freeze({ deepColor: '#153b54', shallowColor: '#72bed1', beerCoeffs: Object.freeze([0.31, 0.11, 0.055]), waveTimeScale: 0.78, wetBase: 0.08 }),
+    surfaceRoughness: Object.freeze({ ground: 0.58, roof: 0.54, road: 0.46 }),
+  }),
+  volcano: Object.freeze({
+    crownArchetype: 'basalt_blast_cap',
+    waterAbsorption: Object.freeze({ deepColor: '#241c1d', shallowColor: '#7a4532', beerCoeffs: Object.freeze([0.78, 0.56, 0.44]), waveTimeScale: 0.9, wetBase: 0.0 }),
+    surfaceRoughness: Object.freeze({ ground: 0.92, roof: 0.86, road: 0.80 }),
+  }),
+});
+
+export function getBiomeVisualIdentity(kind = 'harbor') {
+  return WORLD_BIOME_IDENTITY[kind] ?? WORLD_BIOME_IDENTITY.harbor;
+}
+
 const THEMES = {
-  rain:{ground:'#637970',edge:'#395b61',road:'#243e4a',sidewalk:'#8b9c94',paint:'#c2d4bb',building:'#ffffff',roof:'#667f7e',utility:'#4b6571',glass:'#355c6f',window:'#b9e9dd',warm:'#ffd497',orange:'#c88d5c',teal:'#629a91',navy:'#435f72',white:'#d9e4da',metal:'#789491',black:'#253e4c',tree:'#477565',trunk:'#526858',neon:'#a5e5d3'},
-  wildfire:{ground:'#6a6b56',edge:'#4a4941',road:'#50483f',sidewalk:'#9a8d72',paint:'#d9be8e',building:'#ffffff',roof:'#8d8f7b',utility:'#666e66',glass:'#496a70',window:'#b7d7c5',warm:'#f7d3a3',orange:'#c78755',teal:'#657d71',navy:'#5a6261',white:'#e5d9b5',metal:'#9a9c85',black:'#303c3e',tree:'#6e8261',trunk:'#3d4440',neon:'#b1e2c8'},
-  glacier:{ground:'#e1edf1',edge:'#477f9a',road:'#547d92',sidewalk:'#b7d7e1',paint:'#f3fcff',building:'#ffffff',roof:'#e2eff0',utility:'#739da9',glass:'#3c7c99',window:'#aeeef1',warm:'#ffdda8',orange:'#d9956c',teal:'#8cced7',navy:'#5b86a4',white:'#f1faf9',metal:'#9ab7be',black:'#335771',tree:'#6a8c91',trunk:'#597681',neon:'#9cf0ed'},
-  volcano:{ground:'#5c6670',edge:'#3d4654',road:'#303c49',sidewalk:'#879091',paint:'#dfc9a7',building:'#ffffff',roof:'#9a9d96',utility:'#626f7a',glass:'#426b7c',window:'#b6e2da',warm:'#ffd4a3',orange:'#d89668',teal:'#718d89',navy:'#5c6575',white:'#e4dfca',metal:'#a3aaa6',black:'#2e3948',tree:'#676a64',trunk:'#474c52',neon:'#c0e9d5'},
+  rain:{ground:'#5d746b',edge:'#35565c',road:'#223a46',sidewalk:'#85978f',paint:'#c2d4bb',building:'#ffffff',roof:'#5f7877',utility:'#47606c',glass:'#355c6f',window:'#b9e9dd',warm:'#ffd497',orange:'#c88d5c',teal:'#629a91',navy:'#435f72',white:'#d4dfd5',metal:'#789491',black:'#253e4c',tree:'#477565',trunk:'#526858',neon:'#a5e5d3'},
+  wildfire:{ground:'#68654f',edge:'#48453c',road:'#4c443b',sidewalk:'#95876c',paint:'#d9be8e',building:'#ffffff',roof:'#888672',utility:'#636860',glass:'#496a70',window:'#b7d7c5',warm:'#f7d3a3',orange:'#c78755',teal:'#657d71',navy:'#5a6261',white:'#dfd2ae',metal:'#969881',black:'#303c3e',tree:'#6e8261',trunk:'#3d4440',neon:'#b1e2c8'},
+  glacier:{ground:'#9ec4d4',edge:'#437994',road:'#4f768b',sidewalk:'#99c0cf',paint:'#d4edf5',building:'#ffffff',roof:'#a6cad9',utility:'#6c96a3',glass:'#387693',window:'#aeeef1',warm:'#ffdda8',orange:'#d9956c',teal:'#84c6d0',navy:'#55809e',white:'#b5d4e0',metal:'#92b0b8',black:'#30536d',tree:'#65878c',trunk:'#54717c',neon:'#9cf0ed'},
+  volcano:{ground:'#555f69',edge:'#38414f',road:'#2c3744',sidewalk:'#7f8889',paint:'#dac4a2',building:'#ffffff',roof:'#8f928b',utility:'#5d6a75',glass:'#426b7c',window:'#b6e2da',warm:'#ffd4a3',orange:'#d89668',teal:'#718d89',navy:'#5c6575',white:'#dcd7c2',metal:'#9da4a0',black:'#2a3544',tree:'#62655f',trunk:'#44494f',neon:'#c0e9d5'},
   canyon: {
-    ground:'#bb7d55',edge:'#794c3c',road:'#5c4a43',sidewalk:'#c39168',paint:'#e7c196',building:'#ffffff',roof:'#c18c66',utility:'#775c50',glass:'#234653',window:'#9fd3d3',warm:'#f3c38b',orange:'#d49a5b',teal:'#577673',navy:'#69585a',white:'#f1d7a3',metal:'#a18c77',black:'#3e3737',tree:'#826f48',trunk:'#7b6545',neon:'#a9e7d0'
+    ground:'#b97a52',edge:'#764939',road:'#594740',sidewalk:'#bf8d64',paint:'#e4be93',building:'#ffffff',roof:'#bc8761',utility:'#74594d',glass:'#234653',window:'#9fd3d3',warm:'#f3c38b',orange:'#d49a5b',teal:'#577673',navy:'#69585a',white:'#ebd09c',metal:'#9e8974',black:'#3e3737',tree:'#826f48',trunk:'#7b6545',neon:'#a9e7d0'
   },
   snow: {
-    ground:'#cedde1',edge:'#80a8bb',road:'#4f6979',sidewalk:'#b4ccd5',paint:'#eff9ff',building:'#ffffff',roof:'#e2eef0',utility:'#6c8e9c',glass:'#2a687d',window:'#7bd4e7',warm:'#ffd4a0',orange:'#cf805c',teal:'#9bd4dc',navy:'#5d7e9e',white:'#f0f7f4',metal:'#839fa8',black:'#2c4a60',tree:'#397272',trunk:'#455f63',neon:'#67c9cc'
+    ground:'#a9bec8',edge:'#769eb1',road:'#4a6474',sidewalk:'#9eb8c3',paint:'#d3e4ec',building:'#ffffff',roof:'#b2c5ce',utility:'#668896',glass:'#2a687d',window:'#7bd4e7',warm:'#ffd4a0',orange:'#cf805c',teal:'#93ccd4',navy:'#587999',white:'#becfd6',metal:'#7e9aa3',black:'#2a475d',tree:'#397272',trunk:'#455f63',neon:'#67c9cc'
   },
   citadel: {
-    ground:'#8e9e95',edge:'#607b79',road:'#59686a',sidewalk:'#a4b8ad',paint:'#efe0be',building:'#ffffff',roof:'#cbbfa4',utility:'#6c8b88',glass:'#3a787e',window:'#dbcf9b',warm:'#ffe2ab',orange:'#b97e5e',teal:'#59978d',navy:'#516e73',white:'#f1e5c7',metal:'#839f9c',black:'#2a484b',tree:'#4c8569',trunk:'#697552',neon:'#abe1ca'
+    ground:'#8b9b92',edge:'#5d7876',road:'#566567',sidewalk:'#9fb3a8',paint:'#eadbb9',building:'#ffffff',roof:'#c5b99e',utility:'#698885',glass:'#3a787e',window:'#dbcf9b',warm:'#ffe2ab',orange:'#b97e5e',teal:'#59978d',navy:'#516e73',white:'#ebe0c2',metal:'#809c99',black:'#2a484b',tree:'#4c8569',trunk:'#697552',neon:'#abe1ca'
   }
 };
 const COLORS = {
-  rain:['#8a9f96','#9baea4','#78979a','#adbaaa','#7d9d9e'],
-  wildfire:['#a9aa8b','#b9b19a','#939c89','#bbb79d','#a1a58b'],
-  glacier:['#d8eaf0','#bdd7e2','#e2eef0','#a8cbda','#cde5e9'],
-  volcano:['#a7aaa0','#a0acae','#bac0b2','#8c9ca9','#b2b5a7'],
-  canyon:['#ba8c6a','#c6a17d','#a67a61','#b89979','#b2a086'],
-  snow:['#ccdce0','#b1cbd3','#dbe4de','#9cb9c7','#d0dcd7'],
-  citadel:['#c5b99b','#b5b69d','#d1c7ad','#a8b8a7','#bcba9e']
+  rain:['#849990','#95a89e','#749295','#a6b3a4','#789899'],
+  wildfire:['#a3a485','#b3ab94','#8d9683','#b5b197','#9b9f85'],
+  glacier:['#9fc5d4','#8fb8c8','#a8cdd9','#83aec0','#96bfd0'],
+  volcano:['#9fa298','#98a4a6','#b0b6a8','#8696a3','#aaada0'],
+  canyon:['#b68866','#c29d79','#a2765d','#b49575','#ae9c82'],
+  snow:['#abbfc7','#9ab5bf','#b5c4c0','#8ca9b7','#aebdc0'],
+  citadel:['#c1b597','#b1b299','#ccc2a8','#a4b4a3','#b8b69a']
 };
 export const themeBuildingColors = kind => COLORS[kind];
 export function configureWorldTheme(kind,materials){
-  if(!THEMES[kind])return;
-  for(const [key,color] of Object.entries(THEMES[kind])){const m=materials[key];if(!m)continue;m.color.set(color);if(m.emissive&&m.emissive.getHex()!==0)m.emissive.set(color);}
+  const identity = getBiomeVisualIdentity(kind);
+  if (THEMES[kind]) {
+    for(const [key,color] of Object.entries(THEMES[kind])){const m=materials[key];if(!m)continue;m.color.set(color);if(m.emissive&&m.emissive.getHex()!==0)m.emissive.set(color);}
+  }
+  if (materials.ground) materials.ground.roughness = identity.surfaceRoughness.ground;
+  if (materials.roof) materials.roof.roughness = identity.surfaceRoughness.roof;
+  if (materials.road) materials.road.roughness = identity.surfaceRoughness.road;
   const make=color=>new THREE.MeshStandardMaterial({color,roughness:.9,metalness:.03,flatShading:false});
   const makeIce=(color,emissive,roughness=.24,emissiveIntensity=.18)=>new THREE.MeshStandardMaterial({color,roughness,metalness:.15,emissive,emissiveIntensity,flatShading:false});
   if(kind==='canyon'){materials.strata=make('#e3b183');materials.valley=make('#92674e');}
@@ -38,14 +100,18 @@ export function configureWorldTheme(kind,materials){
     materials.road.roughness=.22;materials.road.metalness=.35;
   }
   if(kind==='wildfire'){
-    materials.strata=make('#a59a7a');materials.valley=make('#8a8171');materials.ember=new THREE.MeshBasicMaterial({color:'#ed9553'});materials.emberCore=new THREE.MeshBasicMaterial({color:'#ffd695'});
+    materials.strata=make('#a59a7a');materials.valley=make('#8a8171');
+    materials.ember=new THREE.MeshStandardMaterial({color:'#4a2116',emissive:'#eb6a2a',emissiveIntensity:1.55,roughness:.82,metalness:.05});
+    materials.emberCore=new THREE.MeshStandardMaterial({color:'#ffd996',emissive:'#ffaa44',emissiveIntensity:2.35,roughness:.45,metalness:.02});
   }
   if(kind==='glacier'){
     materials.ice=makeIce('#a8e0ef','#1e607a',.22,.2);materials.deepIce=makeIce('#4b92b6','#11415a',.28,.22);materials.frozen=new THREE.MeshStandardMaterial({color:'#7ec3d8',roughness:.28,metalness:.2,emissive:'#14445a',emissiveIntensity:.14});
   }
   if(kind==='volcano'){
     materials.strata=make('#8a665c');materials.basalt=make('#58616b');materials.basalt.side=THREE.DoubleSide;
-    materials.lava=new THREE.MeshBasicMaterial({color:'#d85930'});materials.lavaCore=new THREE.MeshBasicMaterial({color:'#ffc66f'});materials.lavaCrust=make('#4c464b');
+    materials.lava=new THREE.MeshStandardMaterial({color:'#c84b24',emissive:'#e25822',emissiveIntensity:1.45,roughness:.62,metalness:.08});
+    materials.lavaCore=new THREE.MeshStandardMaterial({color:'#ffcf75',emissive:'#ff9d3b',emissiveIntensity:2.25,roughness:.38,metalness:.04});
+    materials.lavaCrust=make('#4c464b');
   }
 
 }
@@ -177,9 +243,25 @@ export function buildThemeScenery(kind,api){
       obstacles.push({x,z,w:2.7,d:5.2,h:8.55});
     }
     for(const [x,z] of [[-69,-54],[69,-54],[69,47],[-62,39]]){
-      cylinder('stone',x,5.7,z,4.6,9.3);cylinder('roof',x,10.5,z,5,.4);cylinder('stone',x,11.2,z,4.1,1);
-      for(let i=0;i<8;i++){const a=i*Math.PI/4;box('stone',x+Math.sin(a)*3.9,12.05,z+Math.cos(a)*3.9,1.3,1,1.3,a);}
-      box('orange',x,8.1,z+4.65,1.6,3.6,.15);obstacles.push({x,z,w:10,d:10,h:12.6});
+      // Stepped chamfered ashlar bastion keep replacing raw cylinder cans
+      box('stone',x,2.15,z,9.4,2.2,9.4);
+      box('stone',x,2.15,z,8.8,2.2,8.8,Math.PI/4);
+      box('stone',x,6.25,z,7.8,6.2,7.8);
+      box('stone',x,6.25,z,7.5,6.2,7.5,Math.PI/4);
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        box('stone',x+sx*3.65,5.65,z+sz*3.65,1.45,7.4,1.45);
+        box('roof',x+sx*3.65,9.5,z+sz*3.65,1.65,.32,1.65);
+      }
+      for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+        box('black',x+Math.sin(a)*3.96,6.8,z+Math.cos(a)*3.96,.34,2.15,.16,a);
+        box('warm',x+Math.sin(a)*3.92,6.8,z+Math.cos(a)*3.92,.18,1.55,.12,a);
+      }
+      box('roof',x,9.65,z,8.9,.42,8.9);
+      box('roof',x,9.65,z,8.5,.42,8.5,Math.PI/4);
+      box('stone',x,10.65,z,8.2,1.55,8.2);
+      box('stone',x,10.65,z,7.9,1.55,7.9,Math.PI/4);
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;box('stone',x+Math.sin(a)*3.9,11.95,z+Math.cos(a)*3.9,1.45,1.15,1.1,a);box('roof',x+Math.sin(a)*3.9,12.56,z+Math.cos(a)*3.9,1.55,.12,1.2,a);}
+      box('orange',x,8.1,z+4.12,1.5,3.4,.14);obstacles.push({x,z,w:10,d:10,h:12.6});
     }
     for(let i=0;i<52;i++){
       const x=-85+rand()*170,z=-72+rand()*141;if(!available(x,z,4,4,0))continue;
@@ -192,8 +274,8 @@ export function buildThemeScenery(kind,api){
 function buildRainScenery(api){
   const {box,part,cylinder,line,layout,obstacles,available,rand}=api;
   // This ordinary surface remains visible in the compatibility renderer; the
-  // animated water shader sits just above it in WebGL.
-  box('flood',0,-.82,-5,800,.08,800);
+  // animated water shader sits well above it in WebGL so deep storm troughs never Z-clip.
+  box('flood',0,-1.92,-5,800,.12,800);
   for(const r of layout.land){
     for(const side of [-1,1]){
       for(let x=r.x-r.w/2+3;x<r.x+r.w/2;x+=13)box('metal',x,.35,r.z+side*r.d/2,.65,1.6,.7);
@@ -264,8 +346,13 @@ function buildGlacierScenery(api){
   }
   obstacles.push({x:rail.x,z:rail.z,w:rail.length,d:rail.width,bottom:rail.y-.6,h:rail.y+.19});
   for(let i=0;i<55;i++){
-    const x=-96+rand()*191,z=-79+rand()*151;if(!available(x,z,5,5,0))continue;
-    const h=4+rand()*5;part('cone','ice',x,1.05+h/2,z,2.6,h,1.6,rand()*Math.PI);part('cone','white',x,1.05+h*.8,z,1.05,h*.4,.68);
+    const x=-96+rand()*191,z=-79+rand()*151;
+    const clearOfBlocks=!layout.blocks.some(b=>Math.abs(x-b.x)<b.w*.5+3.0&&Math.abs(z-b.z)<b.d*.5+3.0);
+    if(!clearOfBlocks||!available(x,z,5.4,5.4,1.6))continue;
+    const h=4+rand()*5,yaw=rand()*Math.PI;
+    part('cylinder','deepIce',x,1.32,z,2.55,.54,1.95,yaw);
+    part('cone','ice',x,1.05+h/2,z,2.45,h,1.65,yaw);
+    part('cone','white',x,1.05+h*.8,z,1.05,h*.4,.72,yaw);
   }
   for(const [x,z] of [[-52,24],[51,23],[-91,-14]]){
     if(!available(x,z,10,10,1))continue;

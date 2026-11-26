@@ -1,3 +1,5 @@
+import { queryObstacleBox } from './engine/spatial-hash.js';
+
 const EPS = 1e-8;
 const END_EPS = 1e-4;
 
@@ -16,8 +18,18 @@ export function rayAabbDistance(ox, oy, oz, dx, dy, dz, maxDist, obstacles) {
   const ny = dy / dirLen;
   const nz = dz / dirLen;
 
-  for (let i = 0; i < obstacles.length; i++) {
-    const o = obstacles[i];
+  const reach = Number.isFinite(best) ? best : 512;
+  const ex = ox + nx * reach;
+  const ez = oz + nz * reach;
+  const candidates = queryObstacleBox(
+    obstacles,
+    ox <= ex ? ox : ex,
+    ox <= ex ? ex : ox,
+    oz <= ez ? oz : ez,
+    oz <= ez ? ez : oz
+  );
+  for (let i = 0; i < candidates.length; i++) {
+    const o = candidates[i];
     if (!o) continue;
     const hw = o.w * 0.5;
     const hd = o.d * 0.5;

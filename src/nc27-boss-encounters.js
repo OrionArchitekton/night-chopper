@@ -161,6 +161,47 @@ export function moveEncounterHeight(boss, limits, dt) {
   boss.y = clamp(boss.y + step, limits.min, limits.max);
 }
 
+function syncEncounterTelegraph(boss) {
+  const e = boss?.encounter;
+  if (!e) return;
+  if (e.phase === 'tell' && e.lane) {
+    const lane = e.lane;
+    const isLightning = boss.name === TEMPEST && e.beat === 'shift';
+    const startX = lane.x - Math.sin(lane.angle) * lane.halfLength;
+    const startZ = lane.z + Math.cos(lane.angle) * lane.halfLength;
+    boss.bossTelegraph = {
+      kind: isLightning ? 'lightning' : 'corridor',
+      phase: 'tell',
+      remaining: e.remaining,
+      duration: Math.max(0.1, e.duration || 2.5),
+      x: isLightning ? lane.x : startX,
+      y: lane.y,
+      z: isLightning ? lane.z : startZ,
+      angle: lane.angle,
+      halfWidth: lane.halfWidth,
+      r: Math.max(24, lane.halfLength * 2 - 12),
+      escape: lane.escape,
+      color: boss.name === HARBOR ? '#ffad66' : boss.name === TEMPEST ? '#ff6f59' : '#ffd269',
+    };
+  } else if ((e.phase === 'recovery' || e.phase === 'vulnerable') && e.coreOpen) {
+    const rem = e.phase === 'vulnerable' ? (e.timer ?? 0) : e.remaining;
+    boss.bossTelegraph = {
+      kind: 'ring',
+      phase: 'open',
+      remaining: rem,
+      duration: Math.max(0.1, e.duration || 2.0),
+      x: boss.x,
+      y: boss.y,
+      z: boss.z,
+      r: 14,
+      angle: boss.angle || 0,
+      color: '#6fffe0',
+    };
+  } else {
+    boss.bossTelegraph = null;
+  }
+}
+
 export function updateBossEncounter(game, boss, dt) {
   const e = boss.encounter;
   // Advance at most one phase per simulation step. A hitch can never skip
@@ -176,6 +217,7 @@ export function updateBossEncounter(game, boss, dt) {
       e.phase = 'idle';
       e.targetHeight = null;
     }
+    syncEncounterTelegraph(boss);
     return;
   }
 
@@ -186,6 +228,7 @@ export function updateBossEncounter(game, boss, dt) {
   if (e.phase === 'tell') {
     if (boss.name === HARBOR && (game.player?.flareActive ?? 0) > 0) {
       enterRecovery(boss, e, recoveryScale);
+      syncEncounterTelegraph(boss);
       game.emit('bossSignature', {
         bossName: boss.name,
         kind: e.signatureKind || 'spotlight_sweep',
@@ -198,15 +241,20 @@ export function updateBossEncounter(game, boss, dt) {
     }
     if ((isDaybreakName(boss.name) || boss.name === TEMPEST) && (boss.coolantStaggerUntil ?? 0) > game.time) {
       enterRecovery(boss, e, recoveryScale);
+      syncEncounterTelegraph(boss);
       return;
     }
   }
 
-  if (e.remaining > 0) return;
+  if (e.remaining > 0) {
+    syncEncounterTelegraph(boss);
+    return;
+  }
 
   if (e.phase === 'tell') {
     // Consume this warning before damage can emit, respawn or end the run.
     setPhase(e, 'strike', .4);
+    syncEncounterTelegraph(boss);
     if (laneContains(e.lane, game.player)) game.damage(boss.name === HARBOR ? 20 : 26);
     firePhaseStrikeExtras(game, boss, e);
     game.emit('enemyFire');
@@ -219,6 +267,7 @@ export function updateBossEncounter(game, boss, dt) {
     } else {
       enterRecovery(boss, e, recoveryScale);
     }
+    syncEncounterTelegraph(boss);
     return;
   }
   // Idle or finished recovering. Hold fire outside engagement range. Always
@@ -227,4 +276,5 @@ export function updateBossEncounter(game, boss, dt) {
   e.targetHeight = null;
   e.phase = 'idle';
   if (Math.hypot(game.player.x - boss.x, game.player.z - boss.z) < 85) beginTell(game, boss);
+  syncEncounterTelegraph(boss);
 }

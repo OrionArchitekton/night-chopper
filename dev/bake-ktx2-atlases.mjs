@@ -2,12 +2,94 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import {
+  expectedKtx2SpecForStem,
+  parseKtx2Binary,
+  parseWebpBinary,
+} from './validate-assets.mjs';
 
-const ROOT = process.cwd();
-const SRC_DIR = path.join(ROOT, 'public', 'atlas', 'tex');
-const OUT_DIR = path.join(ROOT, 'public', 'ktx2');
 const DEFAULT_ENCODER = process.env.KTX2_ENCODER_PATH
   || '/tmp/ktx2-tools/node_modules/ktx2-encoder/dist/node/index.js';
+
+const SOURCE_ROOTS = [
+  'public/atlas/tex',
+  'public/atlas/props/tex',
+  'public/gp01/tex',
+  'src/textures',
+];
+
+async function walkWebps(dir) {
+  let entries;
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const files = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await walkWebps(full)));
+    } else if (entry.isFile() && entry.name.endsWith('.webp')) {
+      files.push(full);
+    }
+  }
+  return files.sort();
+}
+
+export async function discoverSourceWebps(rootDir = process.cwd()) {
+  const root = path.resolve(rootDir);
+  const all = [];
+  for (const relRoot of SOURCE_ROOTS) {
+    const absRoot = path.join(root, relRoot);
+    const found = await walkWebps(absRoot);
+    for (const abs of found) {
+      const rel = path.relative(root, abs).replace(/\\/g, '/');
+      const stem = path.basename(abs, '.webp');
+      all.push({ abs, rel, stem });
+    }
+  }
+  return all.sort((a, b) => a.stem.localeCompare(b.stem));
+}
+
+export function encodingProfileFor(relOrFilename) {
+  const norm = String(relOrFilename || '').replace(/\\/g, '/');
+  const stem = path.basename(norm).replace(/\.(webp|ktx2)$/i, '');
+  const spec = expectedKtx2SpecForStem(stem);
+  const isGltfSidecar =
+    norm.startsWith('public/atlas/tex/') ||
+    norm.startsWith('public/atlas/props/tex/') ||
+    norm.startsWith('public/gp01/tex/') ||
+    (!norm.includes('/') && !norm.startsWith('src/'));
+  const isYFlip = norm.startsWith('src/textures/') ? true : !isGltfSidecar;
+  const isSrgb = spec.colorSpace === 'srgb';
+  const isOrm = stem.endsWith('-orm');
+
+  if (spec.codec === 'UASTC') {
+    return {
+      mode: isSrgb ? 'uastc-srgb' : 'uastc-linear',
+      isUASTC: true,
+      needSupercompression: true,
+      enableRDO: !isOrm,
+      ...(isOrm ? {} : { rdoQualityLevel: 1.5 }),
+      uastcLDRQualityLevel: 2,
+      isSetKTX2SRGBTransferFunc: isSrgb,
+      isPerceptual: isSrgb,
+      isNormalMap: false,
+      isYFlip,
+    };
+  }
+
+  return {
+    mode: isSrgb ? 'etc1s-srgb' : 'etc1s-linear',
+    isUASTC: false,
+    qualityLevel: 192,
+    compressionLevel: 2,
+    isSetKTX2SRGBTransferFunc: isSrgb,
+    isPerceptual: isSrgb,
+    isYFlip,
+  };
+}
 
 async function loadEncoder() {
   try {
@@ -37,13 +119,13 @@ function createWebpDecoder() {
   ].join('\n');
 
   const proc = spawn('python3', ['-u', '-c', pyCode], {
-    stdio: ['pipe', 'pipe', 'inherit']
+    stdio: ['pipe', 'pipe', 'inherit'],
   });
 
   let buffer = Buffer.alloc(0);
   const waiters = [];
 
-  proc.stdout.on('data', (chunk) => {
+  proc.stdout.on('data', chunk => {
     buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk;
     while (waiters.length) {
       const current = waiters[0];
@@ -61,11 +143,11 @@ function createWebpDecoder() {
     }
   });
 
-  proc.on('error', (err) => {
+  proc.on('error', err => {
     while (waiters.length) waiters.shift().reject(err);
   });
 
-  proc.on('exit', (code) => {
+  proc.on('exit', code => {
     if (code !== 0 && waiters.length) {
       const err = new Error(`python3 webp decoder exited with code ${code}`);
       while (waiters.length) waiters.shift().reject(err);
@@ -81,88 +163,96 @@ function createWebpDecoder() {
     },
     close() {
       proc.stdin.end();
+    },
+  };
+}
+
+export async function isExistingKtx2Compliant(outPath, stem, srcWebpBuf, srcMtimeMs = null) {
+  try {
+    if (Number.isFinite(srcMtimeMs)) {
+      const ktx2Stat = await fs.stat(outPath);
+      if (srcMtimeMs > ktx2Stat.mtimeMs + 1) return false;
     }
-  };
+    const existingBuf = await fs.readFile(outPath);
+    const kInfo = parseKtx2Binary(existingBuf);
+    if (!kInfo.valid) return false;
+    const expected = expectedKtx2SpecForStem(stem);
+    if (kInfo.codec !== expected.codec || kInfo.colorSpace !== expected.colorSpace) return false;
+    if (Math.min(kInfo.width, kInfo.height) >= 4 && kInfo.levels < 2) return false;
+    const wInfo = parseWebpBinary(srcWebpBuf);
+    if (!wInfo.valid || wInfo.width !== kInfo.width || wInfo.height !== kInfo.height) return false;
+    return { bytes: existingBuf.length };
+  } catch {
+    return false;
+  }
 }
 
-function encodingProfileFor(filename) {
-  const isNormal = filename.endsWith('-normal.webp');
-  const isOrm = filename.endsWith('-orm.webp');
-  const isSrgb = !isNormal && !isOrm;
-  if (isNormal) {
-    return {
-      mode: 'uastc',
-      isUASTC: true,
-      needSupercompression: true,
-      enableRDO: true,
-      rdoQualityLevel: 3.0,
-      uastcLDRQualityLevel: 1,
-      isSetKTX2SRGBTransferFunc: false,
-      isPerceptual: false,
-      isNormalMap: false
-    };
-  }
-  if (isOrm) {
-    return {
-      mode: 'etc1s-linear',
-      isUASTC: false,
-      qualityLevel: 210,
-      compressionLevel: 2,
-      isSetKTX2SRGBTransferFunc: false,
-      isPerceptual: false
-    };
-  }
-  return {
-    mode: 'etc1s-srgb',
-    isUASTC: false,
-    qualityLevel: 160,
-    compressionLevel: 2,
-    isSetKTX2SRGBTransferFunc: isSrgb,
-    isPerceptual: isSrgb
-  };
-}
-
-async function main() {
+export async function bakeAllKtx2Atlases({ rootDir = process.cwd(), force = false } = {}) {
+  const root = path.resolve(rootDir);
+  const outDir = path.join(root, 'public', 'ktx2');
   const { encodeToKTX2 } = await loadEncoder();
-  await fs.mkdir(OUT_DIR, { recursive: true });
-  const files = (await fs.readdir(SRC_DIR))
-    .filter((f) => f.endsWith('.webp'))
-    .sort();
+  await fs.mkdir(outDir, { recursive: true });
 
+  const sources = await discoverSourceWebps(root);
   const decoder = createWebpDecoder();
+  let encodedCount = 0;
+  let skippedCount = 0;
   let totalWebp = 0;
   let totalKtx2 = 0;
+
   try {
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const srcPath = path.join(SRC_DIR, file);
-      const outName = file.replace(/\.webp$/, '.ktx2');
-      const outPath = path.join(OUT_DIR, outName);
-      const srcBuf = await fs.readFile(srcPath);
-      const decoded = await decoder.decode(srcPath);
-      const profile = encodingProfileFor(file);
+    for (let i = 0; i < sources.length; i++) {
+      const item = sources[i];
+      const outPath = path.join(outDir, `${item.stem}.ktx2`);
+      const [srcBuf, srcStat] = await Promise.all([
+        fs.readFile(item.abs),
+        fs.stat(item.abs),
+      ]);
+      totalWebp += srcBuf.byteLength;
+
+      if (!force) {
+        const compliant = await isExistingKtx2Compliant(outPath, item.stem, srcBuf, srcStat.mtimeMs);
+        if (compliant) {
+          skippedCount++;
+          totalKtx2 += compliant.bytes;
+          continue;
+        }
+      }
+
+      const decoded = await decoder.decode(item.abs);
+      const profile = encodingProfileFor(item.rel);
       const encoded = await encodeToKTX2(srcBuf, {
         ...profile,
         enableDebug: false,
         isKTX2File: true,
         generateMipmap: true,
-        isYFlip: false,
-        imageDecoder: async () => decoded
+        imageDecoder: async () => decoded,
       });
       await fs.writeFile(outPath, encoded);
-      totalWebp += srcBuf.byteLength;
+      encodedCount++;
       totalKtx2 += encoded.byteLength;
-      if ((i + 1) % 25 === 0 || i + 1 === files.length) {
-        console.log(`[ktx2] ${i + 1}/${files.length} baked (running ktx2 total ${(totalKtx2 / (1024 * 1024)).toFixed(2)} MiB)`);
+
+      if (encodedCount % 25 === 0 || i + 1 === sources.length) {
+        console.log(
+          `[ktx2] ${i + 1}/${sources.length} processed (encoded=${encodedCount}, skipped=${skippedCount}, ktx2Total=${(totalKtx2 / (1024 * 1024)).toFixed(2)} MiB)`
+        );
       }
     }
   } finally {
     decoder.close();
   }
-  console.log(`Done: ${files.length} files. Source WebP: ${(totalWebp / (1024 * 1024)).toFixed(2)} MiB -> KTX2: ${(totalKtx2 / (1024 * 1024)).toFixed(2)} MiB`);
+
+  console.log(
+    `Done: ${sources.length} total (${encodedCount} encoded, ${skippedCount} up-to-date). ` +
+    `Source WebP: ${(totalWebp / (1024 * 1024)).toFixed(2)} MiB -> KTX2: ${(totalKtx2 / (1024 * 1024)).toFixed(2)} MiB`
+  );
+  return { total: sources.length, encodedCount, skippedCount, totalWebp, totalKtx2 };
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const force = process.argv.includes('--force');
+  bakeAllKtx2Atlases({ force }).catch(err => {
+    console.error(err);
+    process.exitCode = 1;
+  });
+}

@@ -1,0 +1,247 @@
+{
+  "capturedAt": "2026-11-25T19:50:58.926Z",
+  "environment": {
+    "browser": "Chrome/157.0.8103.80",
+    "hardwareAcceleratedWindowsAngle": true,
+    "webglRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "nodeSimulation": {
+    "sparseObstacles5": {
+      "ticks": 5000,
+      "obstaclesCount": 5,
+      "totalMs": 298.18,
+      "meanUs": 59.637,
+      "p50Us": 47.845,
+      "p95Us": 118.603,
+      "p99Us": 306.438,
+      "maxUs": 3621.605,
+      "heapDeltaMiB": 3.654
+    },
+    "denseObstacles120": {
+      "ticks": 5000,
+      "obstaclesCount": 120,
+      "totalMs": 282.45,
+      "meanUs": 56.491,
+      "p50Us": 38.489,
+      "p95Us": 121.49,
+      "p99Us": 293.207,
+      "maxUs": 2223.037,
+      "heapDeltaMiB": 0.235
+    }
+  },
+  "warmStartup": {
+    "menuVisibleMs": 61.1,
+    "firstGlContextMs": 212.3,
+    "deckReadyMs": 1209.4
+  },
+  "scenarios": {
+    "stage1_1080p_dpr1": {
+      "label": "stage1_1080p_dpr1",
+      "webglRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "drawingBuffer": [
+        1920,
+        1080
+      ],
+      "avgFps": 120.41,
+      "medianFps": 400,
+      "low1PctFps": 2.75,
+      "frameTimeP50Ms": 2.5,
+      "frameTimeP95Ms": 3.5,
+      "frameTimeP99Ms": 364.2,
+      "cpuP50Ms": 1.9,
+      "cpuP95Ms": 2.8,
+      "gpuP50Ms": 2.278,
+      "gpuP95Ms": 3.064,
+      "wrappedDrawsP50": 73,
+      "wrappedDrawsP95": 73,
+      "trianglesP50": 55371,
+      "vramMiB": 339.95,
+      "liveTextures": 69,
+      "progsLinked": 179,
+      "stallsOver50MsAfterWarmup": 5,
+      "cpuProfile": {
+        "totalSampledMs": 6197.08,
+        "getProgramInfoLogMs": 0,
+        "getProgramInfoLogPct": 0,
+        "drawRadarPct": 0.41
+      }
+    },
+    "stage7_1080p_dpr1": {
+      "label": "stage7_1080p_dpr1",
+      "webglRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "drawingBuffer": [
+        1920,
+        1080
+      ],
+      "avgFps": 46.23,
+      "medianFps": 217.39,
+      "low1PctFps": 1.66,
+      "frameTimeP50Ms": 4.6,
+      "frameTimeP95Ms": 10.5,
+      "frameTimeP99Ms": 602.1,
+      "cpuP50Ms": 3.7,
+      "cpuP95Ms": 9.3,
+      "gpuP50Ms": 4.006,
+      "gpuP95Ms": 9.351,
+      "wrappedDrawsP50": 73,
+      "wrappedDrawsP95": 76,
+      "trianglesP50": 35013,
+      "vramMiB": 337.6,
+      "liveTextures": 69,
+      "progsLinked": 289,
+      "stallsOver50MsAfterWarmup": 6,
+      "cpuProfile": {
+        "totalSampledMs": 10411.88,
+        "getProgramInfoLogMs": 0,
+        "getProgramInfoLogPct": 0,
+        "drawRadarPct": 0.1
+      }
+    },
+    "stage7_1080p_dpr1_7": {
+      "label": "stage7_1080p_dpr1_7",
+      "webglRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "drawingBuffer": [
+        2560,
+        1440
+      ],
+      "avgFps": 5.27,
+      "medianFps": 16.31,
+      "low1PctFps": 1.91,
+      "frameTimeP50Ms": 61.3,
+      "frameTimeP95Ms": 522.5,
+      "frameTimeP99Ms": 522.5,
+      "cpuP50Ms": 59.8,
+      "cpuP95Ms": 7225.2,
+      "gpuP50Ms": 14.629,
+      "gpuP95Ms": 57.116,
+      "wrappedDrawsP50": 110,
+      "wrappedDrawsP95": 398,
+      "trianglesP50": 72719,
+      "vramMiB": 496.2,
+      "liveTextures": 97,
+      "progsLinked": 232,
+      "stallsOver50MsAfterWarmup": 3,
+      "cpuProfile": null
+    },
+    "stage7_1440p_dpr1_7": {
+      "label": "stage7_1440p_dpr1_7",
+      "webglRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "drawingBuffer": [
+        2560,
+        1440
+      ],
+      "avgFps": 0.63,
+      "medianFps": 0.74,
+      "low1PctFps": 0.44,
+      "frameTimeP50Ms": 1349.7,
+      "frameTimeP95Ms": 2298.7,
+      "frameTimeP99Ms": 2298.7,
+      "cpuP50Ms": 2296.6,
+      "cpuP95Ms": 2863.7,
+      "gpuP50Ms": 1448.92,
+      "gpuP95Ms": 1448.92,
+      "wrappedDrawsP50": 667,
+      "wrappedDrawsP95": 681,
+      "trianglesP50": 852429,
+      "vramMiB": 524.93,
+      "liveTextures": 123,
+      "progsLinked": 250,
+      "stallsOver50MsAfterWarmup": 3,
+      "cpuProfile": null
+    }
+  },
+  "campaignLeakSweep": {
+    "points": [
+      {
+        "label": "hangar_initial",
+        "heapMiB": 44.43,
+        "liveTextures": 75,
+        "vramMiB": 268.45,
+        "listeners": 178
+      },
+      {
+        "label": "stage_1",
+        "heapMiB": 55.22,
+        "liveTextures": 104,
+        "vramMiB": 318.79,
+        "listeners": 194
+      },
+      {
+        "label": "stage_2",
+        "heapMiB": 56.98,
+        "liveTextures": 112,
+        "vramMiB": 319.6,
+        "listeners": 195
+      },
+      {
+        "label": "stage_3",
+        "heapMiB": 57.01,
+        "liveTextures": 121,
+        "vramMiB": 318.37,
+        "listeners": 200
+      },
+      {
+        "label": "stage_4",
+        "heapMiB": 80.6,
+        "liveTextures": 138,
+        "vramMiB": 321.04,
+        "listeners": 210
+      },
+      {
+        "label": "stage_5",
+        "heapMiB": 62.78,
+        "liveTextures": 147,
+        "vramMiB": 320.88,
+        "listeners": 204
+      },
+      {
+        "label": "stage_1",
+        "heapMiB": 62.27,
+        "liveTextures": 188,
+        "vramMiB": 327.67,
+        "listeners": 209
+      },
+      {
+        "label": "hangar_final",
+        "heapMiB": 64.81,
+        "liveTextures": 192,
+        "vramMiB": 327.81,
+        "listeners": 209
+      }
+    ],
+    "netHeapDeltaMiB": 20.38,
+    "netTextureDelta": 117,
+    "netListenerDelta": 31
+  },
+  "contextLossRecovery": {
+    "cycles": 5,
+    "passed": 5,
+    "allPassed": true
+  },
+  "baselineComparisons": {
+    "warmDeckReadyMs": {
+      "baseline": 1581.7,
+      "after": 1209.4,
+      "deltaMs": -372.3
+    },
+    "stage1GetProgramInfoLogPct": {
+      "baseline": 71.22,
+      "after": 0
+    },
+    "stage7HiDpi1080VramMiB": {
+      "baseline": 1036.97,
+      "after": 496.2,
+      "deltaMiB": -540.77
+    },
+    "stage7HiDpi1440AvgFps": {
+      "baseline": 6.42,
+      "after": 0.63,
+      "speedupX": 0.1
+    },
+    "campaign6StageHeapGrowthMiB": {
+      "baseline": 140.99,
+      "after": 20.38,
+      "deltaMiB": -120.61
+    }
+  }
+}

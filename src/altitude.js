@@ -1,4 +1,5 @@
 import { clamp } from './config.js';
+import { queryObstacleBox } from './engine/spatial-hash.js';
 
 export const CRUISE_ALTITUDE = 18;
 export const MAX_ALTITUDE = 64;
@@ -46,7 +47,9 @@ function deckBottom(site) {
 export function altitudeLimits(game, x, z, y, radius) {
   let min = terrainHeight(game.layout, game.mission.base, x, z, radius) + HULL_CLEARANCE;
   let max = MAX_ALTITUDE;
-  for (const solid of game.obstacles) {
+  const nearObstacles = queryObstacleBox(game.obstacles, x - radius, x + radius, z - radius, z + radius);
+  for (let i = 0; i < nearObstacles.length; i++) {
+    const solid = nearObstacles[i];
     if (!overlapsRect(x, z, solid, radius)) continue;
     if (y <= (solid.bottom ?? -Infinity) - HULL_CLEARANCE + EPSILON) max = Math.min(max, solid.bottom - HULL_CLEARANCE);
     else min = Math.max(min, solid.h + HULL_CLEARANCE);
@@ -64,7 +67,9 @@ export function altitudeLimits(game, x, z, y, radius) {
 export function isBlocked(game, x, z, radius, y) {
   if (y < 4 && y < terrainHeight(game.layout, game.mission.base, x, z, radius) + HULL_CLEARANCE - EPSILON) return true;
   const low = y - HULL_CLEARANCE + EPSILON, high = y + HULL_CLEARANCE - EPSILON;
-  for (const solid of game.obstacles) {
+  const nearObstacles = queryObstacleBox(game.obstacles, x - radius, x + radius, z - radius, z + radius);
+  for (let i = 0; i < nearObstacles.length; i++) {
+    const solid = nearObstacles[i];
     if (solid.h > low && (solid.bottom ?? -Infinity) < high && overlapsRect(x, z, solid, radius)) return true;
   }
   for (const site of game.rescues) {
@@ -198,4 +203,89 @@ export function hazardAtAltitude(hazard, y) {
   if (hazard.kind === 'traffic') return Math.abs(y - hazard.y) <= 4.8;
   if (hazard.kind === 'cargo') return y >= hazard.y - 4 && y <= 29;
   return y <= (hazard.kind === 'fire' ? 34 : 48);
+}
+
+/**
+ * Compute the continuous safe altitude corridor [minY, maxY] at the player's X/Z.
+ * Enforces >= 5.0m corridor width across terrain, flak ceilings, boss freeze ceilings,
+ * Borealis EMP counter windows, and altitude weather shifts.
+ */
+export function computeSafeAltitudeBand(game) {
+  const p = game?.player ?? { x: 0, y: CRUISE_ALTITUDE, z: 0 };
+  const limits = game?.layout && game?.mission?.base
+    ? altitudeLimits(game, p.x ?? 0, p.z ?? 0, p.y ?? CRUISE_ALTITUDE, 2.4)
+    : { min: HULL_CLEARANCE, max: MAX_ALTITUDE };
+
+  let minY = limits.min;
+  let maxY = Math.max(limits.min + 6, limits.max);
+  const activeHazards = [];
+
+  const slice = game?.lateMissionSlice;
+  const empClimbWindow = Boolean(
+    slice?.active &&
+    slice.stage === 8 &&
+    (slice.empCycle === 'telegraph' ||
+      slice.empCycle === 'pulse' ||
+      (Number.isFinite(slice.empSafeUntil) && slice.empSafeUntil > (game?.time ?? 0)))
+  );
+
+  if (empClimbWindow && (slice.empCycle === 'telegraph' || slice.empCycle === 'pulse')) {
+    const safeHighMin = Math.max(minY, slice.empSafeCeilingY ?? 27);
+    const lowBandWidth = 13.5 - minY;
+    if ((p.y ?? CRUISE_ALTITUDE) <= 15 && lowBandWidth >= 5.0) {
+      return {
+        minY,
+        maxY: 13.5,
+        width: 13.5 - minY,
+        activeHazards: ['borealis_emp_mid_band'],
+      };
+    }
+    return {
+      minY: safeHighMin,
+      maxY: Math.max(safeHighMin + 6, maxY),
+      width: Math.max(safeHighMin + 6, maxY) - safeHighMin,
+      activeHazards: ['borealis_emp_low_band'],
+    };
+  }
+
+  if (!empClimbWindow) {
+    const activeFlak = !game?.flakCeilingCleared && (game?.enemies || []).some(e => !e.dead && e.type === 'flak');
+    if (activeFlak) {
+      const flakCap = Math.max(game?.tacticalLinks?.flakCeilingMeters ?? 24, minY + 6);
+      maxY = Math.min(maxY, flakCap);
+      activeHazards.push('flak_ceiling');
+    }
+
+    const boss = game?.boss;
+    const bossName = boss?.name || game?.bossName;
+    if (boss && !boss.dead && (bossName === 'Whiteout' || bossName === 'Borealis') && (boss.phase || 0) >= 1) {
+      maxY = Math.min(maxY, Math.max(23, minY + 6));
+      activeHazards.push('freeze_ceiling');
+    }
+
+    const aw = game?.altWeatherShift;
+    const suppressWeather = Boolean(game?.boss || game?.bossSpawned || game?.hotExtractionActive);
+    if (aw?.mode === 'active' && !suppressWeather) {
+      if (aw.hazard === 'high_lightning') {
+        maxY = Math.min(maxY, Math.max(22, minY + 6));
+        activeHazards.push('high_lightning');
+      } else if (aw.hazard === 'low_haze') {
+        const hazeFloor = Math.min(18, maxY - 6);
+        if (hazeFloor > minY) {
+          minY = hazeFloor;
+          activeHazards.push('low_haze');
+        }
+      }
+    }
+  }
+
+  if (maxY - minY < 5.0) {
+    maxY = minY + 5.0;
+  }
+  return {
+    minY,
+    maxY,
+    width: maxY - minY,
+    activeHazards,
+  };
 }

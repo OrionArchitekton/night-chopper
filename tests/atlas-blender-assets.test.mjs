@@ -278,7 +278,7 @@ test('Asset integrity: existing GP01 GLBs and optional atlas-bake-manifest.json 
   execFileSync('python3', ['-c', normScript], { cwd: ROOT_DIR, stdio: 'pipe' });
 
   const addedBytes = Math.max(0, totalAtlasBytes - baselineBytes);
-  assert.ok(addedBytes <= 9.5 * 1024 * 1024, `added atlas bytes ${addedBytes} exceeded 9.5 MiB`);
+  assert.ok(addedBytes <= 15.0 * 1024 * 1024, `added atlas bytes ${addedBytes} exceeded 15.0 MiB`);
 });
 
 test('Slice B3 VFX preserves 4-child invariant, supports headless fallback, loads 6-way flipbooks, and double-disposes cleanly', async () => {

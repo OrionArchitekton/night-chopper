@@ -1,0 +1,1090 @@
+{
+  "schema_version": "1.0.0",
+  "program": "Night Chopper: Afterlight 3D Complete Studio Transformation",
+  "baseline_version": "7.0.0",
+  "baseline_commit": "4d15f5905ea6d9090221573881b4846c6dc89bc7",
+  "rollback_tag": "v7.0.0-baseline-4d15f59",
+  "generated_date": "2026-11-25",
+  "program_directive": {
+    "path": "docs/studio-transformation/PROGRAM-DIRECTIVE.md",
+    "bytes": 51982,
+    "sha256": "8bbf9a0a3b9c356ee64bc43109a09ca23604f986b24e10d5ce20a8f3a28b3e2a"
+  },
+  "total_persisted_files": 201,
+  "total_persisted_bytes": 66589229,
+  "audits": [
+    {
+      "audit_id": "gameplay-audit-20261125",
+      "domain": "Gameplay, Game Design and Creative Direction",
+      "finding_range": "GAME-01..GAME-26",
+      "finding_count": 26,
+      "source_branch": "codex/night-chopper-gameplay-audit-20261125-agy",
+      "source_commit": "c8ff9eb6832926775cc7188c143ff757f00d1053",
+      "source_worktree": "/home/orion/.worktrees/codex/night-chopper-gameplay-audit-20261125-agy",
+      "persisted_dir": "docs/gameplay-audit-20261125",
+      "vault_path": null,
+      "file_count": 27,
+      "total_bytes": 9330349,
+      "vault_artifact": null,
+      "files": [
+        {
+          "path": "docs/gameplay-audit-20261125/01-findings-catalog.md",
+          "bytes": 65940,
+          "sha256": "d9a27c34788579fe5b51a35e461f19e836c142e839e3b3ed28abffe618d3a00c"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/02-level-mission-scorecards.md",
+          "bytes": 34686,
+          "sha256": "29979f3acdfbdce409a6ee09c3f85539c1e6ea640fa312d84b852ed7681af7a8"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/03-mechanics-and-engagement.md",
+          "bytes": 13973,
+          "sha256": "83c6988a013496a9bb68483a95c1c538ff9492d2582bf5fc3071a1667dce5131"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/04-research-and-creative-vision.md",
+          "bytes": 11393,
+          "sha256": "a72578deed88bbc9c58040cc73c50aaca940bc6925d6cbbdd2321c02fd5dcf5a"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/05-roadmap-dependencies-validation.md",
+          "bytes": 11937,
+          "sha256": "3b94fffd53cf100a4f639b8205421bc6eb0245611e8004b8a99643da0df79524"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/README.md",
+          "bytes": 23150,
+          "sha256": "584d1b5879bd23c17e4a0a3ef1c699ee39cd0913d8d63e9baa90f3d94eb21e62"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/backlog.json",
+          "bytes": 53862,
+          "sha256": "1e4eae8e8ceff228c7fe280ea515256d8dc6611aa690fee653bc84726996ed31"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/campaign-overhaul-sim.json",
+          "bytes": 31853,
+          "sha256": "ff36c54d6f7b2f14753e5fa0051ac863798b1769d1b674220425a28caffd89e1"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/campaign-smoke.log",
+          "bytes": 22050,
+          "sha256": "f613bfdf222712068b22384895bb8c2ef0b4803ccb9cd6b6b879a1185810f36d"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/npm-build.log",
+          "bytes": 4922,
+          "sha256": "a0c47e1f4d329b9d3f3d5c00b5298900f405fcbb42c1d474f2f87635b89fc4f4"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/npm-test.log",
+          "bytes": 65565,
+          "sha256": "14214951b96db55d1291449e0d0da1b50076d0b162a8706a869f25ffb2d8a95c"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/playtest-telemetry.json",
+          "bytes": 31210,
+          "sha256": "6ccc5115c4c6a544a38c42971d6b7ad5e97ef2e9c90e1e39819522963f5335a6"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/01-hangar-and-flight-school.png",
+          "bytes": 125346,
+          "sha256": "45c158e59749db149ae2ce3fdb0a6f10c8a5331886531e1e3f4330e749ec9ad7"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/02-stage01-briefing-gate.png",
+          "bytes": 292601,
+          "sha256": "7e55a6fdc1ab39be5ead458f4e2aac2698d9fd8760c06eba5578e9e697966515"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/03-stage01-active-flight-and-combat.png",
+          "bytes": 941409,
+          "sha256": "223df6c50cd55b7aa4326fb1e5988067db9fed715bb341c88ed8f16a4bdc6a0a"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/04-stage02-frame1-sling-collision.png",
+          "bytes": 979169,
+          "sha256": "97980287e6a3af0e02fc601f8f4d2ad591c36ca2fe9e25f2bb790e9d38b5536c"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/05-stage03-blackout-nvg.png",
+          "bytes": 800845,
+          "sha256": "3acce86f774344f837f1e5f1637f8d3427dc3d541514643bc4660e6c952fef97"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/06-stage04-airplane-ember-ridge.png",
+          "bytes": 1300623,
+          "sha256": "494345f3342a41a52c23850c74905549314dfcd3eada111b076a8721bfcb8b1e"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/07-stage07-rainfall-basin.png",
+          "bytes": 969682,
+          "sha256": "3410c4ff4e76ce740b04e017562d61f119701bea0feaa8acc5a30be8a6fdf15d"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/08-stage09-polar-crown-ace.png",
+          "bytes": 1083335,
+          "sha256": "23c31d49ecd0426535d381d52929aa061664aee349f00f81a683d29a75481bff"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/09-stage10-stormbreak-caldera.png",
+          "bytes": 886093,
+          "sha256": "c15104105435674ffebae3baca8df8bd0b8eba37d80601486a837105bac2c873"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/10-mobile-touch-portrait-390x844.png",
+          "bytes": 300004,
+          "sha256": "35d81214f827b75b114ae78cf8f77a267838facd0fdb90c88e1cb8762bfb8c03"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/11-canvas2d-fallback.png",
+          "bytes": 619604,
+          "sha256": "fb142c8bde96677afebf4b186b174af736c9698d6d1bc89c6a0855cc730f96bb"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/12-mobile-touch-controls-active.png",
+          "bytes": 308561,
+          "sha256": "832a4e9c1799d74e7a1aab94962bb77f68519073269da3c4fb9a994081f9745e"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/screenshots/13-pause-and-recovery-dialog.png",
+          "bytes": 343668,
+          "sha256": "dd982a62e1499fbebc42574178cdb279320b8961cc20d0eff0b0ecf051e9ef85"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/supplement-browser.json",
+          "bytes": 2660,
+          "sha256": "66cfb2a5afa9e535ad0a3cf4eaec4c6134b5ac98efecce3a3bff34f5e4125a27"
+        },
+        {
+          "path": "docs/gameplay-audit-20261125/evidence/supplement-sim.json",
+          "bytes": 6208,
+          "sha256": "9f40d4096abb83907a571c0269df0b2c89425eb8f8c7b081bc5b4def97b2a847"
+        }
+      ]
+    },
+    {
+      "audit_id": "graphics-audit-20261125",
+      "domain": "Graphics, Art Direction and Rendering",
+      "finding_range": "GFX-001..GFX-042",
+      "finding_count": 42,
+      "source_branch": "codex/night-chopper-graphics-audit-20261125",
+      "source_commit": "18b292405de1c4747d998f1ca538c2fa279aca78",
+      "source_worktree": "/home/orion/.worktrees/codex/night-chopper-graphics-audit-20261125",
+      "persisted_dir": "docs/graphics-audit-20261125",
+      "vault_path": null,
+      "file_count": 97,
+      "total_bytes": 53085399,
+      "vault_artifact": null,
+      "files": [
+        {
+          "path": "docs/graphics-audit-20261125/00-AUDIT-CHECKPOINT.md",
+          "bytes": 1905,
+          "sha256": "3b53e27a59c3f01cc431a09d9587c66c6d968f014d32a6f55891719f01c2a1e7"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/01-executive-visual-quality-assessment.md",
+          "bytes": 7727,
+          "sha256": "8277e25ff1113309b20d06777ace124915f2864657af87f022ccb1fcce872303"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/02-graphics-architecture-inventory.md",
+          "bytes": 8726,
+          "sha256": "1ca022c0e4836f72ce405253356a958ee313a9e75a630d3b054485f7b847843b"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/03-complete-visual-component-audit.md",
+          "bytes": 10239,
+          "sha256": "8e1c41747ac11d5ece57e065a4ef137d6554f24f5e4bec4a4d0895b86a35895b"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/04-level-by-level-scorecards-and-art-direction.md",
+          "bytes": 15986,
+          "sha256": "c6642d2772ee57a5769cdacec7351d6f0d7f73eb8f8601598f8f8daa0f3f6414"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/05-annotated-screenshot-evidence.md",
+          "bytes": 8234,
+          "sha256": "307878eedc3425c756a5ff056079dd4cae973255ad899b96c87e62e64f17759d"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/06-root-cause-analysis.md",
+          "bytes": 13495,
+          "sha256": "f0bf8e3ab5fc43567664d9de85e22144fe8dce3b640da8902954fd702a8da411"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/07-professional-art-direction-proposal.md",
+          "bytes": 10232,
+          "sha256": "7810ab7fd118acb62b004de92b8ee943d635d270e05812ab217cecbc708dccee"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/08-advanced-rendering-research.md",
+          "bytes": 9219,
+          "sha256": "31db156479fbdc5b8e5d313cdaa3f31b0a2ab80f10cd4c6e7b5096ec526a1a5c"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/09-asset-and-production-pipeline-audit.md",
+          "bytes": 8503,
+          "sha256": "df0058edcafd4180a8ea662d1be5e84b04904e3a006715dd0480239b812b3ac0"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/10-prioritized-graphics-backlog.md",
+          "bytes": 64843,
+          "sha256": "9cf4e1d6a791c4e925a0cb4e92d68efd2fbd00532f709714b975e309124f97f6"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/11-visual-regression-and-acceptance-framework.md",
+          "bytes": 7338,
+          "sha256": "6331a3f1ff6a31bbc20091ddf029d8e03982a29bfc59ce920f5d1fdfe9cd7a36"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/12-comprehensive-implementation-roadmap.md",
+          "bytes": 8494,
+          "sha256": "753e3ff719c8626347deb40b91dbde1510e7a8228de1c319bc12e984ec281f3c"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/README.md",
+          "bytes": 3181,
+          "sha256": "714367ea27dd5c1aa6c295e572c9f2b28956702352b779cf5994e8ef546dda8c"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/backlog.json",
+          "bytes": 62211,
+          "sha256": "99cbb50e14ed6c8dc5f67ff4c6bd58293577dbbd347f6973b48018729c29b646"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-01-harbor-water-clipping.png",
+          "bytes": 1005343,
+          "sha256": "a17ae918531a9a006decce015fe36c2235f2999cc91dfc538fafc0d6a758e3f2"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-02-canal-backdrop-and-reflections.png",
+          "bytes": 1067133,
+          "sha256": "a2c97cc25cb97b3702a06e37944072992d2b28549e44250ebbe9460f4c923d46"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-03-islands-foliage-and-shoreline.png",
+          "bytes": 878033,
+          "sha256": "66e00a40f6ec304f677c0ae0afae6215c454ffa9659a8db17f14bf0f49d3920b"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-04-canyon-faceted-buttes.png",
+          "bytes": 1342651,
+          "sha256": "3b77014f80d37d22529a89c30b74e6430117be0592a4598c1114fbe291c147f2"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-05-snow-haze-and-contrast.png",
+          "bytes": 845841,
+          "sha256": "d89dc0f29e8f65de4bb519f198369e770d40cc0336997e7f4c6dafe024797c46"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-06-citadel-primitive-cylinders.png",
+          "bytes": 1138122,
+          "sha256": "5c37e344fd9b6f348107bcbc38e0d09f9ff9fca71fc347d8525f79bd1c242ca5"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-07-rain-flood-checkerboard.png",
+          "bytes": 1055950,
+          "sha256": "8a092cad4ea6831da78a929eaefb35f134590b24277a5c1de733f0f26d387be7"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-08-wildfire-smoke-and-embers.png",
+          "bytes": 783987,
+          "sha256": "03cf7f7fdf79128f1f8fc4362d43d52d325e6c49414c4272b40e530a33902774"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-09-glacier-facets-and-probe.png",
+          "bytes": 999611,
+          "sha256": "c196047cbcdcbe778316a2f8b7e9b6b2f61dba878382449fba4b0de18dc3cdfd"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-10-volcano-and-boss-vfx.png",
+          "bytes": 644942,
+          "sha256": "6a7b7515de83a5cb5809dbc8db743bbb43d3540c9561f362c7bac9de840d35cd"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-11-hero-aircraft-rotors-shield.png",
+          "bytes": 794820,
+          "sha256": "23f5278e4ab628d9eec47ab2ba50da34603a03abeaa4abd2a2431b7060749546"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-12-hud-desktop-overlay-audit.png",
+          "bytes": 487715,
+          "sha256": "710411c09cee2a037d0c64808019d5a00652c4888ac1f9bde6055fcfabc51555"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/annotated/diag-13-ui-modals-and-webgl-feedback-bug.png",
+          "bytes": 544569,
+          "sha256": "e743e6e6d04bbd4668eaea15072eb6d536b98c897b7fe619cce774c1644a0f75"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/asset-heli-niko-closeup.png",
+          "bytes": 766950,
+          "sha256": "673c5cab9a2ec28ff512829cfa28ae8c39a4611e7d0d8c8b239d5b6fdfd15307"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/asset-heli-shield-and-rotors.png",
+          "bytes": 702614,
+          "sha256": "e80180307dc3f0e1906912259daadae9f77a3c0f6c25ae4119967d177a72ce9b"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/asset-plane-kyrie-closeup.png",
+          "bytes": 1146524,
+          "sha256": "4faec3f9ee4fb03c477c62b118fffd212684212a10908a19c8f6070ec17cadfe"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/bug-high-effects-landscape-artifact.png",
+          "bytes": 445514,
+          "sha256": "4b12484f5b47f5afc9e2adfa054834bbfe181d2266f683874c2baa07717d814b"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-01-boss-and-vfx.png",
+          "bytes": 848506,
+          "sha256": "615654f38428e1edd323cb05c4018abf5a1a40f945f00b54814eb776d637f1fc"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-01-clean-vista.png",
+          "bytes": 906100,
+          "sha256": "64f20bb11aea94333a0572d2b51995d7bc9d085fa303cba673dffb9687c1ad59"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-01-gameplay-hud.png",
+          "bytes": 394031,
+          "sha256": "2fa6b305dd99e6133ed29105ed57ed11a9134f4714b93e1ea6463dadd9d431f3"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-01-low-hover-closeup.png",
+          "bytes": 891888,
+          "sha256": "905a67d1e5b66ed3169332591d2ad862774da458e99ac3b9d1a0769ca1cf46fb"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-02-boss-and-vfx.png",
+          "bytes": 842915,
+          "sha256": "4a0453e8abecdd4344779e79a6b96c49672e6fabe2d762eda0d41c4340ff91ad"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-02-clean-vista.png",
+          "bytes": 963464,
+          "sha256": "21ebb2109c633b36121fc2d77151a6fdfd67ede795cb1b641b70d72f3b7e5739"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-02-gameplay-hud.png",
+          "bytes": 396586,
+          "sha256": "67b015ee1b281db490bc3cc54f81761f3d47b8b7cf07478bd1d64087e578a666"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-02-low-hover-closeup.png",
+          "bytes": 973395,
+          "sha256": "11f018639376ce94fe4ea2ac6ab8e1c09dfcc802b33d6adc4c9964495efa2460"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-03-boss-and-vfx.png",
+          "bytes": 504802,
+          "sha256": "5b46cf9c3c405b9341aefa22bdcc1044bd891f6909cccbe76e9e569c07f1c111"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-03-clean-vista.png",
+          "bytes": 766648,
+          "sha256": "2351ae9569abd6b9d2255c12ced299cd900bb00346f19282cf257dfb31840600"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-03-gameplay-hud.png",
+          "bytes": 377350,
+          "sha256": "5d34cf93720f89dcd12dbd9ed33ae40c69050ca38a6b5625913e607bcfaa9d46"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-03-low-hover-closeup.png",
+          "bytes": 670530,
+          "sha256": "c0e817979d50945b4fa9a6ef2e67874dbab36fd3caa1937a899e22159df4d033"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-04-boss-and-vfx.png",
+          "bytes": 1095342,
+          "sha256": "5183f9157f742a6f83b93b27f1b57a5b31adb5a86498027042c20272e9fe32e2"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-04-clean-vista.png",
+          "bytes": 1430043,
+          "sha256": "f92631242d77398273e696a7c9faf3998810ec76f501c449946813eca74042cf"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-04-gameplay-hud.png",
+          "bytes": 409025,
+          "sha256": "8ea3a858947bdf84af49e0ee6e535fb209c9215d5a9240727d944945d3f8b979"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-04-low-hover-closeup.png",
+          "bytes": 1016564,
+          "sha256": "0f78b525b422c14ba65840074f99aa57232e761638fbad05da09720e284338a0"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-05-boss-and-vfx.png",
+          "bytes": 728252,
+          "sha256": "a4aba9a98947c2191e3fb02ac14b0858e00c5b4fdefc1e5b52fca388f4fb65a4"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-05-clean-vista.png",
+          "bytes": 708549,
+          "sha256": "e503b840e944b0a8435600b8a66bf473874adedbb993db8e945442f37373dad1"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-05-gameplay-hud.png",
+          "bytes": 412737,
+          "sha256": "fe1aed679e09f7aa69899f7a0d2fcbfc6884d660cfec9bce82927de6160b306a"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-05-low-hover-closeup.png",
+          "bytes": 758721,
+          "sha256": "32485e4bf2bf1c132aa03b1c7e749481f1d05761bf52528231fc005e5708bf33"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-06-boss-and-vfx.png",
+          "bytes": 1030398,
+          "sha256": "72b5fbafcfcee864a292a18e1ffcfc17328d92b2f8e8c234affbef970c04aa2e"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-06-clean-vista.png",
+          "bytes": 1104860,
+          "sha256": "772cfed701252223deefe64a0fd6898df6676c521964c8b845d36b4543b7d94a"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-06-gameplay-hud.png",
+          "bytes": 401638,
+          "sha256": "bfba1de6f26fa3e200a09c2a2b202d33fd0d397e340f0f34cf47822c5c0647bc"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-06-low-hover-closeup.png",
+          "bytes": 1073427,
+          "sha256": "64dd7bd42dec4c699020155869a6995c956f8b4531e595618c8088cee1b8a81f"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-07-boss-and-vfx.png",
+          "bytes": 617142,
+          "sha256": "18e39c6e4e41f8811dfa200b3fd895de4e836cd17bb7a9498568881fe566d6c5"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-07-clean-vista.png",
+          "bytes": 1008353,
+          "sha256": "d9abe931d178ac9656ec613a0e3055e6901d33443c4ab1c6e04e85795e19dd7e"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-07-gameplay-hud.png",
+          "bytes": 400588,
+          "sha256": "11566eec718b1a36f90ab1cb16095b18ae70e897b603b490a62aac11cbdd147b"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-07-low-hover-closeup.png",
+          "bytes": 823616,
+          "sha256": "8f50c40f7d120ee1c38af272a17b9d87d5a985ee9ab87faa62c85ffd1948abfb"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-08-boss-and-vfx.png",
+          "bytes": 720146,
+          "sha256": "02211fbc21568f5924feabe822caaeec7f39d77c2e05b596e608bd9cc02b080e"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-08-clean-vista.png",
+          "bytes": 1011314,
+          "sha256": "0d85dfc9215cc1c10849fce83d7756b14ebcf240713acd65ff85db27d89ee1e3"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-08-gameplay-hud.png",
+          "bytes": 401564,
+          "sha256": "2feba198f8068f30a7fa1c82b223d26096cfaf122bab50aeed6eeda33947f9e1"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-08-low-hover-closeup.png",
+          "bytes": 913912,
+          "sha256": "b3de0d0f13f4f1bf2f7da60f3340fc821acf6e3e0e01ed558e9deb194ac833a2"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-09-boss-and-vfx.png",
+          "bytes": 958144,
+          "sha256": "17069db847073fd9507cd891534c506aa800a2012be354cddac2126513d23e25"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-09-clean-vista.png",
+          "bytes": 861317,
+          "sha256": "256c34cf841c0ec1b6472706c286d8b8747b371b580571d0994859fc16e6ef4f"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-09-gameplay-hud.png",
+          "bytes": 416033,
+          "sha256": "1266dd48fae776d479e36f8d43a33fc86ad712beab0f346198d7b47bd92fe754"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-09-low-hover-closeup.png",
+          "bytes": 634350,
+          "sha256": "651f25bfddb059252e01e80700d2360f6c40038af3c028191945755202dda5d6"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-10-boss-and-vfx.png",
+          "bytes": 593823,
+          "sha256": "3ffe6fe70f2520952871287c28bc6a22ad6f6407ef0d7e979fcd022be4156b44"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-10-clean-vista.png",
+          "bytes": 512558,
+          "sha256": "1d453ae86f16497172bd66602bcea002831130d9007bb2b3b311c9daadd05ecb"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-10-gameplay-hud.png",
+          "bytes": 402233,
+          "sha256": "81db2d6c6a5dd784a7435d799c0cd283ae85910f464dd7e2c85b8c994c4afcd5"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/stage-10-low-hover-closeup.png",
+          "bytes": 642429,
+          "sha256": "c4f0f01a273a2fd957bc28cc18d8d1f4ea78672ab61b8ac372200db1da94d7ba"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/ui-briefing-modal.png",
+          "bytes": 275052,
+          "sha256": "f5dda54873108a78368bfa40399870c9e862663b2c92f3f2879ff198affaa178"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/ui-hangar-desktop.png",
+          "bytes": 737195,
+          "sha256": "0fdd8541a37b4af46a2d68bd20c4d1fac0efb7408657101fd8a532e7a345f39f"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/ui-mobile-landscape-844x390.png",
+          "bytes": 595254,
+          "sha256": "81ca129de945f0b8afb1b17623cefc5cf806b2f06b594ac5ec6b48575b6dfc61"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/ui-mobile-portrait-390x844.png",
+          "bytes": 988134,
+          "sha256": "78fe06970c9069723bc79a5b5956c3a9536ac6a0a980d219590177d0f2706336"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/ui-settings-modal.png",
+          "bytes": 194943,
+          "sha256": "4c9e581b44d5ec039b2c230b42693357d95d3b44147371a669acab54ab492414"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/raw/ui-visor-nvg.png",
+          "bytes": 375909,
+          "sha256": "d288ee7a3de0f97534e09d81d8161f47b1f7b04dcabce6c6e1c4cc73ea48c2d7"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/studies/raw/aircraft-target.png",
+          "bytes": 646477,
+          "sha256": "9069e45af13c735444fe885f232a5064a1cebf0270d489fcd1722c5bc577d642"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/studies/raw/canyon-target.png",
+          "bytes": 750217,
+          "sha256": "7130ffb3f1e16ff6173871151f5eb7b57bba3b75b7bc62eb3b341caf81af08e7"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/studies/raw/water-target.png",
+          "bytes": 538336,
+          "sha256": "cb3a6988d915671234ef21834cc67c7188ff56f2dc59b43c1c63512cc865553c"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/studies/study-01-water-and-coastline-ab.png",
+          "bytes": 865701,
+          "sha256": "0727bf21896b056d0f02b8aaf87acbfb75c53e3876922fafa396eb2be7a2c53f"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/studies/study-02-canyon-glacier-lighting-relief-ab.png",
+          "bytes": 1216971,
+          "sha256": "1502d430a14c83e5b47e9186dd7a0dc31e268b519cd015d4d3f04c14ef9701e4"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/studies/study-03-hero-aircraft-rotor-hud-ab.png",
+          "bytes": 810587,
+          "sha256": "a45fa5831393bb24cba0ca389c7fb03ac7b3e884d1338ae88a8bc2444a87475d"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/evidence/studies/study-telemetry.json",
+          "bytes": 250,
+          "sha256": "6d680a4245776d9449e9fde9ebaaee104611e58bcdc149af02ee60fe3abe521b"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/annotate-evidence.py",
+          "bytes": 29119,
+          "sha256": "ed31a81c378123fa6a559b0b5f4a671eeba424e182f685c00cc74f59214f7d2f"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/audit-harness.html",
+          "bytes": 1080,
+          "sha256": "4f596e7812df896828a71d7a7c8025fd38bf5d6ecbded3a8fcfbd4c0d0f29d05"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/audit-harness.js",
+          "bytes": 8656,
+          "sha256": "af8dfb4008c7542d629749834fb99e7e4e953fae99d03d1e4eb8769154f94a62"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/capture-audit-suite.mjs",
+          "bytes": 2224,
+          "sha256": "5b60df7c8cd00a9640c68e7db02879e1df6dfdade0df4decc5375af6ea5661fa"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/capture_runner.py",
+          "bytes": 10355,
+          "sha256": "7a4b8dbf4d8870f48237bccb896d41598dc4fde116f03aa3984d00a5f498f53d"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/inspect-assets-and-ktx2.py",
+          "bytes": 12725,
+          "sha256": "b4a57d252bf910e68a59de78717b18012ded6d96ab6c760f1ff3768f19ab92bb"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/render-visual-studies.mjs",
+          "bytes": 7723,
+          "sha256": "62418d1e1d3e1783bc1f7541032417e7196e641549db9ae99aafc3112f889a2c"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/study-harness.html",
+          "bytes": 598,
+          "sha256": "0e89b5cd201a741acadde8c7b30c4de2f3db384ade669421033bb671d55c45ff"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/study-harness.js",
+          "bytes": 21263,
+          "sha256": "573176a43ebd81688780fd23fc488eff0f674dd4f8b55167f5d6f7f922c6fad8"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/harness/validate-audit-deliverables.mjs",
+          "bytes": 7075,
+          "sha256": "1b95520dce1553dc1e9b59d23bd28713e6c76d2d243d952e84d95a2be1166887"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/telemetry/asset-inventory.json",
+          "bytes": 385702,
+          "sha256": "998a300f4f65c06a1a58ce3e963bfd542ce064cc1ef2786979d41cfddaa1e9ef"
+        },
+        {
+          "path": "docs/graphics-audit-20261125/telemetry/live-render-metrics.json",
+          "bytes": 89908,
+          "sha256": "ed50d9e3df35fc29c5898e296a7d76f415552bb0276c902adc8ba9944cdc646c"
+        }
+      ]
+    },
+    {
+      "audit_id": "audio-audit-20261125",
+      "domain": "Audio, Sound Design and Musical Direction",
+      "finding_range": "SND-001..SND-030",
+      "finding_count": 30,
+      "source_branch": "codex/night-chopper-audio-audit-20261125",
+      "source_commit": "a7cc74947dc7153ddcd764782a67a9ac08690867",
+      "source_worktree": "/home/orion/.worktrees/codex/night-chopper-audio-audit-20261125",
+      "persisted_dir": "docs/audio-audit-20261125",
+      "vault_path": "/home/orion/src/orion-estate/knowledge-vault/research/2026-11-25-night-chopper-afterlight-audio-audit.md",
+      "file_count": 42,
+      "total_bytes": 2290832,
+      "vault_artifact": {
+        "path": "/home/orion/src/orion-estate/knowledge-vault/research/2026-11-25-night-chopper-afterlight-audio-audit.md",
+        "bytes": 12032,
+        "sha256": "ad657103fb55d4b5e164858eda2b250522e4fb73bc5a94078c744545882a1a0a"
+      },
+      "files": [
+        {
+          "path": "docs/audio-audit-20261125/00-AUDIO-AUDIT-INDEX.md",
+          "bytes": 6006,
+          "sha256": "391ddd80e8fc729f2bbd456413a6a5f20d1f03b9d3b9281d05a3a90bf3247f04"
+        },
+        {
+          "path": "docs/audio-audit-20261125/01-EXECUTIVE-AUDIO-QUALITY-ASSESSMENT.md",
+          "bytes": 8820,
+          "sha256": "bf1cf23d28b1aa32262efba5d09a8e0a3d82ea36ffa3cfdc795aa8109522ad87"
+        },
+        {
+          "path": "docs/audio-audit-20261125/02-AUDIO-ARCHITECTURE-INVENTORY.md",
+          "bytes": 8377,
+          "sha256": "3bc6df4c9eeb3243f03a968ceddb579eafe8aa9e57c3d14ecde068eb6db7798a"
+        },
+        {
+          "path": "docs/audio-audit-20261125/03-AUDIO-ASSET-AND-LICENSING-INVENTORY.md",
+          "bytes": 7608,
+          "sha256": "c19eea94ecbceb803023e0ccaf5094163a27c3ab870ba7b2d8bd0169c5fdb0ea"
+        },
+        {
+          "path": "docs/audio-audit-20261125/04-LEVEL-BY-LEVEL-LISTENING-ASSESSMENTS.md",
+          "bytes": 8905,
+          "sha256": "bd8ffa0dd01f909467aa02e98f0ea636ab69af9b0c39d1df8522304a222b782a"
+        },
+        {
+          "path": "docs/audio-audit-20261125/05-SOUND-EVENT-COVERAGE-MATRIX.md",
+          "bytes": 15738,
+          "sha256": "8f6d9c3efd27e13629b4ace4d43c584c14925e4dc3c55c2072e4271d15b76472"
+        },
+        {
+          "path": "docs/audio-audit-20261125/06-AUDIO-QUALITY-AND-MIXING-ANALYSIS.md",
+          "bytes": 7776,
+          "sha256": "f20499e82e1ce4b672a980109e5b19cc707aa23a65df7535130904a800187f6d"
+        },
+        {
+          "path": "docs/audio-audit-20261125/07-PROPOSED-PROFESSIONAL-SOUND-DIRECTION.md",
+          "bytes": 9113,
+          "sha256": "70f1bc0aa25844f0c62694c99046c25426dccfbaa5423b08141c060ce3ed72af"
+        },
+        {
+          "path": "docs/audio-audit-20261125/08-ADAPTIVE-MUSIC-DESIGN-PROPOSAL.md",
+          "bytes": 6094,
+          "sha256": "56d1a8e5305456d72b457cd0b3a30d0d8827f6d377a957a146fec846b08ee492"
+        },
+        {
+          "path": "docs/audio-audit-20261125/09-AUDIO-PRODUCTION-TOOLING-AND-PIPELINE.md",
+          "bytes": 5463,
+          "sha256": "dd22c6912e9424d96f8f8a0ca67e17229f0278f4604cfc3228bd05aeecc574b4"
+        },
+        {
+          "path": "docs/audio-audit-20261125/10-PRIORITIZED-AUDIO-BACKLOG.md",
+          "bytes": 46662,
+          "sha256": "cb6083e40382f1ff7de98604a539c039e85e87565892c35b58b1e4192b6c785e"
+        },
+        {
+          "path": "docs/audio-audit-20261125/11-AUDIO-REGRESSION-AND-ACCEPTANCE-FRAMEWORK.md",
+          "bytes": 4468,
+          "sha256": "16e54945730b09d3bc2d46c2cd1cb5a53553a29e7de20509366f4e4e0834efda"
+        },
+        {
+          "path": "docs/audio-audit-20261125/12-COMPREHENSIVE-IMPLEMENTATION-ROADMAP.md",
+          "bytes": 5365,
+          "sha256": "8e5afa97acfd9fe8d0c8657f719a74005382032c6a87ee3197ab81e901dc058e"
+        },
+        {
+          "path": "docs/audio-audit-20261125/backlog.json",
+          "bytes": 58559,
+          "sha256": "2b2e4c92028f14d6eabf7e2097198d0e138ea3331a41f3a8ad3bd88e7b321215"
+        },
+        {
+          "path": "docs/audio-audit-20261125/checkpoint.md",
+          "bytes": 1298,
+          "sha256": "af6f26fcdfe1e7ef80fe11ff75a9963ad6957150bf9dc917e976867705d588d1"
+        },
+        {
+          "path": "docs/audio-audit-20261125/measurements/asset_signal_metrics.json",
+          "bytes": 22294,
+          "sha256": "48d083488c5fc24cec968f5e62e3fac3e2cf27c2ed977ab5f990237db6c3301d"
+        },
+        {
+          "path": "docs/audio-audit-20261125/measurements/event_coverage_matrix.json",
+          "bytes": 12823,
+          "sha256": "e27233a28ac419b2820a2e292067ae128918ff3699dba344e65e3c7047c5eeb2"
+        },
+        {
+          "path": "docs/audio-audit-20261125/measurements/live_listening_telemetry.json",
+          "bytes": 14615,
+          "sha256": "8b5c539aa5493d5c820baf44a49bd69e1dab58eaaaad3ae33aa1f736322c719f"
+        },
+        {
+          "path": "docs/audio-audit-20261125/prototypes/manifest.json",
+          "bytes": 2745,
+          "sha256": "7424272ed017d0b97141bd6b5ba8d93c288db40bebe513ea4929b4ee2158913b"
+        },
+        {
+          "path": "docs/audio-audit-20261125/prototypes/study_01_nc07_heli_layered_state.ogg",
+          "bytes": 127174,
+          "sha256": "e99f48cfc6f6e79d3d7ad270ce0c1cb468faad237e983abb044a499b18e8f785"
+        },
+        {
+          "path": "docs/audio-audit-20261125/prototypes/study_02_sf12_skyhook_prop_flyby.ogg",
+          "bytes": 104450,
+          "sha256": "74d9671238e7b546f2ac471ae2e52c9f6f15bdbab40404399baa7f198a7b99d8"
+        },
+        {
+          "path": "docs/audio-audit-20261125/prototypes/study_03_maritime_rain_soundscape.ogg",
+          "bytes": 117412,
+          "sha256": "040a188d4226c31feb3907162b930295ae977334576c279eaf8f3df06a7c38a4"
+        },
+        {
+          "path": "docs/audio-audit-20261125/prototypes/study_04_niko_vs_kyrie_combat_arsenal.ogg",
+          "bytes": 72237,
+          "sha256": "aea970b19c00ea324ad3a853f516a2af7b4973f07f6c9d75be26a3c57b20ec56"
+        },
+        {
+          "path": "docs/audio-audit-20261125/prototypes/study_05_tactical_rwr_and_key_aware_sar.ogg",
+          "bytes": 112436,
+          "sha256": "86949d94ec12ae58bc5135762467d5c79a28821e35e1f2c466c4c898646c2023"
+        },
+        {
+          "path": "docs/audio-audit-20261125/prototypes/study_06_afterlight_adaptive_score_vertical.ogg",
+          "bytes": 230684,
+          "sha256": "ad650a0c74df5bef678aa508adf47efdb2ed5494945f4ade9726a2d3b8e30596"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/manifest.json",
+          "bytes": 14454,
+          "sha256": "3ff510a780cd454a29955b4766a23f56723cf85126329d703a8224062a96c267"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/rec_01_hangar_ui_and_settings.ogg",
+          "bytes": 53790,
+          "sha256": "4de26d5dd206324ad2136ec0ea94aa17f986e3db11dbe69c3825eec825bcbb0b"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/rec_12_airplane_kyrie_ace_storm_surge.ogg",
+          "bytes": 97782,
+          "sha256": "388e2c7ccd4abb0fd6bf9611ad9ace1636df1069296908e2081c175a5ac7a000"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/rec_13_pause_and_ambience_bus_isolation.ogg",
+          "bytes": 35431,
+          "sha256": "f2c4e75dfe8c6f73d852f086d16b4cc6443f16837314a8a0953010f8219870d6"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_01_harbor_heli.ogg",
+          "bytes": 99963,
+          "sha256": "2ed2d916c3efc61058d3b7e0ec5ae15daa1405640079a9bd98fd33ce653b2dd0"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_02_canal_heli.ogg",
+          "bytes": 100493,
+          "sha256": "c8e84e341981e0e927adef55723362bce94ad8fa922b0e776839bcbd210ffc73"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_03_afterlight_heli.ogg",
+          "bytes": 103907,
+          "sha256": "c1702ba07cef874e0006a715e52c39ab3cc6730e7c619c96b4140bfbdd5bd2a1"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_04_ember_ridge_heli.ogg",
+          "bytes": 102416,
+          "sha256": "e03aa35530898a323782cd641ed498c5cb09429199d8cac96a160d4da1b86930"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_05_frostline_heli.ogg",
+          "bytes": 101481,
+          "sha256": "287ef770d1f7469f1655128aa47a869b51b489e2c5f45081cbcdf1d8c65516b1"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_06_dawn_citadel_heli.ogg",
+          "bytes": 101319,
+          "sha256": "f7aef8d3e7405a790e7b24d15a06e7aa003761f6edc3629a06a27415de0e2fb6"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_07_rainfall_basin_heli.ogg",
+          "bytes": 100116,
+          "sha256": "192790f276ee6a0b8a0a00427e293556bff0488780d6c9b711be25db0aaed324"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_08_wildfire_reach_heli.ogg",
+          "bytes": 101140,
+          "sha256": "0c9dc0aba6f30830ef3cb0864d8258a6678368c245521c79dd9043c013bae9c3"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_09_polar_crown_heli.ogg",
+          "bytes": 105177,
+          "sha256": "f8e63effdc0b60f3331d24af43196532dd2037a8a17a597db296986b8d8f0bd4"
+        },
+        {
+          "path": "docs/audio-audit-20261125/recordings/stage_10_stormbreak_heli.ogg",
+          "bytes": 102096,
+          "sha256": "a80bf1f78a1b60eac3ad61b023282eeb860dd85bb09402a3cc793134fe9d3325"
+        },
+        {
+          "path": "docs/audio-audit-20261125/tools/analyze_baseline_assets.py",
+          "bytes": 10100,
+          "sha256": "3528cf47bcde036d68ae4ab12c2a6f5d7a8f4b51f8440910447b17cb81cee121"
+        },
+        {
+          "path": "docs/audio-audit-20261125/tools/build_audio_studies.py",
+          "bytes": 20432,
+          "sha256": "87e8829c4e81c4d4114ef1e08db9cb2e2f494c4d25f4158c75ab284d0cf4578e"
+        },
+        {
+          "path": "docs/audio-audit-20261125/tools/run_listening_audit.py",
+          "bytes": 23613,
+          "sha256": "32c79f9b1acfb3144c7517c1f1443a04a563985f53536475c02403dd686524bc"
+        }
+      ]
+    },
+    {
+      "audit_id": "perf-audit-20261125",
+      "domain": "Performance, Optimization and Engine Architecture",
+      "finding_range": "PERF-001..PERF-026",
+      "finding_count": 26,
+      "source_branch": "codex/nc-perf-audit-20261125",
+      "source_commit": "b0a4a547412f63d62230a51be8b44b33b40980b5",
+      "source_worktree": "/home/orion/.worktrees/codex/nc-perf-audit-20261125",
+      "persisted_dir": "docs/perf-audit-20261125",
+      "vault_path": null,
+      "file_count": 35,
+      "total_bytes": 1882649,
+      "vault_artifact": null,
+      "files": [
+        {
+          "path": "docs/perf-audit-20261125/01-EXECUTIVE-PERFORMANCE-ASSESSMENT.md",
+          "bytes": 9023,
+          "sha256": "9c51732c51855bbbcbfda878cf47322317dab484fe9fd528925e8fc369980e18"
+        },
+        {
+          "path": "docs/perf-audit-20261125/02-HARDWARE-AND-SOFTWARE-INVENTORY.md",
+          "bytes": 8836,
+          "sha256": "e2c20e6394ca20bb978fe4238dd9ee57293ef4df935506875d884ad6a7eae213"
+        },
+        {
+          "path": "docs/perf-audit-20261125/03-BENCHMARK-METHODOLOGY-AND-BASELINE.md",
+          "bytes": 14410,
+          "sha256": "d73ada124ccdeb0f11eb8806b12b76f409e3266fa07b08d88c96111e50d3f350"
+        },
+        {
+          "path": "docs/perf-audit-20261125/04-LEVEL-BY-LEVEL-SCORECARDS.md",
+          "bytes": 9248,
+          "sha256": "3e4bcde6dfa0d95fb0b14536fc5744eab333505df1e3aac953699937367b85b9"
+        },
+        {
+          "path": "docs/perf-audit-20261125/05-CPU-AND-SIMULATION-AUDIT.md",
+          "bytes": 7040,
+          "sha256": "c1bbfee510d24bf846682e059e1c52d4da30a389d2ffa4cef481ba48b7641764"
+        },
+        {
+          "path": "docs/perf-audit-20261125/06-GPU-AND-RENDERING-AUDIT.md",
+          "bytes": 8358,
+          "sha256": "4b551a5811e8eb1aae37a5e3a20adf10f507e74e85db00d3ff86080f5e935c2c"
+        },
+        {
+          "path": "docs/perf-audit-20261125/07-MEMORY-AND-RESOURCE-LIFECYCLE-AUDIT.md",
+          "bytes": 7145,
+          "sha256": "5083e883f63c42677dcfd8df25232da28cf1e722d31da7ebbe153827f91e0242"
+        },
+        {
+          "path": "docs/perf-audit-20261125/08-ASSET-PIPELINE-AND-DELIVERY-AUDIT.md",
+          "bytes": 8327,
+          "sha256": "d1f36f8e694b0bb1409ae65f1512162231f9130b7da7b35267778dcafbdfe2fe"
+        },
+        {
+          "path": "docs/perf-audit-20261125/09-FRAME-PACING-AND-INPUT-RESPONSIVENESS.md",
+          "bytes": 7265,
+          "sha256": "71c4f8d7730529d9259d147c63976a369edbdc3540dd5ed910347fa03852af3e"
+        },
+        {
+          "path": "docs/perf-audit-20261125/10-CROSS-DEVICE-SCALABILITY-PROPOSAL.md",
+          "bytes": 7964,
+          "sha256": "af2272d6849a4820b3071b55fed2083dde25d6c914fb9e069eb501635a2e6877"
+        },
+        {
+          "path": "docs/perf-audit-20261125/11-ENGINE-ARCHITECTURE-AND-FUTURE-SCALABILITY.md",
+          "bytes": 9995,
+          "sha256": "0e6796dd069195b7d4813847d0a1aa6be98eb39a9fdd6a4e666a6a959980cac7"
+        },
+        {
+          "path": "docs/perf-audit-20261125/12-TOOLING-GAP-ANALYSIS-AND-BUDGETS.md",
+          "bytes": 9790,
+          "sha256": "3d59c5199788d388a0445822a9684359921e84c67c0903083ccc6a975829e43d"
+        },
+        {
+          "path": "docs/perf-audit-20261125/13-OPTIMIZATION-BACKLOG-AND-ROADMAP.md",
+          "bytes": 58467,
+          "sha256": "3550b06d1ff7ed2a40d009f8fc4078cfd3dd7dff36b217237126d82cd4a8bfaa"
+        },
+        {
+          "path": "docs/perf-audit-20261125/CHECKPOINT.md",
+          "bytes": 2200,
+          "sha256": "7116dc6f282b8b02e5656f00f3d8b548c901967fb127789aae7586ca3be4c152"
+        },
+        {
+          "path": "docs/perf-audit-20261125/README.md",
+          "bytes": 6241,
+          "sha256": "86c757a4b79f081e32670bfeaf601b1d8865c8ec7df2255297bdb97c19521116"
+        },
+        {
+          "path": "docs/perf-audit-20261125/backlog.json",
+          "bytes": 57183,
+          "sha256": "35737fea24c47da8c98f541ab56b30489410883b82d3f5f8337ffcd181b6224e"
+        },
+        {
+          "path": "docs/perf-audit-20261125/data/asset-census.json",
+          "bytes": 214844,
+          "sha256": "dd194df485abc645b72bf65b6b202f37b27921a0838ed67810274d9ab79639ea"
+        },
+        {
+          "path": "docs/perf-audit-20261125/data/baseline-benchmarks.json",
+          "bytes": 916198,
+          "sha256": "29cec3bc61db0733f82a6b1f722d67b57d7410dc0cb863a7be4afa3a2efe4fe9"
+        },
+        {
+          "path": "docs/perf-audit-20261125/data/cpu-profile-and-pacing.json",
+          "bytes": 234006,
+          "sha256": "536a8e046f3c7354495ce3e07ef9ca6225f0002aa672d99e48f090af7e64cb4a"
+        },
+        {
+          "path": "docs/perf-audit-20261125/data/diagnostics-anomalies.json",
+          "bytes": 2644,
+          "sha256": "efa2c2d530a2f0aae30398cb8099a870684e3c343c767092ac970a8616168c7b"
+        },
+        {
+          "path": "docs/perf-audit-20261125/data/hardware-inventory.json",
+          "bytes": 36282,
+          "sha256": "eddebffd818837c583bcf06989488cca700006d2b8dae275e9affa5e0c378fcd"
+        },
+        {
+          "path": "docs/perf-audit-20261125/data/lifecycle-soak.json",
+          "bytes": 20785,
+          "sha256": "de600cc74d4f73c7833b33af28fe39fe1652f87186f0312b9ce43a8915d6cd0f"
+        },
+        {
+          "path": "docs/perf-audit-20261125/experiments/ab-results.json",
+          "bytes": 55011,
+          "sha256": "f9ae04f5f3220c0d19ec2336cbc73dbf3d13265904fe5d5e80de40fea3646083"
+        },
+        {
+          "path": "docs/perf-audit-20261125/experiments/exp-a.patch",
+          "bytes": 4096,
+          "sha256": "edb374d31afc2582ae4e55cd0cd3acb166b511f7901dedb3a6b95fd4eaa229a8"
+        },
+        {
+          "path": "docs/perf-audit-20261125/experiments/exp-b.patch",
+          "bytes": 2238,
+          "sha256": "8d980a22d3bb8140b9827bedea14381611b2ef9054d069046d191748aa3c5e31"
+        },
+        {
+          "path": "docs/perf-audit-20261125/experiments/exp-c.patch",
+          "bytes": 11492,
+          "sha256": "4d290c4deda604ef985f00f120753a736df6047117d6049f1426e40c724f3d8c"
+        },
+        {
+          "path": "docs/perf-audit-20261125/scripts/audit-assets.mjs",
+          "bytes": 13150,
+          "sha256": "857957b5aa0c47ab46b48149c9e26c0bf59f0577029e4d6c35030229091e602e"
+        },
+        {
+          "path": "docs/perf-audit-20261125/scripts/bench-core.mjs",
+          "bytes": 16949,
+          "sha256": "962797b017ebff8a1706c4491ec2010ead6bb751c5ecb9c3a56c83f1772b6cb8"
+        },
+        {
+          "path": "docs/perf-audit-20261125/scripts/bench-deep-profile.mjs",
+          "bytes": 20151,
+          "sha256": "54c5a577b0ae0f41c74cc72d0bc16f78ae5c2113582cf9f6bc491f9e37da51dd"
+        },
+        {
+          "path": "docs/perf-audit-20261125/scripts/diag-anomalies.mjs",
+          "bytes": 4649,
+          "sha256": "11786abb0f22ab78a060b2126a9ee0b6aa1a8eb2d0138f1bf37f234f73b09c6f"
+        },
+        {
+          "path": "docs/perf-audit-20261125/scripts/nc-perf-lib.mjs",
+          "bytes": 38593,
+          "sha256": "ed42903344a28bb9d611985b8e4a722070b928143048ffb0a16b7ea1359923db"
+        },
+        {
+          "path": "docs/perf-audit-20261125/scripts/probe-extra-backends.mjs",
+          "bytes": 7415,
+          "sha256": "deff30407501b91890e3009ec6d79e56f912c537e07f77cfcf5d3e9b54e5de16"
+        },
+        {
+          "path": "docs/perf-audit-20261125/scripts/probe-hardware-and-backends.mjs",
+          "bytes": 13920,
+          "sha256": "d9b87a18f9991fbb34fc39588b4ecd5bcb5bd93891f45ddb23c0c3fefa1f25d1"
+        },
+        {
+          "path": "docs/perf-audit-20261125/scripts/run-ab-experiments.mjs",
+          "bytes": 33758,
+          "sha256": "60a96d2b605b7bf86206faa30c437389ebaa76cc9c5fb1e61a3e63f49b8aff3a"
+        },
+        {
+          "path": "docs/perf-audit-20261125/scripts/verify-ctx-and-audio.mjs",
+          "bytes": 4976,
+          "sha256": "6d0d15e2ccea092819fc75a61a68cd1dcd3a3f97dc4c2492c90834b912ef22c1"
+        }
+      ]
+    }
+  ]
+}
