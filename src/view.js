@@ -569,6 +569,7 @@ export class FlightView {
   }
   update(dt, time, alpha = 1, interpolatedPlayer = null) {
     if (this.disposed) return;
+    dt = Math.max(0, Number.isFinite(dt) ? dt : 0);
     this.renderAlpha = Number.isFinite(alpha) ? alpha : 1;
     time = this.menu ? time : (this.game?.time ?? 0);
     if (this.hitStopTimer > 0) this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);

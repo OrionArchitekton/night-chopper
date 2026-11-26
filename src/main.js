@@ -1880,7 +1880,7 @@ function scheduleNextFrame(drawn){
   else requestAnimationFrame(frame);
 }
 function frame(now){
-  if(!view||graphicsRecovery!=='ready'||document.hidden){scheduleNextFrame(false);return;}const frameStarted=performance.now(),rawFrameMs=now-lastFrame;const dt=Math.min(rawFrameMs/1000||.016,.06);lastFrame=now;
+  if(!view||graphicsRecovery!=='ready'||document.hidden){scheduleNextFrame(false);return;}const frameStarted=performance.now(),rawFrameMs=now-lastFrame;const dt=rawFrameMs>0?Math.min(rawFrameMs/1000,.06):0;lastFrame=Math.max(lastFrame,now);
   let frameAim=null,hitstopActive=false;
   if(game?.state==='playing'){
     if(!settings.reduceMotion&&(game.hitstopTimer??0)>0&&hitstopElapsed<0.042){
@@ -1897,7 +1897,7 @@ function frame(now){
     }else{
       if(settings.reduceMotion&&(game.hitstopTimer??0)>0)game.hitstopTimer=0;
       hitstopElapsed=0;
-      accumulator=Math.min(accumulator+dt,.12);
+      accumulator=Math.max(0,Math.min(accumulator+dt,.12));
       frameAim=view.aimAt(input.mouse.x,input.mouse.y);
       const controls=accumulator>=1/60?{...input.sample(frameAim),closeCamera:settings.camera!=='overview'}:{};
       if(Math.hypot(controls.moveX||0,controls.moveZ||0)>0.08||Math.abs(controls.vertical||0)>0.05||controls.firing||controls.rocket||controls.boost){
@@ -2015,7 +2015,7 @@ function frame(now){
     blackoutMarker = null;
   }
   const renderCpuMs=performance.now()-frameStarted;
-  const fallback=view.isSoftwareGl?null:qualityController.observe(rawFrameMs,game?.state==='playing',renderCpuMs);if(fallback)view.setQuality(fallback);
+  const fallback=view.isSoftwareGl?null:qualityController.observe(Math.max(0,rawFrameMs),game?.state==='playing',renderCpuMs);if(fallback)view.setQuality(fallback);
   if(import.meta.env.DEV){$('game-canvas').dataset.renderMs=renderCpuMs.toFixed(1);$('game-canvas').dataset.frameDt=dt.toFixed(3);$('game-canvas').dataset.renderer=view.compatibility?'software':'webgl';}uiClock+=dt;if(uiClock>.075){uiClock=0;updateHUD();}
   $('damage-vignette').style.opacity=game?.player.hitFlash>0?String(game.player.hitFlash*(settings.reduceMotion ? .35 : 1.4)):'0';
   syncActiveGameNotification(now);

@@ -321,3 +321,76 @@ test('PERF-023 and Wave 5 View Seams: src/view.js stays < 1200 LOC and mounts re
     else globalThis.document = prevDoc;
   }
 });
+
+test('PERF-NEG-DT regression: launch-frame negative rawFrameMs (now < lastFrame) keeps dt=0, accumulator>=0, and FlightView._empPulseTimer/camRecoil/shake at 0', async () => {
+  const mainSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'main.js'), 'utf8');
+  const dtMatch = mainSrc.match(/rawFrameMs=now-lastFrame;const dt=([^;]+);lastFrame=([^;]+);/);
+  const accMatch = mainSrc.match(/accumulator=(Math\.max\(0,Math\.min\(accumulator\+dt,\.12\)\));/);
+  assert.ok(dtMatch, 'main.js defines guarded dt and monotonic lastFrame');
+  assert.ok(accMatch, 'main.js floors accumulator at >= 0');
+
+  const stepClock = new Function(
+    'now',
+    'lastFrame',
+    'accumulator',
+    `const rawFrameMs=now-lastFrame;const dt=${dtMatch[1]};lastFrame=${dtMatch[2]};accumulator=${accMatch[1]};return { rawFrameMs, dt, lastFrame, accumulator };`
+  );
+
+  const negFrame = stepClock(1200, 49000, 0);
+  assert.equal(negFrame.dt, 0, 'now < lastFrame clamps dt to 0');
+  assert.equal(negFrame.lastFrame, 49000, 'lastFrame stays monotonic when rAF timestamp precedes performance.now()');
+  assert.equal(negFrame.accumulator, 0, 'accumulator never goes negative');
+
+  const nextFrame = stepClock(49016, negFrame.lastFrame, negFrame.accumulator);
+  assert.ok(Math.abs(nextFrame.dt - 0.016) < 1e-9, 'subsequent frame advances cleanly by 16ms');
+  assert.equal(nextFrame.lastFrame, 49016);
+  assert.ok(Math.abs(nextFrame.accumulator - 0.016) < 1e-9);
+
+  const { FlightView } = await import('../src/view.js');
+  const THREE = await import('three');
+  const gradeUniforms = {
+    uEmpPulse: { value: 0 },
+    uPulse: { value: 0 },
+    uDamage: { value: 0 },
+    uBoost: { value: 0 },
+    uOverdrive: { value: 0 },
+    uBlackout: { value: 0 },
+    uVisor: { value: 0 },
+    uHeat: { value: 0 },
+    uFrost: { value: 0 },
+    uStorm: { value: 0 },
+    uSunScreen: { value: new THREE.Vector3() },
+  };
+  const viewStub = Object.assign(Object.create(FlightView.prototype), {
+    disposed: false,
+    menu: false,
+    compatibility: true,
+    isSoftwareGl: true,
+    qualityTier: 'low',
+    qualityLevel: 'low',
+    settings: { reduceMotion: false, quality: 'low' },
+    game: { state: 'briefing', time: 0 },
+    _empPulseTimer: 0,
+    hitStopTimer: 0,
+    shake: 0,
+    camRecoil: 0,
+    renderSettings: {},
+    world: { update() {} },
+    helicopter: { userData: {} },
+    camera: new THREE.PerspectiveCamera(45, 1.6, 1, 500),
+    look: new THREE.Vector3(),
+    gradePass: { material: { uniforms: gradeUniforms } },
+    flightEffects: { userData: { update() {} } },
+    updateCabinPips() {},
+    updateCrashSpirals() {},
+    updateParticles() {},
+    render() {},
+  });
+
+  FlightView.prototype.update.call(viewStub, -24.5, 0);
+  assert.equal(viewStub._empPulseTimer, 0, 'FlightView.update clamps negative dt so _empPulseTimer stays 0');
+  assert.equal(viewStub.hitStopTimer, 0, 'hitStopTimer stays 0 on negative dt');
+  assert.equal(viewStub.shake, 0, 'shake stays 0 on negative dt');
+  assert.equal(viewStub.camRecoil, 0, 'camRecoil stays 0 on negative dt');
+  assert.equal(gradeUniforms.uEmpPulse.value, 0, 'gradePass uEmpPulse stays 0 on launch frame');
+});
