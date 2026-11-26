@@ -3,11 +3,11 @@
 ## Provenance and Execution Environment
 
 - **Game Version**: `7.0.0`
-- **Audited Candidate Commit**: `0258846ac66e99744bfd1e28c2559ba22fa3fd70`
+- **Audited Candidate Commit**: `d40d5de3b2b57e6a7e9820a11c4c639fdfdf9c02`
 - **QA Worktree Branch**: `codex/nc-studio-qa` (`/home/orion/.worktrees/codex/nc-studio-qa`)
 - **Node Runtime**: `v22.22.0` (Note: `package.json` requires `node >= 22.0.0`)
-- **Executed At**: `2026-11-26T00:14:20.968Z`
-- **Overall Production Gate Status on `0258846`**: **PASS** (`0` distinct defect signatures remaining; `0 / 53` Wave 0 baseline defects remaining)
+- **Executed At**: `2026-11-26T01:14:23.038Z`
+- **Overall Production Gate Status on `d40d5de`**: **PASS** (`0` distinct defect signatures remaining; `0 / 53` Wave 0 baseline defects remaining)
 
 ---
 
