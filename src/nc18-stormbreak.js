@@ -121,9 +121,26 @@ function escarpment(art, profile, at) {
   const escColors = computeGridColors(sections, escColHex, false);
   for (let i = 0; i < sections.length - 1; i++) {
     const [s,h,d] = profile[i], [end,hh,dd] = profile[i + 1];
-    // Talus aprons, fluting and narrow strata give the wall an eroded face at
-    // flight scale. Their toes project toward the valley, not the flight deck.
+    // Smoothly shaded outward-facing basalt talus aprons replace flat origami facets
+    // while keeping toes outside the flight deck.
     const width = end-s;
+    const triNormalUp = (p0, p1, p2) => {
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const l = Math.hypot(nx, ny, nz) || 1;
+      return [nx / l, ny / l, nz / l];
+    };
+    const avgNorm = (...ns) => {
+      let x = 0, y = 0, z = 0;
+      for (const n of ns) { x += n[0]; y += n[1]; z += n[2]; }
+      const l = Math.hypot(x, y, z) || 1;
+      return [x / l, y / l, z / l];
+    };
+    const cBase = new THREE.Color('#51434a').toArray();
+    const cMid = new THREE.Color('#6a5454').toArray();
+    const cTop = new THREE.Color('#806359').toArray();
     for (let j = 0; j < 3; j++) {
       const f = (j + .38)/3, span = width*(.13 + .02*Math.sin(i+j));
       const center=s+width*f, height=h+(hh-h)*f, setback=d+(dd-d)*f;
@@ -131,12 +148,16 @@ function escarpment(art, profile, at) {
       const saddle=at(center + span*.45,height*(.28+.10*Math.cos(i+j)),setback+3.4);
       const cap=at(center + span*.73,height*(.55+.07*Math.sin(i-j)),setback+12);
       const left=at(center-span*.82,-3.25,setback+.25), right=at(center+span*1.22,-3.25,setback+.7);
-      art.tri('#645557',left,toe,saddle);
-      art.tri('#55484e',toe,right,saddle);
-      art.tri('#735c56',saddle,left,cap);
-      art.tri('#695457',saddle,cap,right);
-      const p=at(center+span*.28,height*.32,setback+5.2);
-      art.tri('#957362',p,saddle,at(center-span*.78,height*.28,setback+6.1),'solid','high');
+      const n0 = triNormalUp(left, toe, saddle);
+      const n1 = triNormalUp(toe, right, saddle);
+      const n2 = triNormalUp(saddle, left, cap);
+      const n3 = triNormalUp(saddle, cap, right);
+      const nL = avgNorm(n0, n2), nT = avgNorm(n0, n1), nR = avgNorm(n1, n3);
+      const nS = avgNorm(n0, n1, n2, n3), nC = avgNorm(n2, n3);
+      art.tri('#645557', left, toe, saddle, 'solid', 'all', { normals: [nL, nT, nS], colors: [cBase, cBase, cMid] });
+      art.tri('#55484e', toe, right, saddle, 'solid', 'all', { normals: [nT, nR, nS], colors: [cBase, cBase, cMid] });
+      art.tri('#735c56', saddle, left, cap, 'solid', 'all', { normals: [nS, nL, nC], colors: [cMid, cBase, cTop] });
+      art.tri('#695457', saddle, cap, right, 'solid', 'all', { normals: [nS, nC, nR], colors: [cMid, cTop, cBase] });
     }
     const a = sections[i], b = sections[i + 1];
     const na = normals[i], nb = normals[i + 1];
@@ -186,12 +207,24 @@ function westCut(art) {
       at(20.46, 18.30 + shoulder + fold * .72, -.13),
       at(28.28 + shoulder, peak, shoulder * .33), at(47.22, 12.54 + shoulder)]);
   }
+  const cutNorms = computeGridNormals(profiles, false);
+  const cutHex = beds.map(b => b[1]).concat('#50464e');
+  const cutCols = computeGridColors(profiles, cutHex, false);
   for (let i = 0; i < profiles.length - 1; i++) {
     const a = profiles[i], b = profiles[i + 1];
+    const na = cutNorms[i], nb = cutNorms[i + 1];
+    const ca = cutCols[i], cb = cutCols[i + 1];
     for (let row = 0; row + 1 < a.length; row++) {
       const palette = beds[row], variation = Math.sin(i * .55 + row * .73) + .58 * Math.cos(i * 1.91 - row * .24);
       const shade = variation < -.52 ? 0 : variation > .64 ? 2 : 1;
-      art.quad(palette[shade], a[row], b[row], b[row + 1], a[row + 1]);
+      art.tri(palette[shade], a[row], b[row], b[row + 1], 'solid', 'all', {
+        normals: [na[row], nb[row], nb[row + 1]],
+        colors: [ca[row], cb[row], cb[row + 1]]
+      });
+      art.tri(palette[shade], a[row], b[row + 1], a[row + 1], 'solid', 'all', {
+        normals: [na[row], nb[row + 1], na[row + 1]],
+        colors: [ca[row], cb[row + 1], ca[row + 1]]
+      });
     }
     if (i % 4 === 1 || i % 7 === 2) {
       // Detached blocks at the base of the cut retain a flat bedding plane.

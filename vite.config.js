@@ -1,6 +1,28 @@
 import { defineConfig } from 'vite';
 import { createDistKtx2DedupPlugin } from './src/engine/dist-asset-dedup.js';
 
+function createGlslTemplateMinifyPlugin() {
+  const GLSL_HINT_RE = /gl_Position|gl_FragColor|diffuseColor|#include\s*<|uniform\s+(?:float|vec[234]|sampler2D)/;
+  return {
+    name: 'nc-minify-glsl-templates',
+    apply: 'build',
+    transform(code, id) {
+      if (!id.endsWith('.js') || id.includes('/node_modules/') || !GLSL_HINT_RE.test(code)) return null;
+      const out = code.replace(/`([^`\\]*(?:\\.[^`\\]*)*)`/g, (full, body) => {
+        if (!body.includes('\n') || !GLSL_HINT_RE.test(body)) return full;
+        const lines = body.split('\n').map((line) => {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith('//')) return '';
+          if (trimmed.startsWith('#')) return trimmed;
+          return trimmed.replace(/(^|[^:])\/\/.*$/, '$1').trim();
+        }).filter(Boolean);
+        return '`' + lines.join('\n') + '`';
+      });
+      return out === code ? null : { code: out, map: null };
+    }
+  };
+}
+
 const STAGE_BIOMES_PATTERNS = [
   '/src/stage-biomes-bundle.js',
   '/src/world-setpieces.js',
@@ -46,7 +68,10 @@ const WORLD_CHUNK_PATTERNS = [
 ];
 
 export default defineConfig({
-  plugins: [createDistKtx2DedupPlugin({ dedupeSubdirs: ['atlas/tex', 'atlas/props/tex', 'gp01/tex'] })],
+  plugins: [
+    createGlslTemplateMinifyPlugin(),
+    createDistKtx2DedupPlugin({ dedupeSubdirs: ['atlas/tex', 'atlas/props/tex', 'gp01/tex'] }),
+  ],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 800,

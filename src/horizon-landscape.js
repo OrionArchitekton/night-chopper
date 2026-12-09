@@ -88,8 +88,20 @@ function archipelago(x, z, phase) {
   return land;
 }
 function vent(x, z, cx, cz, radius) {
-  const d = Math.hypot(x - cx, z - cz) / radius;
-  return Math.max(0, Math.pow(Math.max(0, 1 - d), 1.25) - .15 * Math.exp(-Math.pow(d / .13, 2)));
+  const dx = x - cx, dz = z - cz;
+  const dist = Math.hypot(dx, dz);
+  const d = dist / radius;
+  if (d >= 1.22) return 0;
+  const a = Math.atan2(dz, dx);
+  // Radial volcanic ribs, lava-carved gullies, and a bold jagged breached caldera
+  // replace the smooth circular traffic-cone profile with a dramatic stratovolcano.
+  const rib = 1 + (.15 * Math.sin(a * 5 + .6) + .09 * Math.cos(a * 9 - 1.1) + .05 * Math.sin(a * 13 + .3)) * smooth(.10, .74, d);
+  const effectiveD = d / rib;
+  const flank = Math.pow(Math.max(0, 1 - effectiveD), 1.14);
+  const rimPeak = .24 * Math.exp(-Math.pow((d - .22) / .09, 2)) * (.58 + .42 * Math.sin(a * 3 + .5) + .26 * Math.cos(a * 7 - .8));
+  const breach = .26 * Math.exp(-Math.pow(d / .16, 2)) * (.72 + .28 * Math.cos(a - 1.35));
+  const shoulder = .34 * Math.exp(-Math.pow(Math.hypot(dx - radius * .44, dz + radius * .18) / (radius * .36), 2));
+  return Math.max(0, flank + rimPeak + shoulder - breach);
 }
 
 /** Absolute height of the common field before the mesh-edge skirts. */
@@ -330,7 +342,9 @@ export function createHorizonLandscape(kind = 'harbor', seed = 47, layer = 0) {
         ${isVolcano ? `
           float fissureNoise = sin(vHorWorld.x * 0.17 + vHorWorld.z * 0.21) * cos(vHorWorld.x * 0.11 - vHorWorld.z * 0.15);
           float calderaZone = smoothstep(28.0, 1.0, abs(vHorWorld.y - 10.0)) * smoothstep(0.66, 0.93, fissureNoise);
-          diffuseColor.rgb += vec3(1.0, 0.32, 0.06) * calderaZone * 0.48;
+          float summitVent = smoothstep(42.0, 82.0, vHorWorld.y) * smoothstep(0.32, 0.86, 0.5 + 0.5 * sin(vHorWorld.x * 0.14 - vHorWorld.z * 0.12 + strataWarp * 0.8));
+          float lavaRill = smoothstep(24.0, 68.0, vHorWorld.y) * pow(gully, 2.2) * smoothstep(0.24, 0.62, hSteep);
+          diffuseColor.rgb += vec3(1.0, 0.32, 0.06) * calderaZone * 0.48 + vec3(1.15, 0.36, 0.05) * (summitVent * 0.62 + lavaRill * 0.46);
         ` : ''}
         ${isWildfire ? `
           float emberZone = smoothstep(24.0, -2.0, vHorWorld.y) * smoothstep(0.74, 0.96, sin(vHorWorld.x * 0.21 + 0.5) * cos(vHorWorld.z * 0.19 - 0.3));

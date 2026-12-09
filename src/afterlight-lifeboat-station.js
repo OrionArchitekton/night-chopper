@@ -1,5 +1,6 @@
 // The stock slab and its corner columns carry the rescue pad. The two sheds
 // open west to the carrier, with the larger boat bay facing the launch rails.
+import { Color } from 'three';
 import { landmarkSurface } from './landmark-materials.js';
 function boathouse(art, site) {
   const { x, y: roof, z } = site;
@@ -124,19 +125,15 @@ function southernBreakwater(art, site) {
   }
 }
 
-// Six long profiles with staggered faults form the shore, cliff face, pitched
-// ridge and lee slope. Wind-cut notches and ochre seams end at each fault.
-function headland({tri}, x, z, halfWidth, depth, height, phase, far) {
+// Sculpted coastal basalt headlands with smooth averaged normals and nocturnal stone strata.
+function headland(art, x, z, halfWidth, depth, height, phase, far) {
   const skyline=[0,.20,.25,.48,.54,.73,.71,.94,1,.74,.70,.76,.65,.43,.46,.25,.13,0];
-  const palette=far?['#687a82','#677985','#798a91','#647682','#71838d']:
-    ['#605f63','#67686b','#76767a','#5c6268','#71757b'];
-  const warm=far?'#7b8587':'#9c8274';
-  const profiles=skyline.map((v,i)=>{
+  const rawProfiles=skyline.map((v,i)=>{
     const u=i/(skyline.length-1);
     const profile=phase>1.9?skyline[skyline.length-1-i]:v;
     const crown=height*(.035+.95*profile+Math.sin(i*.95+phase)*.045);
-    const fault=(i%5===0?.28:Math.sin(i*2.2+phase)*.14);
-    const xx=x+halfWidth*(2*u-1),front=z+depth*(.71+.24*Math.sin(u*8+phase)+fault);
+    const fault=(i%5===0?.24:Math.sin(i*2.2+phase)*.12);
+    const xx=x+halfWidth*(2*u-1),front=z+depth*(.71+.22*Math.sin(u*8+phase)+fault);
     return [
       [xx,-1.25,front+depth*.29],
       [xx+.4,crown*.12,front+depth*.09],
@@ -148,13 +145,53 @@ function headland({tri}, x, z, halfWidth, depth, height, phase, far) {
       [xx,-1.5,front-depth*1.75]
     ];
   });
-  for(let i=1;i<profiles.length;i++){
-    const a=profiles[i-1],b=profiles[i];
-    for(let k=0;k<a.length-1;k++){
-      const v=(i*3+Math.floor(i/3)+k)%palette.length;
-      const color=k===0?'#4e6067':k===2&&i%7<5?warm:k===5?'#839294':palette[v];
-      tri(color,a[k],b[k],a[k+1]);
-      tri(k===2||k===5?color:palette[(v+1)%palette.length],b[k],b[k+1],a[k+1]);
+  const profiles=[];
+  for(let i=0;i<rawProfiles.length-1;i++){
+    const a=rawProfiles[i],b=rawProfiles[i+1];
+    for(let s=0;s<2;s++){
+      const t=s*.5;
+      profiles.push(a.map((pa,k)=>[pa[0]+(b[k][0]-pa[0])*t,pa[1]+(b[k][1]-pa[1])*t,pa[2]+(b[k][2]-pa[2])*t]));
+    }
+  }
+  profiles.push(rawProfiles[rawProfiles.length-1]);
+  const rCount=profiles.length,cCount=profiles[0].length;
+  const normals=Array.from({length:rCount},()=>Array.from({length:cCount},()=>[0,0,0]));
+  const addN=(ra,ca,rb,cb,rc,cc)=>{
+    const a=profiles[ra][ca],b=profiles[rb][cb],c=profiles[rc][cc];
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+    const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    if(ny<0){nx=-nx;ny=-ny;nz=-nz;}
+    for(const [r,col] of [[ra,ca],[rb,cb],[rc,cc]]){
+      normals[r][col][0]+=nx;normals[r][col][1]+=ny;normals[r][col][2]+=nz;
+    }
+  };
+  for(let i=0;i<rCount-1;i++)for(let k=0;k<cCount-1;k++){
+    addN(i,k,i+1,k,i,k+1);
+    addN(i+1,k,i+1,k+1,i,k+1);
+  }
+  for(let i=0;i<rCount;i++)for(let k=0;k<cCount;k++){
+    const v=normals[i][k],l=Math.hypot(v[0],v[1],v[2])||1;
+    v[0]/=l;v[1]/=l;v[2]/=l;
+  }
+  const bandHex=far
+    ? ['#344956','#3c505d','#4b5c67','#475a66','#536671','#61747e','#4e616c','#354754']
+    : ['#364652','#434f59','#5e5859','#4c5761','#55606a','#657078','#4f5b65','#38444e'];
+  const bandCol=bandHex.map(h=>new Color(h).toArray());
+  const cols=profiles.map((row,i)=>row.map((_,k)=>{
+    const g=.90+.18*(.5+.5*Math.sin(i*.65+phase+k*.8));
+    return bandCol[k].map(ch=>Math.min(1,ch*g));
+  }));
+  const emitSmooth=(col,a,b,c,nrms,vCols)=>
+    art.smoothTri?art.smoothTri(col,a,b,c,'solid','all',nrms,vCols):art.tri(col,a,b,c);
+  for(let i=0;i<rCount-1;i++){
+    for(let k=0;k<cCount-1;k++){
+      emitSmooth('#55656f',profiles[i][k],profiles[i+1][k],profiles[i][k+1],
+        [normals[i][k],normals[i+1][k],normals[i][k+1]],
+        [cols[i][k],cols[i+1][k],cols[i][k+1]]);
+      emitSmooth('#55656f',profiles[i+1][k],profiles[i+1][k+1],profiles[i][k+1],
+        [normals[i+1][k],normals[i+1][k+1],normals[i][k+1]],
+        [cols[i+1][k],cols[i+1][k+1],cols[i][k+1]]);
     }
   }
 }

@@ -525,10 +525,16 @@ export class FlightView {
     } else if (e.type === 'reactiveShockwave' || e.type === 'rescueCelebration') {
       this.vfx?.spawnShockwave?.(e.x ?? 0, e.y ?? 18, e.z ?? 0, e.type === 'rescueCelebration' ? '#8effcb' : '#ff9b52', e.radius ?? 24);
     } else if (e.type==='bossDown') {
-      const surf = this.game?.altitudeLimits(e.x ?? 0, e.z ?? 0, 18, 0).surface ?? 0.5;
-      if (Number.isFinite(e.x) && Number.isFinite(e.z) && surf >= 1.05) this.vfx?.spawnWreckage?.(e.x, surf, e.z, 1.5, 'boss');
-      this.spawnCallout?.(e.x ?? 0, (e.y ?? 18) + 3.4, e.z ?? 0, 'BOSS DOWN!', 'boss');
-      if (!reduce) { this.vfx?.spawnShockwave?.(e.x ?? 0, e.y ?? 18, e.z ?? 0, '#ffcf7a', 44); this.hitStopTimer = .085; }
+      const bx = e.x ?? 0, by = e.y ?? 18, bz = e.z ?? 0;
+      const surf = this.game?.altitudeLimits(bx, bz, 18, 0).surface ?? 0.5;
+      if (Number.isFinite(e.x) && Number.isFinite(e.z) && surf >= 1.05) this.vfx?.spawnWreckage?.(bx, surf, bz, 1.5, 'boss');
+      this.spawnCallout?.(bx, by + 3.4, bz, 'BOSS DOWN!', 'boss');
+      if (!reduce) { this.vfx?.spawnShockwave?.(bx, by, bz, '#ffcf7a', 46); this.camRecoil = Math.max(this.camRecoil, 1.25); this.shake = Math.max(this.shake, .95); this.hitStopTimer = .085; }
+      this.vfx?.spawnBossChainReaction?.(bx, by, bz, 9.5, reduce);
+      if (this._transientLights) {
+        if (this._transientLights.length >= 16) this._transientLights.shift();
+        this._transientLights.push({ x: bx, y: by + 2, z: bz, color: '#ffcb74', intensity: 24, radius: 68, life: 1.05, maxLife: 1.05 });
+      }
     } else if (e.type === 'bossSignature' || e.type === 'radarJam') {
       const col = e.kind === 'cryo' ? '#8ef5ff' : (e.kind === 'emp' || e.type === 'radarJam') ? '#b38cff' : e.kind === 'fire' ? '#ff8b4a' : '#ffe094';
       this.vfx?.spawnShockwave(e.x ?? 0, e.y ?? 18, e.z ?? 0, col, e.type === 'radarJam' ? 38 : 30);
@@ -572,9 +578,13 @@ export class FlightView {
     }
     if ((e.type === 'mapActive' && e.kind === 'storm' && e.effect !== 'snow' || (e.type === 'weatherFront' && e.phase === 'active' && e.lightning)) && !reduce) this.lightningFlash = 1;
     if (['shieldHit', 'rescue', 'pickup', 'delivery'].includes(e.type)) {
-      const y = e.y ?? this.game?.player.y ?? 18;
-      this.burst({ ...e, y }, 'rescue');
-      this.vfx?.spawnExplosion(e.x ?? this.game?.player.x ?? 0, y, e.z ?? this.game?.player.z ?? 0, false, 'rescue', this.qualityLevel, reduce);
+      const rx = e.x ?? this.game?.player.x ?? 0, ry = e.y ?? this.game?.player.y ?? 18, rz = e.z ?? this.game?.player.z ?? 0;
+      this.burst({ ...e, y: ry }, 'rescue');
+      this.vfx?.spawnExplosion(rx, ry, rz, false, 'rescue', this.qualityLevel, reduce);
+      if ((e.type === 'rescue' || e.type === 'delivery') && this._transientLights) {
+        if (this._transientLights.length >= 16) this._transientLights.shift();
+        this._transientLights.push({ x: rx, y: ry + 1.5, z: rz, color: e.type === 'delivery' ? '#ffe08a' : '#7effcb', intensity: 14, radius: 34, life: .48, maxLife: .48 });
+      }
       if (e.type === 'rescue' || e.type === 'pickup') this._recentSkyhookTime = this.time;
     }
   }
@@ -586,8 +596,10 @@ export class FlightView {
     if (this.hitStopTimer > 0) this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
     this._empPulseTimer = Math.max(0, (this._empPulseTimer || 0) - dt);
     const visualHitstop = this.hitStopTimer > 0 || (!this.settings.reduceMotion && (this.game?.hitstopTimer ?? 0) > 0);
+    const celebrating = !this.menu && (this.game?.state === 'victory' || this.game?.state === 'complete');
     const simDt = (this.menu || this.game?.state === 'playing' ? dt : 0) * (visualHitstop ? .25 : 1);
-    const cameraDt = this.menu || this.game?.state === 'briefing' ? dt : simDt;
+    const vfxDt = celebrating ? dt : simDt;
+    const cameraDt = this.menu || this.game?.state === 'briefing' || celebrating ? dt : simDt;
     this.time = time;
     const wf = !this.menu ? this.game?.weatherFront : null;
     const frontIntensity = wf?.intensity ?? 0;
@@ -705,6 +717,27 @@ export class FlightView {
         this.cameraTarget.set(p.x + p.vx * .18, p.y + (portrait ? 80 : 65), p.z + 61 + p.vz * .1);
         this.lookTarget.set(p.x + p.vx * .24, p.y - 13, p.z - 8 + p.vz * .1);
       }
+      if (celebrating && !this.settings.reduceMotion) {
+        this._victoryTime = (this._victoryTime || 0) + dt;
+        const orbit = this._victoryTime * .46;
+        this.cameraTarget.set(p.x + Math.sin(orbit) * 26, p.y + 9.5, p.z + Math.cos(orbit) * 26);
+        this.lookTarget.set(p.x, p.y + 1.4, p.z);
+        this._fireworkTimer = (this._fireworkTimer ?? 0) - dt;
+        if (this._fireworkTimer <= 0 && this.vfx?.spawnFirework) {
+          const isGrand = this.game?.state === 'victory';
+          this._fireworkTimer = isGrand ? .48 : .76;
+          this._fireworkIdx = ((this._fireworkIdx ?? -1) + 1) % 3;
+          const basePos = this.mission?.base ?? p;
+          const fx = basePos.x + (Math.sin(this._victoryTime * 3.7 + this._fireworkIdx * 2.1) * 26);
+          const fz = basePos.z - 22 - ((this._fireworkIdx % 2) * 14);
+          const fy = 28 + (this._fireworkIdx * 5);
+          const pal = ['sunbird', 'bluejay', 'starlight'][this._fireworkIdx];
+          this.vfx.spawnFirework(fx, fy, fz, pal);
+        }
+      } else {
+        this._victoryTime = 0;
+        this._fireworkTimer = 0;
+      }
       this.camera.position.lerp(this.cameraTarget, 1 - Math.exp(-cameraDt * (close ? 6.5 : 5)));
       this.look.lerp(this.lookTarget, 1 - Math.exp(-cameraDt * (close ? 8.5 : 7)));
       this.helicopter.position.set(p.x, p.y, p.z);
@@ -793,7 +826,8 @@ export class FlightView {
           this.searchlightSpot.rotation.set(-Math.PI/2,0,-(p.angle+this._searchlightYaw));
           this.searchlightSpot.scale.set(spread, spread * tiltStretch, 1);
           const spotU = this.searchlightSpot.material.uniforms;
-          spotU.uIntensity.value = trackSite?.status === 'waiting' ? .54 : .42;
+          const winchPulse = winchTarget?.status === 'waiting' && !this.settings.reduceMotion ? (.14 * Math.sin(time * 9)) : 0;
+          spotU.uIntensity.value = (winchTarget?.status === 'waiting' ? .62 : trackSite?.status === 'waiting' ? .54 : .42) + winchPulse;
           if (spotU.uTime) spotU.uTime.value = this.settings.reduceMotion ? 0 : time;
           if (spotU.uWet) spotU.uWet.value = spotSurface < 1.05 ? Math.max(.65, wetLevel) : wetLevel;
           if (spotU.uLocked) spotU.uLocked.value = trackSite?.status === 'waiting' ? 1 : 0;
@@ -828,11 +862,23 @@ export class FlightView {
         }
         this.smokeTimer = (this.smokeTimer ?? 0) - simDt;
         if (this.smokeTimer <= 0) {
-          const criticalPlayer = p.hp < p.maxHp * .35, boss = this.game.boss, criticalBoss = boss && !boss.dead && boss.hp < boss.maxHp * .4;
+          const criticalPlayer = p.hp < p.maxHp * .35, boss = this.game.boss;
+          const bossRatio = boss && !boss.dead ? (boss.hp / Math.max(1, boss.maxHp)) : 1;
+          const criticalBoss = bossRatio < .28;
           this.smokeTimer = (criticalPlayer || criticalBoss) ? .068 : .12;
           if (p.hp < p.maxHp * .45) this.vfx.spawnDamageSmoke(p.x, p.y - .3, p.z, criticalPlayer ? 1.58 : 1.1 - p.hp / p.maxHp);
           if (boss && !boss.dead) {
-            if (boss.hp < boss.maxHp * .45) this.vfx.spawnDamageSmoke(boss.x, boss.y + .6, boss.z, criticalBoss ? 1.65 : 1.35);
+            if (bossRatio < .75) {
+              const dmgIntensity = bossRatio < .25 ? 1.75 : bossRatio < .5 ? 1.35 : .85;
+              this.vfx.spawnDamageSmoke(boss.x, boss.y + .6, boss.z, dmgIntensity);
+              if (bossRatio < .5 && !this.settings.reduceMotion) {
+                const side = Math.sin(time * 9) >= 0 ? 1 : -1;
+                this.vfx.spawnHardpointDamage(boss.x + side * 3.2, boss.y + .4, boss.z + (Math.cos(time * 7) * 2.4));
+              }
+              if (bossRatio < .25 && this._transientLights && this._transientLights.length < 16) {
+                this._transientLights.push({ x: boss.x, y: boss.y + 1, z: boss.z, color: '#ff6c36', intensity: 12, radius: 34, life: .16, maxLife: .16 });
+              }
+            }
             for (const part of boss.hardpoints ?? []) if (part.broken) {
               const cos = Math.cos(boss.angle), sin = Math.sin(boss.angle);
               this.vfx.spawnHardpointDamage(boss.x + part.ox * cos - part.oz * sin, boss.y + part.oy, boss.z + part.ox * sin + part.oz * cos);
@@ -914,7 +960,7 @@ export class FlightView {
       const isHotBiome = this.mission?.mapKind === 'volcano' || this.mission?.mapKind === 'wildfire';
       this.vfx.setLighting({ sunDir: this._sunOffset, sunColor: this.sun.color, skyColor: this.hemisphere?.color, groundColor: this.hemisphere?.groundColor, groundY: surfY, underGlowColor: this.mission?.mapKind === 'volcano' ? '#ff5a28' : '#ff8538', underGlowIntensity: isHotBiome ? 0.72 : 0.18 });
     }
-    this.updateParticles(simDt); this.vfx?.update(simDt, this.camera);
+    this.updateParticles(vfxDt); this.vfx?.update(vfxDt, this.camera);
     updateViewDynamicLighting(this, p, dt, time);
     this.renderSettings.reduceMotion = !!this.settings.reduceMotion; this.renderSettings.frontIntensity = frontIntensity;
     this.renderSettings.windX = wf?.windX ?? 0; this.renderSettings.windZ = wf?.windZ ?? 0;

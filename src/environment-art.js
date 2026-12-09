@@ -198,7 +198,9 @@ export function createEnvironmentArt(world, mission) {
     transform.scale.set(width, length, depth);
     transformedBox(color, style, tier);
   }
-  const art = { tri, quad, box, beam };
+  const smoothTri = (color, a, b, c, style = 'solid', tier = 'all', normals = null, vertColors = null) =>
+    tri(color, a, b, c, style, tier, { normals, colors: vertColors });
+  const art = { tri, quad, box, beam, smoothTri };
   const releaseBuild = build(art, world, mission);
   buildDistrictLandmarks(art, world, mission);
   buildTerrainLandmarks(art, world, mission);

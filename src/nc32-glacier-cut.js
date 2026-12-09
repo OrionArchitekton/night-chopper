@@ -1,3 +1,5 @@
+import { Color } from 'three';
+
 // The maintenance walk uses the existing rail and station collision volumes.
 // Keep the open deck low. Upright fittings belong to the two sheltered platforms.
 function maintenanceWalk(art, rail, train) {
@@ -33,10 +35,9 @@ function maintenanceWalk(art, rail, train) {
   }
 }
 
-// A moraine over compressed blue ice. The dip at the gallery follows the
-// train's west approach in x. All relief here is north of the playable limit.
+// A smoothly sculpted moraine over compressed blue ice with shared vertex normals.
 function moraineFace(art, point, profile) {
-  const rows = profile.map(([x, toe, height, fold], i) => {
+  const rawRows = profile.map(([x, toe, height, fold], i) => {
     const bed = height*.36 + fold*1.1;
     const ice = bed + 3.2 + (i%4)*.9;
     return [
@@ -51,30 +52,57 @@ function moraineFace(art, point, profile) {
       point(x, height*.70, toe+13)
     ];
   });
-  const bands = [
-    ['#434952','#4c5058'], ['#726762','#6a6260'], ['#467a8b','#508594'],
-    ['#98c1c5','#a6cacb'], ['#706b6c','#7b736f'], ['#87a8b3','#96b4bc'],
-    ['#dde7e7','#e5ecea'], ['#bed1d7','#c9d8dc']
-  ];
-  for (let i = 1; i < rows.length; i++) {
-    const left = rows[i-1], right = rows[i];
-    for (let j = 0; j < bands.length; j++) {
-      const shades = bands[j];
-      art.tri(shades[(i+j)%2], left[j], right[j], right[j+1]);
-      art.tri(shades[(i+1)%2], left[j], right[j+1], left[j+1]);
+  const rows = [];
+  for (let i = 0; i < rawRows.length - 1; i++) {
+    const a = rawRows[i], b = rawRows[i + 1];
+    for (let s = 0; s < 2; s++) {
+      const t = s * .5;
+      rows.push(a.map((pa, k) => [
+        pa[0] + (b[k][0] - pa[0]) * t,
+        pa[1] + (b[k][1] - pa[1]) * t,
+        pa[2] + (b[k][2] - pa[2]) * t
+      ]));
     }
-    // Bedrock lenses emerge through the ice. Their wedges die out between
-    // sections, breaking up the long horizontal seams of the moraine.
-    if (i%3 !== 1) {
-      const p = left[2], q = right[2], upper = left[4];
-      const tip = [p[0]*.42 + q[0]*.58, q[1]+.9, Math.max(p[2],q[2])+.33];
-      art.tri(i%2 ? '#766f69' : '#526470', [p[0],p[1],p[2]+.45],
-        tip, [upper[0]+.8,upper[1]-.8,upper[2]+.37]);
+  }
+  rows.push(rawRows[rawRows.length - 1]);
+  const rCount = rows.length, cCount = rows[0].length;
+  const normals = Array.from({ length: rCount }, () => Array.from({ length: cCount }, () => [0, 0, 0]));
+  const addN = (ra, ca, rb, cb, rc, cc) => {
+    const a = rows[ra][ca], b = rows[rb][cb], c = rows[rc][cc];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (ny < 0 && ca >= 5) { nx = -nx; ny = -ny; nz = -nz; }
+    for (const [r, col] of [[ra, ca], [rb, cb], [rc, cc]]) {
+      normals[r][col][0] += nx; normals[r][col][1] += ny; normals[r][col][2] += nz;
     }
-    // Frost-filled vertical joints cross the continuous blue-ice bed.
-    const a = left[2], b = left[4];
-    art.tri('#abcdd1', [a[0]-.35,a[1],a[2]+.12], [a[0]+.28,a[1],a[2]+.12],
-      [b[0]+.75,b[1],b[2]+.2], 'solid', 'high');
+  };
+  for (let r = 0; r < rCount - 1; r++) for (let c = 0; c < cCount - 1; c++) {
+    addN(r, c, r + 1, c, r + 1, c + 1);
+    addN(r, c, r + 1, c + 1, r, c + 1);
+  }
+  for (let r = 0; r < rCount; r++) for (let c = 0; c < cCount; c++) {
+    const v = normals[r][c], len = Math.hypot(v[0], v[1], v[2]) || 1;
+    v[0] /= len; v[1] /= len; v[2] /= len;
+  }
+  const palette = ['#44525e', '#63686b', '#4d8294', '#86b8c3', '#6e7b84', '#8fb1bc', '#d8e6e8', '#dce8ea', '#b8cdd4']
+    .map(h => new Color(h).toArray());
+  const cols = rows.map((row, ri) => row.map((_, ci) => {
+    const gain = .92 + .14 * (.5 + .5 * Math.sin(ri * .7 + ci * .9));
+    return palette[ci].map(ch => Math.min(1, ch * gain));
+  }));
+  const emitSmooth = (col, a, b, c, style, tier, nrms, vCols) =>
+    art.smoothTri ? art.smoothTri(col, a, b, c, style, tier, nrms, vCols) : art.tri(col, a, b, c, style, tier);
+  for (let i = 0; i < rCount - 1; i++) {
+    for (let j = 0; j < cCount - 1; j++) {
+      const style = (j === 2 || j === 3) ? 'wet' : 'solid';
+      emitSmooth('#90b2be', rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], style, 'all',
+        [normals[i][j], normals[i + 1][j], normals[i + 1][j + 1]],
+        [cols[i][j], cols[i + 1][j], cols[i + 1][j + 1]]);
+      emitSmooth('#90b2be', rows[i][j], rows[i + 1][j + 1], rows[i][j + 1], style, 'all',
+        [normals[i][j], normals[i + 1][j + 1], normals[i][j + 1]],
+        [cols[i][j], cols[i + 1][j + 1], cols[i][j + 1]]);
+    }
   }
 }
 

@@ -10,6 +10,46 @@ import { createDrone } from './world.js';
 import { bindAtlasSidecarPbr } from './atlas-pbr.js';
 const TAU=Math.PI*2,UP=new THREE.Vector3(0,1,0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let sharedWispyCloudTex = null;
+function getWispyCloudTexture() {
+ if (sharedWispyCloudTex) return sharedWispyCloudTex;
+ const size = 64;
+ const data = new Uint8Array(size * size * 4);
+ const hash = (x, y) => {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+ };
+ const vnoise = (x, y) => {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+  return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy;
+ };
+ for (let y = 0; y < size; y++) {
+  for (let x = 0; x < size; x++) {
+   const u = (x / (size - 1)) * 2 - 1;
+   const v = (y / (size - 1)) * 2 - 1;
+   const r = Math.hypot(u * 0.92, v * 1.12);
+   const fbm = vnoise(u * 2.4 + 4.1, v * 2.4 + 2.7) * 0.56
+    + vnoise(u * 4.9 + 9.3, v * 4.9 + 6.2) * 0.30
+    + vnoise(u * 9.5 + 1.8, v * 9.5 + 8.4) * 0.14;
+   const radial = Math.max(0, 1 - r);
+   const mask = Math.max(0, Math.min(1, (radial * radial * (3 - 2 * radial)) * (0.58 + fbm * 0.85) - 0.08));
+   const shade = Math.round((0.76 + 0.24 * (0.5 - v * 0.5) * (0.65 + fbm * 0.35)) * 255);
+   const idx = (y * size + x) * 4;
+   data[idx] = shade;
+   data[idx + 1] = shade;
+   data[idx + 2] = Math.min(255, shade + 6);
+   data[idx + 3] = Math.round(mask * 255);
+  }
+ }
+ const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+ tex.colorSpace = THREE.SRGBColorSpace;
+ tex.needsUpdate = true;
+ sharedWispyCloudTex = tex;
+ return tex;
+}
 
 const ATLAS_FLEET_KEYS = new Set(['fleet-cutter', 'fleet-train', 'fleet-tender', 'fleet-telar']);
 const ATLAS_ENEMY_KEYS = new Set(['enemy-interceptor', 'enemy-gunship', 'enemy-drone', 'enemy-flak', 'enemy-jammer', 'enemy-dropship', 'enemy-pylon']);
@@ -1049,8 +1089,12 @@ export function createMapHazard(descriptor){
   const radius=descriptor.r??12,ground=1.4-18;
   const flames=new THREE.Group(),smoke=new THREE.Group(),embers=new THREE.Group();
   flames.name='Heat-burst flames';flames.position.y=ground;smoke.name='Rising smoke';embers.name='Heat-ring embers';root.add(flames,smoke,embers);
-  const coal=k.paint('#342729'),flame=k.light('#ff7038'),core=k.light('#ffd990'),smokeMaterial=k.light('#61575b',.2),emberMaterial=k.light('#ffc778');
-  const cone=k.geometry('flame',()=>new THREE.ConeGeometry(1,1,5)),emberGeometry=k.geometry('ember',()=>new THREE.OctahedronGeometry(1,0));
+  const coal=k.paint('#342729'),flame=k.light('#ff7038'),core=k.light('#ffd990'),emberMaterial=k.light('#ffc778');
+  const smokeMaterial=k.light('#5e5256',.28);
+  smokeMaterial.map=getWispyCloudTexture();
+  smokeMaterial.depthWrite=false;
+  const cone=k.geometry('flame',()=>new THREE.ConeGeometry(1,1,16)),emberGeometry=k.geometry('ember',()=>new THREE.OctahedronGeometry(1,0));
+  const smokeCardGeo=k.geometry('smokeCard',()=>new THREE.PlaneGeometry(1,1));
   k.cyl(coal,[0,ground,0],[radius*.72,.16,radius*.72]);
   const glow=k.cyl(soft,[0,ground+.14,0],[radius*.85,.035,radius*.85]);glow.userData.dynamic=true;
   const boundary=k.mesh(arcBand(radius,.22,0,TAU,40),warning);boundary.userData.dynamic=true;
@@ -1063,9 +1107,11 @@ export function createMapHazard(descriptor){
    k.mesh(cone,core,[x,height*.34,z],[width*.56,height*.68,width*.56],[0,angle,0],flames);
   }
   const clouds=[];
-  for(let i=0;i<5;i++){
-   const x=(i%2?1:-1)*(1+i*.65),y=6+i*2.2,z=Math.sin(i*1.8)*2;
-   const puff=k.ball(smokeMaterial,[x,y,z],[radius*(.25+i*.035),2.2+i*.35,radius*(.22+i*.025)],[0,0,0],smoke);
+  for(let i=0;i<6;i++){
+   const x=(i%2?1:-1)*(1+i*.65),y=6.5+i*2.1,z=Math.sin(i*1.8)*2;
+   const w=radius*(.55+i*.08),h=radius*(.44+i*.06);
+   const puff=k.mesh(smokeCardGeo,smokeMaterial,[x,y,z],[w,h,1],[-Math.PI*.36+(i%3)*.16,(i*.9),0],smoke);
+   puff.userData.dynamic=true;
    clouds.push({puff,x,y,z});
   }
   const sparks=[];
@@ -1080,7 +1126,7 @@ export function createMapHazard(descriptor){
    root.position.set(h.x,h.y??18,h.z);const active=h.phase==='active',visible=h.phase!=='idle';
    boundary.visible=visible;fillDisc.visible=visible;heatRing.visible=active;flames.visible=active;embers.visible=visible;
    fillDisc.scale.setScalar(active?1:.15+.85*clamp(h.phaseProgress??0,0,1));
-   glow.visible=visible;smokeMaterial.opacity=active?.28:visible?.18:.09;
+   glow.visible=visible;smokeMaterial.opacity=active?.34:visible?.22:.10;
    // Steady materials and fixed reduced-motion silhouettes avoid strobes.
    flames.scale.y=reduced?1:.96+Math.sin(time*1.7)*.035;
    heatRing.scale.setScalar(reduced?1:.8+.2*clamp(h.phaseProgress??0,0,1));
@@ -1088,8 +1134,24 @@ export function createMapHazard(descriptor){
    for(const {spark,x,y,z} of sparks)spark.position.set(x+(reduced?0:Math.sin(time*.8+y)*.35),y+(reduced?0:Math.sin(time*.6+x)*1.1),z);
   };
  }else{
-  const snowy=descriptor.effect==='snow',radius=descriptor.r??14,cloud=new THREE.Group(),bolt=new THREE.Group(),gust=new THREE.Group();root.add(cloud,bolt,gust);const cloudMaterial=k.light(snowy?'#92aebb':'#506078',snowy?.4:.48);
-  for(let i=0;i<5;i++)k.ball(cloudMaterial,[(i-2)*radius*.35,13+(i%2)*1.2,-radius*.36],[radius*.37,2.3+(i%2)*.5,radius*.3],[0,0,0],cloud);
+  const snowy=descriptor.effect==='snow',radius=descriptor.r??14,cloud=new THREE.Group(),bolt=new THREE.Group(),gust=new THREE.Group();root.add(cloud,bolt,gust);
+  cloud.name='Wispy storm cloud deck';
+  const cloudTex=getWispyCloudTexture();
+  const cloudCanopyMat=k.light(snowy?'#b8d4e3':'#5e738c',snowy?.42:.50);
+  const cloudBellyMat=k.light(snowy?'#7c9bad':'#2e3c52',snowy?.34:.44);
+  cloudCanopyMat.map=cloudTex;cloudCanopyMat.depthWrite=false;
+  cloudBellyMat.map=cloudTex;cloudBellyMat.depthWrite=false;
+  const cloudCardGeo=k.geometry('cloudCard',()=>new THREE.PlaneGeometry(1,1));
+  // Soft layered radial-FBM cloud cards replace blocky polygonal spheres from every chase/overview angle.
+  const puffs=[
+   [-.58,13.6,-.28,1.15,.85,-.22,0,true],[-.18,14.5,-.10,1.35,.95,-.16,.35,true],
+   [.24,14.2,-.34,1.25,.88,-.20,-.42,true],[.60,13.3,-.18,1.08,.78,-.24,.25,true],
+   [-.36,12.5,-.22,1.18,.82,-.46,.15,false],[.08,12.4,-.24,1.32,.86,-.42,-.28,false],
+   [.44,12.6,-.26,1.06,.76,-.48,.48,false],[0,13.8,-.22,1.55,1.25,-Math.PI*.5,0,true]
+  ];
+  for(const [ox,oy,oz,sw,sh,rx,ry,upper] of puffs){
+   k.mesh(cloudCardGeo,upper?cloudCanopyMat:cloudBellyMat,[ox*radius,oy,oz*radius],[radius*sw,radius*sh,1],[rx,ry,0],cloud);
+  }
   const boundary=k.mesh(arcBand(radius,.18,0,TAU,40),warning);boundary.userData.dynamic=true;root.userData.boundary=boundary;
   const stormFill=k.mesh(new THREE.CircleGeometry(radius,32),soft,[0,.05,0],[1,1,1],[-Math.PI/2,0,0]);stormFill.userData.dynamic=true;
   const segments=[[[-1,13,0],[1,9,-.5]],[[1,9,-.5],[-1.5,5,.3]],[[-1.5,5,.3],[.4,.2,0]]];
@@ -1106,7 +1168,7 @@ export function createMapHazard(descriptor){
   k.freezeGroup(cloud);
   k.freezeGroup(bolt);
   k.freezeGroup(gust);
-  Object.assign(root.userData,{bolt,gust,effect:descriptor.effect});
+  Object.assign(root.userData,{bolt,gust,cloud,effect:descriptor.effect});
   update=(h,time,reduced)=>{root.position.set(h.x,h.y??18,h.z);boundary.visible=h.phase!=='idle';stormFill.visible=h.phase!=='idle';stormFill.scale.setScalar(h.phase==='active'?1:.15+.85*clamp(h.phaseProgress??0,0,1));cloud.rotation.y=reduced?0:Math.sin(time*.12)*.035;bolt.visible=!snowy&&h.phase==='active';gust.visible=snowy&&h.phase==='active';gust.rotation.y=-(h.angle??0)+(reduced?0:Math.sin(time*.4)*.12);boltMaterial.opacity=reduced?.6:.2+.6*Math.sin(Math.PI*clamp(h.phaseProgress??0,0,1));};
  }
  root.userData.hazardKind=descriptor.kind;
