@@ -12,6 +12,7 @@ import { FlightInput, consumeEdgeControls, DEFAULT_KEY_BINDINGS, DEFAULT_GAMEPAD
 import { AudioEngine, dispatchGameAudioEvent } from './audio.js';
 import { VERSION, MISSIONS, PILOTS, AIRCRAFT, DIFFICULTIES, DIFFICULTY_PROFILES, TACTICAL_MODS, RISK_MODIFIERS, UPGRADES, UPGRADE_TRACK_IDS, TRACK_MAX_RANK, SAVE_SCHEMA_VERSION, SPECIALIST_KEYSTONES, STORM_SURGE_CONFIG, getSpecialistChoices, getSpecialistKeystone, cleanSpecializations, resolveLoadoutEffects, isStormSurgeUnlocked, WINGMATE_DOCTRINES, ENDLESS_PERKS, DAILY_MUTATORS, dailyMutatorForDate, CHALLENGE_RIBBONS, clamp, dist } from './config.js';
 import { readProgress, campaignFor, recordMission, recordEndless, recordStormSurge, loadoutForStage, resumeStageFor, markMissionStarted, savePreset, ribbonsForStage } from './progress.js';
+import { normalizeLivery } from './hangar-paint-shop.js';
 import { createSaveStore, encodeBackup, decodeBackup } from './save-store.js';
 import { AdaptiveQuality } from './adaptive-quality.js';
 import { flightGuide } from './flight-guide.js';
@@ -483,8 +484,14 @@ function syncMenu(){
   });
   const liveryRow=$('livery-row');
   if(liveryRow){
-    liveryRow.hidden=!progress.aceUnlocked;
-    liveryRow.querySelectorAll('button[data-livery]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.livery===progress.livery)));
+    liveryRow.hidden=false;
+    liveryRow.querySelectorAll('button[data-livery]').forEach(b=>{
+      const id=b.dataset.livery;
+      const lockedAce=id==='ace'&&!progress.aceUnlocked;
+      b.hidden=lockedAce;
+      b.disabled=lockedAce;
+      b.setAttribute('aria-pressed',String(id===progress.livery));
+    });
   }
   const activeLoadout=loadoutForStage(saved,selectedMission);
   renderSpecializationMenu(activeLoadout);
@@ -2179,7 +2186,7 @@ function init(){
       const preset=progress.presets?.[idx];
       if(preset){
         pilot=preset.pilot;aircraft=preset.aircraft;tacticalMod=preset.tacticalMod;
-        if(progress.aceUnlocked)progress.livery=preset.livery;
+        progress.livery=normalizeLivery(preset.livery,progress.aceUnlocked);
         selectedMission=resumeStageFor(campaign());
         view?.setMenu?.(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);persist();
       }
@@ -2196,7 +2203,26 @@ function init(){
     };
     if($('visor-toggle'))$('visor-toggle').onclick=toggleVisor;
     if($('doctrine-status'))$('doctrine-status').onclick=cycleDoctrine;
-    $('menu').querySelectorAll('button[data-livery]').forEach(b=>b.addEventListener('click',()=>{if(!progress.aceUnlocked)return;progress.livery=b.dataset.livery==='ace'?'ace':'stock';persist();syncMenu();if(audioStarted)audio.play('ui');}));
+    $('menu').querySelectorAll('button[data-livery]').forEach(b=>b.addEventListener('click',()=>{
+      const nextLivery=normalizeLivery(b.dataset.livery,progress.aceUnlocked);
+      if(b.dataset.livery==='ace'&&!progress.aceUnlocked)return;
+      progress.livery=nextLivery;
+      persist();syncMenu();if(audioStarted)audio.play('ui');
+    }));
+    // Hangar 360-degree turntable pointer drag so players can spin their painted aircraft live.
+    const menuEl=$('menu');
+    if(menuEl&&menuEl.addEventListener){
+      let dragStartX=null,dragStartYaw=0;
+      menuEl.addEventListener('pointerdown',e=>{
+        if(screen!=='menu'||e.target?.closest?.('button,summary,details,section,header,footer'))return;
+        dragStartX=e.clientX;dragStartYaw=view?.hangarYawOffset||0;
+      });
+      window.addEventListener?.('pointermove',e=>{
+        if(dragStartX===null||screen!=='menu'||!view)return;
+        view.hangarYawOffset=dragStartYaw+(e.clientX-dragStartX)*0.012;
+      });
+      window.addEventListener?.('pointerup',()=>{dragStartX=null;});
+    }
     $('menu').querySelectorAll('button[data-mission]').forEach(b=>{b.addEventListener('click',()=>{selectedMission=Number(b.dataset.mission);view?.setMenu?.(pilot,selectedMission,aircraft);syncMenu();if(audioStarted)audio.play('ui');});});
     $('launch').onclick=()=>{if(graphicsRecovery!=='ready')return;if(audioStarted)playUiCue('uiLaunch');startMission();};
     $('campaign-continue').onclick=()=>{if(graphicsRecovery!=='ready')return;if(audioStarted)playUiCue('uiLaunch');selectedMission=resumeStageFor(campaign());startMission();};

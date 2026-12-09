@@ -544,20 +544,78 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
       state.submergedBeaconCount = litCount;
     };
   } else if (mapKind === 'wildfire') {
-    // Stage 8: Advancing Canyon Fireline + [V] Coolant Drop Plume + Extinguished Steam Corridor
+    // Stage 8: Animated Volumetric Canyon Fireline Curtain + [V] Coolant Drop Plume + Steam Corridor
+    const ribbonGeo = new THREE.PlaneGeometry(1, 1, 12, 6);
     const firelineGeo = regGeo(bakeParts([
-      { geo: coneTmp, color: '#ff6a2b', pos: [-18, 3.2, -16], scale: [4.8, 6.4, 2.2] },
-      { geo: coneTmp, color: '#ff9d3b', pos: [6, 3.6, -16], scale: [5.4, 7.2, 2.4] },
-      { geo: coneTmp, color: '#ff5226', pos: [28, 3.0, 4], scale: [4.6, 6.0, 2.2] },
+      { geo: ribbonGeo, color: '#ff6a2b', pos: [-18, 3.8, -16], scale: [14.5, 6.2, 1], rot: [0, 0.22, 0] },
+      { geo: ribbonGeo, color: '#ff9d3b', pos: [6, 4.1, -16], scale: [16.5, 6.8, 1], rot: [0, -0.15, 0] },
+      { geo: ribbonGeo, color: '#ff5226', pos: [28, 3.6, 4], scale: [13.5, 5.8, 1], rot: [0, -0.78, 0] },
+      { geo: ribbonGeo, color: '#ff7d30', pos: [28, 3.4, 4], scale: [12.5, 5.2, 1], rot: [0, 0.65, 0] },
     ]));
-    const firelineMat = regMat(new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      color: '#ff7b36',
+    ribbonGeo.dispose();
+    const firelineUniforms = {
+      uTime: { value: 0 },
+      uOpacity: { value: 0.78 },
+    };
+    const firelineMat = regMat(new THREE.ShaderMaterial({
+      uniforms: firelineUniforms,
       transparent: true,
-      opacity: 0.68,
-      side: THREE.DoubleSide,
       depthWrite: false,
-      toneMapped: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorld;
+        uniform float uTime;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float sway = sin(p.x * 0.25 + uTime * 3.1 + uv.y * 2.4) * 0.45 * uv.y;
+          p.z += sway;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorld = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying vec3 vWorld;
+        uniform float uTime;
+        uniform float uOpacity;
+        float fHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+        float fNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(fHash(i), fHash(i + vec2(1.0, 0.0)), f.x),
+                     mix(fHash(i + vec2(0.0, 1.0)), fHash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0, a = 0.52;
+          for (int i = 0; i < 4; i++) {
+            v += a * fNoise(p);
+            p = mat2(0.8, -0.6, 0.6, 0.8) * p * 2.05;
+            a *= 0.5;
+          }
+          return v;
+        }
+        void main() {
+          float edgeX = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
+          float baseFade = smoothstep(0.0, 0.14, vUv.y);
+          vec2 q = vec2(vWorld.x * 0.24 + vWorld.z * 0.18, vUv.y * 2.4 - uTime * 1.65);
+          float n = fbm(q + vec2(0.0, fbm(q * 1.4 - uTime * 0.8) * 0.65));
+          float flame = smoothstep(vUv.y * 0.92 + 0.08, vUv.y * 0.92 + 0.44, n + 0.28);
+          float alpha = flame * edgeX * baseFade * (1.0 - smoothstep(0.68, 1.0, vUv.y)) * uOpacity;
+          if (alpha < 0.015) discard;
+          vec3 deepRed = vec3(0.75, 0.12, 0.03);
+          vec3 brightOrg = vec3(1.15, 0.44, 0.08);
+          vec3 coreGold = vec3(1.45, 0.96, 0.42);
+          vec3 col = mix(deepRed, brightOrg, smoothstep(0.15, 0.62, n * (1.1 - vUv.y * 0.45)));
+          col = mix(col, coreGold, smoothstep(0.55, 0.88, n) * (1.0 - vUv.y * 0.75));
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
     }));
     const firelineCurtain = new THREE.Mesh(firelineGeo, firelineMat);
     group.add(firelineCurtain);
@@ -624,8 +682,9 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
       const extinguished = Boolean(late?.smokeWallCleared || tender?.steamTarget);
       state.corridorExtinguished = extinguished;
       steamCorridor.visible = extinguished;
-      firelineCurtain.scale.set(1, extinguished ? 0.22 : 0.92 + 0.14 * Math.sin(time * 5.2), 1);
-      firelineMat.opacity = extinguished ? 0.18 : 0.68;
+      firelineUniforms.uTime.value = time;
+      firelineUniforms.uOpacity.value = extinguished ? 0.16 : 0.78;
+      firelineCurtain.scale.set(1, extinguished ? 0.26 : 0.96 + 0.08 * Math.sin(time * 4.2), 1);
     };
   } else if (mapKind === 'glacier') {
     // Stage 9: Safe Low Lagoon Pocket [5.0m, 16.5m], Violet EMP Storm Ring, and Icebreaker Cut

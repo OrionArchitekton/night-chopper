@@ -182,82 +182,85 @@ export class MissionHdrProbe {
 // retain readable shadow faces without lighting every edge like a studio rig.
 export const MISSION_LIGHTING_VERSION = 'foreground-world-lighting-v1';
 const profiles = {
-  // The quay has amber work lights, with blue water and steel on its shadow side.
+  // Deep coastal night indigo with warm amber harbor glow so beacons, searchlights, and liveries pop.
   harbor: {
-    sky: '#10243b', haze: '#526c80', density: .0054, glow: '#c7b59a', glowStrength: .20,
-    key: '#ece9e0', keyPower: 1.82, from: [96, 54, -57], exposure: .98,
-    overhead: '#b5c5d4', bounce: '#3c4349', ambient: .64, rim: '#b3c2cf', rimPower: .12, env: .86,
-    stars: .05, cloudCover: .52, cloudLight: '#8199ad', cloudShade: '#253d55',
-    sunRadiance: 8, groundRadiance: .20, cloudOpacity: .88
+    sky: '#0a182d', haze: '#243c54', density: .0050, glow: '#f0b878', glowStrength: .34,
+    key: '#dce9f8', keyPower: 2.05, from: [96, 54, -57], exposure: .96,
+    overhead: '#7294ba', bounce: '#26313d', ambient: .44, rim: '#9ec4e6', rimPower: .16, env: .56,
+    stars: .28, cloudCover: .48, cloudLight: '#4e6f8c', cloudShade: '#13263d',
+    sunRadiance: 6.5, groundRadiance: .18, cloudOpacity: .86
   },
+  // Rich neon-district midnight with cool indigo shadow depth and crisp specular reflections.
   canal: {
-    sky: '#101b38', haze: '#465e80', density: .0058, glow: '#677490', glowStrength: .36,
-    key: '#d3ddeb', keyPower: 1.88, from: [67, 62, -81], exposure: .98,
-    overhead: '#a4b4cb', bounce: '#343d50', ambient: .69, rim: '#a0b5cc', rimPower: .18, env: .68,
-    stars: .34, cloudCover: .52, cloudLight: '#697e98', cloudShade: '#182b48',
-    sunRadiance: .85, groundRadiance: .18, cloudOpacity: .88
+    sky: '#071128', haze: '#1c314e', density: .0054, glow: '#5ea6cc', glowStrength: .42,
+    key: '#c9def5', keyPower: 2.10, from: [67, 62, -81], exposure: .96,
+    overhead: '#6984ab', bounce: '#202b3d', ambient: .42, rim: '#8bb8db', rimPower: .18, env: .52,
+    stars: .45, cloudCover: .48, cloudLight: '#446082', cloudShade: '#0d1d36',
+    sunRadiance: .85, groundRadiance: .16, cloudOpacity: .86
   },
-  // Broad cool light catches the top of the aircraft. Low ambient leaves the
-  // roofs dark enough for the stock beacons and warm station windows to carry.
+  // Moonlit offshore midnight; crisp moonlight catches aircraft silhouettes above dark ocean swells.
   islands: {
-    sky: '#081225', haze: '#30435e', density: .0054, glow: '#4c526d', glowStrength: .26,
-    key: '#d4e1f1', keyPower: 2.20, from: [-86, 68, 37], exposure: 1.00,
-    overhead: '#9baeca', bounce: '#343e4a', ambient: .66, rim: '#c4ccd4', rimPower: .18, env: .72,
-    stars: .48, cloudCover: .40, cloudLight: '#697a93', cloudShade: '#122039',
-    sunRadiance: .70, groundRadiance: .16, cloudOpacity: .88
+    sky: '#050c1d', haze: '#192b45', density: .0050, glow: '#4f5d80', glowStrength: .30,
+    key: '#d8e7fa', keyPower: 2.35, from: [-86, 68, 37], exposure: .98,
+    overhead: '#6682a8', bounce: '#1e2a38', ambient: .40, rim: '#a8c2d8', rimPower: .18, env: .50,
+    stars: .60, cloudCover: .38, cloudLight: '#455c7a', cloudShade: '#0b162b',
+    sunRadiance: .70, groundRadiance: .15, cloudOpacity: .86
   },
-  // Rake the sandstone across and from behind. Front faces on the near wall
-  // stay in cool skylight while the far crest takes on the dusty blue haze.
+  // Copper-hour desert dusk: warm raking amber key across sandstone cliffs against deep slate twilight.
   canyon: {
-    sky: '#4b829c', haze: '#9fb6bf', density: .0044, glow: '#ebcb9d', glowStrength: .44,
-    key: '#fff0d9', keyPower: 3.25, from: [-95, 57, -30], exposure: 1.00,
-    overhead: '#bfd0dc', bounce: '#63584f', ambient: .58, rim: '#bdcbd4', rimPower: .12, env: .76,
-    stars: 0, cloudCover: .31, cloudLight: '#dfd7c6', cloudShade: '#66849b',
-    sunRadiance: 24, groundRadiance: .25, cloudOpacity: .72
+    sky: '#2c4c6e', haze: '#7e6c68', density: .0042, glow: '#f5b06e', glowStrength: .58,
+    key: '#ffcf96', keyPower: 3.15, from: [-95, 57, -30], exposure: .98,
+    overhead: '#8ea8c2', bounce: '#523d33', ambient: .46, rim: '#b4c6d4', rimPower: .14, env: .60,
+    stars: .04, cloudCover: .30, cloudLight: '#d8b798', cloudShade: '#4a5f78',
+    sunRadiance: 22, groundRadiance: .24, cloudOpacity: .72
   },
+  // Sapphire pre-dawn alpine squall: high directional key/fill relief so snow never washes to flat grey.
   snow: {
-    sky: '#1d324d', haze: '#6f8799', density: .0046, glow: '#baabb1', glowStrength: .33,
-    key: '#eaf3fa', keyPower: 2.75, from: [-78, 51, -80], exposure: .96,
-    overhead: '#9cb4c8', bounce: '#4d6172', ambient: .54, rim: '#b6c6d2', rimPower: .10, env: .72,
-    stars: .06, cloudCover: .66, cloudLight: '#bec9d2', cloudShade: '#3d5470',
-    sunRadiance: 2, groundRadiance: .29, cloudOpacity: .90
+    sky: '#10203a', haze: '#395570', density: .0044, glow: '#d8a69e', glowStrength: .38,
+    key: '#dceeff', keyPower: 2.45, from: [-78, 51, -80], exposure: .94,
+    overhead: '#7596b5', bounce: '#2f4559', ambient: .42, rim: '#9ebad0', rimPower: .12, env: .54,
+    stars: .24, cloudCover: .60, cloudLight: '#8ea6bc', cloudShade: '#20354f',
+    sunRadiance: 2.0, groundRadiance: .28, cloudOpacity: .88
   },
-  // A low east key splits the gate faces and reaches across the convoy street.
-  // Keep the fill and exposure down so pale stone leaves room for the tracer.
+  // Rose-gold dawn fortress: warm low sunrise raking coursed limestone against cool violet shadows.
   citadel: {
-    sky: '#4d607e', haze: '#989998', density: .0048, glow: '#efbd8f', glowStrength: .48,
-    key: '#ffe1bd', keyPower: 2.95, from: [98, 56, -46], exposure: .97,
-    overhead: '#b5c0cc', bounce: '#584f4c', ambient: .56, rim: '#b5becb', rimPower: .12,
-    stars: .025, bloom: .25, env: .72, cloudCover: .44, cloudLight: '#d2b9a7', cloudShade: '#596780',
-    sunRadiance: 18, groundRadiance: .21, cloudOpacity: .82
+    sky: '#2b3d61', haze: '#7c6f78', density: .0045, glow: '#f7b279', glowStrength: .58,
+    key: '#ffd29d', keyPower: 2.95, from: [98, 56, -46], exposure: .96,
+    overhead: '#8fa0b8', bounce: '#473c3c', ambient: .46, rim: '#adb9cc', rimPower: .14,
+    stars: .06, bloom: .28, env: .58, cloudCover: .42, cloudLight: '#cca694', cloudShade: '#3d4c69',
+    sunRadiance: 16, groundRadiance: .21, cloudOpacity: .80
   },
+  // Moody slate storm squall seamlessly bridging horizon mist into layered rain clouds (zero black seam).
   rain: {
-    sky: '#283c4a', haze: '#657a86', density: .0083, glow: '#88999b', glowStrength: .30,
-    key: '#d8e2e6', keyPower: 1.32, from: [-62, 84, -62], exposure: 1.00,
-    overhead: '#bbcbd4', bounce: '#4d606a', ambient: 1.00, rim: '#a7bbc8', rimPower: .10,
-    stars: 0, bloom: .24, env: .72, cloudCover: .85, cloudLight: '#9baeb5', cloudShade: '#314a5c',
-    sunRadiance: 1.2, groundRadiance: .20, cloudOpacity: .97
+    sky: '#142330', haze: '#354b59', density: .0072, glow: '#6e8c99', glowStrength: .32,
+    key: '#c4d8e3', keyPower: 1.48, from: [-62, 84, -62], exposure: .96,
+    overhead: '#7b99ad', bounce: '#2d3f4a', ambient: .58, rim: '#8aa7ba', rimPower: .11,
+    stars: 0, bloom: .28, env: .52, cloudCover: .84, cloudLight: '#6e8694', cloudShade: '#1c2f3d',
+    sunRadiance: 1.2, groundRadiance: .18, cloudOpacity: .96
   },
+  // Ember-lit wildfire dusk: dramatic smoky amber glow from active firelines against deep charcoal dusk.
   wildfire: {
-    sky: '#453945', haze: '#91786c', density: .0067, glow: '#dfa277', glowStrength: .62,
-    key: '#f4c8a4', keyPower: 2.35, from: [-91, 51, -62], exposure: .98,
-    overhead: '#b8b9c0', bounce: '#655045', ambient: .74, rim: '#b1bac4', rimPower: .12,
-    stars: 0, bloom: .32, env: .72, cloudCover: .66, cloudLight: '#c1a08a', cloudShade: '#554c59',
-    sunRadiance: 4, groundRadiance: .18, cloudOpacity: .94
+    sky: '#2c1d27', haze: '#6e4538', density: .0062, glow: '#ff8b47', glowStrength: .72,
+    key: '#ffb982', keyPower: 2.45, from: [-91, 51, -62], exposure: .96,
+    overhead: '#8d7d87', bounce: '#6e3420', ambient: .48, rim: '#c49d88', rimPower: .14,
+    stars: 0, bloom: .36, env: .56, cloudCover: .64, cloudLight: '#bd7c5d', cloudShade: '#362733',
+    sunRadiance: 4.0, groundRadiance: .18, cloudOpacity: .92
   },
+  // Polar twilight with subtle aurora horizon tint and crisp directional glacial ice sculpture.
   glacier: {
-    sky: '#2c4d68', haze: '#849eab', density: .0044, glow: '#deddd2', glowStrength: .34,
-    key: '#edf4f8', keyPower: 2.55, from: [69, 91, -49], exposure: .92,
-    overhead: '#9fb8ca', bounce: '#556e80', ambient: .52, rim: '#b8cad5', rimPower: .11,
-    stars: 0, bloom: .21, env: .74, cloudCover: .46, cloudLight: '#dfedf0', cloudShade: '#56788e',
-    sunRadiance: 9, groundRadiance: .34, cloudOpacity: .80
+    sky: '#163452', haze: '#4a7087', density: .0042, glow: '#88e8cf', glowStrength: .40,
+    key: '#e4f3fc', keyPower: 2.45, from: [69, 91, -49], exposure: .92,
+    overhead: '#7ca3bd', bounce: '#375469', ambient: .44, rim: '#9fd0db', rimPower: .12,
+    stars: .16, bloom: .24, env: .58, cloudCover: .44, cloudLight: '#b3d2dc', cloudShade: '#31536b',
+    sunRadiance: 8.5, groundRadiance: .32, cloudOpacity: .78
   },
+  // Volcanic caldera finale: deep basalt twilight underlit by molten magma glow.
   volcano: {
-    sky: '#322e43', haze: '#82777c', density: .0062, glow: '#ca8d74', glowStrength: .56,
-    key: '#edc5b1', keyPower: 2.15, from: [85, 52, -70], exposure: .98,
-    overhead: '#babac7', bounce: '#5f4b48', ambient: .70, rim: '#aeb7c5', rimPower: .14,
-    stars: 0, bloom: .34, env: .70, cloudCover: .70, cloudLight: '#b99b9e', cloudShade: '#48475c',
-    sunRadiance: 3.2, groundRadiance: .18, cloudOpacity: .94
+    sky: '#1d182e', haze: '#5c3c3e', density: .0058, glow: '#ff7842', glowStrength: .70,
+    key: '#ffb894', keyPower: 2.35, from: [85, 52, -70], exposure: .96,
+    overhead: '#8e849e', bounce: '#7a2f1d', ambient: .46, rim: '#c4968c', rimPower: .16,
+    stars: .08, bloom: .38, env: .56, cloudCover: .68, cloudLight: '#b5776b', cloudShade: '#2d263d',
+    sunRadiance: 3.2, groundRadiance: .18, cloudOpacity: .92
   }
 };
 

@@ -16,6 +16,7 @@ import {
   getSharedKtx2Loader,
   loadAtlasTextureWithKtx2Fallback,
 } from './ktx2-loader.js';
+import { getLiverySpec, signaturePaintHexForPilot } from './hangar-paint-shop.js';
 import { getSharedMeshoptGltfLoader } from './dynamic-models.js';
 
 export const MODEL_KEYS = [
@@ -497,16 +498,55 @@ export class GP01Assets {
     let dead = false;
     let loaded = false;
     let materials = [];
+    let paintMaterials = [];
+    let activeLiveryId = 'stock';
+    const isKyrie = key.endsWith('-kyrie');
+    const pilotId = isKyrie ? 'kyrie' : 'niko';
     const rotors = [];
     const saved = [];
     const bladeMats = [];
     const unbinders = [];
+
+    const applyLiveryToMaterials = (liveryId = activeLiveryId) => {
+      activeLiveryId = liveryId || 'stock';
+      const spec = getLiverySpec(activeLiveryId);
+      const isStock = spec.id === 'stock';
+      const tintHex = isStock ? (isKyrie ? '#e8faff' : '#fff3e2') : spec.tintHex;
+      const fallbackHex = isStock ? signaturePaintHexForPilot(pilotId) : spec.tintHex;
+      for (const m of paintMaterials) {
+        if (!m?.color) continue;
+        m.userData = m.userData || {};
+        if (m.userData.atlasPbr) {
+          m.userData.liveryTintHex = tintHex;
+          m.color.set(m.map ? tintHex : fallbackHex);
+        } else if (!isStock && spec.tintHex) {
+          if (!m.userData._stockColorHex) m.userData._stockColorHex = `#${m.color.getHexString()}`;
+          m.color.set(m.userData._stockColorHex).lerp(new THREE.Color(spec.tintHex), 0.72);
+        } else if (m.userData._stockColorHex) {
+          m.color.set(m.userData._stockColorHex);
+        }
+        m.needsUpdate = true;
+      }
+      if (!loaded) {
+        fallback.traverse?.(o => {
+          if (o.isMesh && o.material?.isMeshStandardMaterial && !o.material.transparent && (o.material.metalness ?? 0) < 0.4 && !(o.material.emissive?.getHex?.() > 0)) {
+            if (!o.material.userData._stockColorHex) o.material.userData._stockColorHex = `#${o.material.color.getHexString()}`;
+            if (isStock) {
+              o.material.color.set(o.material.userData._stockColorHex);
+            } else if (spec.tintHex) {
+              o.material.color.set(o.material.userData._stockColorHex).lerp(new THREE.Color(spec.tintHex), 0.78);
+            }
+          }
+        });
+      }
+    };
 
     root.userData = {
       enemyType: key.startsWith('boss') ? 'boss' : undefined,
       asset: key,
       status: 'loading',
       visual,
+      setLivery: applyLiveryToMaterials,
       controlDeflection: { aileron: 0, elevator: 0, rudder: 0 },
       setControlSurfaces(state = {}) {
         const scale = state.reduced ? 0.35 : 1;
@@ -542,7 +582,13 @@ export class GP01Assets {
         for (let i = 0; i < materials.length; i++) {
           const m = materials[i];
           if (m.emissive && saved[i]) {
-            m.emissive.copy(saved[i]);
+            if (m.userData?._pendingSidecarEmissive && !m.emissiveMap) {
+              m.emissive.setHex(0x000000);
+            } else if (m.emissiveMap && Number.isInteger(m.userData?._sidecarEmissiveHex)) {
+              m.emissive.setHex(m.userData._sidecarEmissiveHex);
+            } else {
+              m.emissive.copy(saved[i]);
+            }
             if (damage > 0) m.emissive.lerp(hitColor, .35);
           }
         }
@@ -662,7 +708,8 @@ export class GP01Assets {
       });
 
       materials = [...clones.values()];
-      materials.forEach(m => saved.push(m.emissive?.clone()));
+      paintMaterials = paintMats;
+      applyLiveryToMaterials(activeLiveryId);
 
       for (const mat of materials) {
         if (mat.userData?.atlasPbr) {
@@ -670,6 +717,8 @@ export class GP01Assets {
           if (unbind) unbinders.push(unbind);
         }
       }
+
+      materials.forEach(m => saved.push(m.emissive?.clone()));
 
       // Attach shared PBR maps via KTX2-first loader (or Image fallback) without clobbering sidecars.
       for (const mat of paintMats) {

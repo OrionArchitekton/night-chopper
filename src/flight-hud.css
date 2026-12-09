@@ -345,7 +345,7 @@
 #hud .hull-panel, #hud .weapon-readouts, #hud .minimap-wrap {
   border: 1px solid var(--seam); border-radius: 5px; background: var(--panel);
 }
-#hud .hull-panel { width: 126px; padding: 4px 7px; }
+#hud .hull-panel { width: 126px; flex: 0 0 126px; padding: 4px 7px; }
 #hud .hull-panel > .field-label, #hud .weapon-readouts .field-label { color: #c0d1d9; font-size: 7.5px; letter-spacing: .2px; }
 #hud .hull-value { margin: 1px 0; gap: 5px; }
 #hud .hull-value > strong { font-size: 21px; }
@@ -621,7 +621,7 @@
   #hud[data-clusters="4"] .flight-alerts { top: max(51px, calc(var(--safe-top) + 48px)); right: max(16px, var(--safe-right)); width: min(236px, 23vw); }
   #hud[data-clusters="4"] #mission-mechanic-card { padding: 4px 8px 5px; }
   #hud[data-clusters="4"] .hud-bottom { justify-content: space-between; align-items: flex-end; gap: 10px; }
-  #hud[data-clusters="4"] .flight-shortcuts { margin: 0 auto 3px 8px; opacity: .72; max-width: 200px; gap: 3px 6px; }
+  #hud[data-clusters="4"] .flight-shortcuts { margin: 0 auto 3px 10px; justify-content: flex-start; opacity: .76; max-width: 268px; gap: 3px 8px; }
   #hud[data-clusters="4"] .weapon-readouts { margin-left: auto; }
   #hud[data-clusters="4"] #flight-objective { top: max(84px, calc(var(--safe-top) + 80px)); padding: 6px 9px; width: min(226px, 21vw); }
 }

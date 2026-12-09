@@ -161,6 +161,7 @@ export function computeImageMetrics(pngBuffer) {
   let lumSum = 0;
   let chromaSum = 0;
   let clippedWhite = 0;
+  let whiteBlob = 0;
   let crushedBlack = 0;
   let nonBlack = 0;
   let cyanDominant = 0;
@@ -176,6 +177,7 @@ export function computeImageMetrics(pngBuffer) {
     const minC = Math.min(r, g, b);
     chromaSum += maxC - minC;
     if (l > 0.96) clippedWhite++;
+    if (l > 0.90 && minC > 0.87) whiteBlob++;
     if (l < 0.03) crushedBlack++;
     if (l > 0.015) nonBlack++;
     if (l > 0.12 && b > r * 1.35 && g > r * 1.25) cyanDominant++;
@@ -246,6 +248,7 @@ export function computeImageMetrics(pngBuffer) {
     p99Lum: Number(p99.toFixed(4)),
     dynamicRangeP95P05: Number((p95 / Math.max(p05, 0.004)).toFixed(2)),
     pctClippedWhite: Number(((clippedWhite / totalPixels) * 100).toFixed(2)),
+    pctWhiteBlob: Number(((whiteBlob / totalPixels) * 100).toFixed(2)),
     pctCrushedBlack: Number(((crushedBlack / totalPixels) * 100).toFixed(2)),
     pctNonBlack: Number(((nonBlack / totalPixels) * 100).toFixed(2)),
     pctCyanDominant: Number(((cyanDominant / totalPixels) * 100).toFixed(2)),

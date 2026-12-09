@@ -60,6 +60,7 @@ export default defineConfig({
           if (
             normalized.includes('vite/preload-helper')
             || normalized.includes('/src/config.js')
+            || normalized.includes('/src/hangar-paint-shop.js')
             || normalized.includes('/src/map-layouts.js')
             || normalized.includes('/src/progression-tree.js')
             || normalized.includes('/src/engine/spatial-hash.js')

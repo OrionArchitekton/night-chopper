@@ -912,11 +912,31 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
       if(mat.frozen)attachSnowSparkleShader(mat.frozen,'frozen');
     }
   }
+  function createGlacierSeracGeometry(){
+    const radialSegs=24,heightSegs=4;
+    const g=new THREE.ConeGeometry(1,1,radialSegs,heightSegs);
+    const pos=g.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const vx=pos.getX(i),vy=pos.getY(i),vz=pos.getZ(i);
+      const r=Math.hypot(vx,vz);
+      if(r>1e-4){
+        const ang=Math.atan2(vz,vx);
+        const ridge=0.72+0.34*Math.abs(Math.sin(ang*2.5+0.4))+0.18*Math.cos(ang*3.0-vy*2.1);
+        pos.setXYZ(i,vx*ridge+(vy+0.5)*0.16,vy,vz*ridge-(vy+0.5)*0.11);
+      } else if(vy>0.4){
+        pos.setXYZ(i,0.18,vy,0.08);
+      }
+    }
+    pos.needsUpdate=true;
+    g.computeVertexNormals();
+    return g;
+  }
   const batches=new Map(),dummy=new THREE.Object3D();
   function part(type,material,x,y,z,w=1,h=1,d=1,ry=0,color=null){
     const key=type+':'+material;let batch=batches.get(key);if(!batch){
       const geometry=material==='tree'&&type==='sphere'?(geom.broadleaf??=createBroadleafCanopyGeometry())
         :material==='tree'&&type==='cone'?(geom.conifer??=createConiferCrownGeometry())
+        :kind==='glacier'&&type==='cone'&&(material==='ice'||material==='white'||material==='deepIce')?(geom.glacierSerac??=createGlacierSeracGeometry())
         :type==='coniferSnow'?(geom.coniferSnow??=createConiferCrownGeometry({snow:true})):geom[type];
       batch={geometry,material:mat[material],items:[]};batches.set(key,batch);
     }
@@ -987,7 +1007,6 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
       varying vec4 vReflectionCoord;
       void main(){
         vec3 pos=position;
-        // Real Gerstner-inspired multi-directional swell + steepened chop with shallow shoreline trough damping
         float distFade=1.0-smoothstep(140.0,360.0,length(pos.xy));
         vec2 vSuv=vec2((pos.x+140.0)/280.0,(-pos.y+120.0)/240.0);
         float vInMap=step(0.0,vSuv.x)*step(vSuv.x,1.0)*step(0.0,vSuv.y)*step(vSuv.y,1.0);
@@ -1056,8 +1075,6 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         float h0=waveH(p,t);
         float hx=waveH(p+vec2(e,0.),t)-h0;
         float hy=waveH(p+vec2(0.,e),t)-h0;
-        // The plane's local Y becomes negative world Z after its rotation.
-        // Keep the height gradient in the same coordinate frame as the light.
         vec3 n=normalize(vec3(-hx*.75/e,1.,hy*.75/e));
         vec2 suv=vec2((vWorldPos.x+140.)/280.,(vWorldPos.z+120.)/240.);
         float inMap=step(0.,suv.x)*step(suv.x,1.)*step(0.,suv.y)*step(suv.y,1.);
@@ -1065,7 +1082,6 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         float shore=mix(1.,shoreSample.r,inMap);
         float bathymetry=mix(1.,shoreSample.g,inMap);
         float shallow=1.-smoothstep(0.,.52,bathymetry);
-        // Raindrop impact rings on water surface during wet/storm weather
         float rainSplash=0.;
         if(uWet>0.15){
           float camDist=length(cameraPosition.xz-vWorldPos.xz);
@@ -1080,7 +1096,6 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
             n=normalize(n+vec3(rDir.x*rainSplash*0.22,0.,rDir.y*rainSplash*0.22));
           }
         }
-        // Moving rescue boat Kelvin V-wake + turbulent stern wash
         float boatWake=0.;
         if(uBoatPos.w>.5){
           vec2 d=vWorldPos.xz-uBoatPos.xy;
@@ -1097,7 +1112,6 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
             n=normalize(n+vec3(rt.x*sign(side)*arm*.28,0.,rt.y*sign(side)*arm*.28));
           }
         }
-        // Rotor downwash rings, capillary wavelets, and crisp aeration lip beneath the aircraft
         float washD=length(vWorldPos.xz-uWashPos.xy);
         float washStr=clamp(uWashPos.z,0.0,1.35);
         float washRingR=4.8+washStr*1.4;
@@ -1112,7 +1126,6 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
           float radialSlope=(ripple*.45+washCapillary-ringSlope);
           n=normalize(n+vec3(dir.x*radialSlope,0.,dir.y*radialSlope));
         }
-        // Explosion shockwave ring on water surface
         float impAge=t-uImpactPos.z;
         if(uImpactPos.w>.01&&impAge>=0.&&impAge<2.6){
           float impD=length(vWorldPos.xz-uImpactPos.xy);
@@ -1126,7 +1139,6 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         vec3 R=reflect(-V,n);
         float skyGrad=smoothstep(-0.05,.55,R.y);
         vec3 skyRef=mix(uHorizonColor,uSkyColor,skyGrad);
-        // 5-tap vertical-column glossy wave-stretched planar reflection on High
         if(uReflectionStrength>.001&&vReflectionCoord.w>.001){
           vec2 reflectionUv=vReflectionCoord.xy/vReflectionCoord.w;
           vec2 bend=n.xz*.014/max(.35,abs(V.y));
@@ -1147,8 +1159,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         float wave=.5+.5*h0;
         float crest=smoothstep(.60,1.02,wave*0.75+vWaveCrest*0.35);
         float lane=sin(p.x*.019+p.y*.023)*.5+.5;
-        vec3 shelfCol=mix(uLight,vec3(.18,.62,.68),.38);
-        // Scene-depth Beer-Lambert underwater absorption with shoreline SDF fallback
+        vec3 shelfCol=mix(uLight,uDeep*1.45+vec3(.04,.16,.22),.34);
         float waterColumn=bathymetry*7.5;
         if(uHasDepth>0.5){
           float sceneRaw=texture2D(uDepthTex,clamp(gl_FragCoord.xy*uInvRes,0.001,0.999)).r;
@@ -1165,16 +1176,16 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         float combinedShallow=max(shallow,depthShallow*0.9);
         vec3 beerScatter=exp(-waterColumn*uBeerAbsorption);
         vec3 base=mix(uDeep,shelfCol,clamp(beerScatter*vec3(0.55,0.78,0.88)+wave*0.09+lane*0.04,vec3(0.),vec3(1.)));
-        // Refracted dual-layer seabed caustic shimmer modulated by shallow depth
-        vec2 causticP=p+n.xz*1.35;
-        float cLayerA=pow(max(0.,sin(causticP.x*.55+t*1.7+sin(causticP.y*.42-t*1.2))*cos(causticP.y*.48-t*1.4)),3.0);
-        float cLayerB=pow(max(0.,sin(causticP.y*.68-t*1.5+cos(causticP.x*.51+t*1.1))*cos(causticP.x*.61+t*1.6)),3.0);
-        base+=shelfCol*(cLayerA*0.65+cLayerB*0.55)*combinedShallow*.24;
-        // Subsurface turquoise/emerald glow through sun-backlit wave peaks
+        vec2 causticP=p+n.xz*1.45;
+        vec2 cRotA=mat2(0.848,-0.530,0.530,0.848)*causticP*0.42;
+        vec2 cRotB=mat2(-0.469,0.883,-0.883,-0.469)*causticP*0.57;
+        float cWaveA=sin(cRotA.x+t*1.4+sin(cRotA.y*1.3-t*0.9)*1.15);
+        float cWaveB=sin(cRotB.x-t*1.2+sin(cRotB.y*1.1+t*1.05)*1.25);
+        float cNet=pow(1.0-abs(cWaveA*0.55+cWaveB*0.45),4.0);
+        base+=shelfCol*cNet*combinedShallow*.22;
         vec3 L=normalize(uSunDir);
         float sss=pow(max(dot(V,-L+n*0.45),0.),3.0)*crest*(0.55+combinedShallow*0.45);
         base+=uLight*(crest*(.06+combinedShallow*.09)+sss*.36);
-        // Subtle drifting cloud shadow across open water
         vec2 wCloudUv=vWorldPos.xz*0.017+vec2(t*0.018,t*0.011);
         float wCloud=sin(wCloudUv.x*2.1+sin(wCloudUv.y*1.7))*cos(wCloudUv.y*2.4-wCloudUv.x*0.9);
         float cloudFactor=1.0-smoothstep(0.15,0.82,wCloud*0.5+0.5)*0.16;
@@ -1182,7 +1193,6 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
         vec3 H=normalize(L+V);
         float spec=pow(max(dot(n,H),0.),520.)*1.25+pow(max(dot(n,H),0.),140.)*.32+pow(max(dot(n,H),0.),42.)*.09;
         col+=uSunColor*spec*cloudFactor;
-        // Dynamic multi-light water specular glints when dynamic light rig is bound
         if(uDynLightCount>0){
           for(int i=0;i<${MAX_DYNAMIC_LIGHTS};i++){
             if(i>=uDynLightCount)break;
@@ -1203,12 +1213,14 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
             }
           }
         }
-        // Wind-driven whitecap foam streaks on high wave crests
-        float foamNoise=sin(p.x*1.35+t*1.2)*cos(p.y*1.45-t*1.1)*0.5+0.5;
-        float whitecap=smoothstep(0.72,0.98,crest)*smoothstep(0.38,0.82,foamNoise);
+        vec2 fRotA=mat2(0.80,-0.60,0.60,0.80)*p*0.75;
+        vec2 fRotB=mat2(-0.52,0.85,-0.85,-0.52)*p*1.28;
+        float fOct1=sin(fRotA.x+t*0.95+sin(fRotA.y*0.85-t*0.7)*1.1)*0.5+0.5;
+        float fOct2=sin(fRotB.x-t*1.15+cos(fRotB.y*0.92+t*0.85)*1.2)*0.5+0.5;
+        float foamNoise=clamp(fOct1*0.62+fOct2*0.38,0.0,1.0);
+        float whitecap=smoothstep(0.72,0.98,crest)*smoothstep(0.42,0.86,foamNoise);
         col=mix(col,mix(uLight,vec3(0.88,0.96,1.0),0.68),whitecap*0.26);
         if(abs(rainSplash)>0.01)col+=vec3(0.75,0.88,0.98)*max(0.0,rainSplash)*0.22;
-        // Shoreline lap rings, dual-phase surf lace, and crisp foam edge
         float shoreRipple=(1.-smoothstep(.015,.26,shore))*max(0.,sin(shore*38.-t*2.9+sin(p.x*.14+p.y*.14)*.9));
         float shoreSurfLace=(1.-smoothstep(.01,.18,shore))*pow(max(0.,sin(shore*54.-t*4.1+foamNoise*3.2)),2.0)*smoothstep(0.32,0.85,foamNoise);
         float shoreEdge=1.-smoothstep(.008,.085,shore);
@@ -1472,13 +1484,34 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   // Trees are compact instanced canopies; palms frame the base approach.
   if(['harbor','canal','islands'].includes(kind))for(let i=0;i<62;i++){const x=-95+rand()*188,z=-79+rand()*150;if(!inLand(x,z,4,4,true)||reserved.some(r=>rectOverlap(x,z,3,3,r,0))||roadXs.some(v=>Math.abs(v-x)<5)||roadZs.some(v=>Math.abs(v-z)<5)||obstacles.some(o=>rectOverlap(x,z,3,3,o,1)))continue;cylinder('trunk',x,2.3,z,.22,2.5);part('sphere','tree',x,4.3,z,1.65,2.25,1.65,rand()*TAU,'#'+new THREE.Color().setHSL(.45,.29,.19+rand()*.09).getHexString());}
   if(kind==='harbor')for(let z=-79;z<73;z+=14){box('black',-97,1.6,z,.4,1,.4);box('neon',-97,2.16,z,.25,.14,.25);}
-  const carEntries=[],trafficRoads=layout.roads.filter(r=>r.axis==='x'&&!r.bridge&&r.length>40);
+  const carEntries=[];
+  const trafficSpans=[];
+  for(const r of layout.roads){
+    if(r.axis!=='x'||r.bridge||r.length<=40)continue;
+    const segMin=r.x-r.length/2+2,segMax=r.x+r.length/2-2;
+    if(Math.abs(r.z-base.z)<17.5){
+      const leftMax=base.x-19,rightMin=base.x+19;
+      if(leftMax-segMin>=22)trafficSpans.push({z:r.z,min:segMin,max:leftMax});
+      if(segMax-rightMin>=22)trafficSpans.push({z:r.z,min:rightMin,max:segMax});
+    } else {
+      trafficSpans.push({z:r.z,min:segMin,max:segMax});
+    }
+  }
   function carPart(slot,material,x,y,z,w,h,d,color=null){
     const key='car:'+slot;let batch=batches.get(key);
     if(!batch){batch={geometry:geom.box,material:mat[material],items:[]};batches.set(key,batch);}
     batch.items.push({x,y,z,w,h,d,ry:0,color});return batch.items.length-1;
   }
-  for(let i=0;i<(layout.trafficCount??(kind==='islands'?0:14));i++){const r=trafficRoads[i%trafficRoads.length],x=r.x+(rand()-.5)*(r.length-5),z=r.z+(i%2?1.5:-1.5),direction=i%2?1:-1,color=['#db926a','#78a6ac','#9ab7bb','#526e80'][i%4];const bodyIndex=carPart('body','white',x,1.76,z,2.7,.66,1.3,color);const cabinIndex=carPart('cabin','glass',x-.18*direction,2.18,z,1.32,.42,1.12);const lampIndex=carPart('lamp','warm',x+direction*1.38,1.72,z,.07,.14,1.04);const tailIndex=carPart('tail','red',x-direction*1.38,1.74,z,.07,.13,.98);carEntries.push({x,z,direction,speed:3+rand()*3,color,bodyIndex,cabinIndex,lampIndex,tailIndex,min:r.x-r.length/2+2,max:r.x+r.length/2-2});}
+  const desiredTraffic=trafficSpans.length?(layout.trafficCount??(kind==='islands'?0:14)):0;
+  for(let i=0;i<desiredTraffic;i++){
+    const span=trafficSpans[i%trafficSpans.length];
+    const x=span.min+rand()*(span.max-span.min),z=span.z+(i%2?1.5:-1.5),direction=i%2?1:-1,color=['#db926a','#78a6ac','#9ab7bb','#526e80'][i%4];
+    const bodyIndex=carPart('body','white',x,1.76,z,2.7,.66,1.3,color);
+    const cabinIndex=carPart('cabin','glass',x-.18*direction,2.18,z,1.32,.42,1.12);
+    const lampIndex=carPart('lamp','warm',x+direction*1.38,1.72,z,.07,.14,1.04);
+    const tailIndex=carPart('tail','red',x-direction*1.38,1.74,z,.07,.13,.98);
+    carEntries.push({x,z,direction,speed:3+rand()*3,color,bodyIndex,cabinIndex,lampIndex,tailIndex,min:span.min,max:span.max});
+  }
   if(kind==='canyon')addEmberShoulder(group,obstacles);
   if(kind==='glacier'){
     const train=sites.find(site=>site.platform?.type==='train');
@@ -1566,7 +1599,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
   const boatsReady=upgradeHarborBoats(boatRecords,propOpts);
   const containersReady=upgradeHarborContainers(group,containerSpecs,meshByKey,propOpts);
   const livingWorldReady=Promise.all([trafficUpgrade.ready,boatsReady,containersReady]);
-  return {group,obstacles,base,rescueSites,roads,radarLand,mapKind:kind,biomeIdentity,terrain:layout.terrain??'coastal',runway:{...runway},foundationPlinths,farpPad,forwardVessel,boatWakes,livingWorldReady,setMultiLightRig:setMultiLightRigWrapped,setComposerHdrMode(enabled){const linear=Boolean(enabled);waterMaterial.toneMapped=!linear;waterMaterial.uniforms.uComposerLinear.value=linear?1:0;},setFloodCrest(floodCrestY,floodBaseY=1.5){if(!Number.isFinite(floodCrestY)||floodCrestY<=floodBaseY+1e-4){activeWaterY=baseWaterY;}else{const rise=floodCrestY-floodBaseY;const t=Math.min(1,Math.max(0,rise/1.2));activeWaterY=baseWaterY*(1-t)+(floodCrestY-.08)*t;}water.position.y=activeWaterY;if(boatWakes?.group)boatWakes.group.position.y=activeWaterY-baseWaterY;forwardVessel?.setWaterLevel(activeWaterY);},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
+  return {group,obstacles,base,rescueSites,roads,radarLand,carEntries,mapKind:kind,biomeIdentity,terrain:layout.terrain??'coastal',runway:{...runway},foundationPlinths,farpPad,forwardVessel,boatWakes,livingWorldReady,setMultiLightRig:setMultiLightRigWrapped,setComposerHdrMode(enabled){const linear=Boolean(enabled);waterMaterial.toneMapped=!linear;waterMaterial.uniforms.uComposerLinear.value=linear?1:0;},setFloodCrest(floodCrestY,floodBaseY=1.5){if(!Number.isFinite(floodCrestY)||floodCrestY<=floodBaseY+1e-4){activeWaterY=baseWaterY;}else{const rise=floodCrestY-floodBaseY;const t=Math.min(1,Math.max(0,rise/1.2));activeWaterY=baseWaterY*(1-t)+(floodCrestY-.08)*t;}water.position.y=activeWaterY;if(boatWakes?.group)boatWakes.group.position.y=activeWaterY-baseWaterY;forwardVessel?.setWaterLevel(activeWaterY);},setTreeWash(x,y,z,strength=0){treeUniforms.uTreeWash.value.set(x,y,z,strength);},update(dt,time,frontWet=0){
     if(disposed)return;waterMaterial.uniforms.uTime.value=time*(kind==='islands'?1.7:1);updateWater(waterMaterial,time,{quality:texturedFacades?'high':'low'});boatWakes?.update(time);farpPad?.update(time);forwardVessel?.update(time);treeUniforms.uTreeTime.value=time;roadTimeUniform.value=time;roadWetUniform.value=Math.min(1,baseRoadWet+(Number.isFinite(frontWet)?Math.max(0,frontWet)*.65:0));
     if(strobeMesh&&towerStrobes.length){for(const s of towerStrobes){const pulse=Math.pow(.5+.5*Math.sin(time*4.2+s.phase),5);strobeColor.setRGB(.25+pulse*2.2,.08+pulse*.35,.1+pulse*.35);strobeMesh.setColorAt(s.id,strobeColor);}if(strobeMesh.instanceColor)strobeMesh.instanceColor.needsUpdate=true;}
     for(const boat of boats){boat.rotation.z=Math.sin(time*.6)*.018;boat.position.y=(activeWaterY-baseWaterY)-.05+Math.sin(time*.85)*.08;}if(railTrain)railTrain.position.x=-68+(time*5%138);

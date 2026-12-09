@@ -80,6 +80,16 @@
 #menu #preset-save:hover { background: #1c3952; }
 #menu .ribbon-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
 #menu .ribbon-tag { padding: 2px 5px; border: 1px solid #ffd39b5c; border-radius: 2px; background: #262219; color: #ffe3ad; font: 9px/1.2 var(--mono); letter-spacing: .05em; }
+#menu .deck-livery { display: grid; gap: 4px; margin-top: 4px; }
+#menu .livery-options { flex-wrap: wrap; gap: 3px; }
+#menu .livery-options button { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; min-width: 0; padding: 3px 7px; font-size: 10.5px; }
+#menu .livery-options button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--sw, #f29b38); box-shadow: 0 0 0 1px #ffffff55; flex: none; }
+#menu .livery-options [data-livery="crimson"] { --sw: #e8453c; }
+#menu .livery-options [data-livery="cobalt"] { --sw: #2b8cff; }
+#menu .livery-options [data-livery="emerald"] { --sw: #2fc97e; }
+#menu .livery-options [data-livery="violet"] { --sw: #9b6bff; }
+#menu .livery-options [data-livery="northstar"] { --sw: #d93848; }
+#menu .livery-options [data-livery="ace"] { --sw: #ffd466; }
 #menu .deck-livery [data-livery="ace"][aria-pressed=true] { background: #ffd480; color: #1a1912; }
 #menu #endless-best { color: #9edeea; }
 #menu .dispatch-area { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; align-items: end; gap: 12px; }

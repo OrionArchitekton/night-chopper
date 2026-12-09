@@ -16,6 +16,7 @@ import { applyTacticalDioramaLighting, setGridBlackout } from './tactical-dioram
 import { updateWater } from './district-water.js';
 import { createAirframeUpgradeRig } from './airframe-upgrades-visual.js';
 import { MISSIONS, PILOTS, clamp, lerp, dist } from './config.js';
+import { getLiverySpec, normalizeLivery } from './hangar-paint-shop.js';
 import { registerAtlasRenderer } from './atlas-pbr.js';
 import { shouldCheckShaderErrors } from './engine/gpu-lifecycle.js';
 import {
@@ -329,11 +330,14 @@ export class FlightView {
     if (this.searchlightCone) { this.helicopter.add(this.searchlightCone); this.searchlightCone.visible = getRenderQuality(resolvedTier).shadows && !this.compatibility && aircraft === 'helicopter'; }
     if (this.rotorBlurDisc) { (this.helicopter.userData.visual || this.helicopter).add(this.rotorBlurDisc); this.rotorBlurDisc.visible = false; }
     if (this.upgradeRig) { (this.helicopter.userData.visual || this.helicopter).add(this.upgradeRig); this.setUpgrades(this.activeUpgrades, this.activeLivery); }
+    else { this.helicopter.userData?.setLivery?.(this.activeLivery || 'stock'); }
     if (this.mission?.mapKind) applyTacticalDioramaLighting(this, this.mission, { syncFillLight: false });
   }
   setUpgrades(upgrades = {}, livery = this.activeLivery || 'stock') {
     this.activeUpgrades = { armor: upgrades?.armor || 0, guns: upgrades?.guns || 0, rotor: upgrades?.rotor || 0, rockets: upgrades?.rockets || 0 };
-    this.activeLivery = livery === 'ace' ? 'ace' : 'stock';
+    this.activeLivery = normalizeLivery(livery, true);
+    const liverySpec = getLiverySpec(this.activeLivery);
+    this.helicopter?.userData?.setLivery?.(this.activeLivery);
     if (!this.upgradeRig) return;
     const u = this.activeUpgrades, d = this.upgradeRig.userData, plane = this.selectedAircraft === 'airplane';
     const wide = plane ? 1.45 : 1;
@@ -349,7 +353,14 @@ export class FlightView {
     d.rocketsGroup.visible = u.rockets > 0;
     d.podL.position.x = -1.32 * wide; d.podR.position.x = 1.32 * wide;
     d.podL.scale.setScalar(u.rockets >= 2 ? 1.25 : 1); d.podR.scale.setScalar(u.rockets >= 2 ? 1.25 : 1);
-    d.aceGroup.visible = this.activeLivery === 'ace';
+    const showStripes = this.activeLivery !== 'stock';
+    d.aceGroup.visible = showStripes;
+    if (showStripes && liverySpec.stripeHex) {
+      for (const stripe of [d.stripeL, d.stripeR]) {
+        if (stripe?.material?.color) stripe.material.color.set(liverySpec.stripeHex);
+        if (stripe?.material?.emissive) stripe.material.emissive.set(liverySpec.stripeHex);
+      }
+    }
     if (d.chinTurret) d.chinTurret.visible = !plane;
     if (d.modularPods?.userData?.setUpgrades) {
       d.modularPods.userData.setUpgrades({
@@ -648,7 +659,7 @@ export class FlightView {
       const wide = this.width / this.height > 1.2;
       this.helicopter.position.set(wide ? 21 : 18, 24 + (this.settings.reduceMotion ? 0 : Math.sin(time * 1.2) * .35), 9);
       if (this.helicopter.userData.visual) this.helicopter.userData.visual.rotation.set(0, 0, 0);
-      this.helicopter.rotation.set(this.settings.reduceMotion ? 0 : .035 * Math.sin(time), -1.05 + (this.settings.reduceMotion ? 0 : Math.sin(time * .22) * .12), this.selectedAircraft === 'airplane' ? -.12 : -.045);
+      this.helicopter.rotation.set(this.settings.reduceMotion ? 0 : .035 * Math.sin(time), -1.05 + (this.hangarYawOffset || 0) + (this.settings.reduceMotion ? 0 : Math.sin(time * .22) * .12), this.selectedAircraft === 'airplane' ? -.12 : -.045);
       this.helicopter.scale.setScalar((wide ? 2.25 : 1.8) * (this.selectedAircraft === 'airplane' ? .9 : 1));
       if (this.width <= 760 && this.width < this.height) {
         this.hangarHeading ??= document.querySelector('.game-title h1');
@@ -735,14 +746,17 @@ export class FlightView {
           this.vfx?.spawnDownwash?.(p.x, surfState?.y ?? surface, p.z, surfKind, washPower, wf?.windX ?? 0, wf?.windZ ?? 0);
         }
       }
-      this.shield.visible = p.shield > 0 || p.invulnerable > 0 || (p.evadeTimer ?? 0) > 0 || (p.flareActive ?? 0) > 0;
+      const activeDefense = p.shield > 0 || (p.evadeTimer ?? 0) > 0 || (p.flareActive ?? 0) > 0;
+      const passiveSpawnGrace = !activeDefense && p.invulnerable > 0;
+      this.shield.visible = activeDefense || passiveSpawnGrace;
       this.shield.position.copy(this.helicopter.position); this.shield.rotation.y = this.settings.reduceMotion ? 0 : time * .35;
+      this.shield.scale.setScalar(passiveSpawnGrace ? 0.78 : 1.0);
       if (this.shield.material.uniforms) {
         this.shield.material.uniforms.uTime.value = this.settings.reduceMotion ? 0 : time;
-        this.shield.material.uniforms.uOpacity.value = p.shield > 0 ? .55 : (p.evadeTimer ?? 0) > 0 ? .65 : (p.flareActive ?? 0) > 0 ? .48 : .24;
-        this.shield.material.uniforms.uColor.value.set((p.flareActive ?? 0) > 0 ? '#ffe29b' : (p.evadeTimer ?? 0) > 0 ? '#7eefff' : '#88e9ff');
+        this.shield.material.uniforms.uOpacity.value = p.shield > 0 ? .55 : (p.evadeTimer ?? 0) > 0 ? .65 : (p.flareActive ?? 0) > 0 ? .48 : .085;
+        this.shield.material.uniforms.uColor.value.set((p.flareActive ?? 0) > 0 ? '#ffe29b' : (p.evadeTimer ?? 0) > 0 ? '#7eefff' : passiveSpawnGrace ? '#a5e8ff' : '#88e9ff');
       } else {
-        this.shield.material.opacity = p.shield > 0 ? .14 : (p.evadeTimer ?? 0) > 0 ? .18 : .075;
+        this.shield.material.opacity = p.shield > 0 ? .14 : (p.evadeTimer ?? 0) > 0 ? .18 : .04;
         this.shield.material.color.set((p.evadeTimer ?? 0) > 0 ? '#7eefff' : '#88e9ff');
       }
       const showLight = getRenderQuality(this.qualityLevel).shadows && !this.compatibility && !plane;

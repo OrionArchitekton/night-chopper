@@ -1,4 +1,5 @@
 import { AIRCRAFT, DIFFICULTIES, MISSIONS, PILOTS, TACTICAL_MODS, CHALLENGE_RIBBONS, SAVE_SCHEMA_VERSION, UPGRADE_TRACK_IDS, getTrackMaxRank, cleanSpecializations, clamp } from './config.js';
+import { normalizeLivery } from './hangar-paint-shop.js';
 
 export { SAVE_SCHEMA_VERSION, cleanSpecializations };
 
@@ -45,7 +46,7 @@ function cleanPresets(value) {
       pilot,
       aircraft,
       tacticalMod,
-      livery: p.livery === 'ace' ? 'ace' : 'stock'
+      livery: normalizeLivery(p.livery, true)
     };
   });
 }
@@ -158,7 +159,7 @@ export function readProgress(saved = {}) {
   const anyVictory = Object.values(campaigns).some(c => MISSIONS.every((_, stage) => c.records[stage]));
   const campaignVictory = source.campaignVictory === true || anyVictory;
   const aceUnlocked = source.aceUnlocked === true || anyVictory;
-  const livery = aceUnlocked && source.livery === 'ace' ? 'ace' : 'stock';
+  const livery = normalizeLivery(source.livery, aceUnlocked);
   return {
     saveSchemaVersion: SAVE_SCHEMA_VERSION,
     best: integer(source.best, 0, 1e9),
