@@ -10,13 +10,15 @@ function createGlslTemplateMinifyPlugin() {
       if (!id.endsWith('.js') || id.includes('/node_modules/') || !GLSL_HINT_RE.test(code)) return null;
       const out = code.replace(/`([^`\\]*(?:\\.[^`\\]*)*)`/g, (full, body) => {
         if (!body.includes('\n') || !GLSL_HINT_RE.test(body)) return full;
+        const lead = /^\s*\n/.test(body) ? '\n' : '';
+        const trail = /\n\s*$/.test(body) ? '\n' : '';
         const lines = body.split('\n').map((line) => {
           const trimmed = line.trim();
           if (!trimmed || trimmed.startsWith('//')) return '';
           if (trimmed.startsWith('#')) return trimmed;
           return trimmed.replace(/(^|[^:])\/\/.*$/, '$1').trim();
         }).filter(Boolean);
-        return '`' + lines.join('\n') + '`';
+        return '`' + lead + lines.join('\n') + trail + '`';
       });
       return out === code ? null : { code: out, map: null };
     }

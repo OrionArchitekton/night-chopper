@@ -105,7 +105,9 @@ export function configureWorldTheme(kind,materials){
     materials.emberCore=new THREE.MeshStandardMaterial({color:'#ffd996',emissive:'#ffaa44',emissiveIntensity:2.35,roughness:.45,metalness:.02});
   }
   if(kind==='glacier'){
-    materials.ice=makeIce('#a8e0ef','#1e607a',.22,.2);materials.deepIce=makeIce('#4b92b6','#11415a',.28,.22);materials.frozen=new THREE.MeshStandardMaterial({color:'#7ec3d8',roughness:.28,metalness:.2,emissive:'#14445a',emissiveIntensity:.14});
+    materials.ice=makeIce('#b4ecfa','#2889ab',.16,.34);materials.ice.metalness=.22;
+    materials.deepIce=makeIce('#4da3cc','#175b7c',.22,.32);materials.deepIce.metalness=.24;
+    materials.frozen=new THREE.MeshStandardMaterial({color:'#82cce2',roughness:.24,metalness:.24,emissive:'#185872',emissiveIntensity:.2});
   }
   if(kind==='volcano'){
     materials.strata=make('#8a665c');materials.basalt=make('#58616b');materials.basalt.side=THREE.DoubleSide;

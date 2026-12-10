@@ -527,9 +527,9 @@ export function createRotorBlurDiscMesh() {
           float body=smoothstep(0.12,0.28,r)*(1.0-smoothstep(0.86,1.0,r));
           float tip=smoothstep(0.87,0.925,r)*(1.0-smoothstep(0.955,1.0,r));
           float innerTip=smoothstep(0.81,0.84,r)*(1.0-smoothstep(0.85,0.875,r));
-          vec3 col=mix(uColor,uTip,clamp(tip+innerTip*0.65,0.0,1.0));
-          float alpha=(body*(0.085+0.21*streak)+tip*(0.34+0.16*uBoost)+innerTip*0.14)*(1.0+0.32*uBoost);
-          gl_FragColor=vec4(col,alpha);
+          vec3 col=mix(uColor,uTip,clamp(tip+innerTip*0.72,0.0,1.0));
+          float alpha=(body*(0.115+0.27*streak)+tip*(0.46+0.20*uBoost)+innerTip*0.18)*(1.0+0.34*uBoost);
+          gl_FragColor=vec4(col,min(alpha,0.88));
         }`
     })
   );

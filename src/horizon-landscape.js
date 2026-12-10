@@ -307,11 +307,12 @@ export function createHorizonLandscape(kind = 'harbor', seed = 47, layer = 0) {
   const isCanyon = kind === 'canyon';
   const hasShoreWet = !['canyon', 'volcano', 'wildfire'].includes(kind);
   const hasDistantLights = ['harbor', 'canal', 'citadel', 'rain'].includes(kind);
-  material.customProgramCacheKey = () => `nc-horizon-strata-v3-${kind}-${cfg.layer}`;
+  material.customProgramCacheKey = () => `nc-horizon-strata-v4-${kind}-${cfg.layer}`;
   material.onBeforeCompile = shader => {
     const begin = '#include <begin_vertex>';
     const color = '#include <color_fragment>';
     const roughness = '#include <roughnessmap_fragment>';
+    const emissiveFrag = '#include <emissivemap_fragment>';
     if (!shader.vertexShader.includes(begin) || !shader.fragmentShader.includes(color)) return;
     shader.vertexShader = 'varying vec3 vHorWorld, vHorNormal;\n' + shader.vertexShader.replace(begin, begin + `
       vHorWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
@@ -321,30 +322,33 @@ export function createHorizonLandscape(kind = 'harbor', seed = 47, layer = 0) {
       .replace(color, color + `
         float hSteep = clamp(1.0 - max(0.0, vHorNormal.y), 0.0, 1.0);
         float hRad = length(vHorWorld.xz);
-        float strataWarp = sin(vHorWorld.x * 0.03 + vHorWorld.z * 0.025) * 1.9 + cos(vHorWorld.x * 0.075 - vHorWorld.z * 0.06) * 0.65;
-        float strataWave = sin(vHorWorld.y * 0.44 + strataWarp);
-        float fineStrata = sin(vHorWorld.y * 1.32 + strataWarp * 0.85);
-        float strataBand = mix(0.86, 1.14, 0.5 + 0.5 * strataWave) * mix(0.94, 1.06, 0.5 + 0.5 * fineStrata);
+        float warpA = sin(vHorWorld.x * 0.024 + vHorWorld.z * 0.019) * 3.4 + cos(vHorWorld.x * 0.063 - vHorWorld.z * 0.051) * 1.45;
+        float warpB = sin(vHorWorld.z * 0.041 - vHorWorld.x * 0.037 + warpA * 0.45) * 1.85;
+        float strataWarp = warpA + warpB;
+        float strataWave = sin(vHorWorld.y * 0.31 + strataWarp) * 0.62 + cos(vHorWorld.y * 0.77 - warpB * 1.2 + vHorWorld.x * 0.04) * 0.38;
+        float fineStrata = sin(vHorWorld.y * 1.18 + strataWarp * 1.15 - vHorWorld.z * 0.055);
+        float strataBand = mix(0.89, 1.11, 0.5 + 0.5 * strataWave) * mix(0.95, 1.05, 0.5 + 0.5 * fineStrata);
         float ridgeDetail = 0.90 + 0.14 * sin(vHorWorld.x * 0.11 + vHorWorld.z * 0.09) + 0.06 * cos(vHorWorld.x * 0.27 - vHorWorld.z * 0.23);
         float gully = pow(0.5 + 0.5 * sin(vHorWorld.x * 0.085 - vHorWorld.z * 0.095 + strataWarp * 0.45), 3.0);
         float creviceShadow = mix(1.0, 0.78, smoothstep(0.24, 0.74, hSteep) * (0.42 + 0.58 * sin(vHorWorld.x * 0.19 + vHorWorld.z * 0.21)));
-        diffuseColor.rgb *= mix(1.0, strataBand, smoothstep(0.10, 0.52, hSteep)) * ridgeDetail * creviceShadow * mix(1.0, 0.88, gully * hSteep);
+        diffuseColor.rgb *= mix(1.0, strataBand, smoothstep(0.14, 0.58, hSteep)) * ridgeDetail * creviceShadow * mix(1.0, 0.88, gully * hSteep);
         ${hasShoreWet ? `
           float hWet = (1.0 - smoothstep(${(seaLevel - 0.4).toFixed(2)}, ${(seaLevel + 2.6).toFixed(2)}, vHorWorld.y)) * smoothstep(${(seaLevel - 2.4).toFixed(2)}, ${(seaLevel - 0.2).toFixed(2)}, vHorWorld.y);
           diffuseColor.rgb *= mix(1.0, 0.68, hWet * 0.65);
         ` : ''}
         ${isCanyon ? `
-          float ironBand = pow(0.5 + 0.5 * sin(vHorWorld.y * 0.74 + strataWarp * 0.42), 3.0);
+          float ironBand = pow(0.5 + 0.5 * sin(vHorWorld.y * 0.68 + strataWarp * 0.52), 3.0);
           float ochreShelf = smoothstep(0.68, 0.95, 0.5 + 0.5 * cos(vHorWorld.y * 0.34 - strataWarp * 0.2));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.45, 0.27), ironBand * smoothstep(0.20, 0.65, hSteep) * 0.34);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.72, 0.52), ochreShelf * (1.0 - hSteep) * 0.18);
         ` : ''}
         ${isVolcano ? `
-          float fissureNoise = sin(vHorWorld.x * 0.17 + vHorWorld.z * 0.21) * cos(vHorWorld.x * 0.11 - vHorWorld.z * 0.15);
-          float calderaZone = smoothstep(28.0, 1.0, abs(vHorWorld.y - 10.0)) * smoothstep(0.66, 0.93, fissureNoise);
-          float summitVent = smoothstep(42.0, 82.0, vHorWorld.y) * smoothstep(0.32, 0.86, 0.5 + 0.5 * sin(vHorWorld.x * 0.14 - vHorWorld.z * 0.12 + strataWarp * 0.8));
-          float lavaRill = smoothstep(24.0, 68.0, vHorWorld.y) * pow(gully, 2.2) * smoothstep(0.24, 0.62, hSteep);
-          diffuseColor.rgb += vec3(1.0, 0.32, 0.06) * calderaZone * 0.48 + vec3(1.15, 0.36, 0.05) * (summitVent * 0.62 + lavaRill * 0.46);
+          float lavaWarp = sin(vHorWorld.x * 0.055 + vHorWorld.z * 0.048) * 2.4 + cos(vHorWorld.x * 0.11 - vHorWorld.z * 0.095) * 1.1;
+          float crackA = 1.0 - smoothstep(0.0, 0.14, abs(sin(vHorWorld.x * 0.095 - vHorWorld.z * 0.082 + lavaWarp)));
+          float crackB = 1.0 - smoothstep(0.0, 0.11, abs(sin(vHorWorld.x * 0.16 + vHorWorld.z * 0.14 - lavaWarp * 0.85)));
+          float lavaVein = max(crackA * smoothstep(0.18, 0.62, hSteep), crackB * 0.65) * smoothstep(14.0, 74.0, vHorWorld.y);
+          float summitRim = smoothstep(56.0, 92.0, vHorWorld.y) * (0.45 + 0.55 * crackA);
+          diffuseColor.rgb += vec3(0.95, 0.22, 0.03) * (lavaVein * 0.52 + summitRim * 0.58);
         ` : ''}
         ${isWildfire ? `
           float emberZone = smoothstep(24.0, -2.0, vHorWorld.y) * smoothstep(0.74, 0.96, sin(vHorWorld.x * 0.21 + 0.5) * cos(vHorWorld.z * 0.19 - 0.3));
@@ -364,6 +368,17 @@ export function createHorizonLandscape(kind = 'harbor', seed = 47, layer = 0) {
         vec3 rimTint = ${isWarm ? 'vec3(0.76, 0.52, 0.42)' : isCold ? 'vec3(0.70, 0.86, 0.97)' : 'vec3(0.42, 0.56, 0.68)'};
         diffuseColor.rgb = mix(diffuseColor.rgb, rimTint, clamp(hRim * 0.26 + valleyMist * 0.24 + farHaze * 0.38, 0.0, 0.62));
       `)
+      .replace(emissiveFrag, emissiveFrag + (isVolcano ? `
+        float emSteep = clamp(1.0 - max(0.0, vHorNormal.y), 0.0, 1.0);
+        float emWarp = sin(vHorWorld.x * 0.055 + vHorWorld.z * 0.048) * 2.4 + cos(vHorWorld.x * 0.11 - vHorWorld.z * 0.095) * 1.1;
+        float emCrackA = 1.0 - smoothstep(0.0, 0.12, abs(sin(vHorWorld.x * 0.095 - vHorWorld.z * 0.082 + emWarp)));
+        float emCrackB = 1.0 - smoothstep(0.0, 0.09, abs(sin(vHorWorld.x * 0.16 + vHorWorld.z * 0.14 - emWarp * 0.85)));
+        float emVein = max(emCrackA * smoothstep(0.18, 0.60, emSteep), emCrackB * 0.55 * smoothstep(0.24, 0.65, emSteep)) * smoothstep(14.0, 74.0, vHorWorld.y);
+        float emSummit = smoothstep(60.0, 96.0, vHorWorld.y) * (0.42 + 0.58 * emCrackA);
+        vec3 moltenHot = vec3(2.15, 0.34, 0.03) * (emSummit * 1.15 + emVein * 1.25);
+        vec3 moltenCore = vec3(2.55, 0.92, 0.14) * pow(clamp(emVein * 0.9 + emSummit * 0.65, 0.0, 1.0), 2.8);
+        totalEmissiveRadiance += moltenHot + moltenCore;
+      ` : ''))
       .replace(roughness, roughness + `
         ${isCold ? 'roughnessFactor = mix(roughnessFactor, 0.42, smoothstep(0.0, 0.28, 1.0 - hSteep) * 0.55);' : 'roughnessFactor = clamp(roughnessFactor + hSteep * 0.05, 0.32, 0.99);'}
         ${hasShoreWet ? `

@@ -984,6 +984,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
       uReflectionMatrix:{value:new THREE.Matrix4()},
       uReflectionStrength:{value:0},
       uWashPos:{value:new THREE.Vector3(0,0,0)},
+      uWashPos2:{value:new THREE.Vector3(0,0,0)},
       uImpactPos:{value:new THREE.Vector4(0,0,-999,0)},
       uShoreTex:{value:shoreTex},
       uBoatPos:{value:new THREE.Vector4(0,0,0,0)},
@@ -1038,6 +1039,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
       uniform sampler2D uReflectionMap;
       uniform float uReflectionStrength;
       uniform vec3 uWashPos;
+      uniform vec3 uWashPos2;
       uniform vec4 uImpactPos;
       uniform sampler2D uShoreTex;
       uniform vec4 uBoatPos;
@@ -1125,6 +1127,20 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
           vec2 dir=(vWorldPos.xz-uWashPos.xy)/max(.1,washD);
           float radialSlope=(ripple*.45+washCapillary-ringSlope);
           n=normalize(n+vec3(dir.x*radialSlope,0.,dir.y*radialSlope));
+        }
+        if(uWashPos2.z>.01){
+          float washD2=length(vWorldPos.xz-uWashPos2.xy);
+          if(washD2<22.){
+            float washStr2=clamp(uWashPos2.z,0.0,1.35);
+            float washRingR2=4.8+washStr2*1.4;
+            float falloff2=1.-smoothstep(2.,22.,washD2);
+            float ripple2=sin(washD2*2.3-t*14.6)*falloff2*uWashPos2.z;
+            float aer2=exp(-pow((washD2-washRingR2)*0.92,2.0));
+            washAeration=max(washAeration,aer2);
+            vec2 dir2=(vWorldPos.xz-uWashPos2.xy)/max(.1,washD2);
+            float radial2=(ripple2*.45+sin(washD2*4.6-t*23.5)*0.32*falloff2*washStr2-(washD2-washRingR2)*aer2*0.55*washStr2);
+            n=normalize(n+vec3(dir2.x*radial2,0.,dir2.y*radial2));
+          }
         }
         float impAge=t-uImpactPos.z;
         if(uImpactPos.w>.01&&impAge>=0.&&impAge<2.6){

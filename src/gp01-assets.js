@@ -511,7 +511,7 @@ export class GP01Assets {
       activeLiveryId = liveryId || 'stock';
       const spec = getLiverySpec(activeLiveryId);
       const isStock = spec.id === 'stock';
-      const tintHex = isStock ? (isKyrie ? '#e8faff' : '#fff3e2') : spec.tintHex;
+      const tintHex = isStock ? (isKyrie ? '#b4ecff' : '#ffd098') : spec.tintHex;
       const fallbackHex = isStock ? signaturePaintHexForPilot(pilotId) : spec.tintHex;
       for (const m of paintMaterials) {
         if (!m?.color) continue;
@@ -646,16 +646,16 @@ export class GP01Assets {
                   emissive: m.emissive,
                   emissiveMap: m.emissiveMap,
                   emissiveIntensity: m.emissiveIntensity,
-                  roughness: 0.28,
-                  metalness: 0.04,
+                  roughness: 0.34,
+                  metalness: 0.08,
                   transparent: m.transparent,
                   opacity: m.opacity,
                   side: m.side,
                   vertexColors: m.vertexColors,
                   clearcoat: 0.78,
-                  clearcoatRoughness: 0.14,
+                  clearcoatRoughness: 0.22,
                   ior: 1.5,
-                  reflectivity: 0.68,
+                  reflectivity: 0.62,
                 });
                 n.name = m.name;
                 n.userData = { ...m.userData };
@@ -688,8 +688,8 @@ export class GP01Assets {
                 if (finishAirframePaint(n)) {
                   if (n.isMeshPhysicalMaterial) {
                     n.clearcoat = 0.78;
-                    n.clearcoatRoughness = 0.14;
-                    n.roughness = 0.28;
+                    n.clearcoatRoughness = 0.22;
+                    n.roughness = 0.34;
                   }
                   paintMats.push(n);
                 }

@@ -306,7 +306,7 @@ function finishFacade(material, kind, interiorUniforms) {
         vec3 glassTint=mix(${pal.glassTint}*0.78,${pal.glassTint}*1.38,skyReflect);
         facadeRoomColor=mix(vec3(1.),ceilingGlow*1.12,occupied*.55);
         facadeRoomLight=clamp((.35+.65*backWall-.18*ceiling+.10*floorShade+fixture*.44+ceilingStrips*.24)*(1.-blinds*.52)*(1.-curtain*.35)*mix(.42,1.18,occupied),.18,1.32);
-        facadeInteriorGlow=screenGlow*(.55+.45*occupied)+ceilingGlow*blinds*occupied*.18;
+        facadeInteriorGlow=(screenGlow*(.65+.52*occupied)+ceilingGlow*blinds*occupied*.24)*1.24;
         vec3 litRoom=roomBase+ceilingGlow*(fixture*.58+ceilingStrips*.36)+screenGlow*.75+ceilingGlow*blinds*occupied*.14;
         if(uHasInteriorAtlas>.5){
           float roomCell=floor(mod(floor(roomVariant*6.0),6.0));
@@ -319,7 +319,7 @@ function finishFacade(material, kind, interiorUniforms) {
           vec3 cyclesRoom=bakedRoom*mix(vec3(1.0),biomeTint,0.28)*(.38+.62*occupied)*(1.0-curtain*.36)*(1.0-blinds*.72);
           cyclesRoom+=screenGlow*.48+ceilingGlow*blinds*occupied*.16;
           litRoom=mix(litRoom,cyclesRoom,0.88);
-          facadeInteriorGlow+=cyclesRoom*(.36+.42*occupied);
+          facadeInteriorGlow+=cyclesRoom*(.46+.52*occupied);
           facadeRoomColor=mix(facadeRoomColor,max(cyclesRoom*1.45,vec3(.25)),.65);
           facadeRoomLight=clamp(mix(facadeRoomLight,dot(cyclesRoom,vec3(.299,.587,.114))*2.05+.42,.68),.22,1.45);
         }

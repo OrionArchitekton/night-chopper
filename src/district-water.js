@@ -273,7 +273,7 @@ export function enhanceDistrictWater(material, kind = 'harbor', options = {}) {
       )
       .replace(
         'float valid=edge.x*edge.y*uReflectionStrength;',
-        'float grazingMask=smoothstep(0.035,0.22,abs(V.y))*(0.32+0.68*fresnel);\n          float valid=edge.x*edge.y*uReflectionStrength*grazingMask;'
+        'float grazingMask=smoothstep(0.020,0.16,abs(V.y))*(0.46+0.54*fresnel);\n          float valid=edge.x*edge.y*uReflectionStrength*grazingMask;'
       )
       .replace(
         'vec3 col=mix(base,skyRef,',

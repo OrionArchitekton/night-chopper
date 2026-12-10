@@ -783,9 +783,17 @@ export class FlightView {
       const washPower = separation < 22 ? clamp(1 - separation / 22, 0, 1) * (p.boosting ? 1.35 : 1) : 0;
       this.world?.setTreeWash?.(p.x, p.y, p.z, washPower);
       this.renderSettings.washX = p.x; this.renderSettings.washY = p.y; this.renderSettings.washZ = p.z; this.renderSettings.washPower = washPower;
-      const waterU = this.world?.group?.getObjectByName('Animated open water')?.material?.uniforms?.uWashPos;
+      const waterUniforms = this.world?.group?.getObjectByName('Animated open water')?.material?.uniforms;
+      const waterU = waterUniforms?.uWashPos;
       const acousticPulse = 1 + (this.acousticTelemetry?.bladeSlapPulse ?? 0) * .28 + (this.acousticTelemetry?.subBass ?? 0) * .16;
       if (waterU) { const overWater = surface < 1.05 && separation < 26; waterU.value.set(p.x, p.z, overWater ? clamp(1 - separation / 26, 0, 1) * (p.boosting ? 1.3 : 1) * acousticPulse : 0); }
+      if (waterUniforms?.uWashPos2) {
+        const p2 = this.game?.coop?.enabled && this.game.coop.mode === 'dual' && !this.game.player2?.downed ? this.game.player2 : null;
+        if (p2) {
+          const s2 = this.game.altitudeLimits(p2.x, p2.z, p2.y, 0).surface, sep2 = Math.max(0, p2.y - s2);
+          waterUniforms.uWashPos2.value.set(p2.x, p2.z, s2 < 1.05 && sep2 < 26 ? clamp(1 - sep2 / 26, 0, 1) * (p2.boosting ? 1.3 : 1) : 0);
+        } else waterUniforms.uWashPos2.value.set(0, 0, 0);
+      }
       if (!plane && separation < 14 && !this.settings.reduceMotion && simDt > 0) {
         this._downwashVfxTimer = (this._downwashVfxTimer || 0) - simDt;
         if (this._downwashVfxTimer <= 0) {

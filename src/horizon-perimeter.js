@@ -452,15 +452,16 @@ export function buildHorizonPerimeter(ctx, world, mission) {
     while (coniferCrowns.length + cypressCrowns.length + snagItems.length < targetTrees && attempts < targetTrees * 7) {
       attempts++;
       const angle = random() * TAU;
-      const rad = 162 + random() * 68;
+      const rad = 162 + random() * 44;
       const tx = Math.cos(angle) * rad;
       const tz = Math.sin(angle) * rad;
       if (kind === 'snow' && tz < -118 && Math.abs(tx) < 185) continue;
-      const ty = sampleTerrainY(tx, tz) - 0.85;
-      if (ty < seaLevel + 2.2) continue;
-      const maxTreeAlt = kind === 'snow' ? 38 : kind === 'citadel' ? 28 : 42;
+      if ((kind === 'harbor' || kind === 'canal') && tz < -105 && Math.abs(tx) < 195) continue;
+      const ty = sampleTerrainY(tx, tz) - 1.35;
+      if (ty < seaLevel + 2.4) continue;
+      const maxTreeAlt = kind === 'snow' ? 38 : kind === 'citadel' ? 28 : 40;
       if (ty > maxTreeAlt) continue;
-      if (sampleSlope(tx, tz) > 0.42) continue;
+      if (sampleSlope(tx, tz) > 0.28) continue;
 
       const scale = 1.05 + random() * 0.95;
       if (kind === 'citadel') {
@@ -1148,6 +1149,30 @@ export function buildHorizonPerimeter(ctx, world, mission) {
 
   if (coniferTrunks.length || coniferCrowns.length || cypressCrowns.length || snagItems.length) {
     const pTreeMat = registerMat(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92, metalness: 0 }));
+    const isColdTree = kind === 'snow' || kind === 'glacier';
+    const isWarmTree = kind === 'canyon' || kind === 'wildfire' || kind === 'volcano' || kind === 'citadel';
+    const treeHazeCol = isWarmTree ? 'vec3(0.72, 0.50, 0.40)' : isColdTree ? 'vec3(0.68, 0.84, 0.95)' : 'vec3(0.36, 0.50, 0.64)';
+    pTreeMat.customProgramCacheKey = () => `nc-perimeter-tree-haze-v1-${kind}`;
+    pTreeMat.onBeforeCompile = shader => {
+      if (!shader.vertexShader.includes('#include <begin_vertex>') || !shader.fragmentShader.includes('#include <color_fragment>')) return;
+      shader.vertexShader = 'varying vec3 vPerTreeW;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 ptw = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          ptw = instanceMatrix * ptw;
+        #endif
+        vPerTreeW = (modelMatrix * ptw).xyz;`
+      );
+      shader.fragmentShader = 'varying vec3 vPerTreeW;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float ptRad = length(vPerTreeW.xz);
+        float ptMist = exp(-max(0.0, vPerTreeW.y + 2.0) * 0.048);
+        float ptFar = smoothstep(168.0, 245.0, ptRad);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${treeHazeCol}, clamp(ptMist * 0.24 + ptFar * 0.48, 0.0, 0.68));`
+      );
+    };
     addInstanced('remaster-perimeter-trunks', cylGeo, pTreeMat, coniferTrunks, 'high', false);
     if (coniferCrowns.length) {
       const coniferGeo = registerGeo(createConiferCrownGeometry());
