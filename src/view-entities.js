@@ -53,6 +53,7 @@ function attachStageExtrasVisuals(view, mission, mod) {
     view.studioRemaster = mod.createStudioGraphicsRemaster(view.world, mission, {
       quality: view.qualityTier ?? view.qualityLevel ?? 'high',
       compatibility: view.compatibility,
+      holidayLights: Boolean(view.settings?.holidayLights),
       mapHazardModels: view.mapHazardModels
     });
     view.scene.add(view.studioRemaster.group);

@@ -225,6 +225,7 @@ export function attachCoopToGame(game, opts = {}) {
     handlePlayerDamage,
     computeCoopMvpAwards,
   };
+  game.emit?.('coopJoined', { pilot: p2Pilot, callsign: p2.callsign, mode });
   return game.coop;
 }
 

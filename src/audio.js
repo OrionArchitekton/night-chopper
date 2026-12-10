@@ -185,7 +185,13 @@ export const RADIO_CALLOUT_CATALOG = Object.freeze({
   rad_fireline: { id: 'rad_fireline', file: 'rad_fireline.ogg', priority: 'critical', durationSec: 1.65, captionText: 'Fireline advancing! Drop retardant.', events: ['firebreakWarn'] },
   rad_whiteout: { id: 'rad_whiteout', file: 'rad_whiteout.ogg', priority: 'critical', durationSec: 1.65, captionText: 'Whiteout squall! Instruments only.', events: ['frostlineWhiteout', 'whiteoutPulse'] },
   rad_emp_warn: { id: 'rad_emp_warn', file: 'rad_emp_warn.ogg', priority: 'critical', durationSec: 1.40, captionText: 'EMP charge detected!', events: ['lateMissionEmpTelegraph'] },
-  rad_mission_win: { id: 'rad_mission_win', file: 'rad_mission_win.ogg', priority: 'tactical', durationSec: 1.50, captionText: 'Sector clear. Good flying.', events: ['win', 'campaignVictory'] }
+  rad_mission_win: { id: 'rad_mission_win', file: 'rad_mission_win.ogg', priority: 'tactical', durationSec: 1.50, captionText: 'Sector clear. Good flying.', events: ['win', 'campaignVictory'] },
+  rad_p2_joined: { id: 'rad_p2_joined', file: 'rad_p2_joined.ogg', priority: 'tactical', durationSec: 2.35, captionText: 'Bluejay on wing! Niko and Kyrie, clear the skies!', events: ['coopJoined'] },
+  rad_p2_down: { id: 'rad_p2_down', file: 'rad_p2_down.ogg', priority: 'critical', durationSec: 2.30, captionText: 'Wingman down! Hover over the beacon to revive!', events: ['playerDowned'] },
+  rad_p2_revived: { id: 'rad_p2_revived', file: 'rad_p2_revived.ogg', priority: 'tactical', durationSec: 2.25, captionText: 'Awesome save! Both choppers back in action!', events: ['playerRevived'] },
+  rad_wingman_highfive: { id: 'rad_wingman_highfive', file: 'rad_wingman_highfive.ogg', priority: 'tactical', durationSec: 2.20, captionText: 'Wingman high-five! Full shields and boost!', events: ['wingmanHighFive'] },
+  rad_coop_save: { id: 'rad_coop_save', file: 'rad_coop_save.ogg', priority: 'tactical', durationSec: 2.20, captionText: 'Great teamwork, pilots! Crew safe on deck!', events: ['rescueCelebration'] },
+  rad_boss_finish: { id: 'rad_boss_finish', file: 'rad_boss_finish.ogg', priority: 'tactical', durationSec: 2.35, captionText: 'Target down! Way to fly, Sunbird and Bluejay!', events: ['bossDown'] }
 });
 
 const EVENT_TO_RADIO_CALLOUT = Object.freeze(
@@ -352,6 +358,7 @@ export const AUDIO_EVENT_CONTRACT = Object.freeze({
   wingmatePrompt: { cue: 'wingmateJoined', spatial: false },
   wingmateRelay: { cue: 'wingmateRelay', spatial: true },
   wingmanHighFive: { cue: 'wingmateRelay', spatial: true },
+  coopJoined: { cue: 'wingmateJoined', spatial: false },
   playerDowned: { cue: 'hit', spatial: true },
   playerRevived: { cue: 'perfectRescue', spatial: true },
   zoneUnlocked: { cue: 'zoneUnlocked', spatial: true }
@@ -2168,6 +2175,22 @@ export class AudioEngine {
         }
       } else if (this._sampleLoops[`district:${cueId}`]) {
         this._sampleLoops[`district:${cueId}`].setVolume(0, 0.25);
+      }
+    }
+    const targetMusicStem = this.musicEnabled
+      ? ((this._suiteMode === 'hangar' || this._harmony?.beatless)
+        ? 'score_hangar_loop'
+        : ((this._bossActive || this._threat?.boss) ? 'score_boss_loop' : 'score_mission_loop'))
+      : null;
+    for (const stemId of ['score_hangar_loop', 'score_mission_loop', 'score_boss_loop']) {
+      if (stemId === targetMusicStem) {
+        const handle = ensureLoop(`music:${stemId}`, stemId, this.musicBus);
+        if (handle) {
+          const stemGain = stemId === 'score_hangar_loop' ? 0.68 : (stemId === 'score_boss_loop' ? 0.84 : 0.76);
+          handle.setVolume(stemGain, 0.55);
+        }
+      } else if (this._sampleLoops[`music:${stemId}`]) {
+        this._sampleLoops[`music:${stemId}`].setVolume(0, 0.45);
       }
     }
   }
