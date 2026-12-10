@@ -1248,28 +1248,26 @@ export class FlightGame {
     onEnemyKilledExpansion(this,e);
     clearExpiredZoneLocks(this);
   }
-  damage(amount,source=null){
-    if(this.coop?.enabled&&this.coopEngine?.handlePlayerDamage){
-      this.coopEngine.handlePlayerDamage(this,this.player,amount,source);
-      return;
-    }
-    const p=this.player;if(this.state!=='playing'||p.invulnerable>0||p.shield>0)return;
+  damage(amount,source=null,target=this.player){
+    const p=target||this.player;
+    const isP2=Boolean(this.player2&&p===this.player2);
+    if(this.state!=='playing'||!p||p.downed||p.invulnerable>0||p.shield>0)return false;
     const calmScale=this.assist?.calmHazards&&source?.hazard?.5:1;
     const value=amount*this.rules.damage*calmScale;
-    if(this.assist?.autoGuard&&value>=p.hp&&p.shieldCd<=0){
-      p.shield=3.4+(this.loadoutEffects?.shieldDurationBonus??0);
-      p.shieldCd=16*(this.loadoutEffects?.shieldCooldownMult??1);
-      this.emit('shield',{autoGuard:true,text:'CO-PILOT AUTO-GUARD · SHIELD ENGAGED'});
-      return;
+    if(this.assist?.autoGuard&&value>=p.hp&&(p.shieldCd??0)<=0){
+      p.shield=3.4+(isP2?0:(this.loadoutEffects?.shieldDurationBonus??0));
+      p.shieldCd=16*(isP2?1:(this.loadoutEffects?.shieldCooldownMult??1));
+      this.emit('shield',{autoGuard:true,...(this.coop?.enabled?{player:isP2?2:1}:{}),x:p.x,y:p.y,z:p.z,text:'CO-PILOT AUTO-GUARD · SHIELD ENGAGED'});
+      return false;
     }
     p.hp=Math.max(0,p.hp-value);this.damageTaken+=value;this.lastDamageTime=this.time;if(value>0){this.cleanPickupStreak=0;if(this.cargo>0){this.tookDamageWithCargo=true;if(this.sarState){this.sarState.cleanChainStreak=0;this.sarState.chainMultiplier=1.0;}}}onDamageExpansion(this,value);p.invulnerable=.65;p.hitFlash=.3;this.combo=0;
-    if(this.rookieGraceReady&&p.hp>0&&p.hp<p.maxHp*.22){
+    if(!isP2&&this.rookieGraceReady&&p.hp>0&&p.hp<p.maxHp*.22){
       this.rookieGraceReady=false;
       p.shield=Math.max(p.shield,2.2);p.invulnerable=Math.max(p.invulnerable,1.2);p.flareActive=Math.max(p.flareActive,.65);
       for(const s of this.shots)if(s.enemy&&airDistance(s,p)<28)s.dead=true;
       this.emit('flare',{x:p.x,y:p.y,z:p.z,angle:p.angle,cleared:1,text:'EMERGENCY AUTO-GUARD ENGAGED'});
     }
-    if(p.hp>0&&value>=12){
+    if(!isP2&&p.hp>0&&value>=12){
       if(this.hoverTarget){
         p.winchStrain=Math.max(p.winchStrain??0,3.2);
       }else if(source&&Number.isFinite(source.x)&&Number.isFinite(source.z)){
@@ -1281,8 +1279,13 @@ export class FlightGame {
       }
     }
     if(value>0&&breakRescueStreak(this.contract))this.emit('contractReset',{text:'Clean pair reset. Start again at the next pickup.'});
-    this.emit('hit',{x:p.x,z:p.z,y:p.y,sourceX:source?.x,sourceZ:source?.z});
-    if(p.hp>0)return;
+    this.emit('hit',{x:p.x,z:p.z,y:p.y,sourceX:source?.x,sourceZ:source?.z,...(this.coop?.enabled?{player:isP2?2:1}:{})});
+    if(p.hp>0)return true;
+    if(this.coop?.enabled&&this.coop.mode==='dual'&&this.coopEngine?.handleZeroHull){
+      const res=this.coopEngine.handleZeroHull(this,p,source);
+      if(this.state==='defeat')finishContract(this.contract);
+      return res;
+    }
     if(this.assist?.infiniteLives){
       p.hp=p.maxHp;p.energy=100;p.invulnerable=3.5;p.shield=Math.max(p.shield,1.8);
       p.rotorStress=0;p.avionicsGlitch=0;p.winchStrain=0;p.icing=0;
@@ -1526,8 +1529,10 @@ export class FlightGame {
           }
         }
         if(e.dead)continue;
-        if(e.pass)resolveInterceptorPass(this,e,this.lives===lives?previousPlayer:p,movingPhase);
-        else if(e.type!=='shield'&&airDistance(e,p)<4)this.damage(10,{x:e.x,z:e.z});
+        if(e.pass){
+          resolveInterceptorPass(this,e,this.lives===lives?previousPlayer:this.player,movingPhase);
+          if(p2Live&&airDistance(e,p2Live)<4)this.damage(10,{x:e.x,z:e.z},p2Live);
+        }else if(e.type!=='shield'&&airDistance(e,p)<4)this.damage(10,{x:e.x,z:e.z},p);
       }
     }
     const canyonLock=this.earlyMissionSlice?.stage===3?(this.earlyMissionSlice.radarLockProgress??0):0;
@@ -1568,7 +1573,7 @@ export class FlightGame {
     }
   }
   updateShots(dt,previousPlayer=this.player){
-    const p=this.player;
+    const p=this.player, p2Live=this.coop?.enabled&&this.coop.mode==='dual'&&this.player2&&!this.player2.downed?this.player2:null;
     for(const s of this.shots){
       if(s.dead)continue;
       const step=Math.min(dt,s.life);
@@ -1588,10 +1593,11 @@ export class FlightGame {
           setShotVelocity(s);
         }
       }else if(s.enemy&&s.sam&&s.homing==='player'){
-        if((p.flareActive??0)>0){s.homing=null;}
-        else if(!p.lowCover){
-          s.angle=turn(s.angle,angleTo(s,p),step*1.9);
-          s.pitch=turn(s.pitch,elevationTo(s,p),step*1.9);
+        const samTarget=p2Live&&(p.downed||airDistance(s,p2Live)<airDistance(s,p))?p2Live:p;
+        if((samTarget.flareActive??0)>0){s.homing=null;}
+        else if(!samTarget.lowCover){
+          s.angle=turn(s.angle,angleTo(s,samTarget),step*1.9);
+          s.pitch=turn(s.pitch,elevationTo(s,samTarget),step*1.9);
           setShotVelocity(s);
         }
       }
@@ -1599,8 +1605,10 @@ export class FlightGame {
       s.x+=s.vx*step;s.y+=s.vy*step;s.z+=s.vz*step;
       let first=worldEntry(start,s,this),victim=null;
       if(s.enemy){
-        const t=sphereEntry(start,s,p,previousPlayer,p.shield>0?5:2.5);
-        if(t<first){first=t;victim=p;}
+        if(!p.downed){
+          const t=sphereEntry(start,s,p,previousPlayer,p.shield>0?5:2.5);
+          if(t<first){first=t;victim=p;}
+        }
       }else {
         for(const e of this.enemies){
           if(e.dead)continue;
@@ -1826,9 +1834,11 @@ export class FlightGame {
     this.emit('contractComplete',{reward:pts,text:`Contract complete · +${pts}`});
   }
   deliverCargo(){
-    if(this.state!=='playing'||this.cargo<=0||!this.inBaseServiceZone)return;
+    const p2Cargo=this.coop?.enabled&&this.coop.mode==='dual'?(this.player2?.cargo||0):0;
+    const count=Math.max(0,this.cargo-p2Cargo);
+    if(this.state!=='playing'||count<=0||!this.inBaseServiceZone)return;
     if(this.aircraft==='airplane'?this.baseVisit:this.baseProgress<1||Math.hypot(this.player.vx,this.player.vz)>=8)return;
-    const count=this.cargo,squadBonus=count>=2?(count-1)*150:0;
+    const squadBonus=count>=2?(count-1)*150:0;
     this.syncSarState();
     const zoneKind=this.activeServiceZoneKind();
     const chainBefore=this.chainMultiplier||1;
@@ -1837,7 +1847,7 @@ export class FlightGame {
     this.tookDamageWithCargo=false;
     this.delivered+=count;
     this._addScore(Math.round((count*500+squadBonus)*chainBefore));
-    this.cargo=0;this.baseProgress=0;
+    this.cargo=Math.max(0,this.cargo-count);this.baseProgress=0;
     onCleanOffloadExpansion(this,count);
     if(count>=2||this.missionOverhaul){
       const repairBase=this.missionOverhaul?Math.min(34,count*12):Math.min(25,count*8);
@@ -1847,6 +1857,8 @@ export class FlightGame {
     }
     for(const r of this.rescues){
       if(r.status!=='aboard')continue;
+      r.p1Aboard=0;
+      if((r.p2Aboard||0)>0)continue;
       r.status='safe';
       r.visibleSurvivors=0;
       this.awardContract(scoreContractDelivery(this.contract,r.index));
@@ -1858,7 +1870,7 @@ export class FlightGame {
       const playerName=PILOTS[this.pilot]?.name||'Lead';
       this.emit('siblingCallout',{speaker:this.relay.pilot,callsign:sibCall,channel:'banter',text:`${sibCall}: Clean deck offload, ${playerName} - pads clear for next run!`});
     }
-    if(this.hotExtractionActive&&this.rescuedCount===this.totalRescues&&(!this.mission.boss||this.bossDefeated)){
+    if(this.hotExtractionActive&&this.cargo===0&&this.rescuedCount===this.totalRescues&&(!this.mission.boss||this.bossDefeated)){
       if(!this.hotExtractionBonusAwarded&&this.hotExtractionTimer>0){
         this.hotExtractionBonusAwarded=true;
         const bonus=1000+Math.round(this.hotExtractionTimer*15);
@@ -1893,10 +1905,10 @@ export class FlightGame {
     this.wave++;
     const bonus=600+this.wave*150;
     this._addScore(this.cargo*500+bonus);
-    this.delivered+=this.cargo;this.cargo=0;this.baseProgress=0;this.bossWarning=0;this.bossDefeated=false;this.bossSpawned=false;
+    this.delivered+=this.cargo;this.cargo=0;if(this.player2)this.player2.cargo=0;this.baseProgress=0;this.bossWarning=0;this.bossDefeated=false;this.bossSpawned=false;
     const p=this.player;
     p.hp=Math.min(p.maxHp,p.hp+35);p.rockets=Math.min(this.maxRockets,p.rockets+3);p.invulnerable=Math.max(p.invulnerable,2.2);
-    for(const r of this.rescues){r.status='waiting';r.progress=0;r.boardingProgress=0;r.remainingEvacuees=r.evacuees??1;r.visibleSurvivors=r.remainingEvacuees;r._shelterBonusAwarded=false;r.attemptDamage=null;r._tickAt=-Infinity;}
+    for(const r of this.rescues){r.status='waiting';r.p1Aboard=0;r.p2Aboard=0;r.progress=0;r.boardingProgress=0;r.remainingEvacuees=r.evacuees??1;r.visibleSurvivors=r.remainingEvacuees;r._shelterBonusAwarded=false;r.attemptDamage=null;r._tickAt=-Infinity;}
     this.sarState=createSarMissionState(this.missionDef||this.mission,{aircraft:this.aircraft,cabinCapacity:this.cabinCapacity,upgrades:this.upgrades,tacticalMod:this.tacticalMod,instantBoarding:this.difficulty==='rookie'});
     this.destructibles=this.spawnDestructibles();
     this.radarSuppressedTimer=0;
@@ -1928,7 +1940,11 @@ export class FlightGame {
   completeMission(forceExfil=false){
     if(this.state!=='playing'||this.totalRescues===0||this.rescuedCount<this.totalRescues||(this.mission.boss&&!this.bossDefeated))return;
     if(this.endless){this.advanceEndlessWave();return;}
-    if(!forceExfil&&this.hotExtractionEnabled&&this.cargo>0&&!this.hotExtractionActive&&dist(this.player,this.mission.base)>=this.baseRadius){
+    if(!forceExfil&&this.hotExtractionActive&&this.cargo>0)return;
+    const p2Carry=this.coop?.enabled&&this.coop.mode==='dual'?(this.player2?.cargo||0):0;
+    const p1Away=(this.cargo-p2Carry)>0&&dist(this.player,this.mission.base)>=this.baseRadius;
+    const p2Away=p2Carry>0&&this.player2&&dist(this.player2,this.mission.base)>=this.baseRadius;
+    if(!forceExfil&&this.hotExtractionEnabled&&this.cargo>0&&!this.hotExtractionActive&&(p1Away||p2Away)){
       this.startHotExtraction();return;
     }
     // Defeat the map's boss, then the final pickup completes the objective
@@ -1943,8 +1959,8 @@ export class FlightGame {
     if(this.missionOverhaul&&this.damageTaken===0&&!this.zeroCasualtyBonus){
       this.zeroCasualtyBonus=this._addScore(500);
     }
-    this._addScore(this.cargo*500);this.cargo=0;this.delivered=this.totalRescues;this.baseProgress=0;this.bossWarning=0;this.activeWarning=null;
-    for(const r of this.rescues){r.status='safe';r.visibleSurvivors=0;}
+    this._addScore(this.cargo*500);this.cargo=0;if(this.player2)this.player2.cargo=0;this.delivered=this.totalRescues;this.baseProgress=0;this.bossWarning=0;this.activeWarning=null;
+    for(const r of this.rescues){r.status='safe';r.p1Aboard=0;r.p2Aboard=0;r.visibleSurvivors=0;}
     const final=this.stage===MISSIONS.length-1;
     finishContract(this.contract);
     this.state=final?'victory':'complete';
@@ -2075,6 +2091,7 @@ export class FlightGame {
           const urgent=firstBoardHere&&r.urgentUntil>0&&this.time<=r.urgentUntil;
           r.status=stepRes.shelterCleared?'aboard':'waiting';
           r.visibleSurvivors=r.status==='waiting'?Math.max(0,r.remainingEvacuees??0):0;
+          r.p1Aboard=(r.p1Aboard||0)+stepRes.boardedNow;
           this.cargo+=stepRes.boardedNow;
           if(this.cabinFull&&this.loadoutEffects?.bulkheadCabinGuard){
             p.shield=Math.max(p.shield,1.8);
@@ -2208,7 +2225,8 @@ export class FlightGame {
       this.refillClock+=dt;p.hp=Math.min(p.maxHp,p.hp+dt*12);p.energy=Math.min(100,p.energy+dt*18);
       p.rotorStress=0;p.avionicsGlitch=0;p.winchStrain=0;
       if(this.refillClock>=2){this.refillClock=0;p.rockets=Math.min(this.maxRockets,p.rockets+1);}
-      if(this.cargo>0){this.baseProgress+=dt/(this.hotExtractionActive?(this.missionOverhaul?2.2:.75):1.25);if(this.baseProgress>=1)this.deliverCargo();}
+      const p1Cargo=Math.max(0,this.cargo-(this.coop?.enabled&&this.coop.mode==='dual'?(this.player2?.cargo||0):0));
+      if(p1Cargo>0){this.baseProgress+=dt/(this.hotExtractionActive?(this.missionOverhaul?2.2:.75):1.25);if(this.baseProgress>=1)this.deliverCargo();}
     }else{this.baseProgress=0;this.refillClock=0;}
     if(this.bossWarning>0){this.bossWarning-=dt;if(this.bossWarning<=0){
       const position=this.bossSpawnPosition();

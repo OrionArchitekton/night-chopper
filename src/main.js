@@ -30,7 +30,7 @@ const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSav
 let progress=readProgress(stored),saveStatus=initialSave.status,qualityController;
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),riskMod=savedChoice(RISK_MODIFIERS,stored.riskMod,'none'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view=null,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
-let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopLoading=false,lastP1WasdAt=0,paintTarget='p1';
+let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopLoading=false,paintTarget='p1';
 let graphicsRecovery='ready',rebindGraphicsRestored=null,recoveryAudioHold=false,transition=null,entrySnapshot=null;
 let viewReady=false,viewInitPromise=null,pendingLaunch=null,highEffectsRequested=false,hitstopElapsed=0;
 let recentPickup = null;
@@ -1888,7 +1888,7 @@ function handleEvents(){for(const e of game.drainEvents()){
     input?.rumble?.(0.28,0.18,90);
   }
   else if(e.type==='hit'){
-    flashDamageArc(e);input?.rumble?.(0.55,0.35,160);
+    flashDamageArc(e);input?.rumble?.(0.55,0.35,160,e.player||1);
   }
   else if(e.type==='crit'){
     hitConfirmTimer=Math.max(hitConfirmTimer,0.14);
@@ -1989,16 +1989,18 @@ function frame(now){
       accumulator=Math.max(0,Math.min(accumulator+dt,.12));
       frameAim=view.aimAt(input.mouse.x,input.mouse.y);
       const ks=input.keys;
-      if(ks&&(ks.has('KeyW')||ks.has('KeyA')||ks.has('KeyS')||ks.has('KeyD')))lastP1WasdAt=now;
       if(!game.coop?.enabled&&!coopLoading&&ks){
         const explicitP2=ks.has('Enter')||ks.has('Slash')||ks.has('Numpad0')||ks.has('NumpadEnter');
-        const arrowWhileWasd=(now-lastP1WasdAt)<3000&&(ks.has('ArrowUp')||ks.has('ArrowDown')||ks.has('ArrowLeft')||ks.has('ArrowRight'));
-        if(explicitP2||arrowWhileWasd){coopMode='dual';ensureCoopAttached(game,'dual',true);}
+        const p1WasdHeld=ks.has('KeyW')||ks.has('KeyA')||ks.has('KeyS')||ks.has('KeyD');
+        const simultaneousWasdArrows=p1WasdHeld&&(ks.has('ArrowUp')||ks.has('ArrowDown')||ks.has('ArrowLeft')||ks.has('ArrowRight'));
+        if(explicitP2||simultaneousWasdArrows){coopMode='dual';ensureCoopAttached(game,'dual',true);}
       }
       let controls=accumulator>=1/60?{...input.sample(frameAim),closeCamera:settings.camera!=='overview'}:{};
       if(game.coop?.enabled&&coopMod&&accumulator>=1/60){
         const pair=coopMod.sampleCoopInputs(input,game.coop,dt);
-        controls={...controls,...pair.p1,p2:pair.p2,closeCamera:settings.camera!=='overview'};
+        controls=coopMod.mergeCoopFrameControls
+          ?coopMod.mergeCoopFrameControls(controls,pair,settings.camera!=='overview')
+          :{...controls,p1:{...controls},p2:pair.p2,closeCamera:settings.camera!=='overview'};
       }
       if(Math.hypot(controls.moveX||0,controls.moveZ||0)>0.08||Math.abs(controls.vertical||0)>0.05||controls.firing||controls.rocket||controls.boost){
         activeFlightInputSec+=dt;
@@ -2019,6 +2021,7 @@ function frame(now){
         if(typeof consumeEdgeControls==='function')consumeEdgeControls(controls);
         if(typeof consumeOneShotControls==='function')consumeOneShotControls(controls);
         else if(controls){controls.rocket=false;controls.shield=false;controls.flare=false;controls.suppress=false;controls.coolant=false;controls.wingmateCmd=false;controls.wingmateDoctrine=false;controls.radioChoice=null;controls.wheelTrimDelta=0;}
+        if(controls?.p1){controls.p1.rocket=false;controls.p1.shield=false;controls.p1.flare=false;}
         if(controls?.p2){controls.p2.rocket=false;controls.p2.shield=false;controls.p2.flare=false;}
       }handleEvents();
       if(game.pendingDraft&&game.state==='playing')showEndlessDraft();

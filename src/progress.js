@@ -160,12 +160,14 @@ export function readProgress(saved = {}) {
   const campaignVictory = source.campaignVictory === true || anyVictory;
   const aceUnlocked = source.aceUnlocked === true || anyVictory;
   const livery = normalizeLivery(source.livery, aceUnlocked);
+  const p2Livery = normalizeLivery(source.p2Livery, aceUnlocked);
   return {
     saveSchemaVersion: SAVE_SCHEMA_VERSION,
     best: integer(source.best, 0, 1e9),
     campaignVictory,
     aceUnlocked,
     livery,
+    p2Livery,
     assist: cleanAssist(source.assist),
     endless: cleanEndless(source.endless),
     stormSurge: cleanStormSurge(source.stormSurge),

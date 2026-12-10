@@ -149,6 +149,15 @@ export function sampleCoopInputs(input, coopState, dt = 1 / 60) {
   };
 }
 
+export function mergeCoopFrameControls(baseControls = {}, pair = {}, closeCamera = true) {
+  return {
+    ...baseControls,
+    p1: { ...baseControls },
+    p2: pair?.p2 || {},
+    closeCamera,
+  };
+}
+
 export function attachCoopToGame(game, opts = {}) {
   if (!game) return null;
   const mode = opts.mode === 'gunner' ? 'gunner' : 'dual';
@@ -197,6 +206,7 @@ export function attachCoopToGame(game, opts = {}) {
     callsign: PILOTS[p2Pilot]?.callsign || 'BLUEJAY',
     aircraft: p2Aircraft,
     gunnerAngle: 0,
+    cargo: 0,
   };
 
   // Replace AI relay wingman with live Player 2 in Co-Op
@@ -224,6 +234,7 @@ export function attachCoopToGame(game, opts = {}) {
   game.coopEngine = {
     stepCoopTick,
     handlePlayerDamage,
+    handleZeroHull,
     computeCoopMvpAwards,
   };
   game.emit?.('coopJoined', { pilot: p2Pilot, callsign: p2.callsign, mode });
@@ -270,18 +281,10 @@ function triggerWingmanHighFive(game, p1, p2) {
   return true;
 }
 
-export function handlePlayerDamage(game, target, amount, source = null) {
-  if (!game?.coop?.enabled || !target || target.downed || target.invulnerable > 0 || target.shield > 0) return false;
-  if (game.state !== 'playing') return true;
+export function handleZeroHull(game, target, source = null) {
+  if (!game?.coop?.enabled || !target || game.state !== 'playing') return false;
   const isP2 = target === game.player2;
   const partner = isP2 ? game.player : game.player2;
-  const dmg = amount * (game.rules?.damage ?? 1);
-  target.hp = Math.max(0, target.hp - dmg);
-  target.invulnerable = 0.65;
-  target.hitFlash = 0.3;
-  game.damageTaken = (game.damageTaken || 0) + dmg;
-  game.emit('hit', { x: target.x, y: target.y, z: target.z, sourceX: source?.x, sourceZ: source?.z, player: isP2 ? 2 : 1 });
-  if (target.hp > 0) return true;
 
   if (game.assist?.infiniteLives) {
     target.hp = target.maxHp;
@@ -318,6 +321,7 @@ export function handlePlayerDamage(game, target, amount, source = null) {
     game.emit('lose');
     return true;
   }
+  game.rookieGraceReady = game.difficulty === 'rookie';
   const base = game.mission?.base || { x: 0, y: 1.5, z: 54 };
   const resetCraft = (c, ox) => {
     c.x = clamp((base.x ?? 0) + ox, WORLD.minX + 10, WORLD.maxX - 10);
@@ -333,6 +337,30 @@ export function handlePlayerDamage(game, target, amount, source = null) {
   game.hazards = [];
   game.emit('respawn', { text: 'SQUAD RESPAWNED AT HOME BASE · CREW SAFE!' });
   return true;
+}
+
+export function handlePlayerDamage(game, target, amount, source = null) {
+  if (!game?.coop?.enabled || !target || target.downed || target.invulnerable > 0 || target.shield > 0) return false;
+  if (typeof game.damage === 'function') {
+    return game.damage(amount, source, target);
+  }
+  if (game.state !== 'playing') return true;
+  const isP2 = target === game.player2;
+  const calmScale = game.assist?.calmHazards && source?.hazard ? 0.5 : 1;
+  const dmg = amount * (game.rules?.damage ?? 1) * calmScale;
+  if (game.assist?.autoGuard && dmg >= target.hp && (target.shieldCd ?? 0) <= 0) {
+    target.shield = 3.4;
+    target.shieldCd = 16;
+    game.emit('shield', { autoGuard: true, player: isP2 ? 2 : 1, x: target.x, y: target.y, z: target.z, text: 'CO-PILOT AUTO-GUARD · SHIELD ENGAGED' });
+    return false;
+  }
+  target.hp = Math.max(0, target.hp - dmg);
+  target.invulnerable = 0.65;
+  target.hitFlash = 0.3;
+  game.damageTaken = (game.damageTaken || 0) + dmg;
+  game.emit('hit', { x: target.x, y: target.y, z: target.z, sourceX: source?.x, sourceZ: source?.z, player: isP2 ? 2 : 1 });
+  if (target.hp > 0) return true;
+  return handleZeroHull(game, target, source);
 }
 
 function stepReviveCheck(game, downed, rescuer, dt) {
@@ -392,7 +420,7 @@ export function stepCoopTick(game, dt, controls = {}) {
   if (!game?.coop?.enabled || game.state !== 'playing') return;
   const p1 = game.player;
   const p2 = game.player2;
-  const p1Input = controls.p1 || {};
+  const p1Input = controls.p1 || controls;
   const p2Input = controls.p2 || {};
   const coop = game.coop;
   const link = game.coopLink;
@@ -579,6 +607,8 @@ export function stepCoopTick(game, dt, controls = {}) {
             r.status = cleared ? 'aboard' : 'waiting';
             r.visibleSurvivors = cleared ? 0 : r.remainingEvacuees;
             if (!cleared) r.progress = 0;
+            r.p2Aboard = (r.p2Aboard || 0) + boarded;
+            p2.cargo = (p2.cargo || 0) + boarded;
             game.cargo = (game.cargo || 0) + boarded;
             game.totalRescued = (game.totalRescued || 0) + boarded;
             game.coopStats.p2.rescues += boarded;
@@ -600,15 +630,24 @@ export function stepCoopTick(game, dt, controls = {}) {
     }
     const base = game.mission?.base;
     if (base && dist(p2, base) <= 14) {
-      if ((game.cargo || 0) > 0) {
-        const count = game.cargo;
+      const p2Cargo = Math.min(game.cargo || 0, p2.cargo || 0);
+      const p2Speed = Math.hypot(p2.vx || 0, p2.vz || 0);
+      const p2InAlt = typeof game.inBaseAltitudeRange === 'function' ? game.inBaseAltitudeRange(p2.y) : (p2.y <= 22);
+      if (p2Cargo > 0 && p2InAlt && p2Speed < 10) {
+        const count = p2Cargo;
         const squadBonus = count >= 2 ? (count - 1) * 150 : 0;
         game.delivered = (game.delivered || 0) + count;
         game._addScore?.(count * 500 + squadBonus);
-        game.cargo = 0;
-        game.baseProgress = 0;
+        p2.cargo = 0;
+        game.cargo = Math.max(0, (game.cargo || 0) - count);
         for (const r of game.rescues || []) {
-          if (r.status === 'aboard') { r.status = 'safe'; r.visibleSurvivors = 0; }
+          if ((r.p2Aboard || 0) > 0) {
+            r.p2Aboard = 0;
+            if (r.status === 'aboard' && !(r.p1Aboard > 0)) {
+              r.status = 'safe';
+              r.visibleSurvivors = 0;
+            }
+          }
         }
         p2.hp = Math.min(p2.maxHp, p2.hp + Math.min(28, count * 10));
         p1.hp = Math.min(p1.maxHp, p1.hp + Math.min(18, count * 6));
@@ -619,8 +658,18 @@ export function stepCoopTick(game, dt, controls = {}) {
         });
         game.emit('rescueCelebration', { count, x: p2.x, y: p2.y, z: p2.z });
         if (game.rescuedCount === game.totalRescues && (!game.mission?.boss || game.bossDefeated)) {
-          game.hotExtractionActive = false;
-          game.completeMission?.(true);
+          if (game.cargo === 0) {
+            if (game.hotExtractionActive && !game.hotExtractionBonusAwarded && game.hotExtractionTimer > 0) {
+              game.hotExtractionBonusAwarded = true;
+              const bonus = 1000 + Math.round(game.hotExtractionTimer * 15);
+              game._addScore?.(bonus);
+              game.emit('hotExfilComplete', { bonus, text: `HOT EXTRACTION COMPLETE · +${bonus}` });
+            }
+            game.hotExtractionActive = false;
+            game.completeMission?.(true);
+            return;
+          }
+          game.completeMission?.();
           return;
         }
       }
@@ -644,12 +693,15 @@ export function stepCoopTick(game, dt, controls = {}) {
       if (airDistance(s, p2) < 3.6 || airDistance(s, prevP2) < 3.0) {
         s.dead = true;
         if (p2.shield > 0) game.emit('shieldHit', { x: s.x, y: s.y, z: s.z });
+        else if (typeof game.damage === 'function') game.damage(s.damage || 12, s, p2);
         else handlePlayerDamage(game, p2, s.damage || 12, s);
       }
     }
     for (const h of game.hazards || []) {
       if (h.hit && h.age - dt < h.delay && airDistance(p2, h) < (h.r || 10)) {
-        handlePlayerDamage(game, p2, h.damage ?? 24, h);
+        const hSrc = { x: h.x, z: h.z, hazard: true };
+        if (typeof game.damage === 'function') game.damage(h.damage ?? 24, hSrc, p2);
+        else handlePlayerDamage(game, p2, h.damage ?? 24, hSrc);
       }
     }
   }

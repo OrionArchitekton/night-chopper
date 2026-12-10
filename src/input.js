@@ -530,18 +530,20 @@ export class FlightInput {
       if (!pads) return false;
       const connected = [];
       for (const pad of pads) {
-        if (pad?.connected && pad?.vibrationActuator && typeof pad.vibrationActuator.playEffect === 'function') {
-          connected.push(pad);
-        }
+        if (pad?.connected) connected.push(pad);
       }
       if (!connected.length) return false;
-      const targets = padTarget === 1
-        ? [connected[0]]
-        : padTarget === 2
-          ? [connected[1] || connected[0]]
-          : connected;
+      let targets;
+      if (padTarget === 1) {
+        targets = this.coopActive && connected.length === 1 ? [] : [connected[0]];
+      } else if (padTarget === 2) {
+        targets = connected.length >= 2 ? [connected[1]] : (this.coopActive ? [connected[0]] : []);
+      } else {
+        targets = connected;
+      }
       let fired = false;
       for (const pad of targets) {
+        if (!pad?.vibrationActuator || typeof pad.vibrationActuator.playEffect !== 'function') continue;
         pad.vibrationActuator
           .playEffect('dual-rumble', {
             startDelay: 0,
@@ -610,31 +612,43 @@ export class FlightInput {
 
     let activePad = null;
     let chosenIndex = -1;
-    for (let idx = 0; idx < pads.length; idx++) {
-      const pad = pads[idx];
-      if (hasPadActivity(pad)) {
-        activePad = pad;
-        chosenIndex = pad.index ?? idx;
-        break;
+    if (this.coopActive) {
+      const connectedPads = [];
+      for (let idx = 0; idx < pads.length; idx++) {
+        if (pads[idx]?.connected) connectedPads.push({ pad: pads[idx], idx });
       }
-    }
-    if (!activePad && this._activeGamepadIndex >= 0) {
+      // Hybrid Co-Op rule: 1 pad belongs to P2 (P1 stays keyboard/mouse/touch); 2+ pads => pad 0=P1, pad 1=P2
+      if (connectedPads.length >= 2) {
+        activePad = connectedPads[0].pad;
+        chosenIndex = activePad.index ?? connectedPads[0].idx;
+      }
+    } else {
       for (let idx = 0; idx < pads.length; idx++) {
         const pad = pads[idx];
-        if (pad?.connected && (pad.index ?? idx) === this._activeGamepadIndex) {
-          activePad = pad;
-          chosenIndex = this._activeGamepadIndex;
-          break;
-        }
-      }
-    }
-    if (!activePad) {
-      for (let idx = 0; idx < pads.length; idx++) {
-        const pad = pads[idx];
-        if (pad?.connected) {
+        if (hasPadActivity(pad)) {
           activePad = pad;
           chosenIndex = pad.index ?? idx;
           break;
+        }
+      }
+      if (!activePad && this._activeGamepadIndex >= 0) {
+        for (let idx = 0; idx < pads.length; idx++) {
+          const pad = pads[idx];
+          if (pad?.connected && (pad.index ?? idx) === this._activeGamepadIndex) {
+            activePad = pad;
+            chosenIndex = this._activeGamepadIndex;
+            break;
+          }
+        }
+      }
+      if (!activePad) {
+        for (let idx = 0; idx < pads.length; idx++) {
+          const pad = pads[idx];
+          if (pad?.connected) {
+            activePad = pad;
+            chosenIndex = pad.index ?? idx;
+            break;
+          }
         }
       }
     }

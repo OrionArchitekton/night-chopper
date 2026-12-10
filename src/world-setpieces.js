@@ -32,7 +32,7 @@ function sampleFrostlinePose(time) {
   };
 }
 
-function bakeParts(entries) {
+function bakeParts(entries, { keepUv = false } = {}) {
   const m4 = new THREE.Matrix4();
   const pv = new THREE.Vector3();
   const qv = new THREE.Quaternion();
@@ -42,7 +42,7 @@ function bakeParts(entries) {
   const list = entries.map(({ geo, color = '#ffffff', pos = [0, 0, 0], scale = [1, 1, 1], rot = [0, 0, 0] }) => {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const k of Object.keys(g.attributes)) {
-      if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      if (k !== 'position' && k !== 'normal' && !(keepUv && k === 'uv')) g.deleteAttribute(k);
     }
     pv.set(...pos);
     ev.set(...rot);
@@ -625,7 +625,7 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
       { geo: ribbonGeo, color: '#ff9d3b', pos: [6, 4.1, -16], scale: [16.5, 6.8, 1], rot: [0, -0.15, 0] },
       { geo: ribbonGeo, color: '#ff5226', pos: [28, 3.6, 4], scale: [13.5, 5.8, 1], rot: [0, -0.78, 0] },
       { geo: ribbonGeo, color: '#ff7d30', pos: [28, 3.4, 4], scale: [12.5, 5.2, 1], rot: [0, 0.65, 0] },
-    ]));
+    ], { keepUv: true }));
     ribbonGeo.dispose();
     const firelineUniforms = {
       uTime: { value: 0 },
