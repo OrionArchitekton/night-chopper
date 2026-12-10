@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { GP01Assets } from './gp01-assets.js';
 import { createProjectileMeshes } from './projectile-meshes.js';
 import { framePortraitHangar } from './portrait-hangar.js';
-import { SoftwareRenderer } from './software-renderer.js';
 import { createHelicopter } from './world.js';
 import { createAirplane } from './airplane.js';
 import { createFlightEffects } from './flight-effects.js';
@@ -210,8 +209,25 @@ export class FlightView {
       this.compatibility = false;
       registerAtlasRenderer(this.renderer);
     } catch {
-      this.renderer = new SoftwareRenderer(canvas); this.compatibility = true;
+      const compatState = { w: canvas?.width || innerWidth || 1280, h: canvas?.height || innerHeight || 720, pr: 1 };
+      this.renderer = {
+        domElement: canvas,
+        shadowMap: {},
+        info: { render: { triangles: 0, calls: 0 } },
+        setSize(w, h) { compatState.w = w; compatState.h = h; },
+        setPixelRatio(pr) { compatState.pr = pr; },
+        render() {},
+        dispose() {}
+      };
+      this.compatibility = true;
       document.body.classList.add('compatibility');
+      import('./software-renderer.js').then(({ SoftwareRenderer }) => {
+        if (this.disposed) return;
+        const sr = new SoftwareRenderer(canvas);
+        sr.setPixelRatio?.(compatState.pr);
+        sr.setSize?.(compatState.w, compatState.h, false);
+        this.renderer = sr;
+      }).catch(() => {});
     }
     this.isSoftwareGl = !this.compatibility && detectSoftwareRenderer(this.renderer);
     if (!this.compatibility) installHeightFog();
@@ -524,7 +540,18 @@ export class FlightView {
       this.spawnCallout?.(e.x ?? 0, (e.y ?? 18) + 2.8, e.z ?? 0, e.text || '+400 BREAK', 'boss');
       if (!reduce) { this.vfx?.spawnShockwave?.(e.x ?? 0, e.y ?? 18, e.z ?? 0, '#ffae5c', 22); this.camRecoil = Math.max(this.camRecoil, .85); this.hitStopTimer = .055; }
     } else if (e.type === 'reactiveShockwave' || e.type === 'rescueCelebration') {
-      this.vfx?.spawnShockwave?.(e.x ?? 0, e.y ?? 18, e.z ?? 0, e.type === 'rescueCelebration' ? '#8effcb' : '#ff9b52', e.radius ?? 24);
+      const cx = e.x ?? 0, cy = e.y ?? 18, cz = e.z ?? 0;
+      this.vfx?.spawnShockwave?.(cx, cy, cz, e.type === 'rescueCelebration' ? '#8effcb' : '#ff9b52', e.radius ?? 24);
+      if (e.type === 'rescueCelebration' && (e.count ?? 0) >= 3 && !reduce) {
+        this.vfx?.spawnFirework?.(cx - 4, cy + 4, cz - 2, 'sunbird');
+        this.vfx?.spawnFirework?.(cx + 4, cy + 5, cz + 2, 'bluejay');
+        this.spawnCallout?.(cx, cy + 3.4, cz, `FULL DECK! +${e.count} SAFE`, 'rescue');
+      }
+    } else if (e.type === 'salvoFire' && e.twin) {
+      const tx = e.x ?? 0, ty = e.y ?? 18, tz = e.z ?? 0;
+      this.spawnCallout?.(tx, ty + 3.6, tz, 'TWIN SALVO! +500', 'boss');
+      this.vfx?.spawnShockwave?.(tx, ty, tz, '#ffe270', 34);
+      if (!reduce) { this.vfx?.spawnFirework?.(tx, ty + 4, tz, 'sunbird'); this.camRecoil = Math.max(this.camRecoil, .42); }
     } else if (e.type==='bossDown') {
       const bx = e.x ?? 0, by = e.y ?? 18, bz = e.z ?? 0;
       const surf = this.game?.altitudeLimits(bx, bz, 18, 0).surface ?? 0.5;
@@ -699,8 +726,10 @@ export class FlightView {
       this.renderSettings.washX = 0; this.renderSettings.washY = -999; this.renderSettings.washZ = 0; this.renderSettings.washPower = 0;
       if (this.hazardGlowLight) this.hazardGlowLight.intensity = 0;
       this.winchCable?.update(0, time, null);
+      this._hangarWingman?.update?.(this.helicopter, time, Boolean(this._hangarCoopActive));
       syncViewSlingAndSetPieces(this, null, null, 0, time);
     } else if (p) {
+      if (this._hangarWingman?.group) this._hangarWingman.group.visible = false;
       const portrait = this.width < this.height, focusR = close ? 54 : 74;
       if (this._shadowRadius !== focusR) { this._shadowRadius = focusR; const cam = this.sun.shadow.camera; cam.left = cam.bottom = -focusR; cam.right = cam.top = focusR; cam.updateProjectionMatrix(); }
       const texel = (focusR * 2) / Math.max(512, this.sun.shadow.mapSize?.x || 2048);
@@ -1080,7 +1109,32 @@ export class FlightView {
     this._computeCoopCamera = null;
     this._coopFovBoost = 0;
   }
+  setHangarCoopPreview(active, p2Pilot = 'kyrie') {
+    this._hangarCoopActive = Boolean(active);
+    this._hangarCoopPilot = p2Pilot;
+    if (!this._hangarCoopActive) {
+      if (this._hangarWingman?.group) this._hangarWingman.group.visible = false;
+      return;
+    }
+    if (this._hangarWingman && this._hangarWingman.pilot === p2Pilot) {
+      this._hangarWingman.group.visible = Boolean(this.menu);
+      return;
+    }
+    if (this._hangarWingmanLoading) return;
+    this._hangarWingmanLoading = true;
+    import('./coop-visual.js').then((mod) => {
+      this._hangarWingmanLoading = false;
+      if (this.disposed) return;
+      this._hangarWingman?.dispose?.();
+      this._hangarWingman = mod.createHangarWingmanRig?.(this, this._hangarCoopPilot) || null;
+      if (this._hangarWingman?.group) this._hangarWingman.group.visible = Boolean(this.menu && this._hangarCoopActive);
+    }).catch(() => { this._hangarWingmanLoading = false; });
+  }
   prepareGraphicsRecovery() { return prepareViewGraphicsRecovery(this); }
   restoreGraphics() { return restoreViewGraphics(this); }
-  dispose() { return disposeViewResources(this); }
+  dispose() {
+    this._hangarWingman?.dispose?.();
+    this._hangarWingman = null;
+    return disposeViewResources(this);
+  }
 }

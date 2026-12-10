@@ -482,6 +482,7 @@ function syncMenu(){
   $('menu').querySelectorAll('button[data-coop]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.coop===coopMode)));
   const keyTester=$('coop-key-tester');
   if(keyTester)keyTester.hidden=coopMode==='solo';
+  view?.setHangarCoopPreview?.(coopMode!=='solo',pilot==='niko'?'kyrie':'niko');
   if($('coop-autofire'))$('coop-autofire').checked=Boolean(coopAutoFire);
   setText('dispatch-level', `${daily ? 'DAILY SORTIE' : stormSurge ? 'STORM SURGE' : locked ? 'PREVIEW' : 'MISSION'} ${String(selectedMission + 1).padStart(2, '0')} / ${String(MISSIONS.length).padStart(2, '0')}`);
   const sector = $('sector-sites');
@@ -663,6 +664,7 @@ function completeFlightViewInit(FlightViewCtor){
   }
   const menuStage=patrolMode==='daily'?dailyMutatorForDate().stage:selectedMission;
   created.setMenu(pilot,menuStage,aircraft);
+  created.setHangarCoopPreview?.(coopMode!=='solo',pilot==='niko'?'kyrie':'niko');
   created.warmMissionShaders?.({stage:menuStage,mission:MISSIONS[menuStage]});
   updateDeckReadiness('ready');
   const queued=pendingLaunch;
@@ -1396,7 +1398,8 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
       setText('p2-health',String(pct));
       setText('p2-rockets',String(game.coop.mode==='gunner'?(p.rockets??0):(p2.rockets??0)).padStart(2,'0'));
       if($('p2-hull-fill')){$('p2-hull-fill').style.width=`${pct}%`;$('p2-hull-fill').style.background=p2.downed?'#ffcf6b':pct<30?'#ff885f':'#6ee8ff';}
-      const p2Note=p2.downed?`REVIVE ${Math.round((p2.reviveProgress||0)*100)}%`:game.coop.mode==='gunner'?'ARROWS AIM · ENT':game.coopLink?.active?'LINKED! +25%':p2.aiEscort?'AI ESCORT':'ARROWS · ENT';
+      const syncReady=Boolean(game.coopLink?.active&&(game.coopLink.syncCharge||0)>=1);
+      const p2Note=p2.downed?`REVIVE ${Math.round((p2.reviveProgress||0)*100)}%`:game.coop.mode==='gunner'?'ARROWS AIM · ENT':syncReady?'TWIN SALVO READY!':game.coopLink?.active?`LINKED ${Math.round((game.coopLink.syncCharge||0)*100)}%`:p2.aiEscort?'AI ESCORT':'ARROWS · ENT';
       setText('p2-status',p2Note);
     }
   }

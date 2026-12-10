@@ -641,28 +641,38 @@ function createHolidayBaseLights(world, mission, ownedGeos, ownedMats, ownedInst
     }
   };
 
-  // Hangar roofline eaves (front facing pad + side gables + top beacon star)
-  pushArc(bx - 11.75, 7.82, hz - 9.4, bx - 11.75, 7.82, hz + 9.4, 18, 0.34);
-  pushArc(bx - 22.15, 7.82, hz - 9.4, bx - 11.75, 7.82, hz - 9.4, 9, 0.22);
-  pushArc(bx - 22.15, 7.82, hz + 9.4, bx - 11.75, 7.82, hz + 9.4, 9, 0.22);
-  pushArc(bx - 11.82, 6.82, hz - 6.1, bx - 11.82, 6.82, hz + 6.1, 10, 0.24);
+  if (kind === 'islands') {
+    // Stage 3 Home Base is an aircraft carrier at sea: trim flight deck rails & island tower (zero ocean overhang)
+    const deckY = by + 0.58;
+    pushArc(bx - 10.2, deckY, bz - 12.5, bx - 10.2, deckY, bz + 12.5, 16, 0.16);
+    pushArc(bx + 10.2, deckY, bz - 12.5, bx + 10.2, deckY, bz + 12.5, 16, 0.16);
+    pushArc(bx - 10.2, deckY, bz - 12.5, bx + 10.2, deckY, bz - 12.5, 10, 0.14);
+    pushArc(bx - 10.2, deckY, bz + 12.5, bx + 10.2, deckY, bz + 12.5, 10, 0.14);
+    points.push({ x: bx + 8.6, y: by + 6.4, z: bz + 1.5, scale: 2.1, color: new THREE.Color(2.9, 2.45, 0.9) });
+  } else {
+    // Hangar roofline eaves (front facing pad + side gables + top beacon star)
+    pushArc(bx - 11.75, 7.82, hz - 9.4, bx - 11.75, 7.82, hz + 9.4, 18, 0.34);
+    pushArc(bx - 22.15, 7.82, hz - 9.4, bx - 11.75, 7.82, hz - 9.4, 9, 0.22);
+    pushArc(bx - 22.15, 7.82, hz + 9.4, bx - 11.75, 7.82, hz + 9.4, 9, 0.22);
+    pushArc(bx - 11.82, 6.82, hz - 6.1, bx - 11.82, 6.82, hz + 6.1, 10, 0.24);
 
-  // Home Base helipad apron festive perimeter garland
-  const padCount = 24;
-  for (let i = 0; i < padCount; i++) {
-    const a = (i / padCount) * Math.PI * 2;
-    const r = 10.6;
-    const scallop = Math.abs(Math.sin(a * 4.0)) * 0.22;
-    points.push({
-      x: bx + Math.cos(a) * r,
-      y: by + 0.68 + scallop,
-      z: bz + Math.sin(a) * r,
-      scale: 0.96,
-    });
+    // Home Base helipad apron festive perimeter garland
+    const padCount = 24;
+    for (let i = 0; i < padCount; i++) {
+      const a = (i / padCount) * Math.PI * 2;
+      const r = 10.6;
+      const scallop = Math.abs(Math.sin(a * 4.0)) * 0.22;
+      points.push({
+        x: bx + Math.cos(a) * r,
+        y: by + 0.68 + scallop,
+        z: bz + Math.sin(a) * r,
+        scale: 0.96,
+      });
+    }
+
+    // Festive glowing golden star perched on the Hangar roof corner
+    points.push({ x: bx - 12.1, y: 8.9, z: hz + 8.6, scale: 2.3, color: new THREE.Color(2.9, 2.45, 0.9) });
   }
-
-  // Festive glowing golden star perched on the Hangar roof corner
-  points.push({ x: bx - 12.1, y: 8.9, z: hz + 8.6, scale: 2.3, color: new THREE.Color(2.9, 2.45, 0.9) });
 
   // Also string festive garlands around rooftop rescue helipad parapets so Hangar & flight skyline sparkle
   const sites = world?.rescueSites ?? mission?.sites ?? [];

@@ -864,8 +864,12 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
             vec3 rippleViewSlope=mat3(viewMatrix)*vec3(rippleGradXZ.x,0.0,rippleGradXZ.y);
             normal=normalize(normal-rippleViewSlope*0.022);
           }`)
-        .replace('#include <emissivemap_fragment>',snowSparkle?`#include <emissivemap_fragment>
-          totalEmissiveRadiance+=vec3(0.55,0.82,1.0)*snowSparkle*0.35;`:'#include <emissivemap_fragment>');
+        .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+          if(puddleBasin>0.02){
+            vec3 pV=normalize(cameraPosition-vRoadWorld);
+            float pFres=pow(1.0-max(dot(pV,vec3(0.0,1.0,0.0)),0.0),2.2);
+            totalEmissiveRadiance+=vec3(0.045,0.082,0.125)*puddleBasin*pFres;
+          }${snowSparkle?'\n          totalEmissiveRadiance+=vec3(0.55,0.82,1.0)*snowSparkle*0.35;':''}`);
     };
   }
   if(texturedFacades){

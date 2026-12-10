@@ -213,12 +213,13 @@ export function attachCoopToGame(game, opts = {}) {
     p2HumanActive: !opts.dropInIdle,
     droppedIn: Boolean(opts.droppedIn),
   };
-  game.coopLink = { active: false, distance: 99, seconds: 0, highFiveCd: 0 };
+  game.coopLink = { active: false, distance: 99, seconds: 0, syncCharge: 0, highFiveCd: 0 };
   game.coopStats = {
     p1: { kills: 0, rescues: 0, revives: 0, highFives: 0 },
     p2: { kills: 0, rescues: 0, revives: 0, highFives: 0 },
     linkSeconds: 0,
     highFives: 0,
+    twinSalvos: 0,
   };
   game.coopEngine = {
     stepCoopTick,
@@ -364,10 +365,34 @@ function stepReviveCheck(game, downed, rescuer, dt) {
   }
 }
 
+function triggerTwinSalvo(game, p1, p2, link) {
+  if (!link?.active || (link.syncCharge || 0) < 1 || p1.downed || p2.downed) return false;
+  link.syncCharge = 0;
+  game.coopStats.twinSalvos = (game.coopStats.twinSalvos || 0) + 1;
+  const target = findNearestThreat(game, p1, 95) || findNearestThreat(game, p2, 95);
+  const spread = [-0.14, 0.14];
+  for (const off of spread) {
+    const a1 = (target ? angleTo(p1, target) : p1.angle) + off;
+    const pit1 = target ? elevationTo(p1, target) : 0;
+    game.shoot(p1, a1, { pitch: pit1, damage: 72, speed: 118, rocket: true, shooter: 'p1' });
+    const a2 = (target ? angleTo(p2, target) : p2.angle) + off;
+    const pit2 = target ? elevationTo(p2, target) : 0;
+    game.shoot(p2, a2, { pitch: pit2, damage: 72, speed: 118, rocket: true, shooter: 'p2' });
+  }
+  const pts = game._addScore ? game._addScore(500) : 500;
+  const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5, mz = (p1.z + p2.z) * 0.5;
+  game.emit('salvoFire', {
+    x: mx, y: my, z: mz, twin: true, points: pts,
+    text: `TWIN SALVO! SUNBIRD & BLUEJAY BARRAGE (+${pts})`,
+  });
+  return true;
+}
+
 export function stepCoopTick(game, dt, controls = {}) {
   if (!game?.coop?.enabled || game.state !== 'playing') return;
   const p1 = game.player;
   const p2 = game.player2;
+  const p1Input = controls.p1 || {};
   const p2Input = controls.p2 || {};
   const coop = game.coop;
   const link = game.coopLink;
@@ -504,7 +529,11 @@ export function stepCoopTick(game, dt, controls = {}) {
       p2.fireCd = link.active ? 0.14 : 0.18;
       game.emit('fire', { x: p2.x, y: p2.y, z: p2.z, rail: true });
     }
-    if (p2Input.rocket && p2.rocketCd <= 0 && p2.rockets > 0) {
+    if ((p2Input.rocket || p1Input.rocket) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
+      if (triggerTwinSalvo(game, p1, p2, link)) {
+        p2.rocketCd = 0.85;
+      }
+    } else if (p2Input.rocket && p2.rocketCd <= 0 && p2.rockets > 0) {
       const ang = threat ? angleTo(p2, threat) : p2.angle;
       const pit = threat ? elevationTo(p2, threat) : 0;
       p2.rockets--;
@@ -632,6 +661,7 @@ export function stepCoopTick(game, dt, controls = {}) {
   link.active = bothUp && sep <= 16.5;
   if (link.active) {
     link.seconds = (link.seconds || 0) + dt;
+    link.syncCharge = Math.min(1, (link.syncCharge || 0) + dt * 0.25);
     game.coopStats.linkSeconds += dt;
     game.comboTime = Math.max(game.comboTime || 0, 2.5);
     if (sep <= 6.8 && (p1.boosting || p2.boosting)) {
@@ -639,6 +669,7 @@ export function stepCoopTick(game, dt, controls = {}) {
     }
   } else {
     link.seconds = 0;
+    link.syncCharge = Math.max(0, (link.syncCharge || 0) - dt * 0.08);
   }
 
   // 2-Second Sibling Hover Revive checks (works both directions: P1 revives P2, or P2 revives P1!)
@@ -656,6 +687,7 @@ export function computeCoopMvpAwards(game) {
 
   const pickBadge = (mine, other, who) => {
     if ((mine.revives || 0) >= 1) return { title: 'WINGMAN SAVIOR', detail: `${mine.revives} Sibling Revive${mine.revives > 1 ? 's' : ''}` };
+    if ((s.twinSalvos || 0) >= 1 && who === 2) return { title: 'TWIN BARRAGE ACE', detail: `${s.twinSalvos} Synchronized Salvo${s.twinSalvos > 1 ? 's' : ''}` };
     if ((mine.rescues || 0) >= (other.rescues || 0) && (mine.rescues || 0) > 0) return { title: 'ACE RESCUER', detail: `${mine.rescues} Crew Saved` };
     if ((mine.kills || 0) >= (other.kills || 0) && (mine.kills || 0) > 0) return { title: 'SKY GUARDIAN', detail: `${mine.kills} Threats Cleared` };
     if ((s.highFives || 0) > 0) return { title: 'HIGH-FIVE HERO', detail: `${s.highFives} Wingman Boost${s.highFives > 1 ? 's' : ''}` };

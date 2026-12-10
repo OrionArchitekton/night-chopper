@@ -814,9 +814,39 @@ export function createRoleEnemy(type,compatibility=false,options={}){
   k.cyl(dark,[0,.20,0],[.14,.32,.14],[0,0,0],ventralRadome);
   k.cyl(trim,[0,-.05,0],[.88,.22,.32],[0,0,0],ventralRadome);
   k.box(violet,[0,-.18,0],[1.45,.09,.16],[0,0,0],ventralRadome);
-  // Pulsing EW interference field ring & dome around airframe
-  const domeMat=k.light('#b17aff',.08);
-  const dome=k.mesh(k.geometry('jamDome',()=>new THREE.SphereGeometry(6.8,16,12)),domeMat,[0,-.2,0]);
+  // Pulsing EW interference field ring & holographic hexagonal dome around airframe
+  const domeUniforms=compatibility?null:{uTime:{value:0},uOpacity:{value:0.34}};
+  const domeMat=compatibility
+   ? k.light('#b17aff',.08)
+   : new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,side:THREE.FrontSide,blending:THREE.AdditiveBlending,
+    uniforms:domeUniforms,
+    vertexShader:`varying vec2 vUv; varying vec3 vViewPos; varying vec3 vNormalDir;
+     void main(){
+      vUv=uv;
+      vec4 mv=modelViewMatrix*vec4(position,1.0);
+      vViewPos=-mv.xyz;
+      vNormalDir=normalize(normalMatrix*normal);
+      gl_Position=projectionMatrix*mv;
+     }`,
+    fragmentShader:`uniform float uTime; uniform float uOpacity;
+     varying vec2 vUv; varying vec3 vViewPos; varying vec3 vNormalDir;
+     void main(){
+      vec3 V=normalize(vViewPos);
+      vec3 N=normalize(vNormalDir);
+      float fresnel=pow(1.0-abs(dot(N,V)),2.2);
+      vec2 g=vec2(vUv.x*20.0,vUv.y*10.0);
+      vec2 h1=abs(fract(g)-0.5);
+      vec2 h2=abs(fract(g+vec2(0.5,0.5))-0.5);
+      float hex=min(max(h1.x,h1.y),max(h2.x,h2.y));
+      float lattice=smoothstep(0.41,0.49,hex);
+      float scan=0.55+0.45*sin(vUv.y*18.85-uTime*4.6);
+      vec3 col=mix(vec3(0.56,0.32,0.98),vec3(0.88,0.74,1.0),fresnel*0.65+lattice*0.45);
+      float alpha=(0.03+fresnel*0.36+lattice*0.18*scan)*uOpacity;
+      gl_FragColor=vec4(col,clamp(alpha,0.0,0.62));
+     }`
+   });
+  const dome=k.mesh(k.geometry('jamDome',()=>new THREE.SphereGeometry(6.8,22,16)),domeMat,[0,-.2,0]);
   dome.userData.dynamic=true;dome.castShadow=false;dome.receiveShadow=false;
   const aura=k.mesh(k.geometry('jamAura',()=>new THREE.TorusGeometry(6.8,.14,6,32)),auraMat,[0,-.65,0],[1,1,1],[Math.PI/2,0,0]);
   aura.userData.dynamic=true;
@@ -834,7 +864,12 @@ export function createRoleEnemy(type,compatibility=false,options={}){
    aura.scale.setScalar(pulse);
    auraMat.opacity=reduced?.28:.22+.16*Math.sin(time*5.2);
    dome.scale.setScalar(reduced?1:.96+.06*Math.sin(time*3.6));
-   domeMat.opacity=reduced?.07:.05+.05*Math.sin(time*4.2);
+   if(domeUniforms){
+    domeUniforms.uTime.value=reduced?0:time;
+    domeUniforms.uOpacity.value=reduced?.65:.62+.26*Math.sin(time*4.2);
+   }else{
+    domeMat.opacity=reduced?.07:.05+.05*Math.sin(time*4.2);
+   }
   });
   if(!compatibility){
    attachAtlasEnemyModel(finished,'enemy-jammer',{loader:options.loader,quality:options.quality??'high',preserve:[aura,dome]});

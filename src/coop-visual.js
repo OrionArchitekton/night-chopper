@@ -30,12 +30,42 @@ export function createCoopVisualRig(view, game) {
   const shadow = createAircraftContactShadow();
   group.add(shadow);
 
-  // Energy Shield Dome for P2
-  const shieldGeo = new THREE.SphereGeometry(4.3, 20, 14);
-  const shieldMat = new THREE.MeshBasicMaterial({
-    color: '#6ef2ff', transparent: true, opacity: 0.24, wireframe: view.compatibility,
-    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-  });
+  // Holographic Hexagonal Energy Shield Dome for P2
+  const shieldGeo = new THREE.SphereGeometry(4.3, 24, 16);
+  const shieldUniforms = view.compatibility ? null : { uTime: { value: 0 }, uOpacity: { value: 0.72 } };
+  const shieldMat = view.compatibility
+    ? new THREE.MeshBasicMaterial({
+        color: '#6ef2ff', transparent: true, opacity: 0.24, wireframe: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+      })
+    : new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.FrontSide, blending: THREE.AdditiveBlending,
+        uniforms: shieldUniforms,
+        vertexShader: `varying vec2 vUv; varying vec3 vViewPos; varying vec3 vNormalDir;
+          void main(){
+            vUv=uv;
+            vec4 mv=modelViewMatrix*vec4(position,1.0);
+            vViewPos=-mv.xyz;
+            vNormalDir=normalize(normalMatrix*normal);
+            gl_Position=projectionMatrix*mv;
+          }`,
+        fragmentShader: `uniform float uTime; uniform float uOpacity;
+          varying vec2 vUv; varying vec3 vViewPos; varying vec3 vNormalDir;
+          void main(){
+            vec3 V=normalize(vViewPos);
+            vec3 N=normalize(vNormalDir);
+            float fresnel=pow(1.0-abs(dot(N,V)),2.15);
+            vec2 g=vec2(vUv.x*18.0,vUv.y*9.0);
+            vec2 h1=abs(fract(g)-0.5);
+            vec2 h2=abs(fract(g+vec2(0.5,0.5))-0.5);
+            float hex=min(max(h1.x,h1.y),max(h2.x,h2.y));
+            float lattice=smoothstep(0.41,0.49,hex);
+            float scan=0.55+0.45*sin(vUv.y*16.0-uTime*5.2);
+            vec3 col=mix(vec3(0.32,0.88,1.0),vec3(0.85,0.98,1.0),fresnel*0.6+lattice*0.4);
+            float alpha=(0.04+fresnel*0.44+lattice*0.22*scan)*uOpacity;
+            gl_FragColor=vec4(col,clamp(alpha,0.0,0.72));
+          }`,
+      });
   const shield = new THREE.Mesh(shieldGeo, shieldMat);
   shield.visible = false;
   group.add(shield);
@@ -128,13 +158,24 @@ export function createCoopVisualRig(view, game) {
       const surf = gameState.altitudeLimits?.(p2.x, p2.z, p2.y, 0)?.surface ?? 1.2;
       shadow.position.set(p2.x, surf + 0.14, p2.z);
       shadow.scale.setScalar(clamp(1.15 - Math.max(0, p2.y - surf) * 0.009, 0.55, 1.15));
+      if (searchlightCone?.material?.uniforms) {
+        searchlightCone.visible = !p2.downed;
+        searchlightCone.material.uniforms.uTime.value = reduced ? 0 : time;
+        searchlightCone.material.uniforms.uClearance.value = Math.max(4, p2.y - surf);
+        searchlightCone.material.uniforms.uBoost.value = p2.boosting ? 1 : 0;
+      }
 
       const showShield = !p2.downed && ((p2.shield || 0) > 0 || (p2.invulnerable || 0) > 0.7);
       shield.visible = showShield;
       if (showShield) {
         shield.position.copy(craft.position);
         shield.scale.setScalar((p2.shield || 0) > 0 ? 1.0 : 0.78);
-        shieldMat.opacity = (p2.shield || 0) > 0 ? 0.34 : 0.11;
+        if (shieldUniforms) {
+          shieldUniforms.uTime.value = reduced ? 0 : time;
+          shieldUniforms.uOpacity.value = (p2.shield || 0) > 0 ? 0.92 : 0.36;
+        } else {
+          shieldMat.opacity = (p2.shield || 0) > 0 ? 0.34 : 0.11;
+        }
       }
 
       // Sibling Revive Beacon Ring around whichever pilot is downed
@@ -198,5 +239,80 @@ export function computeCoopCinemaCamera(p1, p2, portrait = false) {
     lookY: midY - lerp(0, 6, spreadT),
     lookZ: midZ + nz * lerp(10, 3, spreadT),
     fovBoost: spreadT * 7.5,
+  };
+}
+
+export function createHangarWingmanRig(view, p2Pilot = 'kyrie') {
+  const group = new THREE.Group();
+  group.name = 'Hangar Co-Op Wingman Preview';
+  const p2Color = PILOTS[p2Pilot]?.color || '#7cd9e9';
+  const fallback = createHelicopter(p2Color);
+  const craft = view.assets ? view.assets.create(`helicopter-${p2Pilot}`, fallback) : fallback;
+  group.add(craft);
+  const searchlightCone = !view.compatibility ? createSearchlightCone() : null;
+  if (searchlightCone) {
+    if (searchlightCone.material?.uniforms?.uColor) searchlightCone.material.uniforms.uColor.value.set('#7ef4ff');
+    searchlightCone.rotation.x = -0.22;
+    craft.add(searchlightCone);
+  }
+  const rotorBlur = !view.compatibility ? createRotorBlurDiscMesh() : null;
+  if (rotorBlur) craft.add(rotorBlur);
+  const shadow = createAircraftContactShadow();
+  group.add(shadow);
+  let disposed = false;
+  view.scene.add(group);
+  return {
+    group,
+    pilot: p2Pilot,
+    update(leadCraft, time, visible = true) {
+      if (disposed) return;
+      group.visible = Boolean(visible && leadCraft);
+      if (!group.visible) return;
+      const reduced = Boolean(view.settings?.reduceMotion);
+      const wide = (view.width || 1280) / Math.max(1, view.height || 720) > 1.2;
+      const sc = wide ? 1.92 : 1.52;
+      craft.position.set(
+        leadCraft.position.x - (wide ? 11.2 : 8.4),
+        leadCraft.position.y + 1.8 + (reduced ? 0 : Math.sin(time * 1.35 + 1.1) * 0.42),
+        leadCraft.position.z - (wide ? 9.6 : 7.8)
+      );
+      craft.rotation.set(
+        reduced ? 0 : 0.03 * Math.sin(time + 0.8),
+        leadCraft.rotation.y + 0.16,
+        -0.055
+      );
+      craft.scale.setScalar(sc);
+      craft.userData.animate?.(time + 0.5, reduced, 0, false);
+      if (craft.userData.rotor) craft.userData.rotor.rotation.y = time * 52;
+      if (craft.userData.tailRotor) craft.userData.tailRotor.rotation.x = time * 68;
+      if (rotorBlur) {
+        const mount = craft.userData.status === 'ready' ? craft.userData.blurMount : null;
+        if (mount && !reduced) {
+          const parent = craft.userData.visual || craft;
+          if (rotorBlur.parent !== parent) parent.add(rotorBlur);
+          rotorBlur.visible = true;
+          rotorBlur.position.set(mount.pos[0], mount.pos[1], mount.pos[2]);
+          rotorBlur.rotation.set(mount.isProp ? 0 : -Math.PI / 2, 0, 0);
+          rotorBlur.scale.setScalar(mount.rad);
+          rotorBlur.material.uniforms.uTime.value = time;
+        } else rotorBlur.visible = false;
+      }
+      if (searchlightCone?.material?.uniforms) {
+        searchlightCone.material.uniforms.uTime.value = reduced ? 0 : time;
+        searchlightCone.material.uniforms.uClearance.value = Math.max(6, craft.position.y - 1.2);
+      }
+      shadow.position.set(craft.position.x, 1.08, craft.position.z);
+      shadow.scale.setScalar(1.75);
+      shadow.material.opacity = 0.24;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      disposeModel(craft);
+      if (searchlightCone) { searchlightCone.geometry?.dispose(); searchlightCone.material?.dispose(); }
+      if (rotorBlur) { rotorBlur.geometry?.dispose(); rotorBlur.material?.dispose(); }
+      shadow.geometry?.dispose(); shadow.material?.dispose();
+      group.removeFromParent();
+    },
   };
 }
