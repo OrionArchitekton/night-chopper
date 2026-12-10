@@ -222,27 +222,49 @@ export function createCoopVisualRig(view, game) {
   };
 }
 
-export function computeCoopCinemaCamera(p1, p2, portrait = false) {
-  const midX = (p1.x + p2.x) * 0.5;
-  const midY = (p1.y + p2.y) * 0.5;
-  const midZ = (p1.z + p2.z) * 0.5;
-  const sep = Math.hypot(p1.x - p2.x, p1.z - p2.z);
+export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false) {
+  const aspect = typeof portraitOrAspect === 'number' && Number.isFinite(portraitOrAspect)
+    ? clamp(portraitOrAspect, 0.45, 2.6)
+    : (portraitOrAspect ? 9 / 16 : 16 / 9);
+  const portrait = aspect < 1;
+  const dx = (p2.x ?? 0) - (p1.x ?? 0);
+  const dy = (p2.y ?? 0) - (p1.y ?? 0);
+  const dz = (p2.z ?? 0) - (p1.z ?? 0);
+  const sep = Math.hypot(dx, dz);
   const spreadT = clamp((sep - 12) / 68, 0, 1);
   // Blend smoothly from P1's heading chase into a north-oriented shared cinema view as brothers spread apart
   const chaseDist = lerp(portrait ? 28 : 24, portrait ? 68 : 58, spreadT);
   const chaseHeight = lerp(portrait ? 13 : 9.5, portrait ? 62 : 50, spreadT);
-  const fx = lerp(Math.sin(p1.angle), 0, clamp(spreadT * 1.4, 0, 1));
-  const fz = lerp(-Math.cos(p1.angle), -1, clamp(spreadT * 1.4, 0, 1));
+  const fx = lerp(Math.sin(p1.angle || 0), 0, clamp(spreadT * 1.4, 0, 1));
+  const fz = lerp(-Math.cos(p1.angle || 0), -1, clamp(spreadT * 1.4, 0, 1));
   const fLen = Math.hypot(fx, fz) || 1;
   const nx = fx / fLen, nz = fz / fLen;
+  const fovBoost = spreadT * 7.5;
+  // Keep both aircraft framed up to actual frustum span; when brothers split wider than the viewport
+  // (especially on 9:16 portrait), weight the camera anchor toward P1 so P1 never drops off-screen.
+  const camSpan = Math.hypot(chaseDist, chaseHeight);
+  const halfTan = Math.tan((((portrait ? 54 : 44) + fovBoost) * 0.5) * (Math.PI / 180));
+  const safeHalfV = camSpan * halfTan * 0.68;
+  const safeHalfH = safeHalfV * aspect;
+  const rx = -nz, rz = nx;
+  const sepAcross = Math.abs(dx * rx + dz * rz);
+  const sepAlong = Math.abs(dx * nx + dz * nz);
+  const p2Weight = Math.min(
+    0.5,
+    sepAcross > 1e-4 ? safeHalfH / sepAcross : 0.5,
+    sepAlong > 1e-4 ? safeHalfV / sepAlong : 0.5
+  );
+  const anchorX = p1.x + dx * p2Weight;
+  const anchorY = p1.y + dy * p2Weight;
+  const anchorZ = p1.z + dz * p2Weight;
   return {
-    camX: midX - nx * chaseDist,
-    camY: midY + chaseHeight,
-    camZ: midZ - nz * chaseDist,
-    lookX: midX + nx * lerp(10, 3, spreadT),
-    lookY: midY - lerp(0, 6, spreadT),
-    lookZ: midZ + nz * lerp(10, 3, spreadT),
-    fovBoost: spreadT * 7.5,
+    camX: anchorX - nx * chaseDist,
+    camY: anchorY + chaseHeight,
+    camZ: anchorZ - nz * chaseDist,
+    lookX: anchorX + nx * lerp(10, 3, spreadT),
+    lookY: anchorY - lerp(0, 6, spreadT),
+    lookZ: anchorZ + nz * lerp(10, 3, spreadT),
+    fovBoost,
   };
 }
 

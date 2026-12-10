@@ -19,6 +19,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -201,11 +202,11 @@ def _measure_ogg(ogg_path: Path) -> dict:
     }
 
 
-def _encode_stem_opus(wav_src: Path, spec: dict, tmp_dir: Path) -> dict:
+def _encode_stem_opus(wav_src: Path, spec: dict, tmp_dir: Path, stage_dir: Path) -> tuple[dict, Path]:
     raw = _decode_to_f32_stereo(wav_src)
     loop_pcm = _make_seamless_loop(raw, spec["trimStartSec"], spec["loopSec"], spec["crossfadeSec"])
     wav_path = tmp_dir / f"{spec['id']}.wav"
-    ogg_path = AUDIO_DIR / spec["file"]
+    ogg_path = stage_dir / spec["file"]
 
     target_db = -3.2
     metrics = None
@@ -254,7 +255,7 @@ def _encode_stem_opus(wav_src: Path, spec: dict, tmp_dir: Path) -> dict:
         raise AssertionError(f"{spec['id']} wrapStepDelta {metrics['wrapStepDelta']} > {MAX_LOOP_WRAP_DELTA}")
 
     raw_bytes = ogg_path.read_bytes()
-    return {
+    entry = {
         "id": spec["id"],
         "cue": spec["id"],
         "file": spec["file"],
@@ -272,9 +273,10 @@ def _encode_stem_opus(wav_src: Path, spec: dict, tmp_dir: Path) -> dict:
         "spk180MonoDeltaDb": metrics["spk180MonoDeltaDb"],
         "sha256": hashlib.sha256(raw_bytes).hexdigest(),
     }
+    return entry, ogg_path
 
 
-def _update_manifest_and_provenance(new_entries: list[dict]) -> None:
+def _prepare_manifest_and_provenance(new_entries: list[dict]) -> tuple[str, str]:
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     new_ids = {e["id"] for e in new_entries}
     cues = [c for c in manifest.get("cues", []) if c["id"] not in new_ids]
@@ -288,7 +290,7 @@ def _update_manifest_and_provenance(new_entries: list[dict]) -> None:
     manifest["totalBytes"] = total_bytes
     manifest["maxPeakDbfs"] = max(float(c["peakDbfs"]) for c in cues)
     manifest["maxTruePeakDbtp"] = max(float(c["truePeakDbtp"]) for c in cues)
-    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest_text = json.dumps(manifest, indent=2) + "\n"
 
     prov = PROVENANCE_PATH.read_text(encoding="utf-8")
     # Update core header summary totals
@@ -335,7 +337,53 @@ def _update_manifest_and_provenance(new_entries: list[dict]) -> None:
     else:
         prov = prov.rstrip() + "\n\n" + stem_block
 
-    PROVENANCE_PATH.write_text(prov, encoding="utf-8")
+    return manifest_text, prov
+
+
+def _atomic_write_bytes(dest: Path, data: bytes) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=str(dest.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, dest)
+    except Exception:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _publish_staged_bank(staged_files: list[tuple[Path, Path]], manifest_text: str, prov_text: str, backup_dir: Path) -> None:
+    targets: list[tuple[Path, bytes]] = [(dest, src.read_bytes()) for src, dest in staged_files]
+    targets.append((MANIFEST_PATH, manifest_text.encode("utf-8")))
+    targets.append((PROVENANCE_PATH, prov_text.encode("utf-8")))
+
+    backups: list[tuple[Path, Path | None]] = []
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    for idx, (dest, _) in enumerate(targets):
+        if dest.exists():
+            snap = backup_dir / f"{idx:02d}-{dest.name}"
+            shutil.copy2(dest, snap)
+            backups.append((dest, snap))
+        else:
+            backups.append((dest, None))
+
+    try:
+        for dest, payload in targets:
+            _atomic_write_bytes(dest, payload)
+    except Exception:
+        for dest, snap in reversed(backups):
+            try:
+                if snap is not None and snap.exists():
+                    _atomic_write_bytes(dest, snap.read_bytes())
+                elif dest.exists():
+                    dest.unlink(missing_ok=True)
+            except Exception:
+                pass
+        raise
 
 
 def main() -> None:
@@ -347,9 +395,22 @@ def main() -> None:
 
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     new_entries: list[dict] = []
+    staged_files: list[tuple[Path, Path]] = []
+
+    if args.wav_dir:
+        missing = [
+            str(Path(args.wav_dir) / f"{spec['id']}.wav")
+            for spec in STEM_SPECS
+            if not (Path(args.wav_dir) / f"{spec['id']}.wav").exists()
+        ]
+        if missing:
+            raise FileNotFoundError(f"Missing pre-rendered stem(s): {', '.join(missing)}")
 
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp_dir = Path(tmp_str)
+        stage_dir = tmp_dir / "staged"
+        backup_dir = tmp_dir / "backup"
+        stage_dir.mkdir(parents=True, exist_ok=True)
         dit = None
         if not args.wav_dir:
             sys.path.insert(0, str(ACE_ROOT))
@@ -374,8 +435,6 @@ def main() -> None:
         for spec in STEM_SPECS:
             if args.wav_dir:
                 wav_src = Path(args.wav_dir) / f"{spec['id']}.wav"
-                if not wav_src.exists():
-                    raise FileNotFoundError(f"Missing pre-rendered stem: {wav_src}")
             else:
                 from acestep.inference import generate_music, GenerationConfig, GenerationParams
 
@@ -412,14 +471,16 @@ def main() -> None:
                 wav_src = Path(wav_path)
                 print(f"ACESTEP_RENDER id={spec['id']} elapsed={time.time()-t1:.2f}s wav={wav_src.name}")
 
-            entry = _encode_stem_opus(wav_src, spec, tmp_dir)
+            entry, staged_ogg = _encode_stem_opus(wav_src, spec, tmp_dir, stage_dir)
             new_entries.append(entry)
+            staged_files.append((staged_ogg, AUDIO_DIR / spec["file"]))
             print(
                 f"STEM_ENCODED id={entry['id']} bytes={entry['bytes']} dur={entry['durationSec']}s "
                 f"tp={entry['truePeakDbtp']}dBTP wrap={entry['wrapStepDelta']}"
             )
 
-    _update_manifest_and_provenance(new_entries)
+        manifest_text, prov_text = _prepare_manifest_and_provenance(new_entries)
+        _publish_staged_bank(staged_files, manifest_text, prov_text, backup_dir)
     print(f"Updated manifest.json & AUDIO-PROVENANCE.md with {len(new_entries)} ACE-Step 1.5 music stems.")
 
 

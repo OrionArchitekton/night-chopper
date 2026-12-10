@@ -234,9 +234,10 @@ export class FlightGame {
       }
     }
     if(this._explicitCabinCapacity==null&&this.sarState){
-      const nextCap=Number.isFinite(fx.cabinCapacity)
+      const baseCap=Number.isFinite(fx.cabinCapacity)
         ? fx.cabinCapacity
         : Math.min(6,4+((this.upgrades?.armor??0)>=2?1:0)+(this.tacticalMod==='heavy_winch'?1:0)+(fx.cabinCapacityBonus??0));
+      const nextCap=baseCap+(this._coopCabinExpanded?2:0);
       this.sarState.cabinCapacity=nextCap;
       this.cabinCapacity=nextCap;
     }
@@ -386,6 +387,7 @@ export class FlightGame {
         s.status=rem===0?'cleared':'waiting';
       }
     }
+    sar.cabinCapacity=Math.max(1,Math.floor(this.cabinCapacity||sar.cabinCapacity||4));
     sar.onboard=Math.max(0,Math.floor(this.cargo||0));
     const relayed=Math.max(0,Math.floor(sar.relayed||0));
     sar.extracted=Math.max(0,sar.totalEvacuees-waitingSum-sar.onboard-relayed);
@@ -1833,6 +1835,23 @@ export class FlightGame {
     const pts=this._addScore(reward);
     this.emit('contractComplete',{reward:pts,text:`Contract complete · +${pts}`});
   }
+  recordShelterCleared(r,perfectMoving=false){
+    if(!r)return;
+    this.awardContract(scoreContractPickup(this.contract,perfectMoving,r.index));
+    onRescueCompletedOverhaul(this,r);
+    onRescueExpansion(this,r);
+  }
+  recordCoopOffload(count,deliveredSites=[],{zoneKind='home',clean=true}={}){
+    if(count<=0)return {offloaded:0,chainMultiplier:this.chainMultiplier||1,bonusPoints:0};
+    this.syncSarState();
+    const res=offloadAtExtractionZone(this.sarState,zoneKind,{clean,count});
+    if(this.cargo-count<=0)this.tookDamageWithCargo=false;
+    onCleanOffloadExpansion(this,count);
+    for(const r of deliveredSites){
+      if(r)this.awardContract(scoreContractDelivery(this.contract,r.index));
+    }
+    return res;
+  }
   deliverCargo(){
     const p2Cargo=this.coop?.enabled&&this.coop.mode==='dual'?(this.player2?.cargo||0):0;
     const count=Math.max(0,this.cargo-p2Cargo);
@@ -1843,11 +1862,11 @@ export class FlightGame {
     const zoneKind=this.activeServiceZoneKind();
     const chainBefore=this.chainMultiplier||1;
     const clean=!this.tookDamageWithCargo;
-    offloadAtExtractionZone(this.sarState,zoneKind,{clean});
-    this.tookDamageWithCargo=false;
+    offloadAtExtractionZone(this.sarState,zoneKind,{clean,count});
+    this.cargo=Math.max(0,this.cargo-count);this.baseProgress=0;
+    if(this.cargo===0)this.tookDamageWithCargo=false;
     this.delivered+=count;
     this._addScore(Math.round((count*500+squadBonus)*chainBefore));
-    this.cargo=Math.max(0,this.cargo-count);this.baseProgress=0;
     onCleanOffloadExpansion(this,count);
     if(count>=2||this.missionOverhaul){
       const repairBase=this.missionOverhaul?Math.min(34,count*12):Math.min(25,count*8);
@@ -1910,6 +1929,7 @@ export class FlightGame {
     p.hp=Math.min(p.maxHp,p.hp+35);p.rockets=Math.min(this.maxRockets,p.rockets+3);p.invulnerable=Math.max(p.invulnerable,2.2);
     for(const r of this.rescues){r.status='waiting';r.p1Aboard=0;r.p2Aboard=0;r.progress=0;r.boardingProgress=0;r.remainingEvacuees=r.evacuees??1;r.visibleSurvivors=r.remainingEvacuees;r._shelterBonusAwarded=false;r.attemptDamage=null;r._tickAt=-Infinity;}
     this.sarState=createSarMissionState(this.missionDef||this.mission,{aircraft:this.aircraft,cabinCapacity:this.cabinCapacity,upgrades:this.upgrades,tacticalMod:this.tacticalMod,instantBoarding:this.difficulty==='rookie'});
+    this.sarState.cabinCapacity=this.cabinCapacity;
     this.destructibles=this.spawnDestructibles();
     this.radarSuppressedTimer=0;
     this.samSuppressedTimer=0;
@@ -2123,9 +2143,7 @@ export class FlightGame {
             this.emit('cabinFull',{x:r.x,y:r.y,z:r.z,remainingEvacuees:r.remainingEvacuees,text:'CABIN FULL - RETURN TO EXTRACTION ZONE TO OFFLOAD'});
           }
           if(stepRes.shelterCleared){
-            this.awardContract(scoreContractPickup(this.contract,perfect&&(r.vx!==0||r.vz!==0),r.index));
-            onRescueCompletedOverhaul(this,r);
-            onRescueExpansion(this,r);
+            this.recordShelterCleared(r,perfect&&(r.vx!==0||r.vz!==0));
           }
           if(this.rescuedCount===this.totalRescues){this.completeMission();return;}
           this.prepareBossEncounter();

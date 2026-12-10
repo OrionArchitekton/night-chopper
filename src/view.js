@@ -207,6 +207,7 @@ export class FlightView {
         else this.renderer.debug.checkShaderErrors = false;
       }
       this.compatibility = false;
+      this.readyPromise = Promise.resolve(this);
       registerAtlasRenderer(this.renderer);
     } catch {
       const compatState = { w: canvas?.width || innerWidth || 1280, h: canvas?.height || innerHeight || 720, pr: 1 };
@@ -221,13 +222,17 @@ export class FlightView {
       };
       this.compatibility = true;
       document.body.classList.add('compatibility');
-      import('./software-renderer.js').then(({ SoftwareRenderer }) => {
-        if (this.disposed) return;
+      const loadSoftwareRenderer = typeof settings?.loadSoftwareRenderer === 'function'
+        ? settings.loadSoftwareRenderer
+        : () => import('./software-renderer.js');
+      this.readyPromise = Promise.resolve().then(loadSoftwareRenderer).then(({ SoftwareRenderer }) => {
+        if (this.disposed) return this;
         const sr = new SoftwareRenderer(canvas);
         sr.setPixelRatio?.(compatState.pr);
         sr.setSize?.(compatState.w, compatState.h, false);
         this.renderer = sr;
-      }).catch(() => {});
+        return this;
+      });
     }
     this.isSoftwareGl = !this.compatibility && detectSoftwareRenderer(this.renderer);
     if (!this.compatibility) installHeightFog();
@@ -739,8 +744,9 @@ export class FlightView {
       const snapX = Math.round(p.x / texel) * texel, snapZ = Math.round(p.z / texel) * texel;
       this.sun.target.position.set(snapX, 0, snapZ); this.sun.position.set(snapX + this._sunOffset.x, this._sunOffset.y, snapZ + this._sunOffset.z);
       const winchTarget = this.game.hoverTarget;
+      const aspect = this.width / Math.max(1, this.height);
       const coopCam = (!celebrating && this.game?.coop?.enabled && this.game.coop.mode === 'dual' && this.game.player2 && this._computeCoopCamera)
-        ? this._computeCoopCamera(p, this.game.player2, portrait) : null;
+        ? this._computeCoopCamera(p, this.game.player2, aspect) : null;
       this._coopFovBoost = coopCam?.fovBoost || 0;
       if (coopCam) {
         this.cameraTarget.set(coopCam.camX, coopCam.camY, coopCam.camZ);

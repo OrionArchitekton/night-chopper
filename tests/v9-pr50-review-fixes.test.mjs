@@ -19,7 +19,9 @@ import { MISSIONS } from '../src/config.js';
 import { createWorld } from '../src/world.js';
 import { createStageSetPieceVisuals } from '../src/world-setpieces.js';
 import { readProgress } from '../src/progress.js';
-import { AudioEngine, RADIO_CALLOUT_CATALOG } from '../src/audio.js';
+import { AudioEngine, RADIO_CALLOUT_CATALOG, dispatchGameAudioEvent } from '../src/audio.js';
+import { computeCoopCinemaCamera } from '../src/coop-visual.js';
+import { FlightView } from '../src/view.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -449,4 +451,271 @@ test('PR50-F11: install_uncle_dan_voice.sh uses private mktemp workspace, 0600 u
   assert.match(script, /--chmod=F600/);
   assert.match(script, /trap cleanup_remote EXIT INT TERM/);
   assert.doesNotThrow(() => execFileSync('bash', ['-n', scriptPath], { stdio: 'pipe' }), 'shell script must pass bash -n');
+});
+
+test('PR50-C2-1: custom P1 bindings (Slash/Enter) never trigger Co-Op drop-in and keep sole gamepad on P1', () => {
+  assert.equal(
+    detectCoopDropIn(new Set(['Slash']), { p1WasdActive: false, p1KeyBindings: { rocket: ['Slash'] } }),
+    false,
+    'Bound Slash rocket key must not trigger Co-Op drop-in'
+  );
+  assert.equal(
+    detectCoopDropIn(new Set(['Enter']), { p1WasdActive: false, p1KeyBindings: { fire: ['Enter'] } }),
+    false,
+    'Bound Enter fire key must not trigger Co-Op drop-in'
+  );
+  assert.equal(
+    detectCoopDropIn(new Set(['Numpad0']), { p1WasdActive: false, p1KeyBindings: { fire: ['Enter'], rocket: ['Slash'] } }),
+    true,
+    'Unbound Numpad0 still allows explicit Co-Op drop-in'
+  );
+  const mainSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'main.js'), 'utf8');
+  assert.match(mainSrc, /p1Bound\s*=\s*new Set\(Object\.values\(input\.keyBindings/, 'main.js drop-in must check input.keyBindings');
+});
+
+test('PR50-C2-2: Co-Op keeps game.cabinCapacity and sarState.cabinCapacity synced above solo limit and across loadout updates', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.start();
+  assert.equal(game.cabinCapacity, 4);
+  assert.equal(game.sarState.cabinCapacity, 4);
+
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  assert.equal(game.cabinCapacity, 6);
+  assert.equal(game.sarState.cabinCapacity, 6, 'attachCoopToGame must sync sarState.cabinCapacity');
+
+  // Loadout update must preserve the +2 Co-Op cabin bonus
+  game.applyLoadout?.({ armor: 2 }) ?? game._applyLoadoutEffects?.();
+  assert.equal(game.cabinCapacity, game.sarState.cabinCapacity);
+  assert.ok(game.cabinCapacity >= 6, `Co-Op cabin capacity must stay >= 6 after loadout sync (got ${game.cabinCapacity})`);
+
+  // With 4 passengers already aboard, P1 must still board seat #5 cleanly
+  const site = game.rescues.find(r => r.status === 'waiting' && !game.isRescueLocked(r));
+  assert.ok(site);
+  site.evacuees = 1;
+  site.remainingEvacuees = 1;
+  game.cargo = 4;
+  game.syncSarState();
+  assert.equal(game.cabinFull, false);
+  game.player.x = site.x;
+  game.player.z = site.z;
+  game.player.y = Math.max(game.rescueAltitudeRange(site).min + 1, (site.y ?? 2) + 4);
+  game.player.vx = 0;
+  game.player.vz = 0;
+  for (let i = 0; i < 180 && site.status === 'waiting'; i++) {
+    game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  }
+  assert.equal(site.status, 'aboard', 'P1 must be able to board seat #5 when Co-Op advertises 6 seats');
+  assert.equal(game.cargo, 5);
+});
+
+test('PR50-C2-3: Player 2 pickup and delivery credit Harbor Critical Evacuation rescue contract', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.chooseEvacuationContract();
+  game.acceptContract();
+  assert.equal(game.contract.type, 'critical-evacuation');
+  assert.equal(game.contract.status, 'active');
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+
+  const targetSite = game.rescues[game.contract.siteIndex];
+  assert.ok(targetSite, 'expected Critical Evacuation target shelter');
+  targetSite.evacuees = 1;
+  targetSite.remainingEvacuees = 1;
+
+  // P2 boards the medic at targetSite
+  game.player2.x = targetSite.x;
+  game.player2.z = targetSite.z;
+  game.player2.y = (targetSite.y ?? 2) + 6;
+  for (let i = 0; i < 120 && targetSite.status === 'waiting'; i++) {
+    game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  }
+  assert.equal(targetSite.status, 'aboard');
+  assert.equal(game.contract.progress, 1, 'P2 picking up medic must advance Critical Evacuation contract to progress 1');
+
+  // P2 delivers the medic to Home Base -> contract completes and awards reward
+  const base = game.mission.base;
+  game.player2.x = base.x;
+  game.player2.z = base.z;
+  game.player2.y = 14;
+  game.player2.vx = 0;
+  game.player2.vz = 0;
+  game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  assert.equal(targetSite.status, 'safe');
+  assert.equal(game.contract.status, 'complete', 'P2 delivering medic must complete Critical Evacuation contract');
+});
+
+test('PR50-C2-4: FlightView compatibility mode exposes readyPromise that rejects on import failure or missing 2D context', async () => {
+  const savedWindow = globalThis.window;
+  const savedDocument = globalThis.document;
+  const savedLocation = globalThis.location;
+  const savedInnerWidth = globalThis.innerWidth;
+  const savedInnerHeight = globalThis.innerHeight;
+  const mockEl = () => {
+    const el = {
+      width: 96, height: 96, innerHTML: '', style: {},
+      classList: { add() {}, remove() {}, toggle() {} },
+      appendChild() {}, append() {},
+      querySelector: () => el, querySelectorAll: () => [],
+      getContext: () => null,
+    };
+    return el;
+  };
+  globalThis.innerWidth = 320;
+  globalThis.innerHeight = 180;
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  globalThis.document = {
+    body: { classList: { add() {}, remove() {} } },
+    getElementById: () => mockEl(),
+    querySelector: () => mockEl(),
+    createElement: () => mockEl(),
+  };
+  globalThis.location = { search: '' };
+  try {
+    // 1. Rejected dynamic software-renderer chunk import
+    const canvasNo2d = { width: 320, height: 180, style: {}, getContext: () => null };
+    const fvImportFail = new FlightView(canvasNo2d, {
+      quality: 'auto',
+      forceCompatibility: true,
+      loadSoftwareRenderer: () => Promise.reject(new Error('chunk fetch failed')),
+    });
+    await assert.rejects(fvImportFail.readyPromise, /chunk fetch failed/);
+    fvImportFail.dispose();
+
+    // 2. Missing Canvas 2D context inside real SoftwareRenderer
+    const fvNo2d = new FlightView(canvasNo2d, { quality: 'auto', forceCompatibility: true });
+    await assert.rejects(fvNo2d.readyPromise, /Canvas 2D is unavailable/i);
+    fvNo2d.dispose();
+
+    // Verify main.js awaits created.readyPromise and calls showFlightViewFailure on failure
+    const mainSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'main.js'), 'utf8');
+    assert.match(mainSrc, /created\.readyPromise[\s\S]*showFlightViewFailure/);
+  } finally {
+    globalThis.window = savedWindow;
+    globalThis.document = savedDocument;
+    globalThis.location = savedLocation;
+    globalThis.innerWidth = savedInnerWidth;
+    globalThis.innerHeight = savedInnerHeight;
+  }
+});
+
+test('PR50-C2-5: P1 and P2 offloads each record exact per-aircraft count in sarState without overcounting partner cargo', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  const unlocked = game.rescues.filter(r => r.status === 'waiting' && !game.isRescueLocked(r));
+  const site1 = unlocked[0];
+  const site2 = unlocked[1];
+  site1.status = 'aboard'; site1.remainingEvacuees = 0; site1.p1Aboard = 1; site1.p2Aboard = 0;
+  site2.status = 'aboard'; site2.remainingEvacuees = 0; site2.p1Aboard = 0; site2.p2Aboard = 1;
+  game.cargo = 2;
+  game.player2.cargo = 1;
+  game.syncSarState();
+
+  // P1 delivers its 1 survivor at base -> SAR must record offloaded=1 and leave onboard=1
+  const base = game.mission.base;
+  game.player.x = base.x; game.player.z = base.z; game.player.y = 12;
+  game.player.vx = 0; game.player.vz = 0;
+  game.baseProgress = 1;
+  game.deliverCargo();
+  const p1Event = game.sarState.events.filter(e => e.type === 'offload').at(-1);
+  assert.equal(p1Event?.offloaded, 1, 'P1 offload SAR event must record 1, not combined squad cargo 2');
+  assert.equal(game.sarState.onboard, 1, 'SAR onboard must still hold P2 passenger');
+  assert.equal(game.delivered, 1);
+
+  // P2 now delivers its 1 survivor at base -> SAR records offloaded=1 and onboard=0
+  game.player2.x = base.x; game.player2.z = base.z; game.player2.y = 14;
+  game.player2.vx = 0; game.player2.vz = 0;
+  game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  const p2Event = game.sarState.events.filter(e => e.type === 'offload').at(-1);
+  assert.equal(p2Event?.offloaded, 1, 'P2 offload SAR event must record 1');
+  assert.equal(game.sarState.onboard, 0);
+  assert.equal(game.delivered, 2);
+});
+
+test('PR50-C2-6: Solo sorties never trigger Co-Op radio callouts on bossDown or rescueCelebration', () => {
+  const audio = new AudioEngine();
+  try {
+    audio.unlocked = true;
+    audio.context = { state: 'running', currentTime: 20, close: () => Promise.resolve() };
+    audio.effectsBus = {};
+    audio._radioVoiceMode = 'on';
+    audio.muted = false;
+    audio._triggerDuck = () => {};
+    audio._squelch = () => {};
+    audio._tone = () => {};
+    audio.play = () => true;
+
+    const soloGame = { coop: null, stage: 0, bossName: 'Harbor Warden', player: { x: 0, y: 18, z: 0 } };
+    dispatchGameAudioEvent(audio, { type: 'bossDown', x: 0, y: 18, z: 0 }, { game: soloGame });
+    assert.equal(audio.getActiveRadioCaption(), null, 'Solo bossDown must NOT play Co-Op Sunbird & Bluejay radio clip');
+
+    dispatchGameAudioEvent(audio, { type: 'rescueCelebration', x: 0, y: 18, z: 0 }, { game: soloGame });
+    assert.equal(audio.getActiveRadioCaption(), null, 'Solo rescueCelebration must NOT play Co-Op radio clip');
+
+    const coopGame = { coop: { enabled: true }, stage: 0, bossName: 'Harbor Warden', player: { x: 0, y: 18, z: 0 } };
+    dispatchGameAudioEvent(audio, { type: 'bossDown', x: 0, y: 18, z: 0 }, { game: coopGame });
+    assert.equal(audio.getActiveRadioCaption()?.id, 'rad_boss_finish', 'Co-Op bossDown must play rad_boss_finish');
+  } finally {
+    audio.dispose();
+  }
+});
+
+test('PR50-C2-7: Drop-in spawns P2 on P1 wing and Co-Op camera keeps P1 inside viewport across landscape & 9:16 portrait', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'rookie', aircraft: 'helicopter', stage: 0 });
+  game.start();
+  // Move P1 to the far opposite corner of the map before P2 drops in
+  game.player.x = 62;
+  game.player.y = 20;
+  game.player.z = -58;
+  attachCoopToGame(game, { mode: 'dual', droppedIn: true });
+  const dropSep = Math.hypot(game.player2.x - game.player.x, game.player2.z - game.player.z);
+  assert.ok(dropSep <= 16, `Mid-mission drop-in must spawn P2 near P1, got separation ${dropSep.toFixed(1)}m`);
+
+  // Even at extreme 150m map separation, P1 must stay framed inside NDC [-0.95, 0.95] in both 16:9 and 9:16
+  for (const aspect of [16 / 9, 9 / 16]) {
+    const p1 = { x: -75, y: 18, z: -60, angle: 0 };
+    const p2 = { x: 75, y: 18, z: 60, angle: 0 };
+    const pose = computeCoopCinemaCamera(p1, p2, aspect);
+    const cam = new THREE.PerspectiveCamera((aspect < 1 ? 54 : 44) + pose.fovBoost, aspect, 0.2, 700);
+    cam.position.set(pose.camX, pose.camY, pose.camZ);
+    cam.lookAt(pose.lookX, pose.lookY, pose.lookZ);
+    cam.updateMatrixWorld();
+    const ndc = new THREE.Vector3(p1.x, p1.y, p1.z).project(cam);
+    assert.ok(
+      Math.abs(ndc.x) <= 0.95 && Math.abs(ndc.y) <= 0.95 && ndc.z >= -1 && ndc.z <= 1,
+      `aspect=${aspect.toFixed(2)}: P1 projected outside viewport (${ndc.x.toFixed(2)}, ${ndc.y.toFixed(2)}, ${ndc.z.toFixed(2)})`
+    );
+  }
+});
+
+test('PR50-C2-8: build_music_stems.py validates inputs and stages encodes so failed rebake never mutates shipped audio', () => {
+  const scriptPath = path.join(REPO_ROOT, 'dev', 'audio_bake', 'build_music_stems.py');
+  execFileSync('python3', ['-m', 'py_compile', scriptPath], { stdio: 'pipe' });
+
+  const tracked = [
+    path.join(REPO_ROOT, 'public', 'audio', 'score_hangar_loop.ogg'),
+    path.join(REPO_ROOT, 'public', 'audio', 'score_mission_loop.ogg'),
+    path.join(REPO_ROOT, 'public', 'audio', 'score_boss_loop.ogg'),
+    path.join(REPO_ROOT, 'public', 'audio', 'manifest.json'),
+    path.join(REPO_ROOT, 'public', 'licenses', 'AUDIO-PROVENANCE.md'),
+  ];
+  const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  const before = tracked.map(sha);
+
+  const tmpDir = fs.mkdtempSync(path.join(REPO_ROOT, '.tmp-stem-test-'));
+  try {
+    // Provide only the first WAV (missing 2nd and 3rd) -> script must fail without touching shipped assets
+    fs.writeFileSync(path.join(tmpDir, 'score_hangar_loop.wav'), Buffer.alloc(64));
+    let failed = false;
+    try {
+      execFileSync('python3', [scriptPath, '--wav-dir', tmpDir], { stdio: 'pipe' });
+    } catch {
+      failed = true;
+    }
+    assert.equal(failed, true, 'Missing stem WAV must cause non-zero exit');
+    const after = tracked.map(sha);
+    assert.deepEqual(after, before, 'Failed rebake must leave shipped stems, manifest, and provenance untouched');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

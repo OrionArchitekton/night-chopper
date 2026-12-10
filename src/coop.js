@@ -37,14 +37,15 @@ export const P2_SHARED_KEYS = Object.freeze({
 const P2_EXPLICIT_WAKE = new Set(['Enter', 'Slash', 'Numpad0', 'Numpad1', 'NumpadEnter']);
 const P2_ARROW_WAKE = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
-export function detectCoopDropIn(keys, { p1WasdActive = false } = {}) {
+export function detectCoopDropIn(keys, { p1WasdActive = false, p1KeyBindings = null } = {}) {
   if (!keys) return false;
+  const p1Bound = p1KeyBindings ? new Set(Object.values(p1KeyBindings).flat()) : null;
   for (const code of P2_EXPLICIT_WAKE) {
-    if (keys.has(code)) return true;
+    if (keys.has(code) && !p1Bound?.has(code)) return true;
   }
   if (p1WasdActive) {
     for (const code of P2_ARROW_WAKE) {
-      if (keys.has(code)) return true;
+      if (keys.has(code) && !p1Bound?.has(code)) return true;
     }
   }
   return false;
@@ -173,13 +174,23 @@ export function attachCoopToGame(game, opts = {}) {
     game.cabinCapacity = (game.cabinCapacity || 4) + 2;
     game._coopCabinExpanded = true;
   }
+  if (game.sarState) {
+    game.sarState.cabinCapacity = game.cabinCapacity;
+  }
   p1.downed = false;
   p1.reviveProgress = 0;
 
+  // On mid-mission drop-in, spawn Bluejay right on Sunbird's wing so both aircraft stay framed together!
+  const dropOnWing = Boolean(opts.droppedIn && Number.isFinite(p1?.x) && Number.isFinite(p1?.z));
+  const anchorX = dropOnWing ? p1.x : (base.x ?? 0);
+  const anchorZ = dropOnWing ? p1.z : (base.z ?? 54);
+  const sideOffset = anchorX > WORLD.maxX - 20 ? -9 : 9;
+  const spawnY = dropOnWing ? clamp(p1.y ?? 18, 12, 34) : 18;
+
   const p2 = {
-    x: clamp((base.x ?? 0) + 9, WORLD.minX + 10, WORLD.maxX - 10),
-    y: 18,
-    z: clamp((base.z ?? 54) + 2, WORLD.minZ + 10, WORLD.maxZ - 10),
+    x: clamp(anchorX + sideOffset, WORLD.minX + 10, WORLD.maxX - 10),
+    y: spawnY,
+    z: clamp(anchorZ + 2, WORLD.minZ + 10, WORLD.maxZ - 10),
     vx: 0,
     vy: 0,
     vz: 0,
@@ -333,6 +344,9 @@ export function handleZeroHull(game, target, source = null) {
   };
   resetCraft(game.player, -4);
   if (game.player2) resetCraft(game.player2, 6);
+  if (game.contract?.type === 'critical-evacuation' && game.contract.status === 'active' && game.contract.progress === 1) {
+    game.contract.replacementAtBase = true;
+  }
   game.shots = game.shots.filter(s => !s.enemy);
   game.hazards = [];
   game.emit('respawn', { text: 'SQUAD RESPAWNED AT HOME BASE · CREW SAFE!' });
@@ -618,6 +632,9 @@ export function stepCoopTick(game, dt, controls = {}) {
               x: r.x, y: (r.y ?? 2) + 3, z: r.z, points: pts, player: 2, boarded,
               text: `${p2.callsign || 'BLUEJAY'} RESCUED ${boarded} CREW! (${game.rescuedCount}/${game.totalRescues})`,
             });
+            if (cleared) {
+              game.recordShelterCleared?.(r, false);
+            }
             if (game.rescuedCount === game.totalRescues) {
               game.completeMission?.();
               return;
@@ -629,6 +646,9 @@ export function stepCoopTick(game, dt, controls = {}) {
       }
     }
     const base = game.mission?.base;
+    if (base && game.contract?.replacementAtBase && (p2.cargo || 0) > 0 && dist(p2, base) >= (game.baseRadius || 12)) {
+      game.contract.replacementAtBase = false;
+    }
     if (base && dist(p2, base) <= 14) {
       const p2Cargo = Math.min(game.cargo || 0, p2.cargo || 0);
       const p2Speed = Math.hypot(p2.vx || 0, p2.vz || 0);
@@ -636,19 +656,25 @@ export function stepCoopTick(game, dt, controls = {}) {
       if (p2Cargo > 0 && p2InAlt && p2Speed < 10) {
         const count = p2Cargo;
         const squadBonus = count >= 2 ? (count - 1) * 150 : 0;
-        game.delivered = (game.delivered || 0) + count;
-        game._addScore?.(count * 500 + squadBonus);
-        p2.cargo = 0;
-        game.cargo = Math.max(0, (game.cargo || 0) - count);
+        const clean = !game.tookDamageWithCargo;
+        const chainBefore = game.chainMultiplier || 1;
+        const deliveredSites = [];
         for (const r of game.rescues || []) {
           if ((r.p2Aboard || 0) > 0) {
             r.p2Aboard = 0;
             if (r.status === 'aboard' && !(r.p1Aboard > 0)) {
               r.status = 'safe';
               r.visibleSurvivors = 0;
+              deliveredSites.push(r);
             }
           }
         }
+        game.recordCoopOffload?.(count, deliveredSites, { zoneKind: 'home', clean });
+        p2.cargo = 0;
+        game.cargo = Math.max(0, (game.cargo || 0) - count);
+        if (game.cargo === 0) game.tookDamageWithCargo = false;
+        game.delivered = (game.delivered || 0) + count;
+        game._addScore?.(Math.round((count * 500 + squadBonus) * chainBefore));
         p2.hp = Math.min(p2.maxHp, p2.hp + Math.min(28, count * 10));
         p1.hp = Math.min(p1.maxHp, p1.hp + Math.min(18, count * 6));
         game.syncSarState?.();

@@ -190,8 +190,8 @@ export const RADIO_CALLOUT_CATALOG = Object.freeze({
   rad_p2_down: { id: 'rad_p2_down', file: 'rad_p2_down.ogg', priority: 'critical', durationSec: 2.66, captionText: 'Wingman down! Hover over the beacon to revive!', events: ['playerDowned'] },
   rad_p2_revived: { id: 'rad_p2_revived', file: 'rad_p2_revived.ogg', priority: 'tactical', durationSec: 2.49, captionText: 'Awesome save! Both choppers back in action!', events: ['playerRevived'] },
   rad_wingman_highfive: { id: 'rad_wingman_highfive', file: 'rad_wingman_highfive.ogg', priority: 'tactical', durationSec: 3.15, captionText: 'Wingman high-five! Full shields and boost!', events: ['wingmanHighFive'] },
-  rad_coop_save: { id: 'rad_coop_save', file: 'rad_coop_save.ogg', priority: 'tactical', durationSec: 2.52, captionText: 'Great teamwork, pilots! Crew safe on deck!', events: ['rescueCelebration'] },
-  rad_boss_finish: { id: 'rad_boss_finish', file: 'rad_boss_finish.ogg', priority: 'tactical', durationSec: 3.00, captionText: 'Target down! Way to fly, Sunbird and Bluejay!', events: ['bossDown'] }
+  rad_coop_save: { id: 'rad_coop_save', file: 'rad_coop_save.ogg', priority: 'tactical', durationSec: 2.52, coopOnly: true, captionText: 'Great teamwork, pilots! Crew safe on deck!', events: ['rescueCelebration'] },
+  rad_boss_finish: { id: 'rad_boss_finish', file: 'rad_boss_finish.ogg', priority: 'tactical', durationSec: 3.00, coopOnly: true, captionText: 'Target down! Way to fly, Sunbird and Bluejay!', events: ['bossDown'] }
 });
 
 const EVENT_TO_RADIO_CALLOUT = Object.freeze(
@@ -422,7 +422,7 @@ export function dispatchGameAudioEvent(audio, event, context = {}) {
     audio.play('hotZone', baseCue);
   }
   if (typeof audio.playRadioCallout === 'function' && EVENT_TO_RADIO_CALLOUT[event.type]) {
-    audio.playRadioCallout(event.type);
+    audio.playRadioCallout(event.type, { coop: Boolean(game?.coop?.enabled || event.coop) });
   }
   return played;
 }
@@ -583,6 +583,7 @@ export class AudioEngine {
     this._hotExfil = false;
     this._threat = { boss: false, samLock: 0, criticalHull: false, spotted: false, missileDist: Infinity };
     this._disposed = false;
+    this._coopActive = false;
     this._hidden = typeof document !== 'undefined' && document.hidden;
     this._rotorState = { speed: 0, boost: false, active: true, altitude: 18, climb: 0, bankRate: 0, lowCover: false, surface: 'dust', winching: false, winchLoad: 0, hpRatio: 1 };
     this._engineSpool = 1;
@@ -1635,15 +1636,21 @@ export class AudioEngine {
     return { ...this._activeRadioLine };
   }
 
+  setCoopActive(active) {
+    this._coopActive = Boolean(active);
+  }
+
   /**
    * Queue-disciplined VHF radio dispatch callout paired 1:1 with HUD #radio-caption metadata (SND-027).
    * Enforces max 1 active voice line, >= 4.0s tactical cooldown, and Brief-mode repeat suppression.
    */
   playRadioCallout(idOrEvent, opts = {}) {
     if (this._radioVoiceMode === 'off' || !this._canPlay()) return null;
-    const resolvedId = RADIO_CALLOUT_CATALOG[idOrEvent] ? idOrEvent : EVENT_TO_RADIO_CALLOUT[idOrEvent];
+    const isDirectId = Boolean(RADIO_CALLOUT_CATALOG[idOrEvent]);
+    const resolvedId = isDirectId ? idOrEvent : EVENT_TO_RADIO_CALLOUT[idOrEvent];
     const spec = resolvedId ? RADIO_CALLOUT_CATALOG[resolvedId] : null;
     if (!spec) return null;
+    if (spec.coopOnly && !isDirectId && !opts.coop && !this._coopActive) return null;
 
     const now = this.context.currentTime;
     if (this._activeRadioLine && now < this._activeRadioLine.endsAt) {
