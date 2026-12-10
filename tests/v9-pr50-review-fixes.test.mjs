@@ -442,14 +442,16 @@ test('PR50-F10: RADIO_CALLOUT_CATALOG matches manifest durations and playRadioCa
   }
 });
 
-test('PR50-F11: install_uncle_dan_voice.sh uses private mktemp workspace, 0600 upload, trap cleanup, and valid bash syntax', () => {
+test('PR50-F11: install_uncle_dan_voice.sh uses private mktemp workspace, 0600 upload, staged verify, rollback, and valid bash syntax', () => {
   const scriptPath = path.join(REPO_ROOT, 'dev', 'audio_bake', 'install_uncle_dan_voice.sh');
   const script = fs.readFileSync(scriptPath, 'utf8');
   assert.equal(script.includes('/tmp/night-chopper-voice-bake'), false, 'must not use fixed shared /tmp path');
   assert.match(script, /mktemp -d \/tmp\/night-chopper-voice-XXXXXX/);
   assert.match(script, /chmod 700/);
   assert.match(script, /--chmod=F600/);
-  assert.match(script, /trap cleanup_remote EXIT INT TERM/);
+  assert.match(script, /trap cleanup_all EXIT INT TERM/);
+  assert.match(script, /LOCAL_STAGE=/);
+  assert.match(script, /rollback_local/);
   assert.doesNotThrow(() => execFileSync('bash', ['-n', scriptPath], { stdio: 'pipe' }), 'shell script must pass bash -n');
 });
 
@@ -470,7 +472,7 @@ test('PR50-C2-1: custom P1 bindings (Slash/Enter) never trigger Co-Op drop-in an
     'Unbound Numpad0 still allows explicit Co-Op drop-in'
   );
   const mainSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'main.js'), 'utf8');
-  assert.match(mainSrc, /p1Bound\s*=\s*new Set\(Object\.values\(input\.keyBindings/, 'main.js drop-in must check input.keyBindings');
+  assert.match(mainSrc, /p1Bound\s*=.*(?:getActiveP1KeySet|input\.keyBindings)/, 'main.js drop-in must check P1 key bindings');
 });
 
 test('PR50-C2-2: Co-Op keeps game.cabinCapacity and sarState.cabinCapacity synced above solo limit and across loadout updates', () => {
@@ -718,4 +720,197 @@ test('PR50-C2-8: build_music_stems.py validates inputs and stages encodes so fai
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('PR50-C3-1: strict single-pilot keyboard partition prevents ShiftRight and remapped keys from controlling both aircraft', () => {
+  const input = new FlightInput(null);
+  try {
+    input.setEnabled(true);
+    input.coopActive = true;
+    // Default bindings: ShiftRight is P2 rocket ONLY, NOT P1 boost
+    input.keys.add('ShiftRight');
+    const baseDefault = input.sample();
+    const pairDefault = sampleCoopInputs(input, { p2IdleSec: 0 }, 1 / 60);
+    const mergedDefault = mergeCoopFrameControls(baseDefault, pairDefault, true);
+    assert.equal(mergedDefault.boost, false, 'Default ShiftRight must NOT boost P1 during Co-Op');
+    assert.equal(mergedDefault.p2.rocket, true, 'Default ShiftRight must fire P2 rocket');
+
+    // Custom P1 binding: remapping P1 rocket to Enter must give Enter to P1 ONLY (never fire P2 gun!)
+    input.keys.clear();
+    input.setKeyBindings({ rocket: ['Enter'] });
+    input.keys.add('Enter');
+    const baseCustom = input.sample();
+    const pairCustom = sampleCoopInputs(input, { p2IdleSec: 0 }, 1 / 60);
+    const mergedCustom = mergeCoopFrameControls(baseCustom, pairCustom, true);
+    assert.equal(mergedCustom.rocket, true, 'Remapped Enter must fire P1 rocket');
+    assert.equal(mergedCustom.p2.firing, false, 'Remapped Enter owned by P1 must NOT also fire P2 cannon');
+  } finally {
+    input.dispose();
+  }
+});
+
+test('PR50-C3-2: disconnecting P2 gamepad mid-sortie preserves P1 controller ownership and haptics', () => {
+  const prevNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const calls = [];
+  const makePad = (idx, axisX) => ({
+    connected: true,
+    index: idx,
+    axes: [axisX, 0, 0, 0],
+    buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    vibrationActuator: {
+      playEffect: (type, opts) => { calls.push({ idx, type, ...opts }); return Promise.resolve(); },
+    },
+  });
+  let livePads = [makePad(0, 0.8), makePad(1, -0.7)];
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { getGamepads: () => livePads },
+  });
+  const input = new FlightInput(null);
+  try {
+    input.setEnabled(true);
+    input.coopActive = true;
+    const beforeP1 = input.sample();
+    const beforePair = sampleCoopInputs(input, { p2IdleSec: 0 }, 1 / 60);
+    assert.ok(beforeP1.moveX > 0.5, 'Pad 0 steers P1 initially');
+    assert.ok(beforePair.p2.moveX < -0.5, 'Pad 1 steers P2 initially');
+
+    // Now P2 unplugs Pad 1 mid-sortie -> Pad 0 MUST stay with P1, never flip to P2!
+    livePads = [makePad(0, 0.8), null];
+    const afterP1 = input.sample();
+    const afterPair = sampleCoopInputs(input, { p2IdleSec: 0 }, 1 / 60);
+    assert.ok(afterP1.moveX > 0.5, 'P1 must keep Pad 0 after P2 disconnects');
+    assert.equal(afterPair.p2.moveX, 0, 'P1 Pad 0 must NOT be transferred to P2 after disconnect');
+
+    // Haptics must keep Pad 0 assigned to P1 and NOT vibrate Pad 0 for P2
+    calls.length = 0;
+    assert.equal(input.rumble(0.5, 0.3, 120, 1), true);
+    assert.deepEqual(calls.map(c => c.idx), [0]);
+    calls.length = 0;
+    assert.equal(input.rumble(0.5, 0.3, 120, 2), false);
+    assert.deepEqual(calls, []);
+  } finally {
+    input.dispose();
+    if (prevNav) Object.defineProperty(globalThis, 'navigator', prevNav);
+    else delete globalThis.navigator;
+  }
+});
+
+test('PR50-C3-3: Co-Op input/audio routing commits only after P2 attachment and surfaces retry/solo fallback on load failure', () => {
+  const mainSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'main.js'), 'utf8');
+  assert.match(mainSrc, /function showCoopLoadFailure/, 'main.js must provide explicit Co-Op load failure recovery');
+  assert.match(mainSrc, /RETRY 2P CO-OP/, 'Co-Op load failure dialog must offer Retry');
+  assert.match(mainSrc, /FLY SOLO INSTEAD/, 'Co-Op load failure dialog must offer explicit Solo fallback');
+  assert.match(mainSrc, /if\(coopMode!=='solo'&&!game\.coop\?\.enabled\)/, 'beginFlying must gate on attached Co-Op');
+});
+
+test('PR50-C3-4: unified swept shot collision blocks enemy shot on P2 shield before reaching P1 behind it', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  game.player.x = 0; game.player.y = 18; game.player.z = 20;
+  game.player.invulnerable = 0; game.player.shield = 0; game.player.hp = 100;
+  // Place shielded P2 directly between incoming shot and P1
+  game.player2.x = 0; game.player2.y = 18; game.player2.z = 12;
+  game.player2.invulnerable = 0; game.player2.shield = 3.0; game.player2.hp = 100;
+  game.player2._prevPos = { x: 0, y: 18, z: 12 };
+
+  // Shot sweeps from z=4 through z=24 across both P2 (z=12, shield radius 5) and P1 (z=20)
+  game.shots = [{
+    id: 91001, enemy: true, x: 0, y: 18, z: 4, vx: 0, vy: 0, vz: 400,
+    speed: 400, angle: Math.PI, pitch: 0, life: 1, damage: 18, dead: false,
+  }];
+  game.drainEvents();
+  game.updateShots(0.05, { x: 0, y: 18, z: 20 }, { x: 0, y: 18, z: 12 });
+  const events = game.drainEvents();
+  assert.equal(game.player.hp, 100, 'Shot intercepted by P2 shield must NEVER damage P1 behind P2');
+  assert.ok(events.some(e => e.type === 'shieldHit' && e.player === 2), 'Expected shieldHit event on P2');
+});
+
+test('PR50-C3-5: Co-Op camera keeps P1 framed during vertical climb splits (50m vs 18m) in portrait and reduceMotion', () => {
+  for (const [aspect, baseFov, reduceMotion] of [
+    [9 / 16, 46.5, false],
+    [9 / 16, 44, true],
+    [16 / 9, 46.5, false],
+  ]) {
+    const p1 = { x: 0, y: 50, z: 0, angle: 0 };
+    const p2 = { x: 2, y: 18, z: 0, angle: 0 };
+    const pose = computeCoopCinemaCamera(p1, p2, aspect, baseFov, reduceMotion);
+    const cam = new THREE.PerspectiveCamera(baseFov + pose.fovBoost, aspect, 0.2, 700);
+    cam.position.set(pose.camX, pose.camY, pose.camZ);
+    cam.lookAt(pose.lookX, pose.lookY, pose.lookZ);
+    cam.updateMatrixWorld();
+    const ndc = new THREE.Vector3(p1.x, p1.y, p1.z).project(cam);
+    assert.ok(
+      Math.abs(ndc.x) <= 0.9 && Math.abs(ndc.y) <= 0.9 && ndc.z >= -1 && ndc.z <= 1,
+      `aspect=${aspect.toFixed(2)} fov=${baseFov} rm=${reduceMotion}: P1 clipped during vertical climb (${ndc.x.toFixed(2)}, ${ndc.y.toFixed(2)})`
+    );
+  }
+});
+
+test('PR50-C3-6: partial multi-evacuee shelter offload clears P1 count so subsequent P2 delivery marks shelter safe', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 8 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  const site = game.rescues.find(r => r.status === 'waiting' && !game.isRescueLocked(r));
+  assert.ok(site);
+  site.evacuees = 2;
+  site.remainingEvacuees = 1; // 1 still waiting, 1 aboard P1
+  site.status = 'waiting';
+  site.p1Aboard = 1;
+  site.p2Aboard = 0;
+  game.cargo = 1;
+  game.player2.cargo = 0;
+
+  // P1 delivers the first survivor while the shelter is still 'waiting'
+  const base = game.mission.base;
+  game.player.x = base.x; game.player.z = base.z; game.player.y = 12;
+  game.player.vx = 0; game.player.vz = 0;
+  game.baseProgress = 1;
+  game.deliverCargo();
+  assert.equal(site.p1Aboard, 0, 'P1 offload must clear p1Aboard even while shelter is still waiting');
+  assert.equal(game.cargo, 0);
+
+  // P2 picks up and delivers the second survivor -> shelter MUST transition to 'safe'
+  site.remainingEvacuees = 0;
+  site.status = 'aboard';
+  site.p2Aboard = 1;
+  game.cargo = 1;
+  game.player2.cargo = 1;
+  game.player2.x = base.x; game.player2.z = base.z; game.player2.y = 14;
+  game.player2.vx = 0; game.player2.vz = 0;
+  game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  assert.equal(game.cargo, 0);
+  assert.equal(site.p2Aboard, 0);
+  assert.equal(site.status, 'safe', 'Shelter must transition to safe once both survivors are delivered');
+});
+
+test('PR50-C3-7: returning to Hangar on the same stage disposes in-flight Co-Op visual rig', () => {
+  const viewSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'view.js'), 'utf8');
+  assert.match(viewSrc, /setMenu\([^)]*\)\s*\{\s*this\.clearCoopVisual\?\.\(\);/, 'FlightView.setMenu must dispose in-flight coopRig on every Hangar entry');
+});
+
+test('PR50-C3-8: active mapHazards (storms, fire, traffic) damage both P1 and P2 independently per cycle', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 2 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  game.player.x = 10; game.player.y = 18; game.player.z = 10;
+  game.player.invulnerable = 0; game.player.shield = 0; game.player.hp = 100;
+  game.player2.x = 10; game.player2.y = 18; game.player2.z = 10;
+  game.player2.invulnerable = 0; game.player2.shield = 0; game.player2.hp = 100;
+  game.player2._prevPos = { x: 10, y: 18, z: 10 };
+
+  game.mapHazards = [{
+    id: 88001, kind: 'storm', effect: 'lightning', phase: 'active',
+    cycle: 3, _noticeCycle: 3, _safeUntil: -1,
+    x: 10, z: 10, previousX: 10, previousZ: 10, r: 10, minY: 0, maxY: 40, damage: 24,
+  }];
+  game.applyMapHazardImpacts({ x: 10, y: 18, z: 10 });
+  assert.ok(game.player.hp < 100, 'Active mapHazard must damage exposed P1');
+  assert.ok(game.player2.hp < 100, 'Active mapHazard must damage exposed P2');
+  const hp2AfterFirst = game.player2.hp;
+  game.player2.invulnerable = 0;
+  // Same cycle must not double-hit P2
+  game.applyMapHazardImpacts({ x: 10, y: 18, z: 10 });
+  assert.equal(game.player2.hp, hp2AfterFirst, 'mapHazard must apply at most once per cycle to P2');
 });

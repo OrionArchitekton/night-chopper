@@ -30,7 +30,7 @@ const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSav
 let progress=readProgress(stored),saveStatus=initialSave.status,qualityController;
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),riskMod=savedChoice(RISK_MODIFIERS,stored.riskMod,'none'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view=null,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
-let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopLoading=false,prevDropInDown=false,paintTarget='p1';
+let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopLoading=false,coopAttachPromise=null,prevDropInDown=false,paintTarget='p1';
 let graphicsRecovery='ready',rebindGraphicsRestored=null,recoveryAudioHold=false,transition=null,entrySnapshot=null;
 let viewReady=false,viewInitPromise=null,pendingLaunch=null,highEffectsRequested=false,hitstopElapsed=0;
 let recentPickup = null;
@@ -426,29 +426,61 @@ function buildMissionMenu(){
     </button>`).join('');
   setText('campaign-summary', `${MISSIONS.length} maps · ${CAMPAIGN_RESCUES} survivors`);
 }
+function showCoopLoadFailure(targetGame,mode,droppedIn){
+  if(input)input.coopActive=false;
+  audio?.setCoopActive?.(false);
+  if(targetGame!==game)return;
+  if(droppedIn){
+    coopMode='solo';
+    toast('CO-OP MODULE FAILED TO LOAD · CONTINUING SOLO',3800,'warn','coopFail');
+    return;
+  }
+  const m=game.mission;
+  dialog(`Level ${String(m.index+1).padStart(2,'0')} / ${MISSIONS.length} · Co-Op Unavailable`,m.name,'The 2-Player Co-Op module failed to load. Retry 2P Co-Op or launch this sortie Solo.');
+  $('dialog-content').innerHTML='<div class="brief-intel"><b>Co-Op Load Interrupted</b><span>Solo controls, arrow keys, and gamepad remain with Player 1 until Player 2 connects.</span></div>';
+  action('RETRY 2P CO-OP',()=>{
+    ensureCoopAttached(targetGame,mode,false).then(ok=>{
+      if(ok&&targetGame===game&&game.state==='briefing')beginFlying();
+    });
+  },true);
+  action('FLY SOLO INSTEAD',()=>{
+    coopMode='solo';
+    if(input)input.coopActive=false;
+    audio?.setCoopActive?.(false);
+    beginFlying();
+  });
+  action('BACK TO HANGAR',goMenu);
+  focusDialog();
+}
 function ensureCoopAttached(targetGame,mode=coopMode,droppedIn=false){
-  if(!targetGame||mode==='solo'||coopLoading)return;
+  if(!targetGame||mode==='solo')return Promise.resolve(false);
+  if(targetGame.coop?.enabled)return Promise.resolve(true);
+  if(coopLoading&&coopAttachPromise)return coopAttachPromise;
   const apply=(cMod,vMod)=>{
-    if(!targetGame)return;
+    if(!targetGame||targetGame!==game)return false;
     cMod.attachCoopToGame(targetGame,{mode,autoFire:coopAutoFire,droppedIn});
-    if(targetGame===game){
-      if(input)input.coopActive=true;
-      audio?.setCoopActive?.(true);
-      view?.mountCoopVisual?.(vMod);
-      if(droppedIn){
-        audio?.play?.('wingmateJoined');
-        const p2Name=PILOTS[targetGame.coop?.p2Pilot]?.name||'Kyrie';
-        toast(`BLUEJAY DROP-IN · ${p2Name.toUpperCase()} JOINED THE SKY!`,3800,'perfect','coopDropIn');
-      }
-      updateHUD();
+    if(input)input.coopActive=true;
+    audio?.setCoopActive?.(true);
+    view?.mountCoopVisual?.(vMod);
+    if(droppedIn){
+      audio?.play?.('wingmateJoined');
+      const p2Name=PILOTS[targetGame.coop?.p2Pilot]?.name||'Kyrie';
+      toast(`BLUEJAY DROP-IN · ${p2Name.toUpperCase()} JOINED THE SKY!`,3800,'perfect','coopDropIn');
     }
+    updateHUD();
+    return true;
   };
-  if(coopMod&&coopVisualMod){apply(coopMod,coopVisualMod);return;}
+  if(coopMod&&coopVisualMod)return Promise.resolve(apply(coopMod,coopVisualMod));
   coopLoading=true;
-  Promise.all([import('./coop.js'),import('./coop-visual.js')]).then(([cMod,vMod])=>{
-    coopMod=cMod;coopVisualMod=vMod;coopLoading=false;
-    apply(cMod,vMod);
-  }).catch(()=>{coopLoading=false;});
+  coopAttachPromise=Promise.all([import('./coop.js'),import('./coop-visual.js')]).then(([cMod,vMod])=>{
+    coopMod=cMod;coopVisualMod=vMod;coopLoading=false;coopAttachPromise=null;
+    return apply(cMod,vMod);
+  }).catch(()=>{
+    coopLoading=false;coopAttachPromise=null;
+    showCoopLoadFailure(targetGame,mode,droppedIn);
+    return false;
+  });
+  return coopAttachPromise;
 }
 function renderCoopMvpCards(flightGame){
   if(!flightGame?.coop?.enabled||!flightGame.coopEngine?.computeCoopMvpAwards)return '';
@@ -640,6 +672,13 @@ function contractResult(contract){
 }
 function beginFlying(){
   if(graphicsRecovery!=='ready'||game?.state!=='briefing')return;
+  if(coopMode!=='solo'&&!game.coop?.enabled){
+    const targetGame=game;
+    (coopAttachPromise||ensureCoopAttached(targetGame,coopMode,false)).then(ok=>{
+      if(ok&&targetGame===game&&game.state==='briefing')beginFlying();
+    });
+    return;
+  }
   closeDialog();screen='playing';game.start();input.reset();input.setEnabled(true);accumulator=0;lastFrame=performance.now();$('game-canvas').focus({preventScroll:true});document.body.classList.add('playing');resumeAudio();audio.setWeather(game.mission.weather,true);audio.triggerStartupSpool?.();audio.play('boost');
   const hint=`${missionBoss(game.mission).toUpperCase()} GUARDS THE FINAL RESCUE`;
   toast(`LEVEL ${game.stage+1} · ${game.mission.name.toUpperCase()} : ${hint}`,4800,'neutral','missionIntro');
@@ -735,13 +774,19 @@ function enterMission(next,autoStart=false){
   damageArcTimers.top=damageArcTimers.right=damageArcTimers.bottom=damageArcTimers.left=0;
   hitConfirmTimer=0;killConfirmTimer=0;
   screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setVisor?.(false);view.setGame(game);view.setUpgrades?.(next.upgrades,progress.livery,progress.p2Livery||'stock');view.warmMissionShaders?.(game);qualityController?.notifyShaderCompile?.(2.2);audio.setAircraft(game.aircraft);audio.setBiome?.(game.mission.mapKind);audio.setMissionAudioProfile?.({stage:game.stage,biome:game.mission.mapKind,mode:'mission',musicFamily:game.mission?.audioProfile?.musicFamily});audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false,hpRatio:1});
-  if(input)input.coopActive=coopMode!=='solo';
-  audio?.setCoopActive?.(coopMode!=='solo');
-  if(coopMode!=='solo')ensureCoopAttached(game,coopMode,false);
+  if(input)input.coopActive=false;
+  audio?.setCoopActive?.(false);
+  const coopReq=coopMode!=='solo'?ensureCoopAttached(game,coopMode,false):null;
   $('hud').dataset.mapKind=game.mission.mapKind;
   document.body.classList.toggle('airplane-mode',game.aircraft==='airplane');syncControlHints();
   const m=game.mission,plane=game.aircraft==='airplane',guide=fieldGuide(m),record=campaign().records[m.index];
-  if(autoStart){beginFlying();updateHUD();return;}
+  if(autoStart){
+    if(coopReq&&!game.coop?.enabled){
+      coopReq.then(ok=>{if(ok&&game===next){beginFlying();updateHUD();}});
+      return;
+    }
+    beginFlying();updateHUD();return;
+  }
   const mutInfo=next.mutator&&next.mutator!=='none'?DAILY_MUTATORS[next.mutator]:null;
   const activeSpecs=Object.entries(next.loadoutEffects?.activeKeystones||{}).filter(([,id])=>Boolean(id)).map(([track,id])=>getSpecialistKeystone(track,id)?.name).filter(Boolean);
   const kicker=next.dailyChallenge?`Daily Sortie · ${mutInfo?.name||''}`:next.stormSurge?`Storm Surge · Level ${String(m.index+1).padStart(2,'0')} / ${MISSIONS.length}`:next.endless?`Night-Shift Endless · Wave ${String(next.wave||1).padStart(2,'0')}`:`Level ${String(m.index+1).padStart(2,'0')} / ${MISSIONS.length} · Mission briefing`;
@@ -2008,7 +2053,7 @@ function frame(now){
       frameAim=view.aimAt(input.mouse.x,input.mouse.y);
       const ks=input.keys;
       if(!game.coop?.enabled&&!coopLoading&&ks){
-        const p1Bound=new Set(Object.values(input.keyBindings||{}).flat());
+        const p1Bound=input.getActiveP1KeySet?input.getActiveP1KeySet():new Set(Object.values(input.keyBindings||{}).flat());
         const hasUnbound=code=>ks.has(code)&&!p1Bound.has(code);
         const explicitP2=hasUnbound('Enter')||hasUnbound('Slash')||hasUnbound('Numpad0')||hasUnbound('NumpadEnter');
         const p1WasdHeld=ks.has('KeyW')||ks.has('KeyA')||ks.has('KeyS')||ks.has('KeyD');

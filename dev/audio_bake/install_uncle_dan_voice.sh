@@ -39,15 +39,36 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 REMOTE_HOST="${NC_AUDIO_HOST:-atlas-01}"
 CHATTERBOX_PY="/data/raid/youtube-factory/entered-into-evidence/.venv-chatterbox/bin/python"
 REMOTE_DIR=""
+LOCAL_STAGE=""
+LOCAL_BACKUP=""
 
-cleanup_remote() {
+cleanup_all() {
   if [[ -n "${REMOTE_DIR}" ]]; then
     ssh -o BatchMode=yes "${REMOTE_HOST}" "rm -rf -- '${REMOTE_DIR}'" >/dev/null 2>&1 || true
   fi
+  if [[ -n "${LOCAL_STAGE}" && -d "${LOCAL_STAGE}" ]]; then
+    rm -rf -- "${LOCAL_STAGE}" >/dev/null 2>&1 || true
+  fi
+  if [[ -n "${LOCAL_BACKUP}" && -d "${LOCAL_BACKUP}" ]]; then
+    rm -rf -- "${LOCAL_BACKUP}" >/dev/null 2>&1 || true
+  fi
 }
-trap cleanup_remote EXIT INT TERM
+trap cleanup_all EXIT INT TERM
 
-echo "[1/5] Preparing private temporary remote workspace on ${REMOTE_HOST}..."
+rollback_local() {
+  echo "ERROR: Voice bank publish/verification failed; rolling back working tree..." >&2
+  if [[ -d "${LOCAL_BACKUP}/radio" ]]; then
+    rm -rf -- "${REPO_ROOT}/public/audio/radio"
+    cp -a "${LOCAL_BACKUP}/radio" "${REPO_ROOT}/public/audio/radio"
+  fi
+  if [[ -f "${LOCAL_BACKUP}/AUDIO-PROVENANCE.md" ]]; then
+    cp -a "${LOCAL_BACKUP}/AUDIO-PROVENANCE.md" "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md"
+  fi
+}
+
+echo "[1/6] Preparing private temporary workspaces..."
+LOCAL_STAGE="$(mktemp -d)"
+LOCAL_BACKUP="$(mktemp -d)"
 REMOTE_DIR="$(ssh -o BatchMode=yes "${REMOTE_HOST}" "mktemp -d /tmp/night-chopper-voice-XXXXXX")"
 case "${REMOTE_DIR}" in
   /tmp/night-chopper-voice-*) ;;
@@ -59,18 +80,61 @@ case "${REMOTE_DIR}" in
 esac
 ssh -o BatchMode=yes "${REMOTE_HOST}" "chmod 700 '${REMOTE_DIR}' && mkdir -p '${REMOTE_DIR}/dev/audio_bake' '${REMOTE_DIR}/public/audio/radio' '${REMOTE_DIR}/public/licenses'"
 
-echo "[2/5] Syncing voice prompt (0600) and build script to ${REMOTE_HOST}..."
+echo "[2/6] Syncing voice prompt (0600) and build script to ${REMOTE_HOST}..."
 rsync -az --chmod=F600 "${SAMPLE_FILE}" "${REMOTE_HOST}:${REMOTE_DIR}/voice-prompt.wav"
 rsync -az "${REPO_ROOT}/dev/audio_bake/build_radio_pack.py" "${REMOTE_HOST}:${REMOTE_DIR}/dev/audio_bake/"
 rsync -az "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" "${REMOTE_HOST}:${REMOTE_DIR}/public/licenses/"
 
-echo "[3/5] Synthesizing 22 Mission Control clips via chatterbox-tts 0.1.7 (device=${DEVICE_FLAG})..."
+echo "[3/6] Synthesizing 22 Mission Control clips via chatterbox-tts 0.1.7 (device=${DEVICE_FLAG})..."
 ssh -o BatchMode=yes "${REMOTE_HOST}" "HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HOME=/data/raid/models/hf '${CHATTERBOX_PY}' '${REMOTE_DIR}/dev/audio_bake/build_radio_pack.py' --mode chatterbox --device '${DEVICE_FLAG}' --voice-prompt '${REMOTE_DIR}/voice-prompt.wav' --persona 'Uncle Dan Mission Control'"
 
-echo "[4/5] Syncing baked Opus radio clips, manifest, and provenance back..."
-rsync -az --delete "${REMOTE_HOST}:${REMOTE_DIR}/public/audio/radio/" "${REPO_ROOT}/public/audio/radio/"
-rsync -az "${REMOTE_HOST}:${REMOTE_DIR}/public/licenses/AUDIO-PROVENANCE.md" "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md"
+echo "[4/6] Downloading baked bank into local staging directory for pre-publish verification..."
+mkdir -p "${LOCAL_STAGE}/radio"
+rsync -az "${REMOTE_HOST}:${REMOTE_DIR}/public/audio/radio/" "${LOCAL_STAGE}/radio/"
+rsync -az "${REMOTE_HOST}:${REMOTE_DIR}/public/licenses/AUDIO-PROVENANCE.md" "${LOCAL_STAGE}/AUDIO-PROVENANCE.md"
 
-echo "[5/5] Verifying Gate 1 audio bank (remote temp workspace auto-cleaned on exit)..."
-python3 "${REPO_ROOT}/dev/audio_bake/verify_audio_bank.py"
+echo "[5/6] Verifying staged manifest, hashes, budget, and provenance before touching checkout..."
+python3 - "${LOCAL_STAGE}" <<'PYEOF'
+import hashlib, json, sys
+from pathlib import Path
+stage = Path(sys.argv[1])
+radio = stage / "radio"
+manifest = json.loads((radio / "manifest.json").read_text(encoding="utf-8"))
+prov = (stage / "AUDIO-PROVENANCE.md").read_text(encoding="utf-8")
+assert manifest.get("containsSyntheticMedia") is True, "missing synthetic media disclosure"
+assert "PerTh" in str(manifest.get("watermark", "")), "missing PerTh watermark disclosure"
+clips = manifest.get("clips", [])
+assert len(clips) >= 22, f"expected >= 22 clips, got {len(clips)}"
+total = 0
+for c in clips:
+    p = radio / c["file"]
+    assert p.exists(), f"missing staged clip {c['file']}"
+    raw = p.read_bytes()
+    assert len(raw) == int(c["bytes"]), f"size mismatch for {c['file']}"
+    digest = hashlib.sha256(raw).hexdigest()
+    assert digest == c["sha256"], f"sha256 mismatch for {c['file']}"
+    assert digest in prov, f"missing sha256 in staged AUDIO-PROVENANCE.md for {c['file']}"
+    total += len(raw)
+assert total == int(manifest["totalBytes"]), f"totalBytes mismatch {total} != {manifest['totalBytes']}"
+assert total <= 240 * 1024, f"staged radio bank {total} exceeds 240 KiB budget"
+print(f"STAGED_RADIO_VERIFY_OK clips={len(clips)} totalBytes={total}")
+PYEOF
+
+echo "[6/6] Backing up working bank, publishing verified files, and running Gate 1..."
+if [[ -d "${REPO_ROOT}/public/audio/radio" ]]; then
+  cp -a "${REPO_ROOT}/public/audio/radio" "${LOCAL_BACKUP}/radio"
+fi
+if [[ -f "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" ]]; then
+  cp -a "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" "${LOCAL_BACKUP}/AUDIO-PROVENANCE.md"
+fi
+
+if ! (
+  mkdir -p "${REPO_ROOT}/public/audio/radio" &&
+  rsync -az --delete "${LOCAL_STAGE}/radio/" "${REPO_ROOT}/public/audio/radio/" &&
+  cp "${LOCAL_STAGE}/AUDIO-PROVENANCE.md" "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" &&
+  python3 "${REPO_ROOT}/dev/audio_bake/verify_audio_bank.py"
+); then
+  rollback_local
+  exit 1
+fi
 echo "DONE: Uncle Dan Mission Control voice pack installed and Gate 1 verified."

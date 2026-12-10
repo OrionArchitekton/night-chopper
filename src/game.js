@@ -692,15 +692,22 @@ export class FlightGame {
     return wind;
   }
   applyMapHazardImpacts(previousPosition){
-    if(this.sheltered())return;
+    const p2Live=this.coop?.enabled&&this.coop.mode==='dual'&&this.player2&&!this.player2.downed?this.player2:null;
+    const targets=[];
+    if(!this.player.downed&&!this.sheltered(this.player))targets.push({craft:this.player,prev:previousPosition,key:'_hitCycle',playerNum:1});
+    if(p2Live&&!this.sheltered(p2Live))targets.push({craft:p2Live,prev:p2Live._prevPos||p2Live,key:'_hitCycleP2',playerNum:2});
+    if(!targets.length)return;
     for(const h of this.mapHazards){
-      if(h.phase!=='active'||h._noticeCycle!==h.cycle||this.time<h._safeUntil||h._hitCycle===h.cycle||!hazardAtAltitude(h,this.player.y))continue;
-      const swept=previousPosition&&dist(previousPosition,this.player)<12?segmentDistance(0,0,
-        previousPosition.x-h.previousX,previousPosition.z-h.previousZ,this.player.x-h.x,this.player.z-h.z):dist(this.player,h);
-      if(swept<h.r+1.5){
-        h._hitCycle=h.cycle;this.damage(Number.isFinite(h.damage)?h.damage:22,{x:h.x,z:h.z});
-        this.emit('mapImpact',{kind:h.kind,effect:h.effect,x:this.player.x,z:this.player.z,y:this.player.y});
-        if(this.state!=='playing')return;
+      if(h.phase!=='active'||h._noticeCycle!==h.cycle||this.time<h._safeUntil)continue;
+      for(const t of targets){
+        if(h[t.key]===h.cycle||!hazardAtAltitude(h,t.craft.y))continue;
+        const swept=t.prev&&dist(t.prev,t.craft)<12?segmentDistance(0,0,
+          t.prev.x-h.previousX,t.prev.z-h.previousZ,t.craft.x-h.x,t.craft.z-h.z):dist(t.craft,h);
+        if(swept<h.r+1.5){
+          h[t.key]=h.cycle;this.damage(Number.isFinite(h.damage)?h.damage:22,{x:h.x,z:h.z,hazard:true},t.craft);
+          this.emit('mapImpact',{kind:h.kind,effect:h.effect,x:t.craft.x,z:t.craft.z,y:t.craft.y,...(this.coop?.enabled?{player:t.playerNum}:{})});
+          if(this.state!=='playing')return;
+        }
       }
     }
   }
@@ -1574,7 +1581,7 @@ export class FlightGame {
       this.spawnClock=this.riskMod==='hot_skies'?pace*.72:pace;
     }
   }
-  updateShots(dt,previousPlayer=this.player){
+  updateShots(dt,previousPlayer=this.player,previousPlayer2=this.player2?._prevPos||this.player2){
     const p=this.player, p2Live=this.coop?.enabled&&this.coop.mode==='dual'&&this.player2&&!this.player2.downed?this.player2:null;
     for(const s of this.shots){
       if(s.dead)continue;
@@ -1611,6 +1618,10 @@ export class FlightGame {
           const t=sphereEntry(start,s,p,previousPlayer,p.shield>0?5:2.5);
           if(t<first){first=t;victim=p;}
         }
+        if(p2Live){
+          const t2=sphereEntry(start,s,p2Live,previousPlayer2||p2Live,p2Live.shield>0?5:2.5);
+          if(t2<first){first=t2;victim=p2Live;}
+        }
       }else {
         for(const e of this.enemies){
           if(e.dead)continue;
@@ -1631,9 +1642,10 @@ export class FlightGame {
       if(first!==Infinity){
         s.dead=true;
         s.x=start.x+(s.x-start.x)*first;s.y=start.y+(s.y-start.y)*first;s.z=start.z+(s.z-start.z)*first;
-        if(victim===p){
-          if(p.shield<=0&&(p.evadeTimer??0)<=0)this.damage(s.damage,{x:s.x,z:s.z});
-          else if(p.shield>0)this.emit('shieldHit',{x:s.x,y:s.y,z:s.z});
+        if(victim&&(victim===p||victim===p2Live)){
+          const hitPlayer=victim===p2Live?2:1;
+          if(victim.shield<=0&&(victim.evadeTimer??0)<=0)this.damage(s.damage,{x:s.x,z:s.z},victim);
+          else if(victim.shield>0)this.emit('shieldHit',{x:s.x,y:s.y,z:s.z,...(this.coop?.enabled?{player:hitPlayer}:{})});
         }else if(victim&&['fuel','capacitor','cryo','radar','barricade','generator'].includes(victim.kind)){
           this.detonateDestructible(victim,s);
         }else if(victim&&victim.enemy&&victim.sam){
@@ -1683,7 +1695,8 @@ export class FlightGame {
       h.age+=dt;
       if(h.age>=h.delay&&!h.hit){
         h.hit=true;
-        if(airDistance(p,h)<h.r&&(p.evadeTimer??0)<=0&&(h.kind!=='bomb'||!this.sheltered(p)))this.damage(h.damage??28,{x:h.x,z:h.z});
+        if(!p.downed&&airDistance(p,h)<h.r&&(p.evadeTimer??0)<=0&&(h.kind!=='bomb'||!this.sheltered(p)))this.damage(h.damage??28,{x:h.x,z:h.z,hazard:true},p);
+        if(p2Live&&airDistance(p2Live,h)<h.r&&(p2Live.evadeTimer??0)<=0&&(h.kind!=='bomb'||!this.sheltered(p2Live)))this.damage(h.damage??28,{x:h.x,z:h.z,hazard:true},p2Live);
         this.emit('explosion',{x:h.x,y:h.y,z:h.z,big:false,kind:h.kind});
       }
     }
@@ -1875,9 +1888,8 @@ export class FlightGame {
       if(this.missionOverhaul||count>=2)this.player.rockets=Math.min(this.maxRockets,this.player.rockets+(count>=2&&this.missionOverhaul?2:1));
     }
     for(const r of this.rescues){
-      if(r.status!=='aboard')continue;
-      r.p1Aboard=0;
-      if((r.p2Aboard||0)>0)continue;
+      if((r.p1Aboard||0)>0)r.p1Aboard=0;
+      if(r.status!=='aboard'||(r.p2Aboard||0)>0)continue;
       r.status='safe';
       r.visibleSurvivors=0;
       this.awardContract(scoreContractDelivery(this.contract,r.index));

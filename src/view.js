@@ -438,7 +438,7 @@ export class FlightView {
     this.helicopter.scale.setScalar(1); this.helicopter.visible = true;
     this.shake = 0; this.camRecoil = 0; this.hitStopTimer = 0; this._empPulseTimer = 0; this.frozenTime = null;
   }
-  setMenu(pilot, stage = 0, aircraft = this.selectedAircraft) { return setViewMenu(this, pilot, stage, aircraft); }
+  setMenu(pilot, stage = 0, aircraft = this.selectedAircraft) { this.clearCoopVisual?.(); return setViewMenu(this, pilot, stage, aircraft); }
   async warmMissionShaders(game = this.game) {
     if (this._shaderWarmInFlight) await this._shaderWarmInFlight.catch(() => false);
     const run = this._runWarmMissionShaders(game);
@@ -745,8 +745,9 @@ export class FlightView {
       this.sun.target.position.set(snapX, 0, snapZ); this.sun.position.set(snapX + this._sunOffset.x, this._sunOffset.y, snapZ + this._sunOffset.z);
       const winchTarget = this.game.hoverTarget;
       const aspect = this.width / Math.max(1, this.height);
+      const liveBaseFov = this.settings.reduceMotion ? 44 : (close ? 46.5 : 43.5);
       const coopCam = (!celebrating && this.game?.coop?.enabled && this.game.coop.mode === 'dual' && this.game.player2 && this._computeCoopCamera)
-        ? this._computeCoopCamera(p, this.game.player2, aspect) : null;
+        ? this._computeCoopCamera(p, this.game.player2, aspect, liveBaseFov, Boolean(this.settings.reduceMotion)) : null;
       this._coopFovBoost = coopCam?.fovBoost || 0;
       if (coopCam) {
         this.cameraTarget.set(coopCam.camX, coopCam.camY, coopCam.camZ);

@@ -155,7 +155,8 @@ export class FlightInput {
       wingmateCmd: false,
     };
     this.enabled = false;
-    this.coopActive = false;
+    this._coopActive = false;
+    this._coopPadSlots = null;
     this.disposed = false;
     this.coarse = false;
     this.onInteraction = onInteraction;
@@ -524,22 +525,83 @@ export class FlightInput {
     this.touchQueued.clear();
   }
 
+  get coopActive() {
+    return this._coopActive;
+  }
+
+  set coopActive(value) {
+    const next = Boolean(value);
+    if (next === this._coopActive) return;
+    this._coopActive = next;
+    this._coopPadSlots = null;
+    if (next) this.resolveCoopGamepadSlots();
+  }
+
+  getActiveP1KeySet() {
+    const out = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+    const b = this.keyBindings || {};
+    for (const [action, list] of Object.entries(b)) {
+      if (!Array.isArray(list)) continue;
+      for (const code of list) {
+        if (this._coopActive && action === 'boost' && code === 'ShiftRight' && list.includes('ShiftLeft')) continue;
+        out.add(code);
+      }
+    }
+    return out;
+  }
+
+  resolveCoopGamepadSlots(pads = globalThis.navigator?.getGamepads?.()) {
+    const connected = [];
+    if (pads) {
+      for (let idx = 0; idx < pads.length; idx++) {
+        const pad = pads[idx];
+        if (pad?.connected) connected.push({ pad, id: pad.index ?? idx });
+      }
+    }
+    if (!this._coopActive) {
+      return {
+        p1Pad: connected[0]?.pad || null,
+        p2Pad: connected[1]?.pad || null,
+        connected: connected.map(c => c.pad),
+      };
+    }
+    if (!this._coopPadSlots) {
+      if (connected.length >= 2) {
+        this._coopPadSlots = { p1Id: connected[0].id, p2Id: connected[1].id };
+      } else if (connected.length === 1) {
+        this._coopPadSlots = { p1Id: null, p2Id: connected[0].id };
+      }
+    } else {
+      if (this._coopPadSlots.p1Id == null) {
+        const extra = connected.find(c => c.id !== this._coopPadSlots.p2Id);
+        if (extra) this._coopPadSlots.p1Id = extra.id;
+      }
+      if (this._coopPadSlots.p2Id == null) {
+        const extra = connected.find(c => c.id !== this._coopPadSlots.p1Id);
+        if (extra) this._coopPadSlots.p2Id = extra.id;
+      }
+    }
+    const byId = id => (id == null ? null : (connected.find(c => c.id === id)?.pad || null));
+    return {
+      p1Pad: byId(this._coopPadSlots?.p1Id),
+      p2Pad: byId(this._coopPadSlots?.p2Id),
+      connected: connected.map(c => c.pad),
+    };
+  }
+
   rumble(strong = 0.35, weak = 0.25, durationMs = 120, padTarget = 'all') {
     try {
       const pads = globalThis.navigator?.getGamepads?.();
       if (!pads) return false;
-      const connected = [];
-      for (const pad of pads) {
-        if (pad?.connected) connected.push(pad);
-      }
-      if (!connected.length) return false;
+      const slots = this.resolveCoopGamepadSlots(pads);
+      if (!slots.connected.length) return false;
       let targets;
       if (padTarget === 1) {
-        targets = this.coopActive && connected.length === 1 ? [] : [connected[0]];
+        targets = slots.p1Pad ? [slots.p1Pad] : [];
       } else if (padTarget === 2) {
-        targets = connected.length >= 2 ? [connected[1]] : (this.coopActive ? [connected[0]] : []);
+        targets = slots.p2Pad ? [slots.p2Pad] : [];
       } else {
-        targets = connected;
+        targets = slots.connected;
       }
       let fired = false;
       for (const pad of targets) {
@@ -612,15 +674,11 @@ export class FlightInput {
 
     let activePad = null;
     let chosenIndex = -1;
-    if (this.coopActive) {
-      const connectedPads = [];
-      for (let idx = 0; idx < pads.length; idx++) {
-        if (pads[idx]?.connected) connectedPads.push({ pad: pads[idx], idx });
-      }
-      // Hybrid Co-Op rule: 1 pad belongs to P2 (P1 stays keyboard/mouse/touch); 2+ pads => pad 0=P1, pad 1=P2
-      if (connectedPads.length >= 2) {
-        activePad = connectedPads[0].pad;
-        chosenIndex = activePad.index ?? connectedPads[0].idx;
+    if (this._coopActive) {
+      const slots = this.resolveCoopGamepadSlots(pads);
+      if (slots.p1Pad) {
+        activePad = slots.p1Pad;
+        chosenIndex = activePad.index ?? 0;
       }
     } else {
       for (let idx = 0; idx < pads.length; idx++) {
@@ -757,7 +815,12 @@ export class FlightInput {
   sample(aim, dt = 1 / 60) {
     if (!this.enabled || this.disposed) return {};
     const k = this.keys;
-    const hasBoundKey = action => this.keyBindings[action]?.some(code => k.has(code));
+    const hasBoundKey = action => this.keyBindings[action]?.some(code => {
+      if (this._coopActive && action === 'boost' && code === 'ShiftRight' && this.keyBindings[action].includes('ShiftLeft')) {
+        return false;
+      }
+      return k.has(code);
+    });
     const q = this.queued;
     const stepDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.5) : 1 / 60;
     const gp = this._pollGamepad(stepDt);

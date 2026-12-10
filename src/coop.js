@@ -51,9 +51,13 @@ export function detectCoopDropIn(keys, { p1WasdActive = false, p1KeyBindings = n
   return false;
 }
 
-function anyKey(keys, list) {
+function anyKey(keys, list, excluded = null) {
   if (!keys || !list) return false;
-  for (let i = 0; i < list.length; i++) if (keys.has(list[i])) return true;
+  for (let i = 0; i < list.length; i++) {
+    const code = list[i];
+    if (excluded?.has(code)) continue;
+    if (keys.has(code)) return true;
+  }
   return false;
 }
 
@@ -84,29 +88,39 @@ function pollGamepadSlot(pad) {
 
 export function sampleCoopInputs(input, coopState, dt = 1 / 60) {
   const keys = input?.keys ?? new Set();
-  const rawPads = typeof globalThis.navigator?.getGamepads === 'function'
-    ? [...(globalThis.navigator.getGamepads() || [])].filter(p => p && p.connected)
-    : [];
-  const pad0 = rawPads[0] ? pollGamepadSlot(rawPads[0]) : null;
-  const pad1 = rawPads[1] ? pollGamepadSlot(rawPads[1]) : null;
-  // Hybrid rule: 2 pads => pad0=P1, pad1=P2; 1 pad => keyboard=P1, pad0=P2 (plus Arrows fallback)
-  const p1Pad = pad1 ? pad0 : null;
-  const p2Pad = pad1 ? pad1 : pad0;
+  const p1Owned = typeof input?.getActiveP1KeySet === 'function'
+    ? input.getActiveP1KeySet()
+    : (input?.keyBindings ? new Set(Object.values(input.keyBindings).flat()) : null);
+  let p1Pad = null;
+  let p2Pad = null;
+  if (typeof input?.resolveCoopGamepadSlots === 'function') {
+    const slots = input.resolveCoopGamepadSlots();
+    p1Pad = slots.p1Pad ? pollGamepadSlot(slots.p1Pad) : null;
+    p2Pad = slots.p2Pad ? pollGamepadSlot(slots.p2Pad) : null;
+  } else {
+    const rawPads = typeof globalThis.navigator?.getGamepads === 'function'
+      ? [...(globalThis.navigator.getGamepads() || [])].filter(p => p && p.connected)
+      : [];
+    const pad0 = rawPads[0] ? pollGamepadSlot(rawPads[0]) : null;
+    const pad1 = rawPads[1] ? pollGamepadSlot(rawPads[1]) : null;
+    p1Pad = pad1 ? pad0 : null;
+    p2Pad = pad1 ? pad1 : pad0;
+  }
 
   const p1MoveX = clamp((anyKey(keys, P1_SHARED_KEYS.right) ? 1 : 0) - (anyKey(keys, P1_SHARED_KEYS.left) ? 1 : 0) + (p1Pad?.moveX || 0), -1, 1);
   const p1MoveZ = clamp((anyKey(keys, P1_SHARED_KEYS.down) ? 1 : 0) - (anyKey(keys, P1_SHARED_KEYS.up) ? 1 : 0) + (p1Pad?.moveZ || 0), -1, 1);
   const p1Vert = clamp((anyKey(keys, P1_SHARED_KEYS.climb) ? 1 : 0) - (anyKey(keys, P1_SHARED_KEYS.descend) ? 1 : 0) + (p1Pad?.vertical || 0), -1, 1);
 
-  const p2MoveX = clamp((anyKey(keys, P2_SHARED_KEYS.right) ? 1 : 0) - (anyKey(keys, P2_SHARED_KEYS.left) ? 1 : 0) + (p2Pad?.moveX || 0), -1, 1);
-  const p2MoveZ = clamp((anyKey(keys, P2_SHARED_KEYS.down) ? 1 : 0) - (anyKey(keys, P2_SHARED_KEYS.up) ? 1 : 0) + (p2Pad?.moveZ || 0), -1, 1);
-  const p2Vert = clamp((anyKey(keys, P2_SHARED_KEYS.climb) ? 1 : 0) - (anyKey(keys, P2_SHARED_KEYS.descend) ? 1 : 0) + (p2Pad?.vertical || 0), -1, 1);
+  const p2MoveX = clamp((anyKey(keys, P2_SHARED_KEYS.right, p1Owned) ? 1 : 0) - (anyKey(keys, P2_SHARED_KEYS.left, p1Owned) ? 1 : 0) + (p2Pad?.moveX || 0), -1, 1);
+  const p2MoveZ = clamp((anyKey(keys, P2_SHARED_KEYS.down, p1Owned) ? 1 : 0) - (anyKey(keys, P2_SHARED_KEYS.up, p1Owned) ? 1 : 0) + (p2Pad?.moveZ || 0), -1, 1);
+  const p2Vert = clamp((anyKey(keys, P2_SHARED_KEYS.climb, p1Owned) ? 1 : 0) - (anyKey(keys, P2_SHARED_KEYS.descend, p1Owned) ? 1 : 0) + (p2Pad?.vertical || 0), -1, 1);
 
   const p1ManualFire = anyKey(keys, P1_SHARED_KEYS.fire) || Boolean(p1Pad?.firing);
-  const p2ManualFire = anyKey(keys, P2_SHARED_KEYS.fire) || Boolean(p2Pad?.firing);
-  const p2Rocket = anyKey(keys, P2_SHARED_KEYS.rocket) || Boolean(p2Pad?.rocket);
-  const p2Shield = anyKey(keys, P2_SHARED_KEYS.shield) || Boolean(p2Pad?.shield);
-  const p2Flare = anyKey(keys, P2_SHARED_KEYS.flare) || Boolean(p2Pad?.flare);
-  const p2Boost = anyKey(keys, P2_SHARED_KEYS.boost) || Boolean(p2Pad?.boost);
+  const p2ManualFire = anyKey(keys, P2_SHARED_KEYS.fire, p1Owned) || Boolean(p2Pad?.firing);
+  const p2Rocket = anyKey(keys, P2_SHARED_KEYS.rocket, p1Owned) || Boolean(p2Pad?.rocket);
+  const p2Shield = anyKey(keys, P2_SHARED_KEYS.shield, p1Owned) || Boolean(p2Pad?.shield);
+  const p2Flare = anyKey(keys, P2_SHARED_KEYS.flare, p1Owned) || Boolean(p2Pad?.flare);
+  const p2Boost = anyKey(keys, P2_SHARED_KEYS.boost, p1Owned) || Boolean(p2Pad?.boost);
 
   const p2HasLiveInput = Math.hypot(p2MoveX, p2MoveZ) > 0.08 || Math.abs(p2Vert) > 0.05 || p2ManualFire || p2Rocket || p2Shield || p2Flare || p2Boost || Boolean(p2Pad?.anyInput);
   if (coopState) {
@@ -506,6 +520,7 @@ export function stepCoopTick(game, dt, controls = {}) {
 
   if (!p2.downed) {
     const prevP2 = { x: p2.x, y: p2.y, z: p2.z };
+    p2._prevPos = prevP2;
     const maxSpeed = (game.speed || 31) * (p2Input.boost && p2.energy > 8 ? 1.42 : 1.0);
     p2.boosting = Boolean(p2Input.boost && p2.energy > 8);
     if (p2.boosting) p2.energy = Math.max(0, p2.energy - dt * 28);
@@ -660,13 +675,12 @@ export function stepCoopTick(game, dt, controls = {}) {
         const chainBefore = game.chainMultiplier || 1;
         const deliveredSites = [];
         for (const r of game.rescues || []) {
-          if ((r.p2Aboard || 0) > 0) {
-            r.p2Aboard = 0;
-            if (r.status === 'aboard' && !(r.p1Aboard > 0)) {
-              r.status = 'safe';
-              r.visibleSurvivors = 0;
-              deliveredSites.push(r);
-            }
+          const hadP2 = (r.p2Aboard || 0) > 0;
+          if (hadP2) r.p2Aboard = 0;
+          if (hadP2 && r.status === 'aboard' && (r.remainingEvacuees ?? 0) <= 0 && !(r.p1Aboard > 0)) {
+            r.status = 'safe';
+            r.visibleSurvivors = 0;
+            deliveredSites.push(r);
           }
         }
         game.recordCoopOffload?.(count, deliveredSites, { zoneKind: 'home', clean });
@@ -713,21 +727,24 @@ export function stepCoopTick(game, dt, controls = {}) {
       }
     }
 
-    // Enemy Shots & Hazards hitting P2 (Friendly Fire STRICTLY OFF!)
-    for (const s of game.shots || []) {
-      if (!s.enemy || s.dead) continue;
-      if (airDistance(s, p2) < 3.6 || airDistance(s, prevP2) < 3.0) {
-        s.dead = true;
-        if (p2.shield > 0) game.emit('shieldHit', { x: s.x, y: s.y, z: s.z });
-        else if (typeof game.damage === 'function') game.damage(s.damage || 12, s, p2);
-        else handlePlayerDamage(game, p2, s.damage || 12, s);
+    // Fallback enemy shot/hazard resolution only for minimal stub games without FlightGame.updateShots
+    if (typeof game.updateShots !== 'function') {
+      for (const s of game.shots || []) {
+        if (!s.enemy || s.dead) continue;
+        const hitRad = p2.shield > 0 ? 5.0 : 3.6;
+        if (airDistance(s, p2) < hitRad || airDistance(s, prevP2) < hitRad) {
+          s.dead = true;
+          if (p2.shield > 0) game.emit('shieldHit', { x: s.x, y: s.y, z: s.z, player: 2 });
+          else if (typeof game.damage === 'function') game.damage(s.damage || 12, s, p2);
+          else handlePlayerDamage(game, p2, s.damage || 12, s);
+        }
       }
-    }
-    for (const h of game.hazards || []) {
-      if (h.hit && h.age - dt < h.delay && airDistance(p2, h) < (h.r || 10)) {
-        const hSrc = { x: h.x, z: h.z, hazard: true };
-        if (typeof game.damage === 'function') game.damage(h.damage ?? 24, hSrc, p2);
-        else handlePlayerDamage(game, p2, h.damage ?? 24, hSrc);
+      for (const h of game.hazards || []) {
+        if (h.hit && h.age - dt < h.delay && airDistance(p2, h) < (h.r || 10)) {
+          const hSrc = { x: h.x, z: h.z, hazard: true };
+          if (typeof game.damage === 'function') game.damage(h.damage ?? 24, hSrc, p2);
+          else handlePlayerDamage(game, p2, h.damage ?? 24, hSrc);
+        }
       }
     }
   }

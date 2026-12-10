@@ -222,7 +222,7 @@ export function createCoopVisualRig(view, game) {
   };
 }
 
-export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false) {
+export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false, baseFov = null, reduceMotion = false) {
   const aspect = typeof portraitOrAspect === 'number' && Number.isFinite(portraitOrAspect)
     ? clamp(portraitOrAspect, 0.45, 2.6)
     : (portraitOrAspect ? 9 / 16 : 16 / 9);
@@ -230,8 +230,8 @@ export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false) {
   const dx = (p2.x ?? 0) - (p1.x ?? 0);
   const dy = (p2.y ?? 0) - (p1.y ?? 0);
   const dz = (p2.z ?? 0) - (p1.z ?? 0);
-  const sep = Math.hypot(dx, dz);
-  const spreadT = clamp((sep - 12) / 68, 0, 1);
+  const sep3d = Math.hypot(dx, dy * 1.4, dz);
+  const spreadT = clamp((sep3d - 12) / 68, 0, 1);
   // Blend smoothly from P1's heading chase into a north-oriented shared cinema view as brothers spread apart
   const chaseDist = lerp(portrait ? 28 : 24, portrait ? 68 : 58, spreadT);
   const chaseHeight = lerp(portrait ? 13 : 9.5, portrait ? 62 : 50, spreadT);
@@ -239,21 +239,44 @@ export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false) {
   const fz = lerp(-Math.cos(p1.angle || 0), -1, clamp(spreadT * 1.4, 0, 1));
   const fLen = Math.hypot(fx, fz) || 1;
   const nx = fx / fLen, nz = fz / fLen;
-  const fovBoost = spreadT * 7.5;
-  // Keep both aircraft framed up to actual frustum span; when brothers split wider than the viewport
-  // (especially on 9:16 portrait), weight the camera anchor toward P1 so P1 never drops off-screen.
-  const camSpan = Math.hypot(chaseDist, chaseHeight);
-  const halfTan = Math.tan((((portrait ? 54 : 44) + fovBoost) * 0.5) * (Math.PI / 180));
-  const safeHalfV = camSpan * halfTan * 0.68;
-  const safeHalfH = safeHalfV * aspect;
-  const rx = -nz, rz = nx;
-  const sepAcross = Math.abs(dx * rx + dz * rz);
-  const sepAlong = Math.abs(dx * nx + dz * nz);
-  const p2Weight = Math.min(
-    0.5,
-    sepAcross > 1e-4 ? safeHalfH / sepAcross : 0.5,
-    sepAlong > 1e-4 ? safeHalfV / sepAlong : 0.5
-  );
+  const fovBoost = reduceMotion ? 0 : spreadT * 7.5;
+  const effectiveFov = (Number.isFinite(baseFov) ? baseFov : (reduceMotion ? 44 : 46.5)) + fovBoost;
+  const tanHalfV = Math.tan((effectiveFov * 0.5) * (Math.PI / 180));
+  const tanHalfH = tanHalfV * aspect;
+  const lookAhead = lerp(10, 3, spreadT);
+  const lookDrop = lerp(0, 6, spreadT);
+
+  // Project P1 through the actual 3D camera frustum (handling horizontal AND vertical climb splits)
+  const p1NdcMargin = (w) => {
+    const ax = p1.x + dx * w, ay = p1.y + dy * w, az = p1.z + dz * w;
+    const cx = ax - nx * chaseDist, cy = ay + chaseHeight, cz = az - nz * chaseDist;
+    const lx = ax + nx * lookAhead, ly = ay - lookDrop, lz = az + nz * lookAhead;
+    let fx2 = lx - cx, fy2 = ly - cy, fz2 = lz - cz;
+    const fl = Math.hypot(fx2, fy2, fz2) || 1;
+    fx2 /= fl; fy2 /= fl; fz2 /= fl;
+    let rx2 = -fz2, rz2 = fx2;
+    const rl = Math.hypot(rx2, rz2) || 1;
+    rx2 /= rl; rz2 /= rl;
+    const ux2 = -fy2 * rz2, uy2 = rz2 * fx2 - rx2 * fz2, uz2 = fy2 * rx2;
+    const vx = p1.x - cx, vy = p1.y - cy, vz = p1.z - cz;
+    const depth = vx * fx2 + vy * fy2 + vz * fz2;
+    if (depth <= 1) return Infinity;
+    const projX = Math.abs((vx * rx2 + vz * rz2) / (depth * tanHalfH));
+    const projY = Math.abs((vx * ux2 + vy * uy2 + vz * uz2) / (depth * tanHalfV));
+    return Math.max(projX, projY);
+  };
+
+  let p2Weight = 0.5;
+  if (p1NdcMargin(p2Weight) > 0.78) {
+    let lo = 0, hi = 0.5;
+    for (let i = 0; i < 8; i++) {
+      const mid = (lo + hi) * 0.5;
+      if (p1NdcMargin(mid) <= 0.78) lo = mid;
+      else hi = mid;
+    }
+    p2Weight = lo;
+  }
+
   const anchorX = p1.x + dx * p2Weight;
   const anchorY = p1.y + dy * p2Weight;
   const anchorZ = p1.z + dz * p2Weight;
@@ -261,9 +284,9 @@ export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false) {
     camX: anchorX - nx * chaseDist,
     camY: anchorY + chaseHeight,
     camZ: anchorZ - nz * chaseDist,
-    lookX: anchorX + nx * lerp(10, 3, spreadT),
-    lookY: anchorY - lerp(0, 6, spreadT),
-    lookZ: anchorZ + nz * lerp(10, 3, spreadT),
+    lookX: anchorX + nx * lookAhead,
+    lookY: anchorY - lookDrop,
+    lookZ: anchorZ + nz * lookAhead,
     fovBoost,
   };
 }
