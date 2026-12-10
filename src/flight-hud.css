@@ -341,11 +341,41 @@
   background: rgb(43 16 21 / 54%); border: 1px solid #ff696e88; border-radius: 3px;
   font: bold 9px/1.2 var(--mono); padding: 3px 6px; letter-spacing: .4px; color: #ffd4d6; white-space: nowrap; text-shadow: 0 1px 3px #020912;
 }
+#hud #p2-pointer {
+  position: absolute; z-index: 4; display: flex; align-items: center; gap: 5px;
+  transform: translate(-50%, -50%); pointer-events: none; color: #6ee8ff;
+}
+#hud #p2-pointer[hidden] { display: none; }
+#hud #p2-pointer[data-downed="true"] { color: #68ffba; }
+#hud #p2-pointer > span {
+  background: rgb(9 34 48 / 72%); border: 1px solid currentColor; border-radius: 50%;
+  width: 24px; height: 24px; text-align: center; font: 16px/22px var(--mono);
+  box-shadow: 0 0 10px currentColor;
+}
+#hud #p2-pointer > small {
+  background: rgb(8 26 38 / 78%); border: 1px solid currentColor; border-radius: 3px;
+  font: bold 9px/1.2 var(--mono); padding: 3px 6px; letter-spacing: .35px; color: #e2fbff; white-space: nowrap;
+}
+#hud .p2-hud-panel {
+  width: 122px; flex: 0 0 122px; padding: 4px 7px;
+  border: 1px solid #4ca6c4; border-left: 3px solid #6ee8ff; border-radius: 5px;
+  background: rgb(8 24 38 / 86%); color: #dff8ff;
+}
+#hud .p2-hud-panel[hidden] { display: none; }
+#hud .p2-hud-panel[data-linked="true"] { border-color: #79ffce; box-shadow: 0 0 12px #5ef6ff44; }
+#hud .p2-hud-panel[data-downed="true"] { border-color: #ffcf6b; background: rgb(42 26 14 / 90%); }
+#hud .p2-hud-panel .field-label { display: flex; justify-content: space-between; font: 700 8px/1.1 var(--mono); color: #7ef4ff; }
+#hud .p2-hull-row { display: flex; align-items: baseline; gap: 3px; margin: 1px 0; }
+#hud .p2-hull-row strong { font: 700 19px/1 var(--display); color: #f5fcff; }
+#hud .p2-hull-row small { font: 8px/1 var(--mono); color: #9ad8ea; }
+#hud .p2-rockets { margin-left: auto; font: 700 8.5px/1 var(--mono); color: #ffd996; }
+#hud #p2-hull-fill { background: #6ee8ff; }
+#hud .p2-status { margin-top: 3px; font: 700 7.5px/1.15 var(--mono); color: #a7efff; letter-spacing: .25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #hud .hud-bottom { z-index: 2; gap: 10px; }
 #hud .hull-panel, #hud .weapon-readouts, #hud .minimap-wrap {
   border: 1px solid var(--seam); border-radius: 5px; background: var(--panel);
 }
-#hud .hull-panel { width: 126px; padding: 4px 7px; }
+#hud .hull-panel { width: 126px; flex: 0 0 126px; padding: 4px 7px; }
 #hud .hull-panel > .field-label, #hud .weapon-readouts .field-label { color: #c0d1d9; font-size: 7.5px; letter-spacing: .2px; }
 #hud .hull-value { margin: 1px 0; gap: 5px; }
 #hud .hull-value > strong { font-size: 21px; }
@@ -621,7 +651,7 @@
   #hud[data-clusters="4"] .flight-alerts { top: max(51px, calc(var(--safe-top) + 48px)); right: max(16px, var(--safe-right)); width: min(236px, 23vw); }
   #hud[data-clusters="4"] #mission-mechanic-card { padding: 4px 8px 5px; }
   #hud[data-clusters="4"] .hud-bottom { justify-content: space-between; align-items: flex-end; gap: 10px; }
-  #hud[data-clusters="4"] .flight-shortcuts { margin: 0 auto 3px 8px; opacity: .72; max-width: 200px; gap: 3px 6px; }
+  #hud[data-clusters="4"] .flight-shortcuts { margin: 0 auto 3px 10px; justify-content: flex-start; opacity: .76; max-width: 268px; gap: 3px 8px; }
   #hud[data-clusters="4"] .weapon-readouts { margin-left: auto; }
   #hud[data-clusters="4"] #flight-objective { top: max(84px, calc(var(--safe-top) + 80px)); padding: 6px 9px; width: min(226px, 21vw); }
 }

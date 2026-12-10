@@ -32,7 +32,7 @@ function sampleFrostlinePose(time) {
   };
 }
 
-function bakeParts(entries) {
+function bakeParts(entries, { keepUv = false } = {}) {
   const m4 = new THREE.Matrix4();
   const pv = new THREE.Vector3();
   const qv = new THREE.Quaternion();
@@ -42,7 +42,7 @@ function bakeParts(entries) {
   const list = entries.map(({ geo, color = '#ffffff', pos = [0, 0, 0], scale = [1, 1, 1], rot = [0, 0, 0] }) => {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const k of Object.keys(g.attributes)) {
-      if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      if (k !== 'position' && k !== 'normal' && !(keepUv && k === 'uv')) g.deleteAttribute(k);
     }
     pv.set(...pos);
     ev.set(...rot);
@@ -70,7 +70,8 @@ function bakeParts(entries) {
  * Section 8.4 Live Set-Piece World Visuals across all 10 campaign stages.
  * Zero imports from src/missions/* or src/game.js so world-scenery stays 100% lazy-loaded.
  */
-export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
+export function createStageSetPieceVisuals(world, mission = MISSIONS[0], opts = {}) {
+  const compatibility = Boolean(opts?.compatibility);
   const stage = clamp(Number.isInteger(mission?.index) ? mission.index : MAP_KINDS.indexOf(mission?.mapKind), 0, 9);
   const mapKind = mission?.mapKind ?? MAP_KINDS[stage] ?? 'harbor';
   const base = mission?.base ?? world?.base ?? { x: -68, y: 1.5, z: 52 };
@@ -108,6 +109,86 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
     safePocketHighlighted: false,
     escalationTier: 1,
     hotExfilLit: false,
+  };
+
+  const buildAuroraRibbons = (intensity = 0.82) => {
+    const auroraUniforms = {
+      uTime: { value: 0 },
+      uIntensity: { value: intensity },
+    };
+    const auroraMat = regMat(compatibility
+      ? new THREE.MeshBasicMaterial({
+        color: '#4de8c8',
+        transparent: true,
+        opacity: Math.min(0.45, intensity * 0.4),
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      })
+      : new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      uniforms: auroraUniforms,
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float wave = sin(uv.x * 12.566 + uTime * 0.42) * 8.5 + cos(uv.x * 21.0 - uTime * 0.28) * 4.2;
+          p.z += wave * (0.35 + uv.y * 0.65);
+          p.y += sin(uv.x * 7.5 + uTime * 0.31) * 5.0 * uv.y;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uIntensity;
+        varying vec2 vUv;
+        void main() {
+          float edgeX = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+          float baseCut = smoothstep(0.0, 0.18, vUv.y);
+          float topFade = pow(max(0.0, 1.0 - vUv.y), 1.55);
+          float raysA = 0.5 + 0.5 * sin(vUv.x * 46.0 + uTime * 0.72 + sin(vUv.x * 11.0 - uTime * 0.25) * 2.4);
+          float raysB = 0.5 + 0.5 * cos(vUv.x * 84.0 - uTime * 1.05 + vUv.y * 3.2);
+          float curtain = pow(mix(raysA, raysB, 0.42), 1.65);
+          float shimmer = 0.72 + 0.28 * sin(vUv.x * 15.0 - uTime * 0.6);
+          vec3 emerald = vec3(0.16, 0.96, 0.64);
+          vec3 cyan = vec3(0.24, 0.84, 1.0);
+          vec3 violet = vec3(0.66, 0.36, 1.0);
+          vec3 col = mix(emerald, cyan, smoothstep(0.12, 0.55, vUv.y));
+          col = mix(col, violet, smoothstep(0.52, 0.94, vUv.y));
+          float alpha = edgeX * baseCut * topFade * (0.28 + 0.72 * curtain) * shimmer * uIntensity;
+          gl_FragColor = vec4(col * (0.85 + 0.55 * curtain), clamp(alpha, 0.0, 0.78));
+        }
+      `,
+    }));
+    const auroraGroup = new THREE.Group();
+    auroraGroup.name = `${mapKind}-aurora-ribbons`;
+    const specs = [
+      { x: -16, y: 78, z: -176, w: 320, h: 58, bend: 34, ry: 0.06 },
+      { x: 34, y: 90, z: -214, w: 380, h: 66, bend: -40, ry: -0.14 },
+      { x: -54, y: 72, z: -156, w: 250, h: 48, bend: 26, ry: 0.24 },
+    ];
+    for (const s of specs) {
+      const geo = regGeo(new THREE.PlaneGeometry(s.w, s.h, 40, 6));
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const u = pos.getX(i) / (s.w * 0.5);
+        pos.setZ(i, pos.getZ(i) + Math.sin(u * Math.PI) * s.bend + Math.cos(u * Math.PI * 2) * (s.bend * 0.28));
+      }
+      geo.computeBoundingSphere();
+      const ribbon = new THREE.Mesh(geo, auroraMat);
+      ribbon.position.set(s.x, s.y, s.z);
+      ribbon.rotation.y = s.ry;
+      ribbon.frustumCulled = false;
+      auroraGroup.add(ribbon);
+    }
+    group.add(auroraGroup);
+    return { auroraGroup, auroraUniforms };
   };
 
   let updateStage = () => {};
@@ -418,10 +499,13 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
     gondolaGroup.add(new THREE.Mesh(gondolaGeo, gondolaMat));
     group.add(gondolaGroup);
 
+    const frostAurora = buildAuroraRibbons(0.36);
     elements.towerBeacons = towerBeacons;
     elements.gondolaRig = gondolaGroup;
+    elements.auroraRibbons = frostAurora.auroraGroup;
 
     updateStage = (game, dt, time, { reduceMotion = false } = {}) => {
+      frostAurora.auroraUniforms.uTime.value = reduceMotion ? 0 : time;
       const early = game?.earlyMissionSlice ?? game?.earlySlice;
       const whiteout = Boolean(early?.whiteoutActive);
       state.whiteoutActive = whiteout;
@@ -544,20 +628,87 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
       state.submergedBeaconCount = litCount;
     };
   } else if (mapKind === 'wildfire') {
-    // Stage 8: Advancing Canyon Fireline + [V] Coolant Drop Plume + Extinguished Steam Corridor
+    // Stage 8: Animated Volumetric Canyon Fireline Curtain + [V] Coolant Drop Plume + Steam Corridor
+    const ribbonGeo = new THREE.PlaneGeometry(1, 1, 12, 6);
     const firelineGeo = regGeo(bakeParts([
-      { geo: coneTmp, color: '#ff6a2b', pos: [-18, 3.2, -16], scale: [4.8, 6.4, 2.2] },
-      { geo: coneTmp, color: '#ff9d3b', pos: [6, 3.6, -16], scale: [5.4, 7.2, 2.4] },
-      { geo: coneTmp, color: '#ff5226', pos: [28, 3.0, 4], scale: [4.6, 6.0, 2.2] },
-    ]));
-    const firelineMat = regMat(new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      color: '#ff7b36',
+      { geo: ribbonGeo, color: '#ff6a2b', pos: [-18, 3.8, -16], scale: [14.5, 6.2, 1], rot: [0, 0.22, 0] },
+      { geo: ribbonGeo, color: '#ff9d3b', pos: [6, 4.1, -16], scale: [16.5, 6.8, 1], rot: [0, -0.15, 0] },
+      { geo: ribbonGeo, color: '#ff5226', pos: [28, 3.6, 4], scale: [13.5, 5.8, 1], rot: [0, -0.78, 0] },
+      { geo: ribbonGeo, color: '#ff7d30', pos: [28, 3.4, 4], scale: [12.5, 5.2, 1], rot: [0, 0.65, 0] },
+    ], { keepUv: true }));
+    ribbonGeo.dispose();
+    const firelineUniforms = {
+      uTime: { value: 0 },
+      uOpacity: { value: 0.78 },
+    };
+    const firelineMat = regMat(compatibility
+      ? new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      })
+      : new THREE.ShaderMaterial({
+      uniforms: firelineUniforms,
       transparent: true,
-      opacity: 0.68,
-      side: THREE.DoubleSide,
       depthWrite: false,
-      toneMapped: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorld;
+        uniform float uTime;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float sway = sin(p.x * 0.25 + uTime * 3.1 + uv.y * 2.4) * 0.45 * uv.y;
+          p.z += sway;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorld = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying vec3 vWorld;
+        uniform float uTime;
+        uniform float uOpacity;
+        float fHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+        float fNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(fHash(i), fHash(i + vec2(1.0, 0.0)), f.x),
+                     mix(fHash(i + vec2(0.0, 1.0)), fHash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0, a = 0.52;
+          for (int i = 0; i < 4; i++) {
+            v += a * fNoise(p);
+            p = mat2(0.8, -0.6, 0.6, 0.8) * p * 2.05;
+            a *= 0.5;
+          }
+          return v;
+        }
+        void main() {
+          float edgeX = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
+          float baseFade = smoothstep(0.0, 0.14, vUv.y);
+          vec2 q = vec2(vWorld.x * 0.24 + vWorld.z * 0.18, vUv.y * 2.4 - uTime * 1.65);
+          float n = fbm(q + vec2(0.0, fbm(q * 1.4 - uTime * 0.8) * 0.65));
+          float flame = smoothstep(vUv.y * 0.92 + 0.08, vUv.y * 0.92 + 0.44, n + 0.28);
+          float alpha = flame * edgeX * baseFade * (1.0 - smoothstep(0.68, 1.0, vUv.y)) * uOpacity;
+          if (alpha < 0.015) discard;
+          vec3 deepRed = vec3(0.75, 0.12, 0.03);
+          vec3 brightOrg = vec3(1.15, 0.44, 0.08);
+          vec3 coreGold = vec3(1.45, 0.96, 0.42);
+          vec3 col = mix(deepRed, brightOrg, smoothstep(0.15, 0.62, n * (1.1 - vUv.y * 0.45)));
+          col = mix(col, coreGold, smoothstep(0.55, 0.88, n) * (1.0 - vUv.y * 0.75));
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
     }));
     const firelineCurtain = new THREE.Mesh(firelineGeo, firelineMat);
     group.add(firelineCurtain);
@@ -624,8 +775,10 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
       const extinguished = Boolean(late?.smokeWallCleared || tender?.steamTarget);
       state.corridorExtinguished = extinguished;
       steamCorridor.visible = extinguished;
-      firelineCurtain.scale.set(1, extinguished ? 0.22 : 0.92 + 0.14 * Math.sin(time * 5.2), 1);
-      firelineMat.opacity = extinguished ? 0.18 : 0.68;
+      firelineUniforms.uTime.value = time;
+      firelineUniforms.uOpacity.value = extinguished ? 0.16 : 0.78;
+      if (compatibility) firelineMat.opacity = extinguished ? 0.16 : 0.78;
+      firelineCurtain.scale.set(1, extinguished ? 0.26 : 0.96 + 0.08 * Math.sin(time * 4.2), 1);
     };
   } else if (mapKind === 'glacier') {
     // Stage 9: Safe Low Lagoon Pocket [5.0m, 16.5m], Violet EMP Storm Ring, and Icebreaker Cut
@@ -689,12 +842,15 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
     const icebreakerCut = new THREE.Mesh(cutGeo, cutMat);
     group.add(icebreakerCut);
 
+    const polarAurora = buildAuroraRibbons(0.84);
     elements.lagoonSafeCeiling = lagoonSafeCeiling;
     elements.lagoonFloorBeacons = lagoonFloorBeacons;
     elements.empBoundaryRing = empBoundaryRing;
     elements.icebreakerCut = icebreakerCut;
+    elements.auroraRibbons = polarAurora.auroraGroup;
 
-    updateStage = (game, dt, time) => {
+    updateStage = (game, dt, time, { reduceMotion = false } = {}) => {
+      polarAurora.auroraUniforms.uTime.value = reduceMotion ? 0 : time;
       const late = game?.lateMissionSlice ?? game?.lateSlice;
       const empActive = Boolean(late?.empCycle && late.empCycle !== 'idle');
       state.safePocketHighlighted = empActive;
@@ -730,21 +886,54 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
     craterVentGlow.position.set(0, 1.42, -8);
     group.add(craterVentGlow);
 
-    const ashGeo = regGeo(bakeParts([
-      { geo: coneTmp, color: '#5c4d52', pos: [0, 14, -8], scale: [10.5, 22, 10.5], rot: [Math.PI, 0, 0] },
-      { geo: coneTmp, color: '#ff7d3b', pos: [-26, 5.5, -18], scale: [2.4, 8.5, 2.4] },
-      { geo: coneTmp, color: '#ff7d3b', pos: [28, 5.5, 4], scale: [2.4, 8.5, 2.4] },
-    ]));
-    const ashMat = regMat(new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      color: '#ff9654',
+    const plumeUniforms = { uTime: { value: 0 }, uTier: { value: 1 } };
+    const ashMat = regMat(compatibility
+      ? new THREE.MeshBasicMaterial({
+        color: '#6d4b43',
+        transparent: true,
+        opacity: 0.44,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      })
+      : new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.28,
-      side: THREE.DoubleSide,
       depthWrite: false,
+      side: THREE.DoubleSide,
       toneMapped: false,
+      uniforms: plumeUniforms,
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uTier;
+        varying vec2 vUv;
+        void main() {
+          float spread = mix(0.18, 0.48, pow(vUv.y, 0.72));
+          float cx = (vUv.x - 0.5) / spread;
+          float shape = smoothstep(1.0, 0.14, abs(cx)) * smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.58, vUv.y);
+          float billow = 0.55 + 0.45 * sin(vUv.y * 11.0 - uTime * 1.15 + sin(vUv.x * 9.0 + uTime * 0.4) * 1.3);
+          float ember = (1.0 - smoothstep(0.0, 0.52, vUv.y)) * (0.65 + 0.35 * sin(uTime * 2.4 + vUv.x * 7.0));
+          vec3 ash = vec3(0.24, 0.19, 0.21);
+          vec3 glow = vec3(1.15, 0.44, 0.12);
+          vec3 col = mix(ash, glow, ember * (0.55 + 0.15 * uTier));
+          gl_FragColor = vec4(col, clamp(shape * billow * (0.38 + 0.12 * uTier), 0.0, 0.72));
+        }
+      `,
     }));
-    const ashPlumes = new THREE.Mesh(ashGeo, ashMat);
+    const ashPlumes = new THREE.Group();
+    ashPlumes.name = 'volcano-ash-plumes';
+    const makePlumePair = (x, y, z, w, h) => {
+      const g = regGeo(new THREE.PlaneGeometry(w, h));
+      for (const ry of [0, Math.PI * 0.5]) {
+        const m = new THREE.Mesh(g, ashMat);
+        m.position.set(x, y, z);
+        m.rotation.y = ry;
+        ashPlumes.add(m);
+      }
+    };
+    makePlumePair(0, 14, -8, 22, 26);
+    makePlumePair(-125, 134, -272, 92, 118);
+    makePlumePair(270, 96, 74, 62, 82);
     group.add(ashPlumes);
 
     const exfilGeo = regGeo(bakeParts([
@@ -768,7 +957,7 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
     elements.ashPlumes = ashPlumes;
     elements.hotExfilBeacons = hotExfilBeacons;
 
-    updateStage = (game, dt, time) => {
+    updateStage = (game, dt, time, { reduceMotion = false } = {}) => {
       const late = game?.lateMissionSlice ?? game?.lateSlice;
       const phase = late?.calderaPhase ?? late?.phase ?? 'outer_flak_net';
       const tier = phase === 'tempest_dreadnought' ? 3 : phase === 'conduit_vent_run' ? 2 : 1;
@@ -776,8 +965,13 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
 
       craterGlowMat.opacity = (0.32 + tier * 0.18) + 0.08 * Math.sin(time * (2.2 + tier));
       craterGlowMat.color.set(tier === 3 ? '#ffaa44' : tier === 2 ? '#ff7d33' : '#eb5a28');
-      ashPlumes.scale.set(1 + (tier - 1) * 0.18, 0.85 + tier * 0.25, 1 + (tier - 1) * 0.18);
-      ashMat.opacity = 0.18 + tier * 0.14;
+      plumeUniforms.uTime.value = reduceMotion ? 0 : time;
+      plumeUniforms.uTier.value = tier;
+      if (compatibility) {
+        ashMat.opacity = 0.36 + tier * 0.1;
+        ashMat.color.set(tier === 3 ? '#b85c38' : tier === 2 ? '#8f5242' : '#6d4b43');
+      }
+      ashPlumes.scale.set(1, 0.88 + tier * 0.12, 1);
 
       const hotExfil = Boolean(late?.hotExtractionUnlocked || game?.hotExtractionActive);
       state.hotExfilLit = hotExfil;

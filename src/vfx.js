@@ -676,6 +676,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
   const debris = [];
   const heats = [];
   const decals = [];
+  const delayedBursts = [];
   const decalGroup = new THREE.Group();
   decalGroup.name = 'VFX surface decals';
   scene.add(decalGroup);
@@ -1648,7 +1649,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     let merged = false;
     for (let i = rings.length - 1; i >= 0; i--) {
       const r = rings[i];
-      if (r.max - r.life <= 0.025 && Math.hypot(r.x - x, r.z - z) < 1.5 && Math.abs(r.y - sy) < 2.5) {
+      if (!r.rx && r.max - r.life <= 0.025 && Math.hypot(r.x - x, r.z - z) < 1.5 && Math.abs(r.y - sy) < 2.5) {
         r.maxRadius = Math.max(r.maxRadius, maxRadius);
         r.life = r.max = Math.max(r.max, 0.52);
         r.color = color;
@@ -1659,16 +1660,81 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     if (!merged) {
       pushRing({ x, y: sy, z, radius: 2.2, maxRadius, life: 0.56, max: 0.56, color });
     }
-    const burstCount = merged ? 8 : 12;
+    const burstCount = merged ? 8 : (maxRadius >= 28 ? 16 : 12);
     for (let i = 0; i < burstCount; i++) {
       const a = (i / burstCount) * Math.PI * 2;
       const spd = Math.max(8, maxRadius * 0.55);
       pushSprite({
-        x, y: sy, z, vx: Math.cos(a) * spd, vy: (Math.random() - 0.5) * 3, vz: Math.sin(a) * spd,
-        life: 0.36, max: 0.36, size0: 1.9, size1: 0.3, color, gravity: 0
+        x, y: sy, z, vx: Math.cos(a) * spd, vy: (Math.random() - 0.5) * 3.5, vz: Math.sin(a) * spd,
+        life: 0.38, max: 0.38, size0: maxRadius >= 28 ? 2.3 : 1.9, size1: 0.3, color, gravity: 0
       });
     }
-    if (!merged) flashLight(x, sy, z, color, 46, Math.max(40, maxRadius * 1.4), 0.34);
+    if (!merged) flashLight(x, sy, z, color, maxRadius >= 30 ? 74 : 48, Math.max(44, maxRadius * 1.6), 0.38);
+  }
+
+  function spawnBossChainReaction(x, y, z, radius = 9.5, reduceMotion = false) {
+    const sy = y ?? 18;
+    spawnExplosion(x, sy, z, true, 'explosion', activeQuality, reduceMotion);
+    pushRing({ x, y: sy, z, radius: 3.0, maxRadius: 46, life: 0.68, max: 0.68, color: '#ffe49e' });
+    pushRing({ x, y: sy, z, radius: 2.2, maxRadius: 38, life: 0.56, max: 0.56, color: '#88f3ff', rx: 0.86, ry: 0.5, rz: -0.45 });
+    flashLight(x, sy + 1, z, '#ffcb74', 110, 96, 0.72);
+    if (reduceMotion) return;
+    const offsets = [
+      [0.14, 0.75, 0.3, -0.55, '#ff9d4a'],
+      [0.28, -0.82, 0.5, 0.45, '#7ef4ff'],
+      [0.44, 0.45, -0.2, 0.78, '#ff7842'],
+      [0.62, -0.55, 0.7, -0.68, '#ffd478'],
+      [0.82, 0.0, 0.4, 0.0, '#fff0ba'],
+    ];
+    for (const [delay, ox, oy, oz, col] of offsets) {
+      if (delayedBursts.length >= 24) delayedBursts.shift();
+      delayedBursts.push({
+        delay,
+        x: x + ox * radius,
+        y: sy + oy * 3.5,
+        z: z + oz * radius,
+        big: delay > 0.7,
+        color: col,
+      });
+    }
+  }
+
+  function spawnFirework(x, y, z, palette = 'sunbird') {
+    const sy = y ?? 32;
+    const schemes = {
+      sunbird: ['#ffe28a', '#ff9c42', '#fff6d8'],
+      bluejay: ['#6ef2ff', '#7affd4', '#d8fcff'],
+      starlight: ['#ff78a2', '#ffd670', '#c48eff'],
+    };
+    const cols = schemes[palette] || schemes.sunbird;
+    pushRing({ x, y: sy, z, radius: 1.2, maxRadius: 15, life: 0.52, max: 0.52, color: cols[0], rx: 0.55, ry: Math.random() * Math.PI, rz: 0.3 });
+    pushSprite({ x, y: sy, z, vx: 0, vy: 0.5, vz: 0, life: 0.24, max: 0.24, size0: 2.4, size1: 7.2, color: cols[2], gravity: 0 });
+    const count = activeQuality === 'low' ? 14 : 26;
+    for (let i = 0; i < count; i++) {
+      const phi = Math.acos(1 - 2 * ((i + 0.5) / count));
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const spd = 11 + Math.random() * 7;
+      const vx = Math.sin(phi) * Math.cos(theta) * spd;
+      const vy = Math.cos(phi) * spd * 0.85 + 3.2;
+      const vz = Math.sin(phi) * Math.sin(theta) * spd;
+      const life = 0.85 + Math.random() * 0.55;
+      pushSprite({
+        x, y: sy, z, vx, vy, vz, life, max: life,
+        size0: 1.9, size1: 0.22, color: cols[i % cols.length], gravity: 7.2
+      });
+      if (i % 3 === 0) {
+        pushDebris({
+          x, y: sy, z, vx: vx * 0.85, vy: vy * 0.85, vz: vz * 0.85,
+          rx: i, ry: i * 0.7, spin: 12, life: life * 0.9, max: life * 0.9,
+          size: 0.32, color: cols[(i + 1) % cols.length], gravity: 8.5
+        });
+      }
+    }
+    pushSmoke({
+      x, y: sy, z, vx: 0, vy: 1.4, vz: 0, life: 1.2, max: 1.2,
+      size0: 2.5, size1: 9.5, color: '#394658'
+    });
+    flashLight(x, sy, z, cols[0], 54, 78, 0.52);
   }
 
   function spawnRescueFlare(x, y, z, locked = false) {
@@ -1720,6 +1786,20 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     if (disposed) return;
     if (typeof nextQuality === 'string' && nextQuality !== activeQuality) setQuality(nextQuality);
     lightingUniforms.uTime.value += dt;
+    if (delayedBursts.length && dt > 0) {
+      let keep = 0;
+      for (let i = 0; i < delayedBursts.length; i++) {
+        const b = delayedBursts[i];
+        b.delay -= dt;
+        if (b.delay <= 0) {
+          spawnExplosion(b.x, b.y, b.z, b.big, 'explosion', activeQuality, false);
+          spawnShockwave(b.x, b.y, b.z, b.color, b.big ? 38 : 20);
+        } else {
+          delayedBursts[keep++] = b;
+        }
+      }
+      delayedBursts.length = keep;
+    }
     for (const slot of lights) {
       if (slot.life <= 0) continue;
       slot.life = Math.max(0, slot.life - dt);
@@ -1795,7 +1875,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
       const t = 1 - r.life / r.max;
       const rad = r.radius + (r.maxRadius - r.radius) * (1 - (1 - t) * (1 - t));
       dummy.position.set(r.x, r.y, r.z);
-      dummy.rotation.set(0, 0, 0);
+      dummy.rotation.set(r.rx || 0, r.ry || 0, r.rz || 0);
       dummy.scale.set(rad, 1, rad);
       dummy.updateMatrix();
       ringMesh.setMatrixAt(rCount, dummy.matrix);
@@ -1971,7 +2051,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
       const t = 1 - r.life / r.max;
       const rad = r.radius + (r.maxRadius - r.radius) * (1 - (1 - t) * (1 - t));
       dummy.position.set(r.x, r.y, r.z);
-      dummy.rotation.set(0, 0, 0);
+      dummy.rotation.set(r.rx || 0, r.ry || 0, r.rz || 0);
       dummy.scale.set(rad, 1, rad);
       dummy.updateMatrix();
       downwashRingMesh.setMatrixAt(dwrCount, dummy.matrix);
@@ -1992,7 +2072,7 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
   }
 
   function clear() {
-    sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = heats.length = downwashPuffs.length = downwashRings.length = flares.length = 0;
+    sprites.length = smokes.length = rings.length = debris.length = decals.length = wrecks.length = heats.length = downwashPuffs.length = downwashRings.length = flares.length = delayedBursts.length = 0;
     flareTimers.clear();
     spriteMesh.count = smokeMesh.count = ringMesh.count = debrisMesh.count = decalMesh.count = wreckMesh.count = downwashMesh.count = downwashRingMesh.count = flareMesh.count = 0;
     spriteMesh.visible = smokeMesh.visible = ringMesh.visible = debrisMesh.visible = decalMesh.visible = wreckMesh.visible = downwashMesh.visible = downwashRingMesh.visible = flareMesh.visible = false;
@@ -2082,6 +2162,8 @@ export function createVfxManager(scene, { compatibility = false, quality = 'high
     spawnHardpointBreak,
     spawnRicochet,
     spawnShockwave,
+    spawnBossChainReaction,
+    spawnFirework,
     spawnRescueFlare,
     spawnHardpointDamage,
     spawnDecal,

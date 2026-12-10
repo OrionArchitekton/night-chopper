@@ -861,7 +861,7 @@ export const EnhancedFilmGradeShader = {
           : 1.0;
         float shimmer = 0.95 + 0.05 * sin(uTime * 1.4 + uv.x * 9.0 - uv.y * 6.0);
         float anamorphic = exp(-abs(uv.y - uSunScreen.y) * 44.0) * exp(-abs(uv.x - uSunScreen.x) * 3.8) * centerSky;
-        col += uSunTint * ((illum * 0.020) * radialFade + anamorphic * 0.065) * uGodRay * uSunScreen.z * shimmer;
+        col += uSunTint * ((illum * 0.044) * radialFade + anamorphic * 0.085) * uGodRay * uSunScreen.z * shimmer;
       }
       if (uWet > 0.01) {
         float edgeMask = smoothstep(0.16, 0.56, r2);

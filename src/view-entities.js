@@ -16,7 +16,6 @@ import { createWindsocks } from './windsocks.js';
 import { computeSearchlightClip, rayAabbDistance } from './los-occlusion.js';
 import { attachHeroFresnelRim } from './tactical-diorama-lighting.js';
 import { stabilizeWorldWaterClearance } from './district-water.js';
-import { createStudioGraphicsRemaster, retrofitEnemyVisual } from './studio-graphics-remaster.js';
 import { createSlingCargoPod } from './sling-pod-visual.js';
 import { MISSIONS, clamp, lerp, dist } from './config.js';
 import { applySceneReflectionLayerPolicy } from './engine/gpu-lifecycle.js';
@@ -39,7 +38,7 @@ function attachStageExtrasVisuals(view, mission, mod) {
   if (!mod || view.disposed || view.mission !== mission) return;
   view.setPieceVisuals?.dispose?.();
   view.rescueVisuals?.dispose?.();
-  view.setPieceVisuals = mod.createStageSetPieceVisuals(view.world, mission);
+  view.setPieceVisuals = mod.createStageSetPieceVisuals(view.world, mission, { compatibility: Boolean(view.compatibility) });
   if (view.setPieceVisuals?.group) {
     view.setPieceVisuals.group.visible = !view.menu;
     view.dynamic.add(view.setPieceVisuals.group);
@@ -48,6 +47,24 @@ function attachStageExtrasVisuals(view, mission, mod) {
   if (view.rescueVisuals?.group) {
     view.rescueVisuals.group.visible = !view.menu;
     view.dynamic.add(view.rescueVisuals.group);
+  }
+  if (!view.compatibility && mod.createStudioGraphicsRemaster) {
+    view.studioRemaster?.dispose?.();
+    view.studioRemaster = mod.createStudioGraphicsRemaster(view.world, mission, {
+      quality: view.qualityTier ?? view.qualityLevel ?? 'high',
+      compatibility: view.compatibility,
+      holidayLights: Boolean(view.settings?.holidayLights),
+      mapHazardModels: view.mapHazardModels
+    });
+    view.scene.add(view.studioRemaster.group);
+  }
+  if (mod.retrofitEnemyVisual && view.enemyModels?.size) {
+    for (const m of view.enemyModels.values()) {
+      if (m.userData.enemyType && m.userData.enemyType !== 'boss' && !m.userData._studioRetrofitted) {
+        mod.retrofitEnemyVisual(m, m.userData.enemyType, view.compatibility);
+        m.userData._studioRetrofitted = true;
+      }
+    }
   }
   applySceneReflectionLayerPolicy(view.scene, view.camera);
   view.tagDepthReaderObjects?.(view.scene);
@@ -72,6 +89,7 @@ const color = new THREE.Color();
 const _sparkDir = new THREE.Vector3();
 
 export function clearViewMissionModels(view) {
+  view.clearCoopVisual?.();
   view.studioRemaster?.dispose?.(); view.studioRemaster = null;
   view.rescueVisuals?.dispose?.(); view.rescueVisuals = null;
   view.setPieceVisuals?.dispose?.(); view.setPieceVisuals = null;
@@ -207,15 +225,6 @@ export function loadViewWorld(view, mission) {
         return true;
       })
       .catch(() => false);
-  }
-
-  if (!view.compatibility) {
-    view.studioRemaster = createStudioGraphicsRemaster(view.world, mission, {
-      quality: resolvedTier,
-      compatibility: view.compatibility,
-      mapHazardModels: view.mapHazardModels
-    });
-    view.scene.add(view.studioRemaster.group);
   }
 
   const vesselLabelHtml = view.world?.forwardVessel
@@ -650,7 +659,10 @@ export function updateViewEntities(view, dt, time) {
     if (!mesh) {
       const resolvedTier = view.qualityTier ?? view.qualityLevel ?? 'high';
       mesh = e.type === 'interceptor' ? createInterceptor(view.compatibility, { quality: resolvedTier }) : createRoleEnemy(e.type, view.compatibility, { quality: resolvedTier });
-      if (e.type !== 'boss') retrofitEnemyVisual(mesh, e.type, view.compatibility);
+      if (e.type !== 'boss' && _stageExtrasMod?.retrofitEnemyVisual) {
+        _stageExtrasMod.retrofitEnemyVisual(mesh, e.type, view.compatibility);
+        mesh.userData._studioRetrofitted = true;
+      }
       if (e.type === 'boss' && view.assets) {
         const stageKey = bossStageModelKey(g.stage);
         const loadKey = view.assets.templates.has(stageKey) || view.assets.lodTemplates?.has(stageKey) || !view.compatibility ? stageKey : ('boss-' + bossVisual(g.stage));

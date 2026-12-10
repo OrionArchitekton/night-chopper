@@ -706,12 +706,12 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
       if (sites.some(s => s.platform && s.platform.path?.some(p => Math.hypot(p.x - fx, p.z - fz) < 16))) continue;
       snowBermItems.push({
         x: fx,
-        y: waterLevel + 0.16,
+        y: waterLevel + 0.12,
         z: fz,
-        ry: random() * TAU,
-        sx: 1.6 + random() * 3.2,
-        sy: 0.28 + random() * 0.25,
-        sz: 1.3 + random() * 2.5
+        ry: 0.42 + (random() - 0.5) * 0.48,
+        sx: 2.2 + random() * 3.4,
+        sy: 0.15 + random() * 0.14,
+        sz: 0.85 + random() * 0.95
       });
     }
   }
@@ -984,6 +984,63 @@ export function createWorldRemaster(world, mission = {}, { mineralSource, landma
   addInstanced('remaster-bridge-ramps', boxGeo, rampRoadMat, rampRoadItems, 'all', false);
   addInstanced('remaster-lamp-bulbs', boxGeo, lampBulbMat, lampBulbItems, 'high', false);
   addInstanced('remaster-light-pools', discGeo, poolMat, lightPoolItems, 'high', false);
+  if (lampBulbItems.length) {
+    const lampConeGeo = registerGeo(new THREE.ConeGeometry(2.3, 4.4, 14, 1, true));
+    const lampConeCol = new THREE.Color((kind === 'snow' || kind === 'glacier') ? '#bfe8ff' : '#ffd898');
+    const lampConeAlpha = (kind === 'harbor' || kind === 'canal' || kind === 'rain') ? 0.14 : 0.09;
+    const lampConeMat = registerMat(new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      uniforms: {
+        uColor: { value: lampConeCol },
+        uAlpha: { value: lampConeAlpha },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormW;
+        varying vec3 vPosW;
+        void main() {
+          vUv = uv;
+          vec4 p = vec4(position, 1.0);
+          vec3 n = normal;
+          #ifdef USE_INSTANCING
+            p = instanceMatrix * p;
+            n = mat3(instanceMatrix) * n;
+          #endif
+          vec4 wp = modelMatrix * p;
+          vPosW = wp.xyz;
+          vNormW = normalize(mat3(modelMatrix) * n);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uAlpha;
+        varying vec2 vUv;
+        varying vec3 vNormW;
+        varying vec3 vPosW;
+        void main() {
+          vec3 viewDir = normalize(cameraPosition - vPosW);
+          float edgeSoft = pow(abs(dot(normalize(vNormW), viewDir)), 1.9);
+          float vertFade = smoothstep(0.0, 0.72, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+          float a = edgeSoft * vertFade * uAlpha;
+          if (a < 0.002) discard;
+          gl_FragColor = vec4(uColor, a);
+        }
+      `,
+    }));
+    const lampConeItems = lampBulbItems.map(b => ({
+      x: b.x,
+      y: b.y - 2.15,
+      z: b.z,
+      sx: 1,
+      sy: 1,
+      sz: 1,
+    }));
+    addInstanced('remaster-lamp-cones', lampConeGeo, lampConeMat, lampConeItems, 'high', false);
+  }
 
   // 4. Snow-capped building roof drifts (Snow / Glacier)
   const roofSnowItems = [];

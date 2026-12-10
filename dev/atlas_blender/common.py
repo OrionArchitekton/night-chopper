@@ -59,24 +59,30 @@ def set_seed(seed=42):
 
 
 def init_cycles_optix(samples=32, tile_size=512, denoise=True):
-    """Configure Cycles on GPU using OPTIX only (CPU device explicitly disabled)."""
+    """Configure Cycles on GPU using OPTIX (or explicit NC_CYCLES_BACKEND=CUDA override)."""
+    import os
+
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
 
+    backend = os.environ.get("NC_CYCLES_BACKEND", "OPTIX").strip().upper()
+    if backend not in ("OPTIX", "CUDA"):
+        raise RuntimeError(f"Unsupported NC_CYCLES_BACKEND: {backend}")
+
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "OPTIX"
+    prefs.compute_device_type = backend
     prefs.get_devices()
 
     enabled = []
     for dev in prefs.devices:
-        if dev.type == "OPTIX":
+        if dev.type == backend:
             dev.use = True
             enabled.append(dev.name)
         else:
             dev.use = False
 
     if not enabled:
-        raise RuntimeError("No OPTIX compute device available in Cycles preferences")
+        raise RuntimeError(f"No {backend} compute device available in Cycles preferences")
 
     scene.cycles.device = "GPU"
     scene.cycles.samples = int(samples)
@@ -86,7 +92,7 @@ def init_cycles_optix(samples=32, tile_size=512, denoise=True):
     scene.cycles.tile_size = int(tile_size)
     scene.cycles.use_denoising = bool(denoise)
     if denoise:
-        scene.cycles.denoiser = "OPTIX"
+        scene.cycles.denoiser = "OPTIX" if backend == "OPTIX" else "OPENIMAGEDENOISE"
     scene.cycles.max_bounces = 8
     scene.cycles.diffuse_bounces = 3
     scene.cycles.glossy_bounces = 4

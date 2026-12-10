@@ -15,7 +15,7 @@ All files in `public/audio/*.ogg` are 100% original, first-party physical-model 
 - `ffmpeg`: `6.1.1-3ubuntu5` (`libopus0 1.4-1build1`)
 - `ffprobe`: `6.1.1-3ubuntu5`
 
-## Asset Manifest & Decoded Signal Validation (`totalBytes = 1380000`, `maxPeakDbfs = -2.221 dBFS`, `maxTruePeakDbtp = -2.2 dBTP`)
+## Asset Manifest & Decoded Signal Validation (`totalBytes = 1649902`, `maxPeakDbfs = -2.221 dBFS`, `maxTruePeakDbtp = -2.2 dBTP`)
 
 | Cue | File | Loop | Duration (s) | Bitrate (kbps) | Size (bytes) | Peak (dBFS) | True Peak (dBTP) | Wrap Delta | Side/Mid (dB) | SHA-256 |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -55,27 +55,43 @@ python3 dev/audio_bake/build_acoustic_bank.py
 python3 dev/audio_bake/verify_audio_bank.py
 ```
 
+## Adaptive Soundtrack Loop Stems (`ACE-Step 1.5`, MIT License)
+
+- **License**: `MIT` (original first-party Night Chopper instrumental themes rendered offline via locally cached `ACE-Step 1.5` `acestep-v15-turbo` with cosine equal-power loop crossfades and Gate 1 decoded Opus verification).
+
+| Cue | File | Loop | Duration (s) | Bitrate (kbps) | Size (bytes) | Peak (dBFS) | True Peak (dBTP) | Wrap Delta | Side/Mid (dB) | SHA-256 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `score_hangar_loop` | `score_hangar_loop.ogg` | `true` | `18.0000` | `28` | `76980` | `-3.557` | `-3.60` | `0.00652` | `-6.07` | `933aed4adcfdda0dbd127685ad87bbdcda71af8bb6da2c5d11fd3bdda0a64614` |
+| `score_mission_loop` | `score_mission_loop.ogg` | `true` | `20.0000` | `32` | `109033` | `-2.969` | `-2.80` | `0.00155` | `-8.40` | `888828fb91b5a4dfcc39b298c5439b50c757a68df925e88fdaf8aaa92a13d4a7` |
+| `score_boss_loop` | `score_boss_loop.ogg` | `true` | `18.0000` | `32` | `83889` | `-2.455` | `-2.30` | `0.00097` | `-9.75` | `511e6ee046794c7dec93a89d586f504b021d7695254c110ce5b60a05d724afca` |
+
 ## Optional VHF Radio Dispatch Voice Pack (`public/audio/radio/*.ogg`, `SND-027`)
 
-- **License**: `CC0-1.0` (100% original first-party Night Chopper tactical brevity script; zero third-party samples or real-person voice cloning).
-- **Synthesis & Synthetic Media Disclosure**: `containsSyntheticMedia: true`, `synthesisEngine: first-party Rosenberg-Klatt VHF formant dispatch synthesizer (--mode chatterbox supported)`, `watermarkPolicy: procedural-vhf-formant (Resemble-PerTh-Implicit retained when baked with --mode chatterbox)`. When re-baked with `--mode chatterbox` (`chatterbox-tts 0.1.7` MIT), Resemble **PerTh (`PerthNet Implicit`)** neural watermarking is retained intact.
-- **Payload & Mastering**: `16` clips totaling `59211` bytes (`<= 245,760` bytes budget), VoIP-tuned `libopus` (`48000 Hz`, `20 kbps`), `maxTruePeakDbtp = -1.9 dBTP` (`<= -1.5 dBTP`). Lazy-loaded only when Radio Voice is `on` or `brief` (`0` fetches when `off`).
+- **License**: `MIT` (100% original first-party Night Chopper tactical brevity script; persona: `Mission Control Neural Voice (Uncle Dan Drop-In Ready)`).
+- **Synthesis & Synthetic Media Disclosure**: `containsSyntheticMedia: true`, `synthesisEngine: chatterbox-tts 0.1.7 (MIT offline neural voice)`, `watermarkPolicy: Resemble-PerTh-Implicit`. When baked with `--mode chatterbox` (`chatterbox-tts 0.1.7` MIT), Resemble **PerTh (`PerthNet Implicit`)** neural watermarking is retained intact.
+- **Payload & Mastering**: `22` clips totaling `97554` bytes (`<= 245,760` bytes budget), VoIP-tuned `libopus` (`48000 Hz`, `16 kbps`), `maxTruePeakDbtp = -1.5 dBTP` (`<= -1.5 dBTP`). Lazy-loaded only when Radio Voice is `on` or `brief` (`0` fetches when `off`).
 
 | Clip ID | File | Priority | Duration (s) | Bytes | True Peak (dBTP) | Caption (1:1 HUD Sync) | SHA-256 |
 | --- | --- | --- | ---: | ---: | ---: | --- | --- |
-| `rad_cabin_full` | `rad_cabin_full.ogg` | `critical` | `1.568` | `4070` | `-3.30` | Cabin full. Return to base. | `b3f9c5d010c2190979d11f9a7eafd853cc0499d1163f920fb322a79a25b86ccd` |
-| `rad_all_aboard` | `rad_all_aboard.ogg` | `tactical` | `1.222` | `3115` | `-3.20` | All survivors safe. | `57af9d8edd0b00260b299b5ad393d15048735cc9cee2d51fae7a3d808e29c886` |
-| `rad_radar_dark` | `rad_radar_dark.ogg` | `tactical` | `1.444` | `3576` | `-4.30` | Radar dark. Airspace clear. | `94d512dcb497073058e7aa45816a68b13e029c07b4c5ca54c8f6e5bb7b9b6768` |
-| `rad_sam_spike` | `rad_sam_spike.ogg` | `critical` | `1.112` | `2894` | `-3.90` | Missile launch! Break! | `bb96cb2fadba96fe6272ae86d88bdfac78631e40eb3cd6ffd2520a5237dc653b` |
-| `rad_blackout` | `rad_blackout.ogg` | `critical` | `1.624` | `4230` | `-3.00` | Grid blackout! Watch altitude. | `dd6a65f1ad0a03b520720952d69f88fa8cc31d60cdfbc8a7abefb2149bd4a6f4` |
-| `rad_boss_inbound` | `rad_boss_inbound.ogg` | `critical` | `1.264` | `3323` | `-3.10` | Heavy contact inbound! | `4d7fac97ae799ca350beaf9aca059b2b48df7bfa3de1260326b69c02761b1057` |
-| `rad_shield_down` | `rad_shield_down.ogg` | `critical` | `1.444` | `3752` | `-2.40` | Target shield down! Engage! | `3b28a91cb78a9e872965c4f4ea3630ca079ee44f5678dc30f83dca9e3069eb37` |
-| `rad_hot_exfil` | `rad_hot_exfil.ogg` | `critical` | `1.740` | `4523` | `-3.50` | Hot extraction open. Move now! | `fa226937303ee709978097a4a47902bb68e9e0e4b5de510e3abed44182d0e5d1` |
-| `rad_wingmate` | `rad_wingmate.ogg` | `tactical` | `1.236` | `3233` | `-2.30` | Wingmate on station. | `30c1a0f435c43bd2f42290c00541e1625a0eeff16345ced62838185ebce04965` |
-| `rad_farp_ready` | `rad_farp_ready.ogg` | `tactical` | `1.236` | `3218` | `-1.90` | Forward pad secured. | `15a3e1cb8c455c05ca936bba1eb9f4ffee72381fd746735bbf55f7c229d19db5` |
-| `rad_train_alert` | `rad_train_alert.ogg` | `critical` | `1.740` | `4576` | `-2.60` | Runaway express on the viaduct! | `5c4024275b923994ec210cc4188fe05a96a8d467568279801d8945122ce60e9b` |
-| `rad_flood_surge` | `rad_flood_surge.ogg` | `critical` | `1.264` | `3386` | `-2.50` | Spillway surge rising! | `21e039751722fbc573589395c0da69c9b26927cb76f761f9d82bc6fb1e53f611` |
-| `rad_fireline` | `rad_fireline.ogg` | `critical` | `1.740` | `4559` | `-2.20` | Fireline advancing! Drop retardant. | `664a7b741ed04317dab6e3132b9712348ead7d2baef5e8c9abf715904fea717c` |
-| `rad_whiteout` | `rad_whiteout.ogg` | `critical` | `1.680` | `4437` | `-2.80` | Whiteout squall! Instruments only. | `975ddde43600f51330afa96d012bd20b4d773e080b98f590e9ddc320a1c5cefc` |
-| `rad_emp_warn` | `rad_emp_warn.ogg` | `critical` | `1.236` | `3256` | `-2.00` | EMP charge detected! | `9af9fc785b06789c74cebe2231b0909dce839d384e8812ddcb96aa89d11096a9` |
-| `rad_mission_win` | `rad_mission_win.ogg` | `tactical` | `1.154` | `3063` | `-2.50` | Sector clear. Good flying. | `cdc12316744a7bc2e5297e4f497577cfb2721c62aa406876040bb36a33004997` |
+| `rad_cabin_full` | `rad_cabin_full.ogg` | `critical` | `1.640` | `3555` | `-2.70` | Cabin full. Return to base. | `877be2f23101bf3ed63c348a90525d7c1f74d8af09181509898ee1f9326ec80f` |
+| `rad_all_aboard` | `rad_all_aboard.ogg` | `tactical` | `1.610` | `3482` | `-2.80` | All survivors safe. | `87609c5390017a62978bc8b734d46961576c2eb09659fa92735fa2fefc984399` |
+| `rad_radar_dark` | `rad_radar_dark.ogg` | `tactical` | `1.793` | `3889` | `-2.40` | Radar dark. Airspace clear. | `72f794edcc86341dfb865c706b2b807f50fb98938eb35326c62ffabae9ea76d4` |
+| `rad_sam_spike` | `rad_sam_spike.ogg` | `critical` | `1.720` | `3714` | `-2.10` | Missile launch! Break! | `f1efa4ee3a01d47365a90a2ad9bdbc98abdab509700f58635a059bceb93f27a9` |
+| `rad_blackout` | `rad_blackout.ogg` | `critical` | `2.340` | `4957` | `-2.80` | Grid blackout! Watch altitude. | `b1dee679c20bc52c4769bf463b1186e338aa75ba79eab336c354d3bcce94753c` |
+| `rad_boss_inbound` | `rad_boss_inbound.ogg` | `critical` | `1.336` | `2951` | `-1.80` | Heavy contact inbound! | `1fa8658e5c012fce0ee7626c0b5c9e3a03cc0e211927dbb09362f7b76ca56f72` |
+| `rad_shield_down` | `rad_shield_down.ogg` | `critical` | `1.950` | `4210` | `-2.00` | Target shield down! Engage! | `d34c42c63f87bae61d3074afca22deaaeaf4a180b1b71b712a17e9e51f74918d` |
+| `rad_hot_exfil` | `rad_hot_exfil.ogg` | `critical` | `2.364` | `5075` | `-2.70` | Hot extraction open. Move now! | `4d1b867e04d95c2cd108352fcf2a05a2890da5b027b0dfb8876b66b17ab56ff0` |
+| `rad_wingmate` | `rad_wingmate.ogg` | `tactical` | `1.164` | `2617` | `-2.60` | Wingmate on station. | `ed8f531dfb0640249356652ae85122691a8a89ab674908a6c5ec4b3cf85d9718` |
+| `rad_farp_ready` | `rad_farp_ready.ogg` | `tactical` | `1.352` | `2989` | `-3.20` | Forward pad secured. | `aa190f5c86a7c086951b9e2e602dd42da473c310d2ef9bad83d6b58e186e63df` |
+| `rad_train_alert` | `rad_train_alert.ogg` | `critical` | `1.825` | `4025` | `-2.40` | Runaway express on the viaduct! | `54261ded7176a561ad26a2b98db1e8394aea9633b2d47146e8005391dce2911f` |
+| `rad_flood_surge` | `rad_flood_surge.ogg` | `critical` | `1.586` | `3457` | `-2.30` | Spillway surge rising! | `6eca70c7dcd9c8964826f2cd6be3a7f536869a77f824528f3f4dda4170c74bd9` |
+| `rad_fireline` | `rad_fireline.ogg` | `critical` | `2.309` | `4863` | `-2.00` | Fireline advancing! Drop retardant. | `8779f9536d13784730a45afca4ff89a3692e82ab429d133972b383c2f1ede6fb` |
+| `rad_whiteout` | `rad_whiteout.ogg` | `critical` | `2.141` | `4716` | `-2.70` | Whiteout squall! Instruments only. | `4b85cb8f03158cc6f22d556451ae588c4ca3e1ffc5329920c6165aab877ff980` |
+| `rad_emp_warn` | `rad_emp_warn.ogg` | `critical` | `1.516` | `3353` | `-2.30` | EMP charge detected! | `600e503132aa8c6d36bb8d8f086e9d0fe5846c8ea7866d8f40ff27cb97b3147e` |
+| `rad_mission_win` | `rad_mission_win.ogg` | `tactical` | `1.582` | `3441` | `-3.30` | Sector clear. Good flying. | `18d8e513571eb0c9a8a242d9aad024be606168c132efa95ced294a08aabab86a` |
+| `rad_p2_joined` | `rad_p2_joined.ogg` | `tactical` | `3.282` | `6960` | `-1.50` | Bluejay on wing! Niko and Kyrie, clear the skies! | `1a4709d115f7f3f8e0d73400060be6658ed2620ce13f7d4f459992c42f81388e` |
+| `rad_p2_down` | `rad_p2_down.ogg` | `critical` | `2.651` | `5583` | `-2.40` | Wingman down! Hover over the beacon to revive! | `4bc811ecfa6d5f4d48fb11478740df633cb863495cfc6d11a3c4e42a0520e8b8` |
+| `rad_p2_revived` | `rad_p2_revived.ogg` | `tactical` | `2.483` | `5266` | `-3.10` | Awesome save! Both choppers back in action! | `3669c4df9fadfae18f49353824077eae7a90d284d8343bba2e3fdd7928b01f5c` |
+| `rad_wingman_highfive` | `rad_wingman_highfive.ogg` | `tactical` | `3.145` | `6714` | `-2.40` | Wingman high-five! Full shields and boost! | `52a00623465b7e879ffa75443e19354b4f0f7cba49ae3a3a7babe175c77912ef` |
+| `rad_coop_save` | `rad_coop_save.ogg` | `tactical` | `2.516` | `5373` | `-3.80` | Great teamwork, pilots! Crew safe on deck! | `13c1ba308db13db4938abc9ad34430cb502f580ff7c63f36c456ef03a5b55f12` |
+| `rad_boss_finish` | `rad_boss_finish.ogg` | `tactical` | `2.993` | `6364` | `-2.00` | Target down! Way to fly, Sunbird and Bluejay! | `a58c07e2d95b327f3efe5f4a4410360fe0ba1da6c9c2819f095f1641cc63e38e` |

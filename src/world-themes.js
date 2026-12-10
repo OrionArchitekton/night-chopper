@@ -105,7 +105,9 @@ export function configureWorldTheme(kind,materials){
     materials.emberCore=new THREE.MeshStandardMaterial({color:'#ffd996',emissive:'#ffaa44',emissiveIntensity:2.35,roughness:.45,metalness:.02});
   }
   if(kind==='glacier'){
-    materials.ice=makeIce('#a8e0ef','#1e607a',.22,.2);materials.deepIce=makeIce('#4b92b6','#11415a',.28,.22);materials.frozen=new THREE.MeshStandardMaterial({color:'#7ec3d8',roughness:.28,metalness:.2,emissive:'#14445a',emissiveIntensity:.14});
+    materials.ice=makeIce('#b4ecfa','#2889ab',.16,.34);materials.ice.metalness=.22;
+    materials.deepIce=makeIce('#4da3cc','#175b7c',.22,.32);materials.deepIce.metalness=.24;
+    materials.frozen=new THREE.MeshStandardMaterial({color:'#82cce2',roughness:.24,metalness:.24,emissive:'#185872',emissiveIntensity:.2});
   }
   if(kind==='volcano'){
     materials.strata=make('#8a665c');materials.basalt=make('#58616b');materials.basalt.side=THREE.DoubleSide;
@@ -348,11 +350,16 @@ function buildGlacierScenery(api){
   for(let i=0;i<55;i++){
     const x=-96+rand()*191,z=-79+rand()*151;
     const clearOfBlocks=!layout.blocks.some(b=>Math.abs(x-b.x)<b.w*.5+3.0&&Math.abs(z-b.z)<b.d*.5+3.0);
-    if(!clearOfBlocks||!available(x,z,5.4,5.4,1.6))continue;
-    const h=4+rand()*5,yaw=rand()*Math.PI;
-    part('cylinder','deepIce',x,1.32,z,2.55,.54,1.95,yaw);
-    part('cone','ice',x,1.05+h/2,z,2.45,h,1.65,yaw);
-    part('cone','white',x,1.05+h*.8,z,1.05,h*.4,.72,yaw);
+    const clearOfRoads=!layout.roads.some(r=>{
+      const halfW=(r.axis==='x'?r.length/2:(r.width??5.3)/2)+3.2;
+      const halfD=(r.axis==='z'?r.length/2:(r.width??5.3)/2)+3.2;
+      return Math.abs(x-r.x)<halfW&&Math.abs(z-r.z)<halfD;
+    });
+    if(!clearOfBlocks||!clearOfRoads||!available(x,z,5.4,5.4,1.6))continue;
+    const h=3.2+rand()*3.8,yaw=rand()*Math.PI;
+    part('cylinder','deepIce',x,1.28,z,2.3,.46,1.8,yaw);
+    part('cone','ice',x,1.05+h/2,z,2.1,h,1.55,yaw);
+    part('cone','white',x,1.05+h*.76,z,.95,h*.38,.68,yaw+.45);
   }
   for(const [x,z] of [[-52,24],[51,23],[-91,-14]]){
     if(!available(x,z,10,10,1))continue;

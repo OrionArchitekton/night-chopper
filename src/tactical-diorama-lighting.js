@@ -368,7 +368,8 @@ export function attachHeroFresnelRim(material, options = {}) {
         float keyWeight = clamp(0.45 + 0.55 * dot(n, normalize(uHeroRimKeyDir)), 0.25, 1.0);
         vec3 tint = mix(uHeroRimColor, uHeroRimWarmColor, ${warmMix.toFixed(3)});
         float blackoutBoost = 1.0 + clamp(uGridBlackout, 0.0, 1.0) * 0.32;
-        return tint * (fresnel * uHeroRimStrength * ${rimScale.toFixed(3)} * keyWeight * blackoutBoost + uHeroFillLift * ${fillScale.toFixed(3)} * 0.22);
+        float rimGatedFill = uHeroFillLift * ${fillScale.toFixed(3)} * (0.24 + 0.76 * fresnel) * 0.16;
+        return tint * (fresnel * uHeroRimStrength * ${rimScale.toFixed(3)} * keyWeight * blackoutBoost + rimGatedFill);
       }
       ` +
       shader.fragmentShader.replace(

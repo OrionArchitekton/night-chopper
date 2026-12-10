@@ -181,6 +181,28 @@ export function updateViewLabels(view, forwardVessel = null) {
       } else threatPtr.hidden = true;
     } else threatPtr.hidden = true;
   }
+  const p2Ptr = document.querySelector('#p2-pointer');
+  if (p2Ptr) {
+    const p2 = g.coop?.enabled && g.coop.mode === 'dual' ? g.player2 : null;
+    if (p2) {
+      const p2Proj = view.project(p2.x, p2.y ?? 18, p2.z);
+      const p2Off = !p2Proj.visible || p2Proj.x < 64 || p2Proj.x > view.width - 64 || p2Proj.y < safeTop || p2Proj.y > view.height - 175;
+      if (p2Off || p2.downed) {
+        const px = clamp(p2Proj.x, 58, view.width - 140);
+        const maxPy = px > view.width - 330 ? view.height - minimapClearance : view.height - 185;
+        const py = clamp(p2Proj.y, safeTop, Math.max(safeTop, maxPy));
+        const ang = Math.atan2(p2Proj.y - view.height / 2, p2Proj.x - view.width / 2) + Math.PI / 2;
+        p2Ptr.style.left = `${px}px`;
+        p2Ptr.style.top = `${py}px`;
+        p2Ptr.firstElementChild.style.transform = `rotate(${ang}rad)`;
+        p2Ptr.dataset.downed = String(Boolean(p2.downed));
+        p2Ptr.lastElementChild.textContent = p2.downed
+          ? `REVIVE ${p2.callsign || 'BLUEJAY'} · ${Math.round(dist(g.player, p2))} M`
+          : `${p2.callsign || 'BLUEJAY'} · ${Math.round(dist(g.player, p2))} M`;
+        p2Ptr.hidden = false;
+      } else p2Ptr.hidden = true;
+    } else p2Ptr.hidden = true;
+  }
 }
 
 export function drawViewRadar(view, forwardVessel = null) {
@@ -326,6 +348,20 @@ export function drawViewRadar(view, forwardVessel = null) {
   }
   c.save(); c.translate(X(p.x), Z(p.z)); c.rotate(p.angle); c.fillStyle = (p.spotted ?? 0) > 0 ? '#ff7878' : '#ffffff';
   c.beginPath(); c.moveTo(0, -5); c.lineTo(-3.5, 4); c.lineTo(0, 2); c.lineTo(3.5, 4); c.closePath(); c.fill(); c.restore();
+  if (g.coop?.enabled && g.coop.mode === 'dual' && g.player2) {
+    const p2 = g.player2;
+    const p2x = X(p2.x), p2z = Z(p2.z);
+    c.save(); c.translate(p2x, p2z);
+    if (p2.downed) {
+      c.strokeStyle = '#68ffba'; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(-4, 0); c.lineTo(4, 0); c.moveTo(0, -4); c.lineTo(0, 4); c.stroke();
+      c.beginPath(); c.arc(0, 0, 6.5 + (view.settings.reduceMotion ? 0 : Math.sin(view.time * 7) * 1.4), 0, Math.PI * 2); c.stroke();
+    } else {
+      c.rotate(p2.angle || 0); c.fillStyle = '#6ee8ff';
+      c.beginPath(); c.moveTo(0, -5); c.lineTo(-3.5, 4); c.lineTo(0, 2); c.lineTo(3.5, 4); c.closePath(); c.fill();
+    }
+    c.restore();
+  }
   if ((g.radarJammed ?? 0) > 0) {
     c.save();
     for (let band = 0; band < 5; band++) {

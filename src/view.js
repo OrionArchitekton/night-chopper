@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { GP01Assets } from './gp01-assets.js';
 import { createProjectileMeshes } from './projectile-meshes.js';
 import { framePortraitHangar } from './portrait-hangar.js';
-import { SoftwareRenderer } from './software-renderer.js';
 import { createHelicopter } from './world.js';
 import { createAirplane } from './airplane.js';
 import { createFlightEffects } from './flight-effects.js';
@@ -16,6 +15,7 @@ import { applyTacticalDioramaLighting, setGridBlackout } from './tactical-dioram
 import { updateWater } from './district-water.js';
 import { createAirframeUpgradeRig } from './airframe-upgrades-visual.js';
 import { MISSIONS, PILOTS, clamp, lerp, dist } from './config.js';
+import { getLiverySpec, normalizeLivery } from './hangar-paint-shop.js';
 import { registerAtlasRenderer } from './atlas-pbr.js';
 import { shouldCheckShaderErrors } from './engine/gpu-lifecycle.js';
 import {
@@ -207,10 +207,32 @@ export class FlightView {
         else this.renderer.debug.checkShaderErrors = false;
       }
       this.compatibility = false;
+      this.readyPromise = Promise.resolve(this);
       registerAtlasRenderer(this.renderer);
     } catch {
-      this.renderer = new SoftwareRenderer(canvas); this.compatibility = true;
+      const compatState = { w: canvas?.width || innerWidth || 1280, h: canvas?.height || innerHeight || 720, pr: 1 };
+      this.renderer = {
+        domElement: canvas,
+        shadowMap: {},
+        info: { render: { triangles: 0, calls: 0 } },
+        setSize(w, h) { compatState.w = w; compatState.h = h; },
+        setPixelRatio(pr) { compatState.pr = pr; },
+        render() {},
+        dispose() {}
+      };
+      this.compatibility = true;
       document.body.classList.add('compatibility');
+      const loadSoftwareRenderer = typeof settings?.loadSoftwareRenderer === 'function'
+        ? settings.loadSoftwareRenderer
+        : () => import('./software-renderer.js');
+      this.readyPromise = Promise.resolve().then(loadSoftwareRenderer).then(({ SoftwareRenderer }) => {
+        if (this.disposed) return this;
+        const sr = new SoftwareRenderer(canvas);
+        sr.setPixelRatio?.(compatState.pr);
+        sr.setSize?.(compatState.w, compatState.h, false);
+        this.renderer = sr;
+        return this;
+      });
     }
     this.isSoftwareGl = !this.compatibility && detectSoftwareRenderer(this.renderer);
     if (!this.compatibility) installHeightFog();
@@ -329,11 +351,17 @@ export class FlightView {
     if (this.searchlightCone) { this.helicopter.add(this.searchlightCone); this.searchlightCone.visible = getRenderQuality(resolvedTier).shadows && !this.compatibility && aircraft === 'helicopter'; }
     if (this.rotorBlurDisc) { (this.helicopter.userData.visual || this.helicopter).add(this.rotorBlurDisc); this.rotorBlurDisc.visible = false; }
     if (this.upgradeRig) { (this.helicopter.userData.visual || this.helicopter).add(this.upgradeRig); this.setUpgrades(this.activeUpgrades, this.activeLivery); }
+    else { this.helicopter.userData?.setLivery?.(this.activeLivery || 'stock'); }
     if (this.mission?.mapKind) applyTacticalDioramaLighting(this, this.mission, { syncFillLight: false });
   }
-  setUpgrades(upgrades = {}, livery = this.activeLivery || 'stock') {
+  setUpgrades(upgrades = {}, livery = this.activeLivery || 'stock', p2Livery = this.activeP2Livery || 'stock') {
     this.activeUpgrades = { armor: upgrades?.armor || 0, guns: upgrades?.guns || 0, rotor: upgrades?.rotor || 0, rockets: upgrades?.rockets || 0 };
-    this.activeLivery = livery === 'ace' ? 'ace' : 'stock';
+    this.activeLivery = normalizeLivery(livery, true);
+    this.activeP2Livery = normalizeLivery(p2Livery, true);
+    this.coopRig?.setLivery?.(this.activeP2Livery);
+    this._hangarWingman?.setLivery?.(this.activeP2Livery);
+    const liverySpec = getLiverySpec(this.activeLivery);
+    this.helicopter?.userData?.setLivery?.(this.activeLivery);
     if (!this.upgradeRig) return;
     const u = this.activeUpgrades, d = this.upgradeRig.userData, plane = this.selectedAircraft === 'airplane';
     const wide = plane ? 1.45 : 1;
@@ -349,7 +377,14 @@ export class FlightView {
     d.rocketsGroup.visible = u.rockets > 0;
     d.podL.position.x = -1.32 * wide; d.podR.position.x = 1.32 * wide;
     d.podL.scale.setScalar(u.rockets >= 2 ? 1.25 : 1); d.podR.scale.setScalar(u.rockets >= 2 ? 1.25 : 1);
-    d.aceGroup.visible = this.activeLivery === 'ace';
+    const showStripes = this.activeLivery !== 'stock';
+    d.aceGroup.visible = showStripes;
+    if (showStripes && liverySpec.stripeHex) {
+      for (const stripe of [d.stripeL, d.stripeR]) {
+        if (stripe?.material?.color) stripe.material.color.set(liverySpec.stripeHex);
+        if (stripe?.material?.emissive) stripe.material.emissive.set(liverySpec.stripeHex);
+      }
+    }
     if (d.chinTurret) d.chinTurret.visible = !plane;
     if (d.modularPods?.userData?.setUpgrades) {
       d.modularPods.userData.setUpgrades({
@@ -375,6 +410,7 @@ export class FlightView {
   setGame(game) {
     const isAutostart = typeof globalThis.location?.search === 'string' && /[?&]autostart=1(?:&|$)/.test(globalThis.location.search);
     const fromMenu = this.menu && !isAutostart;
+    this.clearCoopVisual?.();
     disposeModel(this.wingmate); this.wingmate = null;
     this.flightEffects?.userData.reset(); this.vfx?.clear();
     this.game = game; this.menu = false;
@@ -402,7 +438,7 @@ export class FlightView {
     this.helicopter.scale.setScalar(1); this.helicopter.visible = true;
     this.shake = 0; this.camRecoil = 0; this.hitStopTimer = 0; this._empPulseTimer = 0; this.frozenTime = null;
   }
-  setMenu(pilot, stage = 0, aircraft = this.selectedAircraft) { return setViewMenu(this, pilot, stage, aircraft); }
+  setMenu(pilot, stage = 0, aircraft = this.selectedAircraft) { this.clearCoopVisual?.(); return setViewMenu(this, pilot, stage, aircraft); }
   async warmMissionShaders(game = this.game) {
     if (this._shaderWarmInFlight) await this._shaderWarmInFlight.catch(() => false);
     const run = this._runWarmMissionShaders(game);
@@ -512,12 +548,32 @@ export class FlightView {
       this.spawnCallout?.(e.x ?? 0, (e.y ?? 18) + 2.8, e.z ?? 0, e.text || '+400 BREAK', 'boss');
       if (!reduce) { this.vfx?.spawnShockwave?.(e.x ?? 0, e.y ?? 18, e.z ?? 0, '#ffae5c', 22); this.camRecoil = Math.max(this.camRecoil, .85); this.hitStopTimer = .055; }
     } else if (e.type === 'reactiveShockwave' || e.type === 'rescueCelebration') {
-      this.vfx?.spawnShockwave?.(e.x ?? 0, e.y ?? 18, e.z ?? 0, e.type === 'rescueCelebration' ? '#8effcb' : '#ff9b52', e.radius ?? 24);
+      const cx = e.x ?? 0, cy = e.y ?? 18, cz = e.z ?? 0;
+      this.vfx?.spawnShockwave?.(cx, cy, cz, e.type === 'rescueCelebration' ? '#8effcb' : '#ff9b52', e.radius ?? 24);
+      if (e.type === 'rescueCelebration' && (e.count ?? 0) >= 3 && !reduce) {
+        this.vfx?.spawnFirework?.(cx - 4, cy + 4, cz - 2, 'sunbird');
+        this.vfx?.spawnFirework?.(cx + 4, cy + 5, cz + 2, 'bluejay');
+        this.spawnCallout?.(cx, cy + 3.4, cz, `FULL DECK! +${e.count} SAFE`, 'rescue');
+      }
+    } else if (e.type === 'salvoFire' && e.twin) {
+      const tx = e.x ?? 0, ty = e.y ?? 18, tz = e.z ?? 0;
+      const label = e.points > 0 ? `TWIN SALVO HIT! +${e.points}` : 'TWIN SALVO!';
+      this.spawnCallout?.(tx, ty + 3.6, tz, label, 'boss');
+      if (!e.impact) {
+        this.vfx?.spawnShockwave?.(tx, ty, tz, '#ffe270', 34);
+        if (!reduce) { this.vfx?.spawnFirework?.(tx, ty + 4, tz, 'sunbird'); this.camRecoil = Math.max(this.camRecoil, .42); }
+      }
     } else if (e.type==='bossDown') {
-      const surf = this.game?.altitudeLimits(e.x ?? 0, e.z ?? 0, 18, 0).surface ?? 0.5;
-      if (Number.isFinite(e.x) && Number.isFinite(e.z) && surf >= 1.05) this.vfx?.spawnWreckage?.(e.x, surf, e.z, 1.5, 'boss');
-      this.spawnCallout?.(e.x ?? 0, (e.y ?? 18) + 3.4, e.z ?? 0, 'BOSS DOWN!', 'boss');
-      if (!reduce) { this.vfx?.spawnShockwave?.(e.x ?? 0, e.y ?? 18, e.z ?? 0, '#ffcf7a', 44); this.hitStopTimer = .085; }
+      const bx = e.x ?? 0, by = e.y ?? 18, bz = e.z ?? 0;
+      const surf = this.game?.altitudeLimits(bx, bz, 18, 0).surface ?? 0.5;
+      if (Number.isFinite(e.x) && Number.isFinite(e.z) && surf >= 1.05) this.vfx?.spawnWreckage?.(bx, surf, bz, 1.5, 'boss');
+      this.spawnCallout?.(bx, by + 3.4, bz, 'BOSS DOWN!', 'boss');
+      if (!reduce) { this.vfx?.spawnShockwave?.(bx, by, bz, '#ffcf7a', 46); this.camRecoil = Math.max(this.camRecoil, 1.25); this.shake = Math.max(this.shake, .95); this.hitStopTimer = .085; }
+      this.vfx?.spawnBossChainReaction?.(bx, by, bz, 9.5, reduce);
+      if (this._transientLights) {
+        if (this._transientLights.length >= 16) this._transientLights.shift();
+        this._transientLights.push({ x: bx, y: by + 2, z: bz, color: '#ffcb74', intensity: 24, radius: 68, life: 1.05, maxLife: 1.05 });
+      }
     } else if (e.type === 'bossSignature' || e.type === 'radarJam') {
       const col = e.kind === 'cryo' ? '#8ef5ff' : (e.kind === 'emp' || e.type === 'radarJam') ? '#b38cff' : e.kind === 'fire' ? '#ff8b4a' : '#ffe094';
       this.vfx?.spawnShockwave(e.x ?? 0, e.y ?? 18, e.z ?? 0, col, e.type === 'radarJam' ? 38 : 30);
@@ -556,14 +612,27 @@ export class FlightView {
         this.vfx?.spawnWreckage?.(ix, iy, iz, 0.85, e.enemyType || 'wreck');
       }
       if (this.particles && this.settings) this.burst({ x: ix, y: iy, z: iz, big: Boolean(e.waterImpact) }, e.waterImpact ? 'rescue' : 'explosion');
+    } else if (e.type === 'wingmanHighFive' || e.type === 'playerDowned' || e.type === 'playerRevived') {
+      const col = e.type === 'playerDowned' ? '#ffcf6b' : e.type === 'playerRevived' ? '#68ffba' : '#8ef6ff';
+      const label = e.type === 'playerDowned' ? 'REVIVE!' : e.type === 'playerRevived' ? 'BACK IN ACTION!' : 'HIGH-FIVE! +25%';
+      this.spawnCallout?.(e.x ?? 0, (e.y ?? 18) + 3.2, e.z ?? 0, label, e.type === 'playerDowned' ? 'boss' : 'rescue');
+      this.vfx?.spawnShockwave?.(e.x ?? 0, e.y ?? 18, e.z ?? 0, col, e.type === 'wingmanHighFive' ? 28 : 22);
+      if (this._transientLights) {
+        if (this._transientLights.length >= 16) this._transientLights.shift();
+        this._transientLights.push({ x: e.x ?? 0, y: (e.y ?? 18) + 1.5, z: e.z ?? 0, color: col, intensity: 16, radius: 42, life: .6, maxLife: .6 });
+      }
     } else if (e.type === 'hitstop') {
       if (!reduce && e.durationMs > 0) this.hitStopTimer = Math.max(this.hitStopTimer || 0, e.durationMs / 1000);
     }
     if ((e.type === 'mapActive' && e.kind === 'storm' && e.effect !== 'snow' || (e.type === 'weatherFront' && e.phase === 'active' && e.lightning)) && !reduce) this.lightningFlash = 1;
     if (['shieldHit', 'rescue', 'pickup', 'delivery'].includes(e.type)) {
-      const y = e.y ?? this.game?.player.y ?? 18;
-      this.burst({ ...e, y }, 'rescue');
-      this.vfx?.spawnExplosion(e.x ?? this.game?.player.x ?? 0, y, e.z ?? this.game?.player.z ?? 0, false, 'rescue', this.qualityLevel, reduce);
+      const rx = e.x ?? this.game?.player.x ?? 0, ry = e.y ?? this.game?.player.y ?? 18, rz = e.z ?? this.game?.player.z ?? 0;
+      this.burst({ ...e, y: ry }, 'rescue');
+      this.vfx?.spawnExplosion(rx, ry, rz, false, 'rescue', this.qualityLevel, reduce);
+      if ((e.type === 'rescue' || e.type === 'delivery') && this._transientLights) {
+        if (this._transientLights.length >= 16) this._transientLights.shift();
+        this._transientLights.push({ x: rx, y: ry + 1.5, z: rz, color: e.type === 'delivery' ? '#ffe08a' : '#7effcb', intensity: 14, radius: 34, life: .48, maxLife: .48 });
+      }
       if (e.type === 'rescue' || e.type === 'pickup') this._recentSkyhookTime = this.time;
     }
   }
@@ -575,8 +644,10 @@ export class FlightView {
     if (this.hitStopTimer > 0) this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
     this._empPulseTimer = Math.max(0, (this._empPulseTimer || 0) - dt);
     const visualHitstop = this.hitStopTimer > 0 || (!this.settings.reduceMotion && (this.game?.hitstopTimer ?? 0) > 0);
+    const celebrating = !this.menu && (this.game?.state === 'victory' || this.game?.state === 'complete');
     const simDt = (this.menu || this.game?.state === 'playing' ? dt : 0) * (visualHitstop ? .25 : 1);
-    const cameraDt = this.menu || this.game?.state === 'briefing' ? dt : simDt;
+    const vfxDt = celebrating ? dt : simDt;
+    const cameraDt = this.menu || this.game?.state === 'briefing' || celebrating ? dt : simDt;
     this.time = time;
     const wf = !this.menu ? this.game?.weatherFront : null;
     const frontIntensity = wf?.intensity ?? 0;
@@ -648,7 +719,7 @@ export class FlightView {
       const wide = this.width / this.height > 1.2;
       this.helicopter.position.set(wide ? 21 : 18, 24 + (this.settings.reduceMotion ? 0 : Math.sin(time * 1.2) * .35), 9);
       if (this.helicopter.userData.visual) this.helicopter.userData.visual.rotation.set(0, 0, 0);
-      this.helicopter.rotation.set(this.settings.reduceMotion ? 0 : .035 * Math.sin(time), -1.05 + (this.settings.reduceMotion ? 0 : Math.sin(time * .22) * .12), this.selectedAircraft === 'airplane' ? -.12 : -.045);
+      this.helicopter.rotation.set(this.settings.reduceMotion ? 0 : .035 * Math.sin(time), -1.05 + (this.hangarYawOffset || 0) + (this.settings.reduceMotion ? 0 : Math.sin(time * .22) * .12), this.selectedAircraft === 'airplane' ? -.12 : -.045);
       this.helicopter.scale.setScalar((wide ? 2.25 : 1.8) * (this.selectedAircraft === 'airplane' ? .9 : 1));
       if (this.width <= 760 && this.width < this.height) {
         this.hangarHeading ??= document.querySelector('.game-title h1');
@@ -666,15 +737,25 @@ export class FlightView {
       this.renderSettings.washX = 0; this.renderSettings.washY = -999; this.renderSettings.washZ = 0; this.renderSettings.washPower = 0;
       if (this.hazardGlowLight) this.hazardGlowLight.intensity = 0;
       this.winchCable?.update(0, time, null);
+      this._hangarWingman?.update?.(this.helicopter, time, Boolean(this._hangarCoopActive));
       syncViewSlingAndSetPieces(this, null, null, 0, time);
     } else if (p) {
+      if (this._hangarWingman?.group) this._hangarWingman.group.visible = false;
       const portrait = this.width < this.height, focusR = close ? 54 : 74;
       if (this._shadowRadius !== focusR) { this._shadowRadius = focusR; const cam = this.sun.shadow.camera; cam.left = cam.bottom = -focusR; cam.right = cam.top = focusR; cam.updateProjectionMatrix(); }
       const texel = (focusR * 2) / Math.max(512, this.sun.shadow.mapSize?.x || 2048);
       const snapX = Math.round(p.x / texel) * texel, snapZ = Math.round(p.z / texel) * texel;
       this.sun.target.position.set(snapX, 0, snapZ); this.sun.position.set(snapX + this._sunOffset.x, this._sunOffset.y, snapZ + this._sunOffset.z);
       const winchTarget = this.game.hoverTarget;
-      if (close) {
+      const aspect = this.width / Math.max(1, this.height);
+      const liveBaseFov = this.settings.reduceMotion ? 44 : (close ? 46.5 : 43.5);
+      const coopCam = (!celebrating && this.game?.coop?.enabled && this.game.coop.mode === 'dual' && this.game.player2 && this._computeCoopCamera)
+        ? this._computeCoopCamera(p, this.game.player2, aspect, liveBaseFov, Boolean(this.settings.reduceMotion)) : null;
+      this._coopFovBoost = coopCam?.fovBoost || 0;
+      if (coopCam) {
+        this.cameraTarget.set(coopCam.camX, coopCam.camY, coopCam.camZ);
+        this.lookTarget.set(coopCam.lookX, coopCam.lookY, coopCam.lookZ);
+      } else if (close) {
         const fx = Math.sin(p.angle), fz = -Math.cos(p.angle);
         const winchTilt = !this.settings.reduceMotion && this.game.aircraft === 'helicopter' && winchTarget ? 1 : 0;
         const chaseDist = (portrait ? 26 : 21) - winchTilt * 1.5, chaseHeight = (portrait ? 11.5 : 6.8) + winchTilt * 4.2;
@@ -693,6 +774,27 @@ export class FlightView {
       } else {
         this.cameraTarget.set(p.x + p.vx * .18, p.y + (portrait ? 80 : 65), p.z + 61 + p.vz * .1);
         this.lookTarget.set(p.x + p.vx * .24, p.y - 13, p.z - 8 + p.vz * .1);
+      }
+      if (celebrating && !this.settings.reduceMotion) {
+        this._victoryTime = (this._victoryTime || 0) + dt;
+        const orbit = this._victoryTime * .46;
+        this.cameraTarget.set(p.x + Math.sin(orbit) * 26, p.y + 9.5, p.z + Math.cos(orbit) * 26);
+        this.lookTarget.set(p.x, p.y + 1.4, p.z);
+        this._fireworkTimer = (this._fireworkTimer ?? 0) - dt;
+        if (this._fireworkTimer <= 0 && this.vfx?.spawnFirework) {
+          const isGrand = this.game?.state === 'victory';
+          this._fireworkTimer = isGrand ? .48 : .76;
+          this._fireworkIdx = ((this._fireworkIdx ?? -1) + 1) % 3;
+          const basePos = this.mission?.base ?? p;
+          const fx = basePos.x + (Math.sin(this._victoryTime * 3.7 + this._fireworkIdx * 2.1) * 26);
+          const fz = basePos.z - 22 - ((this._fireworkIdx % 2) * 14);
+          const fy = 28 + (this._fireworkIdx * 5);
+          const pal = ['sunbird', 'bluejay', 'starlight'][this._fireworkIdx];
+          this.vfx.spawnFirework(fx, fy, fz, pal);
+        }
+      } else {
+        this._victoryTime = 0;
+        this._fireworkTimer = 0;
       }
       this.camera.position.lerp(this.cameraTarget, 1 - Math.exp(-cameraDt * (close ? 6.5 : 5)));
       this.look.lerp(this.lookTarget, 1 - Math.exp(-cameraDt * (close ? 8.5 : 7)));
@@ -723,9 +825,17 @@ export class FlightView {
       const washPower = separation < 22 ? clamp(1 - separation / 22, 0, 1) * (p.boosting ? 1.35 : 1) : 0;
       this.world?.setTreeWash?.(p.x, p.y, p.z, washPower);
       this.renderSettings.washX = p.x; this.renderSettings.washY = p.y; this.renderSettings.washZ = p.z; this.renderSettings.washPower = washPower;
-      const waterU = this.world?.group?.getObjectByName('Animated open water')?.material?.uniforms?.uWashPos;
+      const waterUniforms = this.world?.group?.getObjectByName('Animated open water')?.material?.uniforms;
+      const waterU = waterUniforms?.uWashPos;
       const acousticPulse = 1 + (this.acousticTelemetry?.bladeSlapPulse ?? 0) * .28 + (this.acousticTelemetry?.subBass ?? 0) * .16;
       if (waterU) { const overWater = surface < 1.05 && separation < 26; waterU.value.set(p.x, p.z, overWater ? clamp(1 - separation / 26, 0, 1) * (p.boosting ? 1.3 : 1) * acousticPulse : 0); }
+      if (waterUniforms?.uWashPos2) {
+        const p2 = this.game?.coop?.enabled && this.game.coop.mode === 'dual' && !this.game.player2?.downed ? this.game.player2 : null;
+        if (p2) {
+          const s2 = this.game.altitudeLimits(p2.x, p2.z, p2.y, 0).surface, sep2 = Math.max(0, p2.y - s2);
+          waterUniforms.uWashPos2.value.set(p2.x, p2.z, s2 < 1.05 && sep2 < 26 ? clamp(1 - sep2 / 26, 0, 1) * (p2.boosting ? 1.3 : 1) : 0);
+        } else waterUniforms.uWashPos2.value.set(0, 0, 0);
+      }
       if (!plane && separation < 14 && !this.settings.reduceMotion && simDt > 0) {
         this._downwashVfxTimer = (this._downwashVfxTimer || 0) - simDt;
         if (this._downwashVfxTimer <= 0) {
@@ -735,14 +845,17 @@ export class FlightView {
           this.vfx?.spawnDownwash?.(p.x, surfState?.y ?? surface, p.z, surfKind, washPower, wf?.windX ?? 0, wf?.windZ ?? 0);
         }
       }
-      this.shield.visible = p.shield > 0 || p.invulnerable > 0 || (p.evadeTimer ?? 0) > 0 || (p.flareActive ?? 0) > 0;
+      const activeDefense = p.shield > 0 || (p.evadeTimer ?? 0) > 0 || (p.flareActive ?? 0) > 0;
+      const passiveSpawnGrace = !activeDefense && p.invulnerable > 0;
+      this.shield.visible = activeDefense || passiveSpawnGrace;
       this.shield.position.copy(this.helicopter.position); this.shield.rotation.y = this.settings.reduceMotion ? 0 : time * .35;
+      this.shield.scale.setScalar(passiveSpawnGrace ? 0.78 : 1.0);
       if (this.shield.material.uniforms) {
         this.shield.material.uniforms.uTime.value = this.settings.reduceMotion ? 0 : time;
-        this.shield.material.uniforms.uOpacity.value = p.shield > 0 ? .55 : (p.evadeTimer ?? 0) > 0 ? .65 : (p.flareActive ?? 0) > 0 ? .48 : .24;
-        this.shield.material.uniforms.uColor.value.set((p.flareActive ?? 0) > 0 ? '#ffe29b' : (p.evadeTimer ?? 0) > 0 ? '#7eefff' : '#88e9ff');
+        this.shield.material.uniforms.uOpacity.value = p.shield > 0 ? .55 : (p.evadeTimer ?? 0) > 0 ? .65 : (p.flareActive ?? 0) > 0 ? .48 : .085;
+        this.shield.material.uniforms.uColor.value.set((p.flareActive ?? 0) > 0 ? '#ffe29b' : (p.evadeTimer ?? 0) > 0 ? '#7eefff' : passiveSpawnGrace ? '#a5e8ff' : '#88e9ff');
       } else {
-        this.shield.material.opacity = p.shield > 0 ? .14 : (p.evadeTimer ?? 0) > 0 ? .18 : .075;
+        this.shield.material.opacity = p.shield > 0 ? .14 : (p.evadeTimer ?? 0) > 0 ? .18 : .04;
         this.shield.material.color.set((p.evadeTimer ?? 0) > 0 ? '#7eefff' : '#88e9ff');
       }
       const showLight = getRenderQuality(this.qualityLevel).shadows && !this.compatibility && !plane;
@@ -779,7 +892,8 @@ export class FlightView {
           this.searchlightSpot.rotation.set(-Math.PI/2,0,-(p.angle+this._searchlightYaw));
           this.searchlightSpot.scale.set(spread, spread * tiltStretch, 1);
           const spotU = this.searchlightSpot.material.uniforms;
-          spotU.uIntensity.value = trackSite?.status === 'waiting' ? .54 : .42;
+          const winchPulse = winchTarget?.status === 'waiting' && !this.settings.reduceMotion ? (.14 * Math.sin(time * 9)) : 0;
+          spotU.uIntensity.value = (winchTarget?.status === 'waiting' ? .62 : trackSite?.status === 'waiting' ? .54 : .42) + winchPulse;
           if (spotU.uTime) spotU.uTime.value = this.settings.reduceMotion ? 0 : time;
           if (spotU.uWet) spotU.uWet.value = spotSurface < 1.05 ? Math.max(.65, wetLevel) : wetLevel;
           if (spotU.uLocked) spotU.uLocked.value = trackSite?.status === 'waiting' ? 1 : 0;
@@ -791,6 +905,7 @@ export class FlightView {
       }
       updateViewWinchAndLaser(this, p, winchTarget, plane, wf, simDt, time);
       this.updateWingmate(time);
+      this.coopRig?.update(this.game, simDt, time);
       this.updateRescueModels(p, time);
       syncViewSlingAndSetPieces(this, this.game, this.game.slingMission ?? this.game.slingLoad ?? null, simDt, time);
       this.baseBeacon.visible = true;
@@ -814,11 +929,23 @@ export class FlightView {
         }
         this.smokeTimer = (this.smokeTimer ?? 0) - simDt;
         if (this.smokeTimer <= 0) {
-          const criticalPlayer = p.hp < p.maxHp * .35, boss = this.game.boss, criticalBoss = boss && !boss.dead && boss.hp < boss.maxHp * .4;
+          const criticalPlayer = p.hp < p.maxHp * .35, boss = this.game.boss;
+          const bossRatio = boss && !boss.dead ? (boss.hp / Math.max(1, boss.maxHp)) : 1;
+          const criticalBoss = bossRatio < .28;
           this.smokeTimer = (criticalPlayer || criticalBoss) ? .068 : .12;
           if (p.hp < p.maxHp * .45) this.vfx.spawnDamageSmoke(p.x, p.y - .3, p.z, criticalPlayer ? 1.58 : 1.1 - p.hp / p.maxHp);
           if (boss && !boss.dead) {
-            if (boss.hp < boss.maxHp * .45) this.vfx.spawnDamageSmoke(boss.x, boss.y + .6, boss.z, criticalBoss ? 1.65 : 1.35);
+            if (bossRatio < .75) {
+              const dmgIntensity = bossRatio < .25 ? 1.75 : bossRatio < .5 ? 1.35 : .85;
+              this.vfx.spawnDamageSmoke(boss.x, boss.y + .6, boss.z, dmgIntensity);
+              if (bossRatio < .5 && !this.settings.reduceMotion) {
+                const side = Math.sin(time * 9) >= 0 ? 1 : -1;
+                this.vfx.spawnHardpointDamage(boss.x + side * 3.2, boss.y + .4, boss.z + (Math.cos(time * 7) * 2.4));
+              }
+              if (bossRatio < .25 && this._transientLights && this._transientLights.length < 16) {
+                this._transientLights.push({ x: boss.x, y: boss.y + 1, z: boss.z, color: '#ff6c36', intensity: 12, radius: 34, life: .16, maxLife: .16 });
+              }
+            }
             for (const part of boss.hardpoints ?? []) if (part.broken) {
               const cos = Math.cos(boss.angle), sin = Math.sin(boss.angle);
               this.vfx.spawnHardpointDamage(boss.x + part.ox * cos - part.oz * sin, boss.y + part.oy, boss.z + part.ox * sin + part.oz * cos);
@@ -837,7 +964,7 @@ export class FlightView {
       }
     }
     const overdriveFov = (this.game?.combo ?? 0) >= 6 ? 1.8 : 0;
-    const targetFov = (!this.menu && p && !this.settings.reduceMotion) ? (close ? 46.5 : 43.5) + (p.boosting ? 5.5 : 0) + overdriveFov + (visualHitstop ? -2.2 : 0) + Math.max(0, clamp(Math.hypot(p.vx, p.vz) / Math.max(1, this.game.speed), 0, 1.6) - .9) * 3 : 44;
+    const targetFov = (!this.menu && p && !this.settings.reduceMotion) ? (close ? 46.5 : 43.5) + (this._coopFovBoost || 0) + (p.boosting ? 5.5 : 0) + overdriveFov + (visualHitstop ? -2.2 : 0) + Math.max(0, clamp(Math.hypot(p.vx, p.vz) / Math.max(1, this.game.speed), 0, 1.6) - .9) * 3 : 44;
     if (Math.abs(this.camera.fov - targetFov) > .04) { this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-dt * 5)); this.camera.updateProjectionMatrix(); }
     this.updateCabinPips(time);
     this.updateCrashSpirals(simDt, time);
@@ -900,7 +1027,7 @@ export class FlightView {
       const isHotBiome = this.mission?.mapKind === 'volcano' || this.mission?.mapKind === 'wildfire';
       this.vfx.setLighting({ sunDir: this._sunOffset, sunColor: this.sun.color, skyColor: this.hemisphere?.color, groundColor: this.hemisphere?.groundColor, groundY: surfY, underGlowColor: this.mission?.mapKind === 'volcano' ? '#ff5a28' : '#ff8538', underGlowIntensity: isHotBiome ? 0.72 : 0.18 });
     }
-    this.updateParticles(simDt); this.vfx?.update(simDt, this.camera);
+    this.updateParticles(vfxDt); this.vfx?.update(vfxDt, this.camera);
     updateViewDynamicLighting(this, p, dt, time);
     this.renderSettings.reduceMotion = !!this.settings.reduceMotion; this.renderSettings.frontIntensity = frontIntensity;
     this.renderSettings.windX = wf?.windX ?? 0; this.renderSettings.windZ = wf?.windZ ?? 0;
@@ -982,7 +1109,47 @@ export class FlightView {
   }
   updateLabels() { return updateViewLabels(this, this._resolveForwardVessel()); }
   drawRadar() { return drawViewRadar(this, this._resolveForwardVessel()); }
+  mountCoopVisual(coopVisualMod) {
+    this.clearCoopVisual?.();
+    if (!coopVisualMod || !this.game?.coop?.enabled) return null;
+    this._computeCoopCamera = coopVisualMod.computeCoopCinemaCamera || null;
+    this.coopRig = coopVisualMod.createCoopVisualRig?.(this, this.game) || null;
+    return this.coopRig;
+  }
+  clearCoopVisual() {
+    this.coopRig?.dispose?.();
+    this.coopRig = null;
+    this._computeCoopCamera = null;
+    this._coopFovBoost = 0;
+  }
+  setHangarCoopPreview(active, p2Pilot = 'kyrie', p2Livery = this.activeP2Livery || 'stock') {
+    this._hangarCoopActive = Boolean(active);
+    this._hangarCoopPilot = p2Pilot;
+    this.activeP2Livery = normalizeLivery(p2Livery, true);
+    if (!this._hangarCoopActive) {
+      if (this._hangarWingman?.group) this._hangarWingman.group.visible = false;
+      return;
+    }
+    if (this._hangarWingman && this._hangarWingman.pilot === p2Pilot) {
+      this._hangarWingman.setLivery?.(this.activeP2Livery);
+      this._hangarWingman.group.visible = Boolean(this.menu);
+      return;
+    }
+    if (this._hangarWingmanLoading) return;
+    this._hangarWingmanLoading = true;
+    import('./coop-visual.js').then((mod) => {
+      this._hangarWingmanLoading = false;
+      if (this.disposed) return;
+      this._hangarWingman?.dispose?.();
+      this._hangarWingman = mod.createHangarWingmanRig?.(this, this._hangarCoopPilot, this.activeP2Livery) || null;
+      if (this._hangarWingman?.group) this._hangarWingman.group.visible = Boolean(this.menu && this._hangarCoopActive);
+    }).catch(() => { this._hangarWingmanLoading = false; });
+  }
   prepareGraphicsRecovery() { return prepareViewGraphicsRecovery(this); }
   restoreGraphics() { return restoreViewGraphics(this); }
-  dispose() { return disposeViewResources(this); }
+  dispose() {
+    this._hangarWingman?.dispose?.();
+    this._hangarWingman = null;
+    return disposeViewResources(this);
+  }
 }

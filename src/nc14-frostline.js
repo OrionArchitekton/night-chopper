@@ -1,4 +1,6 @@
+import { Color } from 'three';
 import { getMapLayout } from './map-layouts.js';
+import { alpineNoise } from './nc14-polar.js';
 
 // Frostline is a working railway through a mica-schist cut. All geometry is
 // static and goes into the environment's existing vertex-colour batches.
@@ -156,50 +158,151 @@ function fieldLaboratory(art, railX, z) {
 // One continuous slope, with shelves and a snow cornice inferred from the same
 // survey sections. Near faces stay steep to give the rail its excavated profile.
 function cutting(art, x, side, sections) {
-  const face = sections.map(([z,offset,h,width],i) => {
-    const at = (dx,y,dz=0) => [x+side*(offset+dx),y,z+dz];
-    return {
-      toe:at(0,-1), seam:at(.67,h*.31), ice:at(.85,h*.43),
-      brow:at(1.47,h*.74), rim:at(1.69,h*.83),
-      crest:at(3.8+(i%3)*.6,h), apron:at(width,-1)
-    };
-  });
-  const stone=['#486375','#617580','#465968','#576d78','#788992'];
-  for (let i=0;i<face.length-1;i++) {
-    const a=face[i], b=face[i+1];
-    art.quad(stone[(i+2)%5],a.toe,b.toe,b.seam,a.seam);
-    art.quad('#6e96a3',a.seam,b.seam,b.ice,a.ice,'wet');
-    art.tri(stone[i%5],a.ice,b.ice,a.brow);
-    art.tri(stone[(i+1)%5],a.brow,b.ice,b.brow);
-    art.quad('#9cbfc8',a.brow,b.brow,b.rim,a.rim);
-    art.quad(i%2?'#e0e7e3':'#c8d9db',a.rim,b.rim,b.crest,a.crest);
-    art.tri('#acbec7',a.crest,b.crest,a.apron);
-    art.tri(i%2?'#899fae':'#9bafba',b.crest,b.apron,a.apron);
-    if(i%3===1) art.tri('#c2dbdf',a.brow,b.rim,b.seam,'wet','high');
+  const keys = ['toe', 'seam', 'ice', 'brow', 'rim', 'crest', 'apron'];
+  const palette = ['#486375', '#617a88', '#6e96a3', '#84a5b2', '#b8cfd6', '#dce6e5', '#95abb8'].map(h => new Color(h).toArray());
+  const rows = [];
+  for (let i = 0; i < sections.length; i++) {
+    const [z, offset, h, width] = sections[i];
+    const at = (dx, y, dz = 0) => [x + side * (offset + dx), y, z + dz];
+    rows.push([
+      at(0, -1), at(.67, h * .31), at(.85, h * .43),
+      at(1.47, h * .74), at(1.69, h * .83),
+      at(3.8 + (i % 3) * .6, h), at(width, -1)
+    ]);
+  }
+  const subRows = [];
+  for (let i = 0; i < rows.length - 1; i++) {
+    const a = rows[i], b = rows[i + 1];
+    const subs = 3;
+    for (let s = 0; s < subs; s++) {
+      const t = s / subs;
+      subRows.push(a.map((pa, k) => {
+        const pb = b[k];
+        const px = pa[0] + (pb[0] - pa[0]) * t;
+        const py = pa[1] + (pb[1] - pa[1]) * t;
+        const pz = pa[2] + (pb[2] - pa[2]) * t;
+        const jitter = (k > 0 && k < 6) ? (alpineNoise(px * .14, pz * .14, 91 + k) - .5) * .32 : 0;
+        return [px, Math.max(-1, py + jitter), pz];
+      }));
+    }
+  }
+  subRows.push(rows[rows.length - 1]);
+  const rCount = subRows.length, cCount = keys.length;
+  const normals = Array.from({ length: rCount }, () => Array.from({ length: cCount }, () => [0, 0, 0]));
+  const addN = (ra, ca, rb, cb, rc, cc) => {
+    const p0 = subRows[ra][ca], p1 = subRows[rb][cb], p2 = subRows[rc][cc];
+    const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+    const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    for (const [r, c] of [[ra, ca], [rb, cb], [rc, cc]]) {
+      normals[r][c][0] += nx; normals[r][c][1] += ny; normals[r][c][2] += nz;
+    }
+  };
+  for (let r = 0; r < rCount - 1; r++) for (let c = 0; c < cCount - 1; c++) {
+    addN(r, c, r + 1, c, r + 1, c + 1);
+    addN(r, c, r + 1, c + 1, r, c + 1);
+  }
+  for (let r = 0; r < rCount; r++) for (let c = 0; c < cCount; c++) {
+    const v = normals[r][c], len = Math.hypot(v[0], v[1], v[2]) || 1;
+    v[0] /= len; v[1] /= len; v[2] /= len;
+  }
+  const cols = subRows.map((row) => row.map((p, c) => {
+    const g = .92 + alpineNoise(p[0] * .12, p[2] * .12, 137) * .15;
+    return palette[c].map(ch => Math.min(1, ch * g));
+  }));
+  const emitSmooth = (col, a, b, c, style, tier, nrms, vCols) =>
+    art.smoothTri ? art.smoothTri(col, a, b, c, style, tier, nrms, vCols) : art.tri(col, a, b, c, style, tier);
+  for (let r = 0; r < rCount - 1; r++) for (let c = 0; c < cCount - 1; c++) {
+    const style = c === 1 ? 'wet' : 'solid';
+    emitSmooth('#9ab4c0', subRows[r][c], subRows[r + 1][c], subRows[r + 1][c + 1], style, 'all',
+      [normals[r][c], normals[r + 1][c], normals[r + 1][c + 1]],
+      [cols[r][c], cols[r + 1][c], cols[r + 1][c + 1]]);
+    emitSmooth('#9ab4c0', subRows[r][c], subRows[r + 1][c + 1], subRows[r][c + 1], style, 'all',
+      [normals[r][c], normals[r + 1][c + 1], normals[r][c + 1]],
+      [cols[r][c], cols[r + 1][c + 1], cols[r][c + 1]]);
   }
 }
 
 function foothills(art, x) {
-  // A lower ridge in front of the existing high peaks. The offset folded
-  // spurs cast broad alternating light and dark faces down to the valley.
-  const heights = [19,32,25,34,21,27,19,34,24,17,28,22,42,31,25,34,28,19,29];
-  const sections = heights.map((h,i) => {
-    const u=x-163+i*17.4;
-    const near = -93 - (i*5%8);
-    const high = [u,h,near-20-(i*3%7)];
-    const spur = [u-3+(i%3)*2,h*(.38+.1*(i%3)),near-5];
-    const foot = [u+5,-2,near+3.7];
-    return {high,spur,foot,back:[u,0,near-40]};
+  // Smooth, wind-sculpted alpine foothills in front of the northern high peaks.
+  // Shared vertex normals and altitude/slope snow colors remove paper-fold facets
+  // while leaving the rear peaks' alpineTerrain mask count untouched.
+  const heights = [19, 32, 25, 34, 21, 27, 19, 34, 24, 17, 28, 22, 42, 31, 25, 34, 28, 19, 29];
+  const nCtrl = heights.length;
+  const colsPerSpan = 4;
+  const totalCols = (nCtrl - 1) * colsPerSpan + 1;
+  const depths = [0, .12, .26, .42, .56, .70, .85, 1.0];
+  const vertices = [];
+  for (let ci = 0; ci < totalCols; ci++) {
+    const seg = Math.min(nCtrl - 2, Math.floor(ci / colsPerSpan));
+    const t = (ci - seg * colsPerSpan) / colsPerSpan;
+    const h0 = heights[Math.max(0, seg - 1)];
+    const h1 = heights[seg];
+    const h2 = heights[seg + 1];
+    const h3 = heights[Math.min(nCtrl - 1, seg + 2)];
+    const crestH = Math.max(14, Math.min(44, .5 * (
+      2 * h1 + (-h0 + h2) * t + (2 * h0 - 5 * h1 + 4 * h2 - h3) * t * t + (-h0 + 3 * h1 - 3 * h2 + h3) * t * t * t
+    )));
+    const u = x - 163 + (seg + t) * 17.4;
+    const nearZ = -93.5 - Math.sin((seg + t) * .95) * 3.2 - alpineNoise(u * .03, 1.7, 211) * 3.8;
+    const backZ = nearZ - 42;
+    for (let di = 0; di < depths.length; di++) {
+      const f = depths[di];
+      const z = nearZ + (backZ - nearZ) * f;
+      const lateralWarp = (alpineNoise(u * .045, z * .045, 223) - .5) * 4.5 * Math.sin(f * Math.PI);
+      const px = u + lateralWarp;
+      const crestPos = .52 + (alpineNoise(px * .032, z * .025, 229) - .5) * .12;
+      const profile = f <= crestPos
+        ? Math.sin((f / crestPos) * Math.PI * .5)
+        : Math.cos(((f - crestPos) / (1 - crestPos)) * Math.PI * .5);
+      const flute = .88 + alpineNoise(px * .09, z * .08, 239) * .14 + alpineNoise(px * .21, z * .17, 251) * .06;
+      const y = -2 + (crestH + 2) * Math.pow(Math.max(0, profile), 1.15) * flute;
+      vertices.push([px, y, z]);
+    }
+  }
+  const triangles = [];
+  const rows = depths.length;
+  for (let c = 0; c < totalCols - 1; c++) {
+    for (let r = 0; r < rows - 1; r++) {
+      const a = c * rows + r, b = (c + 1) * rows + r, d = a + 1, e = b + 1;
+      triangles.push([a, b, e], [a, e, d]);
+    }
+  }
+  const fNormals = vertices.map(() => [0, 0, 0]);
+  for (const face of triangles) {
+    let [ia, ib, ic] = face;
+    const a = vertices[ia], b = vertices[ib], c = vertices[ic];
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
+    if (n[1] < 0) { face[1] = ic; face[2] = ib; n[0] = -n[0]; n[1] = -n[1]; n[2] = -n[2]; }
+    for (const idx of face) { fNormals[idx][0] += n[0]; fNormals[idx][1] += n[1]; fNormals[idx][2] += n[2]; }
+  }
+  for (const n of fNormals) {
+    const len = Math.hypot(n[0], n[1], n[2]) || 1;
+    n[0] /= len; n[1] /= len; n[2] /= len;
+  }
+  const rock = new Color('#516472').toArray();
+  const snow = new Color('#dae5e8').toArray();
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const smoothstep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+  const fColors = vertices.map(([px, py, pz], i) => {
+    const w = alpineNoise(px * .045, pz * .045, 211);
+    const grain = alpineNoise(px * .19, pz * .19, 228);
+    const alt = (py + 2) / 46;
+    const retained = smoothstep(.38, .82, fNormals[i][1]);
+    const amount = smoothstep(.09, .42, alt + (w - .5) * .14) * (.16 + .84 * retained);
+    return rock.map((ch, k) => {
+      const stone = ch * (.86 + w * .20 + grain * .06);
+      const frost = snow[k] * (.94 + grain * .06);
+      return stone * (1 - amount) + frost * amount;
+    });
   });
-  for (let i=0; i<sections.length-1; i++) {
-    const a=sections[i], b=sections[i+1];
-    art.quad('#829aa9',a.high,b.high,b.back,a.back);
-    art.tri('#73909f',a.foot,b.foot,a.spur);
-    art.tri('#566f81',a.spur,b.foot,b.spur);
-    art.tri(i%2?'#b0c4ce':'#c4d5db',a.spur,b.spur,b.high);
-    const snowline = a.spur.map((n,axis) => n*.52 + a.high[axis]*.48);
-    art.tri(i%3?'#98aebb':'#c4d4d9',a.spur,b.high,snowline);
-    art.tri('#d5e1e1',snowline,b.high,a.high);
+  const emitFoothill = (col, a, b, c, nrms, vCols) =>
+    art.smoothTri ? art.smoothTri(col, a, b, c, 'solid', 'all', nrms, vCols) : art.tri(col, a, b, c, 'solid', 'all');
+  for (const face of triangles) {
+    emitFoothill('#9eb4c0', ...face.map(i => vertices[i]), face.map(i => fNormals[i]), face.map(i => fColors[i]));
   }
 }
 

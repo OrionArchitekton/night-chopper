@@ -13,11 +13,15 @@ MIT `chatterbox-tts 0.1.7` (retaining Resemble `PerthNet Implicit` watermark).
 
 from __future__ import annotations
 
+import argparse
+import fcntl
 import hashlib
 import json
 import math
 import os
 import re
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -55,6 +59,12 @@ RADIO_SPECS = [
     ("rad_whiteout", "critical", ["frostlineWhiteout", "whiteoutPulse"], "Whiteout squall! Instruments only."),
     ("rad_emp_warn", "critical", ["lateMissionEmpTelegraph"], "EMP charge detected!"),
     ("rad_mission_win", "tactical", ["win", "campaignVictory"], "Sector clear. Good flying."),
+    ("rad_p2_joined", "tactical", ["coopJoined"], "Bluejay on wing! Niko and Kyrie, clear the skies!"),
+    ("rad_p2_down", "critical", ["playerDowned"], "Wingman down! Hover over the beacon to revive!"),
+    ("rad_p2_revived", "tactical", ["playerRevived"], "Awesome save! Both choppers back in action!"),
+    ("rad_wingman_highfive", "tactical", ["wingmanHighFive"], "Wingman high-five! Full shields and boost!"),
+    ("rad_coop_save", "tactical", ["rescueCelebration"], "Great teamwork, pilots! Crew safe on deck!"),
+    ("rad_boss_finish", "tactical", ["bossDown"], "Target down! Way to fly, Sunbird and Bluejay!"),
 ]
 
 VOWEL_FORMANTS = {
@@ -128,10 +138,10 @@ def _synthesize_formant_phrase(text: str, priority: str, seed: int) -> np.ndarra
     return out / peak
 
 
-def _vhf_condition_stereo(mono_48k: np.ndarray, seed: int) -> np.ndarray:
+def _vhf_condition_stereo(mono_48k: np.ndarray, seed: int, neural: bool = False) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    ptt_pre = int(0.035 * SAMPLE_RATE)
-    ptt_post = int(0.055 * SAMPLE_RATE)
+    ptt_pre = int(0.032 * SAMPLE_RATE)
+    ptt_post = int(0.050 * SAMPLE_RATE)
     full_len = ptt_pre + len(mono_48k) + ptt_post
     t = np.arange(full_len) / SAMPLE_RATE
 
@@ -140,12 +150,15 @@ def _vhf_condition_stereo(mono_48k: np.ndarray, seed: int) -> np.ndarray:
 
     freqs = np.fft.rfftfreq(full_len, d=1.0 / SAMPLE_RATE)
     safe_f = np.maximum(freqs, 1.0)
-    hp = (safe_f / 410.0) ** 3 / np.sqrt(1.0 + (safe_f / 410.0) ** 6)
-    lp = 1.0 / np.sqrt(1.0 + (safe_f / 2850.0) ** 6)
-    presence = 1.0 + 0.48 * np.exp(-((safe_f - 1480.0) / 500.0) ** 2)
+    hp_hz = 260.0 if neural else 410.0
+    lp_hz = 3800.0 if neural else 2850.0
+    hp = (safe_f / hp_hz) ** 3 / np.sqrt(1.0 + (safe_f / hp_hz) ** 6)
+    lp = 1.0 / np.sqrt(1.0 + (safe_f / lp_hz) ** 6)
+    presence = 1.0 + (0.28 if neural else 0.48) * np.exp(-((safe_f - 1650.0) / 620.0) ** 2)
     filt_mag = hp * lp * presence
     filt_mag[0] = 0.0
     voiced = np.fft.irfft(np.fft.rfft(buf) * filt_mag, n=full_len)
+    voiced /= float(np.max(np.abs(voiced))) or 1.0
 
     carrier_noise = np.fft.irfft(
         filt_mag * np.exp(1j * rng.uniform(0.0, 2.0 * math.pi, size=len(freqs))),
@@ -153,12 +166,14 @@ def _vhf_condition_stereo(mono_48k: np.ndarray, seed: int) -> np.ndarray:
     )
     carrier_noise /= float(np.max(np.abs(carrier_noise))) or 1.0
 
-    ptt_open = np.sin(2.0 * math.pi * 1780.0 * t) * np.exp(-t * 150.0) * 0.26
+    ptt_open = np.sin(2.0 * math.pi * 1780.0 * t) * np.exp(-t * 165.0) * (0.16 if neural else 0.26)
     t_close = np.maximum(0.0, t - (full_len - ptt_post) / SAMPLE_RATE)
     m_close = (t >= (full_len - ptt_post) / SAMPLE_RATE).astype(np.float64)
-    ptt_close = m_close * np.sin(2.0 * math.pi * 1380.0 * t_close) * np.exp(-t_close * 120.0) * 0.24
+    ptt_close = m_close * np.sin(2.0 * math.pi * 1380.0 * t_close) * np.exp(-t_close * 135.0) * (0.14 if neural else 0.24)
 
-    mixed = np.tanh((voiced * 1.55 + carrier_noise * 0.036) * 1.38) + ptt_open + ptt_close
+    drive = 1.15 if neural else 1.38
+    noise_lvl = 0.014 if neural else 0.036
+    mixed = np.tanh((voiced * (1.28 if neural else 1.55) + carrier_noise * noise_lvl) * drive) + ptt_open + ptt_close
 
     fade_in = min(full_len // 4, int(0.004 * SAMPLE_RATE))
     fade_out = min(full_len // 4, int(0.018 * SAMPLE_RATE))
@@ -198,12 +213,14 @@ def append_radio_provenance(radio_manifest: dict) -> None:
     else:
         base_text = base_text.rstrip() + "\n\n"
 
+    persona = radio_manifest.get("voicePersona", "Mission Control synthetic persona")
+    bitrate = radio_manifest.get("bitrateKbps", 18)
     section = [
         marker + " (`public/audio/radio/*.ogg`, `SND-027`)",
         "",
-        f"- **License**: `{radio_manifest['license']}` (100% original first-party Night Chopper tactical brevity script; zero third-party samples or real-person voice cloning).",
-        f"- **Synthesis & Synthetic Media Disclosure**: `containsSyntheticMedia: true`, `synthesisEngine: {radio_manifest['ttsEngine']}`, `watermarkPolicy: {radio_manifest['watermark']}`. When re-baked with `--mode chatterbox` (`chatterbox-tts 0.1.7` MIT), Resemble **PerTh (`PerthNet Implicit`)** neural watermarking is retained intact.",
-        f"- **Payload & Mastering**: `{len(radio_manifest['clips'])}` clips totaling `{radio_manifest['totalBytes']}` bytes (`<= 245,760` bytes budget), VoIP-tuned `libopus` (`48000 Hz`, `20 kbps`), `maxTruePeakDbtp = {radio_manifest['maxTruePeakDbtp']} dBTP` (`<= -1.5 dBTP`). Lazy-loaded only when Radio Voice is `on` or `brief` (`0` fetches when `off`).",
+        f"- **License**: `{radio_manifest['license']}` (100% original first-party Night Chopper tactical brevity script; persona: `{persona}`).",
+        f"- **Synthesis & Synthetic Media Disclosure**: `containsSyntheticMedia: true`, `synthesisEngine: {radio_manifest['ttsEngine']}`, `watermarkPolicy: {radio_manifest['watermark']}`. When baked with `--mode chatterbox` (`chatterbox-tts 0.1.7` MIT), Resemble **PerTh (`PerthNet Implicit`)** neural watermarking is retained intact.",
+        f"- **Payload & Mastering**: `{len(radio_manifest['clips'])}` clips totaling `{radio_manifest['totalBytes']}` bytes (`<= 245,760` bytes budget), VoIP-tuned `libopus` (`48000 Hz`, `{bitrate} kbps`), `maxTruePeakDbtp = {radio_manifest['maxTruePeakDbtp']} dBTP` (`<= -1.5 dBTP`). Lazy-loaded only when Radio Voice is `on` or `brief` (`0` fetches when `off`).",
         "",
         "| Clip ID | File | Priority | Duration (s) | Bytes | True Peak (dBTP) | Caption (1:1 HUD Sync) | SHA-256 |",
         "| --- | --- | --- | ---: | ---: | ---: | --- | --- |",
@@ -214,20 +231,37 @@ def append_radio_provenance(radio_manifest: dict) -> None:
             f"`{c['truePeakDbtp']:.2f}` | {c['captionText']} | `{c['sha256']}` |"
         )
     section.append("")
-    PROVENANCE_PATH.write_text(base_text + "\n".join(section), encoding="utf-8")
+    PROVENANCE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp_prov = PROVENANCE_PATH.parent / f".{PROVENANCE_PATH.name}.tmp.{os.getpid()}"
+    tmp_prov.write_text(base_text + "\n".join(section), encoding="utf-8")
+    os.replace(tmp_prov, PROVENANCE_PATH)
 
 
-def main() -> None:
-    use_chatterbox = "--mode" in sys.argv and sys.argv[sys.argv.index("--mode") + 1] == "chatterbox"
-    RADIO_DIR.mkdir(parents=True, exist_ok=True)
-    for old in RADIO_DIR.glob("*.ogg"):
-        old.unlink()
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Build Night Chopper VHF Mission Control radio pack.")
+    ap.add_argument("--mode", default="vhf-formant", choices=["vhf-formant", "chatterbox"])
+    ap.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"])
+    ap.add_argument("--voice-prompt", default="", help="Optional WAV/audio reference clip for zero-shot voice cloning")
+    ap.add_argument("--persona", default="", help="Human-readable voice persona label for provenance")
+    ap.add_argument("--bitrate", type=int, default=16, help="VoIP libopus bitrate in kbps (6..510, default 16)")
+    args = ap.parse_args(argv)
+
+    if not (6 <= args.bitrate <= 510):
+        ap.error(f"--bitrate must be between 6 and 510 kbps for libopus (got {args.bitrate})")
+
+    use_chatterbox = args.mode == "chatterbox"
+    voice_prompt = args.voice_prompt.strip()
+    if voice_prompt and not Path(voice_prompt).is_file():
+        raise FileNotFoundError(f"Voice reference file not found: {voice_prompt}")
 
     tts_model = None
     if use_chatterbox:
         import torch
         from chatterbox.tts import ChatterboxTTS
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+
+        device = args.device
+        if device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "cpu"
         torch.manual_seed(20261125)
         tts_model = ChatterboxTTS.from_pretrained(device=device)
 
@@ -237,21 +271,36 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp_dir = Path(tmp_str)
+        stage_dir = tmp_dir / "stage"
+        backup_dir = tmp_dir / "backup"
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        backup_dir.mkdir(parents=True, exist_ok=True)
+
+        # Stage and validate every radio clip before acquiring lock or touching live public/audio/radio
         for idx, (cid, priority, events, text) in enumerate(RADIO_SPECS):
             if tts_model is not None:
                 import torch
+
                 torch.manual_seed(20261125 + idx)
-                wav_t = tts_model.generate(text)
+                gen_kwargs = {"exaggeration": 0.45, "cfg_weight": 0.52}
+                if voice_prompt:
+                    gen_kwargs["audio_prompt_path"] = voice_prompt
+                wav_t = tts_model.generate(text, **gen_kwargs)
                 raw = wav_t.squeeze().detach().cpu().numpy().astype(np.float64)
+                # Trim leading/trailing near-silence so callouts snap cleanly on cue
+                nz = np.where(np.abs(raw) > (float(np.max(np.abs(raw))) * 0.015))[0]
+                if len(nz) > 200:
+                    pad = int(0.03 * int(tts_model.sr))
+                    raw = raw[max(0, nz[0] - pad) : min(len(raw), nz[-1] + pad)]
                 x_old = np.linspace(0.0, 1.0, len(raw), endpoint=False)
                 x_new = np.linspace(0.0, 1.0, max(1, int(round(len(raw) * SAMPLE_RATE / int(tts_model.sr)))), endpoint=False)
-                mono_48k = np.interp(x_new, x_old, raw)[: int(1.85 * SAMPLE_RATE)]
+                mono_48k = np.interp(x_new, x_old, raw)[: int(3.2 * SAMPLE_RATE)]
             else:
                 mono_48k = _synthesize_formant_phrase(text, priority, 6000 + idx)
 
-            stereo = _vhf_condition_stereo(mono_48k, 5000 + idx)
+            stereo = _vhf_condition_stereo(mono_48k, 5000 + idx, neural=use_chatterbox)
             wav_path = tmp_dir / f"{cid}.wav"
-            ogg_path = RADIO_DIR / f"{cid}.ogg"
+            ogg_path = stage_dir / f"{cid}.ogg"
             target_db = -3.4
             lufs, tp_dbtp = None, 0.0
             for _ in range(5):
@@ -275,7 +324,7 @@ def main() -> None:
                         "-application",
                         "voip",
                         "-b:a",
-                        "20k",
+                        f"{args.bitrate}k",
                         str(ogg_path),
                     ],
                     check=True,
@@ -307,33 +356,115 @@ def main() -> None:
                     "sha256": sha,
                 }
             )
+            print(f"  [{idx + 1}/{len(RADIO_SPECS)}] {cid}: {len(raw_bytes)} B, {dur_sec:.2f}s, {tp_dbtp:.2f} dBTP", flush=True)
 
-    if total_bytes > MAX_RADIO_BYTES:
-        raise AssertionError(f"Radio pack {total_bytes} B exceeds 240 KiB cap ({MAX_RADIO_BYTES} B)")
+        if total_bytes > MAX_RADIO_BYTES:
+            raise AssertionError(f"Radio pack {total_bytes} B exceeds 240 KiB cap ({MAX_RADIO_BYTES} B)")
 
-    radio_manifest = {
-        "schemaVersion": 1,
-        "license": "MIT" if use_chatterbox else "CC0-1.0",
-        "generator": "dev/audio_bake/build_radio_pack.py",
-        "ttsEngine": (
-            "chatterbox-tts 0.1.7 (MIT offline synthetic persona)"
-            if use_chatterbox
-            else "first-party Rosenberg-Klatt VHF formant dispatch synthesizer (--mode chatterbox supported)"
-        ),
-        "containsSyntheticMedia": True,
-        "watermark": (
-            "Resemble-PerTh-Implicit"
-            if use_chatterbox
-            else "procedural-vhf-formant (Resemble-PerTh-Implicit retained when baked with --mode chatterbox)"
-        ),
-        "sampleRate": SAMPLE_RATE,
-        "codec": "libopus",
-        "totalBytes": total_bytes,
-        "maxTruePeakDbtp": round(max_tp, 3),
-        "clips": clips_meta,
-    }
-    RADIO_MANIFEST_PATH.write_text(json.dumps(radio_manifest, indent=2) + "\n", encoding="utf-8")
-    append_radio_provenance(radio_manifest)
+        persona = args.persona.strip() or (
+            "Uncle Dan Mission Control (first-party voice reference)"
+            if voice_prompt
+            else (
+                "Mission Control Neural Voice (chatterbox-tts default persona)"
+                if use_chatterbox
+                else "Mission Control VHF Formant Synth"
+            )
+        )
+        radio_manifest = {
+            "schemaVersion": 1,
+            "license": "MIT" if use_chatterbox else "CC0-1.0",
+            "generator": "dev/audio_bake/build_radio_pack.py",
+            "ttsEngine": (
+                "chatterbox-tts 0.1.7 (MIT offline neural voice)"
+                if use_chatterbox
+                else "first-party Rosenberg-Klatt VHF formant dispatch synthesizer (--mode chatterbox supported)"
+            ),
+            "voicePersona": persona,
+            "bitrateKbps": args.bitrate,
+            "containsSyntheticMedia": True,
+            "watermark": (
+                "Resemble-PerTh-Implicit"
+                if use_chatterbox
+                else "procedural-vhf-formant (Resemble-PerTh-Implicit retained when baked with --mode chatterbox)"
+            ),
+            "sampleRate": SAMPLE_RATE,
+            "codec": "libopus",
+            "totalBytes": total_bytes,
+            "maxTruePeakDbtp": round(max_tp, 3),
+            "clips": clips_meta,
+        }
+        manifest_text = json.dumps(radio_manifest, indent=2) + "\n"
+
+        RADIO_DIR.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = RADIO_DIR.parent / ".publish.lock"
+        with open(lock_path, "w", encoding="utf-8") as lock_fh:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            try:
+                RADIO_DIR.mkdir(parents=True, exist_ok=True)
+                had_radio_files = {}
+                for old in RADIO_DIR.glob("*.ogg"):
+                    shutil.copy2(old, backup_dir / old.name)
+                    had_radio_files[old.name] = backup_dir / old.name
+                had_manifest = RADIO_MANIFEST_PATH.exists()
+                if had_manifest:
+                    shutil.copy2(RADIO_MANIFEST_PATH, backup_dir / "manifest.json")
+                had_provenance = PROVENANCE_PATH.exists()
+                if had_provenance:
+                    shutil.copy2(PROVENANCE_PATH, backup_dir / "AUDIO-PROVENANCE.md")
+
+                new_names = {c["file"] for c in clips_meta}
+
+                def _raise_sigterm(signum, _frame):
+                    raise SystemExit(128 + signum)
+
+                prev_term_handler = signal.signal(signal.SIGTERM, _raise_sigterm)
+                try:
+                    for c in clips_meta:
+                        fname = c["file"]
+                        tmp_target = RADIO_DIR / f".{fname}.tmp.{os.getpid()}"
+                        shutil.copy2(stage_dir / fname, tmp_target)
+                        os.replace(tmp_target, RADIO_DIR / fname)
+                    for old in list(RADIO_DIR.glob("*.ogg")):
+                        if old.name not in new_names:
+                            old.unlink()
+                    tmp_manifest = RADIO_DIR / f".manifest.json.tmp.{os.getpid()}"
+                    tmp_manifest.write_text(manifest_text, encoding="utf-8")
+                    os.replace(tmp_manifest, RADIO_MANIFEST_PATH)
+                    append_radio_provenance(radio_manifest)
+
+                    for c in clips_meta:
+                        installed = RADIO_DIR / c["file"]
+                        if hashlib.sha256(installed.read_bytes()).hexdigest() != c["sha256"]:
+                            raise AssertionError(f"Installed radio digest mismatch for {c['file']}")
+                    verify_script = Path(__file__).with_name("verify_audio_bank.py")
+                    if verify_script.exists() and (RADIO_DIR.parent / "manifest.json").exists() and RADIO_DIR.resolve() == (ROOT_DIR / "public" / "audio" / "radio").resolve():
+                        subprocess.run([sys.executable, str(verify_script)], check=True)
+                except BaseException:
+                    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                    prev_int = signal.signal(signal.SIGINT, signal.SIG_IGN)
+                    try:
+                        for tmp_left in RADIO_DIR.glob(".*.tmp.*"):
+                            tmp_left.unlink(missing_ok=True)
+                        for cur in list(RADIO_DIR.glob("*.ogg")):
+                            if cur.name not in had_radio_files:
+                                cur.unlink(missing_ok=True)
+                        for fname, snap in had_radio_files.items():
+                            shutil.copy2(snap, RADIO_DIR / fname)
+                        if had_manifest:
+                            shutil.copy2(backup_dir / "manifest.json", RADIO_MANIFEST_PATH)
+                        elif RADIO_MANIFEST_PATH.exists():
+                            RADIO_MANIFEST_PATH.unlink(missing_ok=True)
+                        if had_provenance:
+                            shutil.copy2(backup_dir / "AUDIO-PROVENANCE.md", PROVENANCE_PATH)
+                        elif PROVENANCE_PATH.exists():
+                            PROVENANCE_PATH.unlink(missing_ok=True)
+                    finally:
+                        signal.signal(signal.SIGINT, prev_int)
+                    raise
+                finally:
+                    signal.signal(signal.SIGTERM, prev_term_handler)
+            finally:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
     print(f"Built {len(clips_meta)} VHF radio clips | totalBytes={total_bytes} B | maxTruePeakDbtp={max_tp:.2f} dBTP")
 
 

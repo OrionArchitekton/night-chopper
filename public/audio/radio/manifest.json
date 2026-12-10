@@ -1,14 +1,16 @@
 {
   "schemaVersion": 1,
-  "license": "CC0-1.0",
+  "license": "MIT",
   "generator": "dev/audio_bake/build_radio_pack.py",
-  "ttsEngine": "first-party Rosenberg-Klatt VHF formant dispatch synthesizer (--mode chatterbox supported)",
+  "ttsEngine": "chatterbox-tts 0.1.7 (MIT offline neural voice)",
+  "voicePersona": "Mission Control Neural Voice (Uncle Dan Drop-In Ready)",
+  "bitrateKbps": 16,
   "containsSyntheticMedia": true,
-  "watermark": "procedural-vhf-formant (Resemble-PerTh-Implicit retained when baked with --mode chatterbox)",
+  "watermark": "Resemble-PerTh-Implicit",
   "sampleRate": 48000,
   "codec": "libopus",
-  "totalBytes": 59211,
-  "maxTruePeakDbtp": -1.9,
+  "totalBytes": 97554,
+  "maxTruePeakDbtp": -1.5,
   "clips": [
     {
       "id": "rad_cabin_full",
@@ -18,11 +20,11 @@
         "cabinFull"
       ],
       "captionText": "Cabin full. Return to base.",
-      "durationSec": 1.568,
-      "bytes": 4070,
-      "integratedLufs": -21.9,
-      "truePeakDbtp": -3.3,
-      "sha256": "b3f9c5d010c2190979d11f9a7eafd853cc0499d1163f920fb322a79a25b86ccd"
+      "durationSec": 1.64,
+      "bytes": 3555,
+      "integratedLufs": -23.1,
+      "truePeakDbtp": -2.7,
+      "sha256": "877be2f23101bf3ed63c348a90525d7c1f74d8af09181509898ee1f9326ec80f"
     },
     {
       "id": "rad_all_aboard",
@@ -33,11 +35,11 @@
         "offload"
       ],
       "captionText": "All survivors safe.",
-      "durationSec": 1.222,
-      "bytes": 3115,
-      "integratedLufs": -23.3,
-      "truePeakDbtp": -3.2,
-      "sha256": "57af9d8edd0b00260b299b5ad393d15048735cc9cee2d51fae7a3d808e29c886"
+      "durationSec": 1.61,
+      "bytes": 3482,
+      "integratedLufs": -20.3,
+      "truePeakDbtp": -2.8,
+      "sha256": "87609c5390017a62978bc8b734d46961576c2eb09659fa92735fa2fefc984399"
     },
     {
       "id": "rad_radar_dark",
@@ -49,11 +51,11 @@
         "jammerDown"
       ],
       "captionText": "Radar dark. Airspace clear.",
-      "durationSec": 1.444,
-      "bytes": 3576,
-      "integratedLufs": -22.7,
-      "truePeakDbtp": -4.3,
-      "sha256": "94d512dcb497073058e7aa45816a68b13e029c07b4c5ca54c8f6e5bb7b9b6768"
+      "durationSec": 1.793,
+      "bytes": 3889,
+      "integratedLufs": -17.8,
+      "truePeakDbtp": -2.4,
+      "sha256": "72f794edcc86341dfb865c706b2b807f50fb98938eb35326c62ffabae9ea76d4"
     },
     {
       "id": "rad_sam_spike",
@@ -63,11 +65,11 @@
         "samLaunch"
       ],
       "captionText": "Missile launch! Break!",
-      "durationSec": 1.112,
-      "bytes": 2894,
-      "integratedLufs": -22.5,
-      "truePeakDbtp": -3.9,
-      "sha256": "bb96cb2fadba96fe6272ae86d88bdfac78631e40eb3cd6ffd2520a5237dc653b"
+      "durationSec": 1.72,
+      "bytes": 3714,
+      "integratedLufs": -19.2,
+      "truePeakDbtp": -2.1,
+      "sha256": "f1efa4ee3a01d47365a90a2ad9bdbc98abdab509700f58635a059bceb93f27a9"
     },
     {
       "id": "rad_blackout",
@@ -77,11 +79,11 @@
         "blackoutSurge"
       ],
       "captionText": "Grid blackout! Watch altitude.",
-      "durationSec": 1.624,
-      "bytes": 4230,
+      "durationSec": 2.34,
+      "bytes": 4957,
       "integratedLufs": -21.0,
-      "truePeakDbtp": -3.0,
-      "sha256": "dd6a65f1ad0a03b520720952d69f88fa8cc31d60cdfbc8a7abefb2149bd4a6f4"
+      "truePeakDbtp": -2.8,
+      "sha256": "b1dee679c20bc52c4769bf463b1186e338aa75ba79eab336c354d3bcce94753c"
     },
     {
       "id": "rad_boss_inbound",
@@ -91,11 +93,11 @@
         "bossIncoming"
       ],
       "captionText": "Heavy contact inbound!",
-      "durationSec": 1.264,
-      "bytes": 3323,
-      "integratedLufs": -23.4,
-      "truePeakDbtp": -3.1,
-      "sha256": "4d7fac97ae799ca350beaf9aca059b2b48df7bfa3de1260326b69c02761b1057"
+      "durationSec": 1.336,
+      "bytes": 2951,
+      "integratedLufs": -18.9,
+      "truePeakDbtp": -1.8,
+      "sha256": "1fa8658e5c012fce0ee7626c0b5c9e3a03cc0e211927dbb09362f7b76ca56f72"
     },
     {
       "id": "rad_shield_down",
@@ -105,11 +107,11 @@
         "bossVulnerability"
       ],
       "captionText": "Target shield down! Engage!",
-      "durationSec": 1.444,
-      "bytes": 3752,
-      "integratedLufs": -23.5,
-      "truePeakDbtp": -2.4,
-      "sha256": "3b28a91cb78a9e872965c4f4ea3630ca079ee44f5678dc30f83dca9e3069eb37"
+      "durationSec": 1.95,
+      "bytes": 4210,
+      "integratedLufs": -19.4,
+      "truePeakDbtp": -2.0,
+      "sha256": "d34c42c63f87bae61d3074afca22deaaeaf4a180b1b71b712a17e9e51f74918d"
     },
     {
       "id": "rad_hot_exfil",
@@ -120,11 +122,11 @@
         "lateMissionHotExfilUnlocked"
       ],
       "captionText": "Hot extraction open. Move now!",
-      "durationSec": 1.74,
-      "bytes": 4523,
-      "integratedLufs": -23.3,
-      "truePeakDbtp": -3.5,
-      "sha256": "fa226937303ee709978097a4a47902bb68e9e0e4b5de510e3abed44182d0e5d1"
+      "durationSec": 2.364,
+      "bytes": 5075,
+      "integratedLufs": -20.0,
+      "truePeakDbtp": -2.7,
+      "sha256": "4d1b867e04d95c2cd108352fcf2a05a2890da5b027b0dfb8876b66b17ab56ff0"
     },
     {
       "id": "rad_wingmate",
@@ -135,11 +137,11 @@
         "wingmateRelay"
       ],
       "captionText": "Wingmate on station.",
-      "durationSec": 1.236,
-      "bytes": 3233,
-      "integratedLufs": -22.5,
-      "truePeakDbtp": -2.3,
-      "sha256": "30c1a0f435c43bd2f42290c00541e1625a0eeff16345ced62838185ebce04965"
+      "durationSec": 1.164,
+      "bytes": 2617,
+      "integratedLufs": -16.8,
+      "truePeakDbtp": -2.6,
+      "sha256": "ed8f531dfb0640249356652ae85122691a8a89ab674908a6c5ec4b3cf85d9718"
     },
     {
       "id": "rad_farp_ready",
@@ -149,11 +151,11 @@
         "farpCaptured"
       ],
       "captionText": "Forward pad secured.",
-      "durationSec": 1.236,
-      "bytes": 3218,
-      "integratedLufs": -24.6,
-      "truePeakDbtp": -1.9,
-      "sha256": "15a3e1cb8c455c05ca936bba1eb9f4ffee72381fd746735bbf55f7c229d19db5"
+      "durationSec": 1.352,
+      "bytes": 2989,
+      "integratedLufs": -18.5,
+      "truePeakDbtp": -3.2,
+      "sha256": "aa190f5c86a7c086951b9e2e602dd42da473c310d2ef9bad83d6b58e186e63df"
     },
     {
       "id": "rad_train_alert",
@@ -163,11 +165,11 @@
         "runawayTrainWarning"
       ],
       "captionText": "Runaway express on the viaduct!",
-      "durationSec": 1.74,
-      "bytes": 4576,
-      "integratedLufs": -22.2,
-      "truePeakDbtp": -2.6,
-      "sha256": "5c4024275b923994ec210cc4188fe05a96a8d467568279801d8945122ce60e9b"
+      "durationSec": 1.825,
+      "bytes": 4025,
+      "integratedLufs": -19.1,
+      "truePeakDbtp": -2.4,
+      "sha256": "54261ded7176a561ad26a2b98db1e8394aea9633b2d47146e8005391dce2911f"
     },
     {
       "id": "rad_flood_surge",
@@ -178,11 +180,11 @@
         "lateMissionFloodCrest"
       ],
       "captionText": "Spillway surge rising!",
-      "durationSec": 1.264,
-      "bytes": 3386,
-      "integratedLufs": -20.7,
-      "truePeakDbtp": -2.5,
-      "sha256": "21e039751722fbc573589395c0da69c9b26927cb76f761f9d82bc6fb1e53f611"
+      "durationSec": 1.586,
+      "bytes": 3457,
+      "integratedLufs": -18.0,
+      "truePeakDbtp": -2.3,
+      "sha256": "6eca70c7dcd9c8964826f2cd6be3a7f536869a77f824528f3f4dda4170c74bd9"
     },
     {
       "id": "rad_fireline",
@@ -192,11 +194,11 @@
         "firebreakWarn"
       ],
       "captionText": "Fireline advancing! Drop retardant.",
-      "durationSec": 1.74,
-      "bytes": 4559,
-      "integratedLufs": -23.7,
-      "truePeakDbtp": -2.2,
-      "sha256": "664a7b741ed04317dab6e3132b9712348ead7d2baef5e8c9abf715904fea717c"
+      "durationSec": 2.309,
+      "bytes": 4863,
+      "integratedLufs": -20.0,
+      "truePeakDbtp": -2.0,
+      "sha256": "8779f9536d13784730a45afca4ff89a3692e82ab429d133972b383c2f1ede6fb"
     },
     {
       "id": "rad_whiteout",
@@ -207,11 +209,11 @@
         "whiteoutPulse"
       ],
       "captionText": "Whiteout squall! Instruments only.",
-      "durationSec": 1.68,
-      "bytes": 4437,
-      "integratedLufs": -21.1,
-      "truePeakDbtp": -2.8,
-      "sha256": "975ddde43600f51330afa96d012bd20b4d773e080b98f590e9ddc320a1c5cefc"
+      "durationSec": 2.141,
+      "bytes": 4716,
+      "integratedLufs": -21.9,
+      "truePeakDbtp": -2.7,
+      "sha256": "4b85cb8f03158cc6f22d556451ae588c4ca3e1ffc5329920c6165aab877ff980"
     },
     {
       "id": "rad_emp_warn",
@@ -221,11 +223,11 @@
         "lateMissionEmpTelegraph"
       ],
       "captionText": "EMP charge detected!",
-      "durationSec": 1.236,
-      "bytes": 3256,
-      "integratedLufs": -20.9,
-      "truePeakDbtp": -2.0,
-      "sha256": "9af9fc785b06789c74cebe2231b0909dce839d384e8812ddcb96aa89d11096a9"
+      "durationSec": 1.516,
+      "bytes": 3353,
+      "integratedLufs": -19.6,
+      "truePeakDbtp": -2.3,
+      "sha256": "600e503132aa8c6d36bb8d8f086e9d0fe5846c8ea7866d8f40ff27cb97b3147e"
     },
     {
       "id": "rad_mission_win",
@@ -236,11 +238,95 @@
         "campaignVictory"
       ],
       "captionText": "Sector clear. Good flying.",
-      "durationSec": 1.154,
-      "bytes": 3063,
-      "integratedLufs": -23.4,
-      "truePeakDbtp": -2.5,
-      "sha256": "cdc12316744a7bc2e5297e4f497577cfb2721c62aa406876040bb36a33004997"
+      "durationSec": 1.582,
+      "bytes": 3441,
+      "integratedLufs": -20.2,
+      "truePeakDbtp": -3.3,
+      "sha256": "18d8e513571eb0c9a8a242d9aad024be606168c132efa95ced294a08aabab86a"
+    },
+    {
+      "id": "rad_p2_joined",
+      "file": "rad_p2_joined.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "coopJoined"
+      ],
+      "captionText": "Bluejay on wing! Niko and Kyrie, clear the skies!",
+      "durationSec": 3.282,
+      "bytes": 6960,
+      "integratedLufs": -20.1,
+      "truePeakDbtp": -1.5,
+      "sha256": "1a4709d115f7f3f8e0d73400060be6658ed2620ce13f7d4f459992c42f81388e"
+    },
+    {
+      "id": "rad_p2_down",
+      "file": "rad_p2_down.ogg",
+      "priority": "critical",
+      "eventTypes": [
+        "playerDowned"
+      ],
+      "captionText": "Wingman down! Hover over the beacon to revive!",
+      "durationSec": 2.651,
+      "bytes": 5583,
+      "integratedLufs": -20.0,
+      "truePeakDbtp": -2.4,
+      "sha256": "4bc811ecfa6d5f4d48fb11478740df633cb863495cfc6d11a3c4e42a0520e8b8"
+    },
+    {
+      "id": "rad_p2_revived",
+      "file": "rad_p2_revived.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "playerRevived"
+      ],
+      "captionText": "Awesome save! Both choppers back in action!",
+      "durationSec": 2.483,
+      "bytes": 5266,
+      "integratedLufs": -20.3,
+      "truePeakDbtp": -3.1,
+      "sha256": "3669c4df9fadfae18f49353824077eae7a90d284d8343bba2e3fdd7928b01f5c"
+    },
+    {
+      "id": "rad_wingman_highfive",
+      "file": "rad_wingman_highfive.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "wingmanHighFive"
+      ],
+      "captionText": "Wingman high-five! Full shields and boost!",
+      "durationSec": 3.145,
+      "bytes": 6714,
+      "integratedLufs": -19.6,
+      "truePeakDbtp": -2.4,
+      "sha256": "52a00623465b7e879ffa75443e19354b4f0f7cba49ae3a3a7babe175c77912ef"
+    },
+    {
+      "id": "rad_coop_save",
+      "file": "rad_coop_save.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "rescueCelebration"
+      ],
+      "captionText": "Great teamwork, pilots! Crew safe on deck!",
+      "durationSec": 2.516,
+      "bytes": 5373,
+      "integratedLufs": -20.0,
+      "truePeakDbtp": -3.8,
+      "sha256": "13c1ba308db13db4938abc9ad34430cb502f580ff7c63f36c456ef03a5b55f12"
+    },
+    {
+      "id": "rad_boss_finish",
+      "file": "rad_boss_finish.ogg",
+      "priority": "tactical",
+      "eventTypes": [
+        "bossDown"
+      ],
+      "captionText": "Target down! Way to fly, Sunbird and Bluejay!",
+      "durationSec": 2.993,
+      "bytes": 6364,
+      "integratedLufs": -18.3,
+      "truePeakDbtp": -2.0,
+      "sha256": "a58c07e2d95b327f3efe5f4a4410360fe0ba1da6c9c2819f095f1641cc63e38e"
     }
   ]
 }

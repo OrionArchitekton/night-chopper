@@ -334,13 +334,19 @@ test('Slice 3 (SND-024, SND-023, SND-025): ~750 KiB hybrid Opus music multi-samp
   const prevFetch = globalThis.fetch;
   const prevAC = globalThis.AudioContext;
   globalThis.window = globalThis;
-  globalThis.fetch = async () => ({
-    ok: true,
-    status: 200,
-    async arrayBuffer() {
-      return new Uint8Array(512).buffer;
+  globalThis.fetch = async (url) => {
+    // Exercise the hybrid procedural multi-sample fallback score (when full ACE-Step score stems are unavailable)
+    if (String(url).includes('score_')) {
+      return { ok: false, status: 404, async arrayBuffer() { return new ArrayBuffer(0); } };
     }
-  });
+    return {
+      ok: true,
+      status: 200,
+      async arrayBuffer() {
+        return new Uint8Array(512).buffer;
+      }
+    };
+  };
   globalThis.AudioContext = createMockAudioContext();
   globalThis.AudioContext.prototype.decodeAudioData = function decodeAudioData(ab) {
     return Promise.resolve(this.createBuffer(2, Math.max(256, ab.byteLength || 256), this.sampleRate));

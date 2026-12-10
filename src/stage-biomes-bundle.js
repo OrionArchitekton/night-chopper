@@ -7,3 +7,4 @@ export { buildAfterlightPower } from './nc17-afterlight-power.js';
 export { buildDawnCitadel } from './nc26-dawn-citadel.js';
 export { createStageSetPieceVisuals } from './world-setpieces.js';
 export { createRescueVisuals } from './rescue-visuals.js';
+export { createStudioGraphicsRemaster, retrofitEnemyVisual } from './studio-graphics-remaster.js';

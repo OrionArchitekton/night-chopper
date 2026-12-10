@@ -125,37 +125,62 @@ function crownCrossing(art, path, rail) {
   }
 }
 
-// A stepped icefall on each side of the cut. Sloping blocks share their base,
-// but the irregular joints leave actual open crevasses with deep shadow faces.
+// Sculpted calving icefall on each side of the cut with smooth shared vertex
+// normals, glacial blue-ice flutes, and continuous snow-mantled crowns.
 function icefall(art, bank, side, sections) {
-  const ice = ['#71a6b4', '#82b5c3', '#a0c8cf', '#75aab9'];
-  const blue = ['#40738c', '#56879b', '#659bad'];
+  const palette = ['#cfe2e6', '#e3eeee', '#9bc6d3', '#6198ad', '#3e738c'].map(h => new Color(h).toArray());
+  const rows = [];
   for (let i = 0; i < sections.length - 1; i++) {
-    const [z, reach, crest] = sections[i], [nextZ, nextReach, nextCrest] = sections[i+1];
-    const lip = z + .16, end = nextZ - .18;
-    // The rear toe meets the existing glacier terrace at y1.05. Every crown
-    // tapers toward the fjord; the face then calves straight into the lagoon.
-    const backA = [bank-side*.8,1.065,lip], backB = [bank-side*.8,1.065,end];
-    const topA = [bank+side*reach*.43,crest,lip-.26];
-    const topB = [bank+side*nextReach*.43,nextCrest-.38,end-.48];
-    const frontA = [bank+side*reach,crest-1.15,lip+.56];
-    const frontB = [bank+side*nextReach,nextCrest-1.6,end+.23];
-    const footA = [frontA[0]+side*.63,-4.46,lip+1.18];
-    const footB = [frontB[0]-side*.72,-4.46,end+.64];
-    art.tri('#b9d2d8', backA, topB, topA);
-    art.tri('#d4e2e3', backA, backB, topB);
-    art.tri('#e1e9e9', topA, topB, frontB);
-    art.tri(ice[i%4], topA, frontB, frontA);
-    art.tri(blue[i%3], frontA, frontB, footB, 'wet');
-    art.tri(ice[(i+1)%4], frontA, footB, footA, 'wet');
-    art.quad('#467383', backA, topA, frontA, footA);
-    art.quad('#3e697b', backB, topB, frontB, footB);
-    // Thin sediment / blue ice bands follow the actual batter of the broken face.
-    for (const t of [.35, .68]) {
-      const lerp = (a, b, f) => a.map((v,k) => v+(b[k]-v)*f + (k===0 ? side*.035 : 0));
-      const a = lerp(frontA,footA,t), b = lerp(frontB,footB,t+.04);
-      art.quad('#83afbd', a, b, lerp(frontB,footB,t+.075), lerp(frontA,footA,t+.026), 'solid', 'high');
+    const [z, reach, crest] = sections[i], [nextZ, nextReach, nextCrest] = sections[i + 1];
+    const subs = 3;
+    for (let s = 0; s < (i === sections.length - 2 ? subs + 1 : subs); s++) {
+      const t = s / subs;
+      const cz = z + (nextZ - z) * t;
+      const cr = reach + (nextReach - reach) * t;
+      const ch = crest + (nextCrest - crest) * t;
+      const flute = (alpineNoise(cz * .16, bank * .08, 409) - .5) * .65;
+      const back = [bank - side * .8, 1.065, cz];
+      const shoulder = [bank + side * cr * .44, Math.max(1.3, ch + flute * .45), cz];
+      const lip = [bank + side * (cr * .92 + flute * .35), Math.max(.8, ch - 1.1 + flute * .3), cz];
+      const mid = [bank + side * (cr + flute * .45), -1.75 + flute * .4, cz];
+      const foot = [bank + side * (cr + .55), -4.46, cz];
+      rows.push([back, shoulder, lip, mid, foot]);
     }
+  }
+  const rCount = rows.length, cCount = 5;
+  const normals = Array.from({ length: rCount }, () => Array.from({ length: cCount }, () => [0, 0, 0]));
+  const addN = (ra, ca, rb, cb, rc, cc) => {
+    const a = rows[ra][ca], b = rows[rb][cb], c = rows[rc][cc];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (ny < 0 && ca < 2) { nx = -nx; ny = -ny; nz = -nz; }
+    for (const [r, col] of [[ra, ca], [rb, cb], [rc, cc]]) {
+      normals[r][col][0] += nx; normals[r][col][1] += ny; normals[r][col][2] += nz;
+    }
+  };
+  for (let r = 0; r < rCount - 1; r++) for (let c = 0; c < cCount - 1; c++) {
+    addN(r, c, r + 1, c, r + 1, c + 1);
+    addN(r, c, r + 1, c + 1, r, c + 1);
+  }
+  for (let r = 0; r < rCount; r++) for (let c = 0; c < cCount; c++) {
+    const v = normals[r][c], len = Math.hypot(v[0], v[1], v[2]) || 1;
+    v[0] /= len; v[1] /= len; v[2] /= len;
+  }
+  const cols = rows.map(row => row.map((p, c) => {
+    const n = .92 + alpineNoise(p[0] * .12, p[2] * .12, 431) * .14;
+    return palette[c].map(ch => Math.min(1, ch * n));
+  }));
+  const emitSmooth = (col, a, b, c, style, tier, nrms, vCols) =>
+    art.smoothTri ? art.smoothTri(col, a, b, c, style, tier, nrms, vCols) : art.tri(col, a, b, c, style, tier);
+  for (let r = 0; r < rCount - 1; r++) for (let c = 0; c < cCount - 1; c++) {
+    const style = c >= 2 ? 'wet' : 'solid';
+    emitSmooth('#9ec4d0', rows[r][c], rows[r + 1][c], rows[r + 1][c + 1], style, 'all',
+      [normals[r][c], normals[r + 1][c], normals[r + 1][c + 1]],
+      [cols[r][c], cols[r + 1][c], cols[r + 1][c + 1]]);
+    emitSmooth('#9ec4d0', rows[r][c], rows[r + 1][c + 1], rows[r][c + 1], style, 'all',
+      [normals[r][c], normals[r + 1][c + 1], normals[r][c + 1]],
+      [cols[r][c], cols[r + 1][c + 1], cols[r][c + 1]]);
   }
 }
 

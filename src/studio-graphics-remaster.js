@@ -610,6 +610,118 @@ function createHelipadScorchDecals(world, mission, ownedGeos, ownedMats, ownedTe
   return inst;
 }
 
+function createHolidayBaseLights(world, mission, ownedGeos, ownedMats, ownedInstanced, uTime) {
+  const base = mission?.base ?? world?.base;
+  if (!base || !Number.isFinite(base.x) || !Number.isFinite(base.z)) return null;
+  const kind = mission?.mapKind ?? world?.mapKind ?? 'harbor';
+  const bx = base.x;
+  const by = base.y ?? 1.5;
+  const bz = base.z;
+  const hz = bz - (kind === 'canal' ? 10 : 4);
+
+  const points = [];
+  // HDR linear colors (> 1.0) so UnrealBloom adds a warm festive halo around each bulb
+  const palette = [
+    new THREE.Color(2.4, 0.35, 0.42),
+    new THREE.Color(0.28, 2.25, 0.85),
+    new THREE.Color(2.55, 1.95, 0.42),
+    new THREE.Color(0.42, 2.15, 2.65),
+    new THREE.Color(2.45, 1.05, 0.32),
+  ];
+  const pushArc = (x0, y0, z0, x1, y1, z1, count, sag = 0.28) => {
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const drop = Math.sin(t * Math.PI) * sag;
+      points.push({
+        x: x0 + (x1 - x0) * t,
+        y: y0 + (y1 - y0) * t - drop,
+        z: z0 + (z1 - z0) * t,
+        scale: 1.0,
+      });
+    }
+  };
+
+  if (kind === 'islands') {
+    // Stage 3 Home Base is an aircraft carrier at sea: trim flight deck rails & island tower (zero ocean overhang)
+    const deckY = by + 0.58;
+    pushArc(bx - 10.2, deckY, bz - 12.5, bx - 10.2, deckY, bz + 12.5, 16, 0.16);
+    pushArc(bx + 10.2, deckY, bz - 12.5, bx + 10.2, deckY, bz + 12.5, 16, 0.16);
+    pushArc(bx - 10.2, deckY, bz - 12.5, bx + 10.2, deckY, bz - 12.5, 10, 0.14);
+    pushArc(bx - 10.2, deckY, bz + 12.5, bx + 10.2, deckY, bz + 12.5, 10, 0.14);
+    points.push({ x: bx + 8.6, y: by + 6.4, z: bz + 1.5, scale: 2.1, color: new THREE.Color(2.9, 2.45, 0.9) });
+  } else {
+    // Hangar roofline eaves (front facing pad + side gables + top beacon star)
+    pushArc(bx - 11.75, 7.82, hz - 9.4, bx - 11.75, 7.82, hz + 9.4, 18, 0.34);
+    pushArc(bx - 22.15, 7.82, hz - 9.4, bx - 11.75, 7.82, hz - 9.4, 9, 0.22);
+    pushArc(bx - 22.15, 7.82, hz + 9.4, bx - 11.75, 7.82, hz + 9.4, 9, 0.22);
+    pushArc(bx - 11.82, 6.82, hz - 6.1, bx - 11.82, 6.82, hz + 6.1, 10, 0.24);
+
+    // Home Base helipad apron festive perimeter garland
+    const padCount = 24;
+    for (let i = 0; i < padCount; i++) {
+      const a = (i / padCount) * Math.PI * 2;
+      const r = 10.6;
+      const scallop = Math.abs(Math.sin(a * 4.0)) * 0.22;
+      points.push({
+        x: bx + Math.cos(a) * r,
+        y: by + 0.68 + scallop,
+        z: bz + Math.sin(a) * r,
+        scale: 0.96,
+      });
+    }
+
+    // Festive glowing golden star perched on the Hangar roof corner
+    points.push({ x: bx - 12.1, y: 8.9, z: hz + 8.6, scale: 2.3, color: new THREE.Color(2.9, 2.45, 0.9) });
+  }
+
+  // Also string festive garlands around rooftop rescue helipad parapets so Hangar & flight skyline sparkle
+  const sites = world?.rescueSites ?? mission?.sites ?? [];
+  for (const s of sites) {
+    if (s?.platform || !Number.isFinite(s?.x) || !Number.isFinite(s?.z)) continue;
+    const sy = (s.y ?? 2.0) + 0.78;
+    const ringCount = 14;
+    const sr = 5.1;
+    for (let i = 0; i < ringCount; i++) {
+      const a = (i / ringCount) * Math.PI * 2;
+      points.push({
+        x: s.x + Math.cos(a) * sr,
+        y: sy + Math.abs(Math.sin(a * 3.0)) * 0.18,
+        z: s.z + Math.sin(a) * sr,
+        scale: 1.0,
+      });
+    }
+  }
+
+  const geo = new THREE.SphereGeometry(0.32, 8, 6);
+  ownedGeos.push(geo);
+
+  const mat = new THREE.MeshBasicMaterial({
+    name: 'StudioHolidayLightsMat',
+    color: new THREE.Color(1, 1, 1),
+    toneMapped: false,
+  });
+  ownedMats.push(mat);
+
+  const inst = new THREE.InstancedMesh(geo, mat, points.length);
+  inst.name = 'studio-holiday-lights';
+  inst.frustumCulled = false;
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < points.length; i++) {
+    const pt = points[i];
+    dummy.position.set(pt.x, pt.y, pt.z);
+    dummy.rotation.set(0, i * 0.4, 0);
+    dummy.scale.setScalar(pt.scale);
+    dummy.updateMatrix();
+    inst.setMatrixAt(i, dummy.matrix);
+    inst.setColorAt(i, pt.color || palette[i % palette.length]);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  inst.computeBoundingSphere();
+  ownedInstanced.push(inst);
+  return inst;
+}
+
 export function createStudioGraphicsRemaster(world, mission, options = {}) {
   const kind = mission?.mapKind ?? world?.mapKind ?? 'harbor';
   const compatibility = Boolean(options?.compatibility);
@@ -727,10 +839,29 @@ export function createStudioGraphicsRemaster(world, mission, options = {}) {
     }
   }
 
+  // Festive Holiday Base & Rescue Helipad Lights (toggleable via settings.holidayLights)
+  let holidayLightsMesh = null;
+  if (!compatibility) {
+    holidayLightsMesh = createHolidayBaseLights(world, mission, ownedGeos, ownedMats, ownedInstanced, uTime);
+    if (holidayLightsMesh) {
+      holidayLightsMesh.visible = Boolean(options?.holidayLights);
+      group.add(holidayLightsMesh);
+      stats.holidayLightCount = holidayLightsMesh.count;
+    }
+  }
+
   let disposed = false;
   function update(time = 0, settings = {}) {
     if (disposed) return;
     uTime.value = settings?.reduceMotion ? 0 : (Number.isFinite(time) ? time : 0);
+    if (holidayLightsMesh) {
+      const showHoliday = Boolean(settings?.holidayLights);
+      holidayLightsMesh.visible = showHoliday;
+      if (showHoliday && holidayLightsMesh.material?.color) {
+        const pulse = settings?.reduceMotion ? 1.0 : (0.90 + 0.16 * Math.sin(uTime.value * 2.8));
+        holidayLightsMesh.material.color.setScalar(pulse);
+      }
+    }
     if (hiddenBlobTreeBatches.length) {
       const showLegacyLowTrees = settings?.quality === 'low';
       for (const b of hiddenBlobTreeBatches) b.visible = showLegacyLowTrees;

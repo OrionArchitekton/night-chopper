@@ -17,6 +17,14 @@ const skyFiles = {
 
 export const SKY_BACKDROP_KINDS = Object.freeze(Object.keys(skyFiles));
 
+const HORIZON_FADE_BY_BIOME = {
+  rain: 0.24,
+  snow: 0.12,
+  islands: 0.12,
+  volcano: 0.11,
+  wildfire: 0.11,
+};
+
 export function getSkyBackdropSpec(kind = 'harbor', quality = 'high') {
   const mapKind = Object.hasOwn(skyFiles, kind) ? kind : 'harbor';
   const tier = quality === 'high' ? 'high' : 'low';
@@ -24,7 +32,7 @@ export function getSkyBackdropSpec(kind = 'harbor', quality = 'high') {
   return Object.freeze({
     kind: mapKind, tier, key: `${mapKind}:${tier}`,
     url: (tier === 'high' ? full : low).href,
-    label, exposure: 1, yaw: 0, horizonFade: .055,
+    label, exposure: 1, yaw: 0, horizonFade: HORIZON_FADE_BY_BIOME[mapKind] ?? .075,
     // All 10 biomes use seamless 360-degree 2:1 equirectangular sky panoramas.
     azimuthRepeat: 1
   });

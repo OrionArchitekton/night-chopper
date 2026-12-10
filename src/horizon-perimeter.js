@@ -452,15 +452,16 @@ export function buildHorizonPerimeter(ctx, world, mission) {
     while (coniferCrowns.length + cypressCrowns.length + snagItems.length < targetTrees && attempts < targetTrees * 7) {
       attempts++;
       const angle = random() * TAU;
-      const rad = 158 + random() * 134;
+      const rad = 162 + random() * 44;
       const tx = Math.cos(angle) * rad;
       const tz = Math.sin(angle) * rad;
       if (kind === 'snow' && tz < -118 && Math.abs(tx) < 185) continue;
-      const ty = sampleTerrainY(tx, tz);
-      if (ty < seaLevel + 2.2) continue;
-      const maxTreeAlt = kind === 'snow' ? 38 : kind === 'citadel' ? 28 : 42;
+      if ((kind === 'harbor' || kind === 'canal') && tz < -105 && Math.abs(tx) < 195) continue;
+      const ty = sampleTerrainY(tx, tz) - 1.35;
+      if (ty < seaLevel + 2.4) continue;
+      const maxTreeAlt = kind === 'snow' ? 38 : kind === 'citadel' ? 28 : 40;
       if (ty > maxTreeAlt) continue;
-      if (sampleSlope(tx, tz) > 0.46) continue;
+      if (sampleSlope(tx, tz) > 0.28) continue;
 
       const scale = 1.05 + random() * 0.95;
       if (kind === 'citadel') {
@@ -844,6 +845,8 @@ export function buildHorizonPerimeter(ctx, world, mission) {
   }
 
   function addSkylineArc(bands, wallHex, glowHexA, glowHexB) {
+    const wallPalette = [wallHex, '#182634', '#243848', '#1b2d3c', '#293d4d'];
+    const crownPalette = ['#2c4254', '#223647', '#324a5c'];
     for (const band of bands) {
       const footY = Math.min(band.baseY, seaLevel - 4.0);
       for (let i = 0; i < band.count; i++) {
@@ -852,35 +855,87 @@ export function buildHorizonPerimeter(ctx, world, mission) {
         const bz = band.z0 + (band.z1 - band.z0) * t + (random() - 0.5) * 6;
         const h = band.hMin + random() * (band.hMax - band.hMin);
         const fullH = (band.baseY - footY) + h;
-        const w = 7 + random() * 7;
-        const d = 7 + random() * 7;
-        perimeterBlocks.push({ x: bx, y: footY + fullH * 0.5, z: bz, sx: w, sy: fullH, sz: d, color: wallHex });
-        if (h > 22) {
-          perimeterBlocks.push({ x: bx, y: band.baseY + h + 2.0, z: bz, sx: w * 0.58, sy: 4.0, sz: d * 0.58, color: '#2b3f4f' });
-        }
+        const archetype = i % 4;
+        const w = (archetype === 2 ? 9.5 : 6.2) + random() * 5.8;
+        const d = (archetype === 2 ? 9.0 : 6.2) + random() * 5.6;
+        const bodyCol = wallPalette[i % wallPalette.length];
+        const crownCol = crownPalette[i % crownPalette.length];
         const gCol = i % 3 === 0 ? glowHexB : glowHexA;
-        perimeterGlows.push({ x: bx, y: band.baseY + h - 2.2, z: bz, sx: w + 0.25, sy: 0.55, sz: d + 0.25, color: gCol });
-        if (h > 20) {
-          const bandCount = h > 32 ? 3 : 2;
-          for (let bIdx = 0; bIdx < bandCount; bIdx++) {
-            const bandFrac = 0.28 + (bIdx / bandCount) * 0.48;
-            const bandCol = (i + bIdx) % 2 === 0 ? glowHexA : glowHexB;
+        let roofY = band.baseY + h;
+
+        // Main tower mass + varied architectural setback silhouette
+        perimeterBlocks.push({ x: bx, y: footY + fullH * 0.5, z: bz, sx: w, sy: fullH, sz: d, color: bodyCol });
+        if (archetype === 0) {
+          // Setback Art-Deco crown + tapered broadcast spire
+          const tier1H = Math.max(3.6, h * 0.22);
+          const tier2H = Math.max(2.6, h * 0.14);
+          perimeterBlocks.push({ x: bx, y: roofY + tier1H * 0.5, z: bz, sx: w * 0.72, sy: tier1H, sz: d * 0.72, color: crownCol });
+          perimeterBlocks.push({ x: bx, y: roofY + tier1H + tier2H * 0.5, z: bz, sx: w * 0.44, sy: tier2H, sz: d * 0.44, color: bodyCol });
+          roofY += tier1H + tier2H;
+          if (h > 22) {
+            const spireH = 5.5 + (i % 3) * 2.2;
+            perimeterTruss.push({ x: bx, y: roofY + spireH * 0.5, z: bz, sx: 0.42, sy: spireH, sz: 0.42, color: '#8ba2b0' });
+            roofY += spireH;
+          }
+        } else if (archetype === 1) {
+          // Asymmetric twin-wing high-rise with recessed penthouse box
+          const wingH = h * 0.74;
+          const wingFull = (band.baseY - footY) + wingH;
+          const side = i % 2 ? 1 : -1;
+          perimeterBlocks.push({ x: bx + side * w * 0.36, y: footY + wingFull * 0.5, z: bz + side * 1.1, sx: w * 0.54, sy: wingFull, sz: d * 0.76, color: crownCol });
+          perimeterBlocks.push({ x: bx - side * w * 0.12, y: roofY + 1.6, z: bz, sx: w * 0.52, sy: 3.2, sz: d * 0.52, color: '#2e4456' });
+          roofY += 3.2;
+        } else if (archetype === 2) {
+          // Broad waterfront podium + offset upper loft + mechanical penthouse
+          const upperH = Math.max(4.5, h * 0.28);
+          perimeterBlocks.push({ x: bx - w * 0.14, y: roofY + upperH * 0.5, z: bz - d * 0.08, sx: w * 0.64, sy: upperH, sz: d * 0.68, color: crownCol });
+          perimeterTruss.push({ x: bx + w * 0.22, y: roofY + 2.4, z: bz + d * 0.14, sx: 1.1, sy: 4.8, sz: 1.1, color: '#455c6b' });
+          roofY += upperH;
+        } else {
+          // Chamfered monolith + rooftop helipad crown & twin antennas
+          perimeterBlocks.push({ x: bx, y: roofY + 1.4, z: bz, sx: w * 0.84, sy: 2.8, sz: d * 0.84, color: crownCol });
+          roofY += 2.8;
+          for (const sx of [-1, 1]) {
+            perimeterTruss.push({ x: bx + sx * w * 0.24, y: roofY + 3.2, z: bz, sx: 0.28, sy: 6.4, sz: 0.28, color: '#78909e' });
+          }
+          roofY += 6.4;
+        }
+
+        // Varied office-floor window clusters instead of identical full-wrap stripes
+        const floorBands = h > 30 ? 4 : h > 20 ? 3 : 2;
+        for (let bIdx = 0; bIdx < floorBands; bIdx++) {
+          const frac = 0.22 + (bIdx / floorBands) * 0.64;
+          const spanFrac = 0.36 + ((i * 5 + bIdx * 3) % 5) * 0.11;
+          const xOff = (((i + bIdx) % 3) - 1) * w * (1 - spanFrac) * 0.34;
+          const bandCol = (i + bIdx) % 3 === 0 ? glowHexB : glowHexA;
+          perimeterGlows.push({
+            x: bx + xOff,
+            y: band.baseY + h * frac,
+            z: bz + d * 0.5 + 0.09,
+            sx: w * spanFrac,
+            sy: 0.42 + (bIdx % 2) * 0.18,
+            sz: 0.16,
+            color: bandCol
+          });
+          // Side return window glow for oblique camera angles
+          if ((i + bIdx) % 2 === 0) {
             perimeterGlows.push({
-              x: bx,
-              y: band.baseY + h * bandFrac,
+              x: bx + (bx < 0 ? w * 0.5 + 0.09 : -w * 0.5 - 0.09),
+              y: band.baseY + h * frac,
               z: bz,
-              sx: w + 0.18,
-              sy: 0.36,
-              sz: d + 0.18,
+              sx: 0.16,
+              sy: 0.42,
+              sz: d * spanFrac,
               color: bandCol
             });
           }
         }
-        if (i % 2 === 0) {
-          perimeterGlows.push({ x: bx, y: band.baseY + h * 0.55, z: bz + d * 0.51, sx: 0.32, sy: h * 0.65, sz: 0.22, color: gCol });
+        // Subtle crown accent light on tall hero towers
+        if (archetype === 0 || archetype === 3) {
+          perimeterGlows.push({ x: bx, y: band.baseY + h - 0.7, z: bz, sx: w * 0.78, sy: 0.32, sz: d * 0.78, color: gCol });
         }
-        if (i % 3 === 0) {
-          beaconItems.push({ x: bx, y: band.baseY + h + (h > 22 ? 4.3 : 0.4), z: bz, sx: 0.42, sy: 0.42, sz: 0.42, color: '#ff4e42' });
+        if (i % 2 === 0 || h > 26) {
+          beaconItems.push({ x: bx, y: roofY + 0.45, z: bz, sx: 0.46, sy: 0.46, sz: 0.46, color: '#ff4e42' });
         }
       }
     }
@@ -1094,6 +1149,30 @@ export function buildHorizonPerimeter(ctx, world, mission) {
 
   if (coniferTrunks.length || coniferCrowns.length || cypressCrowns.length || snagItems.length) {
     const pTreeMat = registerMat(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92, metalness: 0 }));
+    const isColdTree = kind === 'snow' || kind === 'glacier';
+    const isWarmTree = kind === 'canyon' || kind === 'wildfire' || kind === 'volcano' || kind === 'citadel';
+    const treeHazeCol = isWarmTree ? 'vec3(0.72, 0.50, 0.40)' : isColdTree ? 'vec3(0.68, 0.84, 0.95)' : 'vec3(0.36, 0.50, 0.64)';
+    pTreeMat.customProgramCacheKey = () => `nc-perimeter-tree-haze-v1-${kind}`;
+    pTreeMat.onBeforeCompile = shader => {
+      if (!shader.vertexShader.includes('#include <begin_vertex>') || !shader.fragmentShader.includes('#include <color_fragment>')) return;
+      shader.vertexShader = 'varying vec3 vPerTreeW;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 ptw = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          ptw = instanceMatrix * ptw;
+        #endif
+        vPerTreeW = (modelMatrix * ptw).xyz;`
+      );
+      shader.fragmentShader = 'varying vec3 vPerTreeW;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float ptRad = length(vPerTreeW.xz);
+        float ptMist = exp(-max(0.0, vPerTreeW.y + 2.0) * 0.048);
+        float ptFar = smoothstep(168.0, 245.0, ptRad);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${treeHazeCol}, clamp(ptMist * 0.24 + ptFar * 0.48, 0.0, 0.68));`
+      );
+    };
     addInstanced('remaster-perimeter-trunks', cylGeo, pTreeMat, coniferTrunks, 'high', false);
     if (coniferCrowns.length) {
       const coniferGeo = registerGeo(createConiferCrownGeometry());

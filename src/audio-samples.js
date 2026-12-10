@@ -50,7 +50,10 @@ export const ACOUSTIC_CUE_FILES = Object.freeze({
   mus_felt_piano: 'mus_felt_piano.ogg',
   mus_brass_swell: 'mus_brass_swell.ogg',
   mus_taiko_kit: 'mus_taiko_kit.ogg',
-  mus_snare_brush: 'mus_snare_brush.ogg'
+  mus_snare_brush: 'mus_snare_brush.ogg',
+  score_hangar_loop: 'score_hangar_loop.ogg',
+  score_mission_loop: 'score_mission_loop.ogg',
+  score_boss_loop: 'score_boss_loop.ogg'
 });
 
 export const RADIO_VOICE_FILES = Object.freeze({
@@ -69,7 +72,13 @@ export const RADIO_VOICE_FILES = Object.freeze({
   rad_fireline: 'rad_fireline.ogg',
   rad_whiteout: 'rad_whiteout.ogg',
   rad_emp_warn: 'rad_emp_warn.ogg',
-  rad_mission_win: 'rad_mission_win.ogg'
+  rad_mission_win: 'rad_mission_win.ogg',
+  rad_p2_joined: 'rad_p2_joined.ogg',
+  rad_p2_down: 'rad_p2_down.ogg',
+  rad_p2_revived: 'rad_p2_revived.ogg',
+  rad_wingman_highfive: 'rad_wingman_highfive.ogg',
+  rad_coop_save: 'rad_coop_save.ogg',
+  rad_boss_finish: 'rad_boss_finish.ogg'
 });
 
 function decodeAudioBuffer(ctx, arrayBuffer) {

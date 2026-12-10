@@ -237,13 +237,15 @@ export function stepShelterBoarding(sarState, site, dt, { speedBonus = 1, instan
   };
 }
 
-/** Offload all onboard evacuees at an extraction zone and update clean-chain streak multiplier. */
-export function offloadAtExtractionZone(sarState, zoneKind = 'home', { clean = true } = {}) {
+/** Offload onboard evacuees (all, or up to explicit count) at an extraction zone and update clean-chain streak multiplier. */
+export function offloadAtExtractionZone(sarState, zoneKind = 'home', { clean = true, count = null } = {}) {
   if (!sarState) {
     return { offloaded: 0, chainMultiplier: 1.0, bonusPoints: 0 };
   }
 
-  const offloaded = Math.max(0, Math.floor(sarState.onboard || 0));
+  const available = Math.max(0, Math.floor(sarState.onboard || 0));
+  const requested = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : available;
+  const offloaded = Math.min(available, requested);
   const isClean = Boolean(clean);
 
   if (!isClean) {

@@ -186,7 +186,8 @@ function applySidecarTexture(material, slot, tex, extra = {}) {
   if (!material || !tex) return;
   if (slot === 'albedo') {
     material.map = tex;
-    material.color?.set?.('#ffffff');
+    const tint = material.userData?.liveryTintHex;
+    material.color?.set?.(typeof tint === 'string' && tint ? tint : '#ffffff');
     material.needsUpdate = true;
     return;
   }
@@ -209,8 +210,18 @@ function applySidecarTexture(material, slot, tex, extra = {}) {
     return;
   }
   if (slot === 'emissive') {
+    const pending = material.userData?._pendingSidecarEmissive;
     material.emissiveMap = tex;
-    material.emissive?.set?.('#ffffff');
+    const restoredHex = Number.isInteger(pending?.hex) ? pending.hex : 0xffffff;
+    if (material.emissive?.setHex) material.emissive.setHex(restoredHex);
+    else material.emissive?.set?.('#ffffff');
+    if (pending && Number.isFinite(pending.intensity)) {
+      material.emissiveIntensity = pending.intensity;
+    }
+    if (material.userData) {
+      material.userData._sidecarEmissiveHex = restoredHex;
+      delete material.userData._pendingSidecarEmissive;
+    }
     material.needsUpdate = true;
     return;
   }
@@ -468,6 +479,23 @@ export function bindAtlasSidecarPbr(material, isDead = () => false, { createImag
   const spec = material?.userData?.atlasPbr;
   if (!spec || typeof spec !== 'object') return null;
   if (typeof createImage !== 'function' && typeof Image === 'undefined') return null;
+
+  // Extracted sidecar GLBs retain emissiveFactor=[1,1,1] without an embedded emissiveTexture.
+  // Mute unmapped emissive immediately so meshes never flash solid white while KTX2 decodes.
+  if (typeof spec.emissive === 'string' && spec.emissive && !material.emissiveMap && material.emissive) {
+    const rawHex = typeof material.emissive.getHex === 'function' ? material.emissive.getHex() : 0xffffff;
+    const rawIntensity = Number.isFinite(material.emissiveIntensity) ? material.emissiveIntensity : 1.0;
+    if (!material.userData._pendingSidecarEmissive) {
+      material.userData._pendingSidecarEmissive = {
+        hex: rawHex > 0 ? rawHex : 0xffffff,
+        intensity: rawIntensity > 0 ? rawIntensity : 1.0,
+      };
+    }
+    if (typeof material.emissive.setHex === 'function') material.emissive.setHex(0x000000);
+    else material.emissive.set?.('#000000');
+    material.emissiveIntensity = 0;
+    material.needsUpdate = true;
+  }
 
   let disposed = false;
   const cleanups = [];

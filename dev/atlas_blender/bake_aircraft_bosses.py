@@ -475,9 +475,9 @@ def _rebind_baked_material(mat, maps):
 # ---------------------------------------------------------------------------
 
 def _heli_hull_materials(niko):
-    paint_hex = "EC972B" if niko else "19C3CF"
-    ivory_hex = "F4E5C8" if niko else "DCEFEA"
-    oxide_hex = "93441E" if niko else "184563"
+    paint_hex = "E5821A" if niko else "17B8CC"
+    ivory_hex = "EFE0C2" if niko else "D4ECEA"
+    oxide_hex = "8A3B16" if niko else "153F5E"
     return [
         make_pbr_material("Sunbird marigold" if niko else "Bluejay cyan", _srgb_hex(paint_hex), 0.34, 0.22),
         make_pbr_material("Sliding door and carbon frames", _srgb_hex("19282E"), 0.41, 0.28),
@@ -1126,7 +1126,7 @@ def _boss_materials(skin_hex, stripe_hex, signal_hex):
         make_pbr_material("Machined alloy", _srgb_hex("A8AFAB"), 0.28, 0.64),
         make_pbr_material("Identity stripe", _srgb_hex(stripe_hex), 0.40, 0.22),
         make_pbr_material("Laminated cockpit glass", _srgb_hex("2D4951"), 0.16, 0.35, alpha=1.0, glass=True),
-        make_pbr_material("Recessed running lamps", _srgb_hex(signal_hex), 0.35, 0.14, emission=_srgb_hex(signal_hex), emission_strength=0.7),
+        make_pbr_material("Recessed running lamps", _srgb_hex(signal_hex), 0.28, 0.12, emission=_srgb_hex(signal_hex), emission_strength=1.8),
     ]
 
 
@@ -1722,9 +1722,9 @@ def _apply_aerospace_weathering(mat, *, seed_offset=0.0, exhaust_soot=True):
     edge_ramp.inputs["To Max"].default_value = 0.18
     links.new(geom.outputs["Pointiness"], edge_ramp.inputs["Value"])
 
-    # Subtle aerospace tonal panel modulation preserving vibrant Sunbird/Bluejay enamel
-    panel_dark = tuple(max(0.0, c * 0.90) for c in base_col)
-    panel_light = tuple(min(1.0, c * 1.06) for c in base_col)
+    # Crisp aerospace tonal panel modulation preserving vibrant Sunbird/Bluejay enamel contrast
+    panel_dark = tuple(max(0.0, c * 0.84) for c in base_col)
+    panel_light = tuple(min(1.0, c * 1.08) for c in base_col)
     mix_var = nt.nodes.new("ShaderNodeMix")
     mix_var.data_type = "RGBA"
     mix_var.clamp_factor = True
@@ -2006,8 +2006,8 @@ def _bake_player_aircraft(out_dir, samples=32, quality=78):
     for pilot in ("niko", "kyrie"):
         niko = pilot == "niko"
         key = f"helicopter-{pilot}"
-        paint_hex = "EC972B" if niko else "19C3CF"
-        ivory_hex = "F4E5C8" if niko else "DCEFEA"
+        paint_hex = "E5821A" if niko else "17B8CC"
+        ivory_hex = "EFE0C2" if niko else "D4ECEA"
         suit_hex = "2A3A40" if niko else "233549"
 
         def make_subs(lo_hull, _paths, is_niko=niko, ph=paint_hex, ih=ivory_hex, sh=suit_hex):
@@ -2024,7 +2024,7 @@ def _bake_player_aircraft(out_dir, samples=32, quality=78):
             hull_name="rescue-airframe",
             mats_fn=lambda n=niko: _heli_hull_materials(n),
             out_dir=out_dir,
-            tex_size=768,
+            tex_size=1024,
             samples=samples,
             quality=quality,
             sub_builders=make_subs,
@@ -2060,7 +2060,7 @@ def _bake_player_aircraft(out_dir, samples=32, quality=78):
             hull_name="SF-12 " + ("Sunbird 01" if sunbird else "Bluejay 02"),
             mats_fn=lambda s=sunbird: _air_hull_materials(s),
             out_dir=out_dir,
-            tex_size=768,
+            tex_size=1024,
             samples=samples,
             quality=quality,
             sub_builders=make_air_subs,
