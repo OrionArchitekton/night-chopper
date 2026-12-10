@@ -351,7 +351,7 @@ def _atomic_write_bytes(dest: Path, data: bytes) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, dest)
-    except Exception:
+    except BaseException:
         if tmp_path.exists():
             tmp_path.unlink(missing_ok=True)
         raise
@@ -375,14 +375,14 @@ def _publish_staged_bank(staged_files: list[tuple[Path, Path]], manifest_text: s
     try:
         for dest, payload in targets:
             _atomic_write_bytes(dest, payload)
-    except Exception:
+    except BaseException:
         for dest, snap in reversed(backups):
             try:
                 if snap is not None and snap.exists():
                     _atomic_write_bytes(dest, snap.read_bytes())
                 elif dest.exists():
                     dest.unlink(missing_ok=True)
-            except Exception:
+            except BaseException:
                 pass
         raise
 

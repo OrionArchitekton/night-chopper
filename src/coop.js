@@ -363,11 +363,20 @@ export function handleZeroHull(game, target, source = null) {
     c.vx = 0; c.vy = 0; c.vz = 0;
     c.hp = c.maxHp; c.energy = 100; c.rockets = game.maxRockets || 6;
     c.invulnerable = 4.5; c.shield = 0; c.downed = false; c.reviveProgress = 0;
+    c._deferContractOffload = false;
+    c._prevPos = { x: c.x, y: c.y, z: c.z };
   };
   resetCraft(game.player, -4);
   if (game.player2) resetCraft(game.player2, 6);
   if (game.contract?.type === 'critical-evacuation' && game.contract.status === 'active' && game.contract.progress === 1) {
     game.contract.replacementAtBase = true;
+    const evSite = game.rescues?.[game.contract.siteIndex];
+    if ((evSite?.p2Aboard || 0) > 0) {
+      game.contract.replacementCarrier = 'p2';
+      if (game.player2) game.player2._deferContractOffload = true;
+    } else {
+      game.contract.replacementCarrier = 'p1';
+    }
   }
   game.shots = game.shots.filter(s => !s.enemy);
   game.hazards = [];
@@ -452,35 +461,40 @@ function triggerTwinSalvo(game, p1, p2, link) {
   return true;
 }
 
-export function stepCoopTick(game, dt, controls = {}) {
+export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
   if (!game?.coop?.enabled || game.state !== 'playing') return;
+  const runPre = phase === 'all' || phase === 'pre';
+  const runPost = phase === 'all' || phase === 'post';
   const p1 = game.player;
   const p2 = game.player2;
   const p1Input = controls.p1 || controls;
   const p2Input = controls.p2 || {};
   const coop = game.coop;
   const link = game.coopLink;
-  link.highFiveCd = Math.max(0, (link.highFiveCd || 0) - dt);
+  if (runPre) {
+    link.highFiveCd = Math.max(0, (link.highFiveCd || 0) - dt);
 
-  // Auto-Fire helper for P1 (Sky Force style anti-ghosting ease for shared keyboard)
-  if (coop.autoFire && !p1.downed && p1.fireCd <= 0) {
-    const t1 = findNearestThreat(game, p1, 56);
-    if (t1) {
-      const ang = angleTo(p1, t1);
-      const pit = elevationTo(p1, t1);
-      game.shoot(p1, ang, { pitch: pit, damage: 15, speed: 150 });
-      p1.fireCd = 0.17;
-      p1.aimAngle = ang;
+    // Auto-Fire helper for P1 (Sky Force style anti-ghosting ease for shared keyboard)
+    if (coop.autoFire && !p1.downed && p1.fireCd <= 0) {
+      const t1 = findNearestThreat(game, p1, 56);
+      if (t1) {
+        const ang = angleTo(p1, t1);
+        const pit = elevationTo(p1, t1);
+        game.shoot(p1, ang, { pitch: pit, damage: 15, speed: 150 });
+        p1.fireCd = 0.17;
+        p1.aimAngle = ang;
+      }
     }
   }
 
   // MODE 1: Pilot + Gunner (P1 flies, P2 operates 360-degree heavy chin turret + salvo ordnance)
   if (coop.mode === 'gunner') {
-    if (p2) {
+    if (runPre && p2) {
       p2.fireCd = Math.max(0, (p2.fireCd || 0) - dt);
       p2.rocketCd = Math.max(0, (p2.rocketCd || 0) - dt);
       p2.flareCd = Math.max(0, (p2.flareCd || 0) - dt);
       p2.x = p1.x; p2.y = p1.y; p2.z = p1.z;
+      p2._prevPos = { x: p1.x, y: p1.y, z: p1.z };
       const ax = p2Input.aimActive ? p2Input.aimX : (p2Input.moveX || 0);
       const az = p2Input.aimActive ? p2Input.aimZ : (p2Input.moveZ || 0);
       if (Math.hypot(ax, az) > 0.15) {
@@ -516,125 +530,136 @@ export function stepCoopTick(game, dt, controls = {}) {
 
   // MODE 2: Full 2-Player Dual Wingman Co-Op (SUNBIRD + BLUEJAY)
   if (!p2) return;
-  for (const k of ['fireCd', 'rocketCd', 'shieldCd', 'shield', 'flareCd', 'flareActive', 'invulnerable', 'hitFlash']) {
-    p2[k] = Math.max(0, (p2[k] || 0) - dt);
-  }
-  if (p1.downed) {
-    p1.vx = 0; p1.vz = 0; p1.vy = 0;
+  if (runPre) {
+    for (const k of ['fireCd', 'rocketCd', 'shieldCd', 'shield', 'flareCd', 'flareActive', 'invulnerable', 'hitFlash']) {
+      p2[k] = Math.max(0, (p2[k] || 0) - dt);
+    }
+    if (p1.downed) {
+      p1.vx = 0; p1.vz = 0; p1.vy = 0;
+    }
+
+    // Snack-break AI fallback: if P2 hasn't pressed a key for 20s, glide in helpful escort mode
+    p2.aiEscort = !p2.downed && (coop.p2IdleSec || 0) >= 20 && !p2Input.hasLiveInput;
+
+    if (!p2.downed) {
+      const prevP2 = { x: p2.x, y: p2.y, z: p2.z };
+      p2._prevPos = prevP2;
+      const maxSpeed = (game.speed || 31) * (p2Input.boost && p2.energy > 8 ? 1.42 : 1.0);
+      p2.boosting = Boolean(p2Input.boost && p2.energy > 8);
+      if (p2.boosting) p2.energy = Math.max(0, p2.energy - dt * 28);
+      else p2.energy = Math.min(100, p2.energy + dt * (link.active ? 26 : 16));
+
+      let mx = p2Input.moveX || 0;
+      let mz = p2Input.moveZ || 0;
+      if (p2.aiEscort) {
+        const targetX = p1.x + Math.cos(p1.angle) * 11;
+        const targetZ = p1.z + Math.sin(p1.angle) * 11;
+        const dx = targetX - p2.x, dz = targetZ - p2.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 3) { mx = clamp(dx / 12, -1, 1); mz = clamp(dz / 12, -1, 1); }
+      }
+      const mag = Math.hypot(mx, mz);
+      if (mag > 1) { mx /= mag; mz /= mag; }
+
+      // Gentle elastic slipstream tailwind if brothers drift beyond 78m so neither gets stranded off-screen
+      let slipX = 0, slipZ = 0;
+      if (!p1.downed) {
+        const sep = dist(p1, p2);
+        if (sep > 78) {
+          const pull = clamp((sep - 78) / 28, 0, 1) * 14;
+          slipX = ((p1.x - p2.x) / sep) * pull;
+          slipZ = ((p1.z - p2.z) / sep) * pull;
+        }
+      }
+
+      const desiredVx = mx * maxSpeed + slipX;
+      const desiredVz = mz * maxSpeed + slipZ;
+      const accel = 1 - Math.exp(-dt * 7.5);
+      p2.vx += (desiredVx - p2.vx) * accel;
+      p2.vz += (desiredVz - p2.vz) * accel;
+      const nextX = clamp(p2.x + p2.vx * dt, WORLD.minX + 6, WORLD.maxX - 6);
+      const nextZ = clamp(p2.z + p2.vz * dt, WORLD.minZ + 6, WORLD.maxZ - 6);
+      if (typeof game.isBlocked === 'function') {
+        if (!game.isBlocked(nextX, p2.z, 2.2, p2.y)) p2.x = nextX;
+        else p2.vx *= -0.25;
+        if (!game.isBlocked(p2.x, nextZ, 2.2, p2.y)) p2.z = nextZ;
+        else p2.vz *= -0.25;
+      } else {
+        p2.x = nextX;
+        p2.z = nextZ;
+      }
+
+      // Direct vertical velocity integration (single dt) honoring FlightGame floor & overhead ceiling bounds
+      const limits = game.altitudeLimits?.(p2.x, p2.z, p2.y, 2.2) || { min: 4.7, max: 50, surface: 1.5 };
+      const upperBound = Number.isFinite(limits.max) ? limits.max : (limits.ceiling ?? 50);
+      const lowerBound = Math.min(upperBound, Math.max(Number.isFinite(limits.min) ? limits.min : ((limits.surface ?? 1.5) + 3.2), 4.5));
+      const vertCmd = clamp(Number(p2Input.vertical) || 0, -1, 1);
+      const desiredVy = vertCmd !== 0
+        ? vertCmd * 18
+        : (p2.aiEscort ? clamp((clamp(18, lowerBound, upperBound) - p2.y) * 2.5, -12, 12) : 0);
+      p2.vy = (p2.vy || 0) + (desiredVy - (p2.vy || 0)) * (1 - Math.exp(-dt * 12));
+      if (Math.abs(p2.vy) < 0.02 && vertCmd === 0 && !p2.aiEscort) p2.vy = 0;
+      p2.y = clamp(p2.y + p2.vy * dt, lowerBound, upperBound);
+      if ((p2.y === upperBound && p2.vy > 0) || (p2.y === lowerBound && p2.vy < 0)) p2.vy = 0;
+
+      if (Math.hypot(p2.vx, p2.vz) > 1.5) {
+        const targetAngle = Math.atan2(p2.vx, -p2.vz);
+        const delta = Math.atan2(Math.sin(targetAngle - p2.angle), Math.cos(targetAngle - p2.angle));
+        p2.angle += delta * (1 - Math.exp(-dt * 11));
+        p2.bank = clamp(-delta * 0.65, -0.35, 0.35);
+      } else {
+        p2.bank *= Math.exp(-dt * 8);
+      }
+
+      // P2 Weapons (Auto-Fire + manual Fire + Homing Rocket + Shield + Flare)
+      const threat = findNearestThreat(game, p2, 62);
+      const wantFire = p2Input.firing || ((coop.autoFire || p2.aiEscort) && Boolean(threat));
+      if (wantFire && p2.fireCd <= 0) {
+        const ang = threat ? angleTo(p2, threat) : p2.angle;
+        const pit = threat ? elevationTo(p2, threat) : 0;
+        const linkBonus = link.active ? 1.25 : 1.0;
+        game.shoot(p2, ang, { pitch: pit, damage: Math.round(15 * linkBonus), speed: 158, shooter: 'p2', wingmate: false });
+        p2.fireCd = link.active ? 0.14 : 0.18;
+        game.emit('fire', { x: p2.x, y: p2.y, z: p2.z, rail: true });
+      }
+      if ((p2Input.rocket || p1Input.rocket) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
+        if (triggerTwinSalvo(game, p1, p2, link)) {
+          p2.rocketCd = 0.85;
+        }
+      } else if (p2Input.rocket && p2.rocketCd <= 0 && p2.rockets > 0) {
+        const ang = threat ? angleTo(p2, threat) : p2.angle;
+        const pit = threat ? elevationTo(p2, threat) : 0;
+        p2.rockets--;
+        game.shoot(p2, ang, { pitch: pit, damage: 62, speed: 106, rocket: true, shooter: 'p2' });
+        p2.rocketCd = 0.72;
+        game.emit('rocket', { x: p2.x, y: p2.y, z: p2.z });
+      }
+      if (p2Input.shield && p2.shieldCd <= 0) {
+        if (link.active && dist(p1, p2) <= 16 && triggerWingmanHighFive(game, p1, p2)) {
+          p2.shieldCd = 10;
+        } else {
+          p2.shield = 3.5;
+          p2.shieldCd = 14;
+          game.emit('shield', { x: p2.x, y: p2.y, z: p2.z, player: 2 });
+        }
+      }
+      if (p2Input.flare && p2.flareCd <= 0) {
+        if (link.active && dist(p1, p2) <= 16 && triggerWingmanHighFive(game, p1, p2)) {
+          p2.flareCd = 8;
+        } else {
+          p2.flareActive = 1.4;
+          p2.flareCd = 7;
+          for (const s of game.shots) if (s.enemy && airDistance(s, p2) < 34) s.dead = true;
+          game.emit('flare', { x: p2.x, y: p2.y, z: p2.z, angle: p2.angle });
+        }
+      }
+    }
   }
 
-  // Snack-break AI fallback: if P2 hasn't pressed a key for 20s, glide in helpful escort mode
-  p2.aiEscort = !p2.downed && (coop.p2IdleSec || 0) >= 20 && !p2Input.hasLiveInput;
+  if (!runPost) return;
 
   if (!p2.downed) {
-    const prevP2 = { x: p2.x, y: p2.y, z: p2.z };
-    p2._prevPos = prevP2;
-    const maxSpeed = (game.speed || 31) * (p2Input.boost && p2.energy > 8 ? 1.42 : 1.0);
-    p2.boosting = Boolean(p2Input.boost && p2.energy > 8);
-    if (p2.boosting) p2.energy = Math.max(0, p2.energy - dt * 28);
-    else p2.energy = Math.min(100, p2.energy + dt * (link.active ? 26 : 16));
-
-    let mx = p2Input.moveX || 0;
-    let mz = p2Input.moveZ || 0;
-    if (p2.aiEscort) {
-      const targetX = p1.x + Math.cos(p1.angle) * 11;
-      const targetZ = p1.z + Math.sin(p1.angle) * 11;
-      const dx = targetX - p2.x, dz = targetZ - p2.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 3) { mx = clamp(dx / 12, -1, 1); mz = clamp(dz / 12, -1, 1); }
-    }
-    const mag = Math.hypot(mx, mz);
-    if (mag > 1) { mx /= mag; mz /= mag; }
-
-    // Gentle elastic slipstream tailwind if brothers drift beyond 78m so neither gets stranded off-screen
-    let slipX = 0, slipZ = 0;
-    if (!p1.downed) {
-      const sep = dist(p1, p2);
-      if (sep > 78) {
-        const pull = clamp((sep - 78) / 28, 0, 1) * 14;
-        slipX = ((p1.x - p2.x) / sep) * pull;
-        slipZ = ((p1.z - p2.z) / sep) * pull;
-      }
-    }
-
-    const desiredVx = mx * maxSpeed + slipX;
-    const desiredVz = mz * maxSpeed + slipZ;
-    const accel = 1 - Math.exp(-dt * 7.5);
-    p2.vx += (desiredVx - p2.vx) * accel;
-    p2.vz += (desiredVz - p2.vz) * accel;
-    const nextX = clamp(p2.x + p2.vx * dt, WORLD.minX + 6, WORLD.maxX - 6);
-    const nextZ = clamp(p2.z + p2.vz * dt, WORLD.minZ + 6, WORLD.maxZ - 6);
-    if (typeof game.isBlocked === 'function') {
-      if (!game.isBlocked(nextX, p2.z, 2.2, p2.y)) p2.x = nextX;
-      else p2.vx *= -0.25;
-      if (!game.isBlocked(p2.x, nextZ, 2.2, p2.y)) p2.z = nextZ;
-      else p2.vz *= -0.25;
-    } else {
-      p2.x = nextX;
-      p2.z = nextZ;
-    }
-
-    // Smart altitude respects FlightGame floor/ceiling bounds (including overhead obstacles like Frostline gondola)
-    const limits = game.altitudeLimits?.(p2.x, p2.z, p2.y, 2.2) || { min: 4.7, max: 44, surface: 1.5 };
-    const upperBound = Math.min(44, Number.isFinite(limits.max) ? limits.max : (limits.ceiling ?? 44));
-    const lowerBound = Math.min(upperBound, Math.max(Number.isFinite(limits.min) ? limits.min : ((limits.surface ?? 1.5) + 3.2), 4.5));
-    const targetY = (p2Input.vertical || 0) !== 0
-      ? clamp(p2.y + p2Input.vertical * 16 * dt, lowerBound, upperBound)
-      : clamp(18, lowerBound, upperBound);
-    p2.vy = (targetY - p2.y) * 5;
-    p2.y = clamp(p2.y + p2.vy * dt, lowerBound, upperBound);
-
-    if (Math.hypot(p2.vx, p2.vz) > 1.5) {
-      const targetAngle = Math.atan2(p2.vx, -p2.vz);
-      const delta = Math.atan2(Math.sin(targetAngle - p2.angle), Math.cos(targetAngle - p2.angle));
-      p2.angle += delta * (1 - Math.exp(-dt * 11));
-      p2.bank = clamp(-delta * 0.65, -0.35, 0.35);
-    } else {
-      p2.bank *= Math.exp(-dt * 8);
-    }
-
-    // P2 Weapons (Auto-Fire + manual Fire + Homing Rocket + Shield + Flare)
-    const threat = findNearestThreat(game, p2, 62);
-    const wantFire = p2Input.firing || ((coop.autoFire || p2.aiEscort) && Boolean(threat));
-    if (wantFire && p2.fireCd <= 0) {
-      const ang = threat ? angleTo(p2, threat) : p2.angle;
-      const pit = threat ? elevationTo(p2, threat) : 0;
-      const linkBonus = link.active ? 1.25 : 1.0;
-      game.shoot(p2, ang, { pitch: pit, damage: Math.round(15 * linkBonus), speed: 158, shooter: 'p2', wingmate: false });
-      p2.fireCd = link.active ? 0.14 : 0.18;
-      game.emit('fire', { x: p2.x, y: p2.y, z: p2.z, rail: true });
-    }
-    if ((p2Input.rocket || p1Input.rocket) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
-      if (triggerTwinSalvo(game, p1, p2, link)) {
-        p2.rocketCd = 0.85;
-      }
-    } else if (p2Input.rocket && p2.rocketCd <= 0 && p2.rockets > 0) {
-      const ang = threat ? angleTo(p2, threat) : p2.angle;
-      const pit = threat ? elevationTo(p2, threat) : 0;
-      p2.rockets--;
-      game.shoot(p2, ang, { pitch: pit, damage: 62, speed: 106, rocket: true, shooter: 'p2' });
-      p2.rocketCd = 0.72;
-      game.emit('rocket', { x: p2.x, y: p2.y, z: p2.z });
-    }
-    if (p2Input.shield && p2.shieldCd <= 0) {
-      if (link.active && dist(p1, p2) <= 16 && triggerWingmanHighFive(game, p1, p2)) {
-        p2.shieldCd = 10;
-      } else {
-        p2.shield = 3.5;
-        p2.shieldCd = 14;
-        game.emit('shield', { x: p2.x, y: p2.y, z: p2.z, player: 2 });
-      }
-    }
-    if (p2Input.flare && p2.flareCd <= 0) {
-      if (link.active && dist(p1, p2) <= 16 && triggerWingmanHighFive(game, p1, p2)) {
-        p2.flareCd = 8;
-      } else {
-        p2.flareActive = 1.4;
-        p2.flareCd = 7;
-        for (const s of game.shots) if (s.enemy && airDistance(s, p2) < 34) s.dead = true;
-        game.emit('flare', { x: p2.x, y: p2.y, z: p2.z, angle: p2.angle });
-      }
-    }
+    const prevP2 = p2._prevPos || { x: p2.x, y: p2.y, z: p2.z };
 
     // P2 Independent Survivor Rescue & Home Base Offload (aligned with FlightGame SAR state)
     const freeSeats = Math.max(0, (game.cabinCapacity || 4) - (game.cargo || 0));
@@ -683,14 +708,23 @@ export function stepCoopTick(game, dt, controls = {}) {
       }
     }
     const base = game.mission?.base;
-    if (base && game.contract?.replacementAtBase && (p2.cargo || 0) > 0 && dist(p2, base) >= (game.baseRadius || 12)) {
-      game.contract.replacementAtBase = false;
+    const clearDist = Math.max(game.baseRadius || 12, 15);
+    if (base && dist(p2, base) >= clearDist) {
+      p2._deferContractOffload = false;
+      if (game.contract?.replacementAtBase && (!game.contract.replacementCarrier || game.contract.replacementCarrier === 'p2')) {
+        game.contract.replacementAtBase = false;
+        game.contract.replacementCarrier = null;
+      }
     }
+    const evContractIdx = game.contract?.type === 'critical-evacuation' && game.contract.status === 'active' && game.contract.progress === 1
+      ? game.contract.siteIndex : -1;
+    const p2HoldsEvMedic = evContractIdx >= 0 && (game.rescues?.[evContractIdx]?.p2Aboard || 0) > 0;
+    const deferP2Offload = Boolean(p2._deferContractOffload || (game.contract?.replacementAtBase && p2HoldsEvMedic));
     if (base && dist(p2, base) <= 14) {
       const p2Cargo = Math.min(game.cargo || 0, p2.cargo || 0);
       const p2Speed = Math.hypot(p2.vx || 0, p2.vz || 0);
       const p2InAlt = typeof game.inBaseAltitudeRange === 'function' ? game.inBaseAltitudeRange(p2.y) : (p2.y <= 22);
-      if (p2Cargo > 0 && p2InAlt && p2Speed < 10) {
+      if (p2Cargo > 0 && p2InAlt && p2Speed < 10 && !deferP2Offload) {
         const count = p2Cargo;
         const squadBonus = count >= 2 ? (count - 1) * 150 : 0;
         const clean = !game.tookDamageWithCargo;

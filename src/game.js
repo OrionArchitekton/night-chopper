@@ -556,7 +556,7 @@ export class FlightGame {
     }
   }
   sheltered(point=this.player){
-    const y=point.y??this.player.y,ac=point===this.coopPlayer?(point.aircraft||'helicopter'):this.aircraft;
+    const y=point.y??this.player.y,ac=point===this.player2?(point.aircraft||'helicopter'):this.aircraft;
     return (this.inBaseAltitudeRange(y)&&dist(point,this.mission.base)<=20)||this.rescues.some(r=>r.status==='waiting'&&this.inRescueAltitudeRange(r,y,ac)&&dist(point,r)<=12);
   }
   updateMapHazards(){
@@ -2239,7 +2239,7 @@ export class FlightGame {
       const relayRad=this.relay.relayRadius??14;
       if(dist(p,this.relay.pose)<=relayRad&&Math.abs(p.y-this.relay.pose.y)<=10){
         const evIdx=this.contract?.type==='critical-evacuation'&&this.contract.status==='active'&&this.contract.progress===1?this.contract.siteIndex:-1;
-        const p2Cargo=this.coopPlayer?.cargo||0;
+        const p2Cargo=this.player2?.cargo||0;
         const reservedContract=evIdx>=0?this.rescues.reduce((s,r)=>s+(r.index===evIdx?(r.p1Aboard||(r.status==='aboard'&&!(r.p2Aboard>0)?Math.max(1,r.evacuees||1):0)):0),0):0;
         const relayable=Math.max(0,this.cargo-p2Cargo-reservedContract);
         if(relayable>0){
@@ -2272,7 +2272,7 @@ export class FlightGame {
     }
     const slow=Math.hypot(p.vx,p.vz)<8;
     const nearBase=this.inBaseServiceZone;
-    if(this.contract.replacementAtBase&&dist(p,this.mission.base)>=this.baseRadius)this.contract.replacementAtBase=false;
+    if(this.contract.replacementAtBase&&this.contract.replacementCarrier!=='p2'&&dist(p,this.mission.base)>=this.baseRadius)this.contract.replacementAtBase=false;
     if(plane){
       if(nearBase&&!this.baseVisit){
         p.hp=Math.min(p.maxHp,p.hp+30);p.energy=Math.min(100,p.energy+25);p.rockets=Math.min(this.maxRockets,p.rockets+2);
@@ -2600,6 +2600,7 @@ export class FlightGame {
     }
     if(this.hotExtractionActive&&this.hotExtractionTimer>0)this.hotExtractionTimer=Math.max(0,this.hotExtractionTimer-dt);
     const previousPosition={x:p.x,y:p.y,z:p.z};
+    const previousP2Position=this.player2?{x:this.player2.x,y:this.player2.y,z:this.player2.z}:null;
     this.updateMovingRescues(dt);this.updateWeatherFront();this.updateMapHazards();updateAfterlightSlice(this,dt);updateEarlyMissionSlice(this,dt);updateLateMissionSlice(this,dt);this.updateSearchlights(dt);
     updateStageOverhaul(this,dt);
     updateExpansion(this,dt);
@@ -2607,11 +2608,14 @@ export class FlightGame {
     if(this._supplyCrateCollected){this._supplyCrateCollected=false;advanceRadioOrder(this,'supply_crate');}
     const flightLives=this.lives;
     if(!p.downed){this.updateFlight(dt,input);if(this.state!=='playing')return;this.weapons(dt,input);}
-    this.updateEnemies(dt,this.lives===flightLives?previousPosition:p);if(this.state!=='playing')return;
-    this.updateShots(dt,previousPosition);if(this.state!=='playing')return;
-    this.applyMapHazardImpacts(previousPosition);if(this.state!=='playing')return;
-    if(!p.downed)this.updateRescues(dt,previousPosition);
-    if(this.coop?.enabled&&this.coopEngine?.stepCoopTick){this.coopEngine.stepCoopTick(this,dt,input);if(this.state!=='playing')return;}
+    if(this.coop?.enabled&&this.coopEngine?.stepCoopTick){this.coopEngine.stepCoopTick(this,dt,input,{phase:'pre'});if(this.state!=='playing')return;}
+    const prevP1=this.lives===flightLives?previousPosition:p;
+    const prevP2=this.lives===flightLives?previousP2Position:this.player2;
+    this.updateEnemies(dt,prevP1);if(this.state!=='playing')return;
+    this.updateShots(dt,prevP1,prevP2);if(this.state!=='playing')return;
+    this.applyMapHazardImpacts(prevP1);if(this.state!=='playing')return;
+    if(!p.downed)this.updateRescues(dt,prevP1);
+    if(this.coop?.enabled&&this.coopEngine?.stepCoopTick){this.coopEngine.stepCoopTick(this,dt,input,{phase:'post'});if(this.state!=='playing')return;}
     if(p.downed)this.updateBossCountdown(dt);
     if(!this.hoverTarget){this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;}
     if(this.wingmateAction?.active){

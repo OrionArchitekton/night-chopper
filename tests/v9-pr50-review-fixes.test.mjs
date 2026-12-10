@@ -1462,3 +1462,206 @@ echo "FAIL_CLOSED_RSYNC_OK"
   const shOut = execFileSync('bash', ['-c', bashHarness], { encoding: 'utf8' });
   assert.match(shOut, /FAIL_CLOSED_RSYNC_OK/);
 });
+
+test('PR50-C7-1: P2 climb integrates vertical velocity once per tick at 60Hz and holds altitude on release', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 3 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  game.enemies = [];
+  game.player2.x = 0; game.player2.z = 0; game.player2.y = 18; game.player2.vy = 0;
+  for (let i = 0; i < 60; i++) {
+    game.tick(1 / 60, { p2: { vertical: 1, hasLiveInput: true } });
+  }
+  assert.ok(game.player2.y >= 32, `Holding climb for 1s at 60Hz must climb briskly (got y=${game.player2.y.toFixed(2)}m)`);
+  const peakY = game.player2.y;
+  for (let i = 0; i < 60; i++) {
+    game.tick(1 / 60, { p2: { vertical: 0, hasLiveInput: true } });
+  }
+  assert.ok(game.player2.y >= peakY - 1.5, `Releasing climb must hold altitude instead of dropping back to 18m (peak=${peakY.toFixed(2)}m, now=${game.player2.y.toFixed(2)}m)`);
+});
+
+test('PR50-C7-2: FlightGame.tick advances P2 before swept shot collision so evasive flight avoids stale-segment phantom hits', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  game.enemies = [];
+  game.mapHazards = [];
+  // Prime P2 moving left from x=6 -> x=3 on tick 0 so stale _prevPos would be near x=6
+  game.player.x = -50; game.player.z = 50;
+  game.player2.x = 3; game.player2.y = 18; game.player2.z = 0;
+  game.player2.vx = -30; game.player2.vz = 0;
+  game.player2._prevPos = { x: 6, y: 18, z: 0 };
+  game.player2.invulnerable = 0;
+  const hpBefore = game.player2.hp;
+  // Enemy shot starts at x=6.2 (3.2m right of P2, outside 2.5m radius) moving FURTHER right (+40 m/s) while P2 moves LEFT!
+  game.shots = [{
+    id: 92001, enemy: true, x: 6.2, y: 18, z: 0, vx: 40, vy: 0, vz: 0,
+    speed: 40, angle: Math.PI / 2, pitch: 0, life: 1, damage: 15, dead: false,
+  }];
+  game.tick(1 / 60, { p2: { moveX: -1, moveZ: 0, hasLiveInput: true } });
+  assert.equal(game.player2.hp, hpBefore, 'Diverging shot must NOT hit P2 via stale previous-tick movement segment');
+});
+
+test('PR50-C7-3: mixed-aircraft crew grants P2 helicopter shelter immunity at Harbor rooftop altitude (21m) when P1 flies airplane', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'airplane', stage: 0 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  const site = game.rescues.find(r => r.status === 'waiting' && !game.isRescueLocked(r));
+  assert.ok(site);
+  const planeBand = game.rescueAltitudeRange(site, 'airplane');
+  const heliBand = game.rescueAltitudeRange(site, 'helicopter');
+  const testY = (planeBand.max + heliBand.max) * 0.5; // ~21.75m: legal for P2 heli, outside P1 plane
+  game.player2.x = site.x;
+  game.player2.z = site.z;
+  game.player2.y = testY;
+  game.player2.invulnerable = 0;
+  assert.equal(game.inRescueAltitudeRange(site, testY, 'helicopter'), true);
+  assert.equal(game.sheltered(game.player2), true, 'P2 helicopter in its rescue altitude band must receive shelter protection even when P1 flies airplane');
+
+  // Verify active map hazard deals 0 damage to sheltered P2
+  game.mapHazards = [{
+    id: 'test-storm', kind: 'storm', phase: 'active', cycle: 1, _noticeCycle: 1, _safeUntil: 0,
+    x: site.x, z: site.z, previousX: site.x, previousZ: site.z, y: testY, r: 20, damage: 24,
+  }];
+  const hpBefore = game.player2.hp;
+  game.applyMapHazardImpacts({ x: game.player.x, y: game.player.y, z: game.player.z });
+  assert.equal(game.player2.hp, hpBefore, 'Sheltered P2 at 21m over Harbor rescue must take 0 hazard damage');
+});
+
+test('PR50-C7-4: squad respawn carrying Critical Evacuation medic on P2 defers pad offload until P2 leaves and returns', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.chooseEvacuationContract();
+  game.acceptContract();
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  game.enemies = [];
+  const evSite = game.rescues[game.contract.siteIndex];
+  evSite.status = 'aboard';
+  evSite.remainingEvacuees = 0;
+  evSite.p1Aboard = 0;
+  evSite.p2Aboard = 1;
+  game.cargo = 1;
+  game.player2.cargo = 1;
+  game.contract.progress = 1;
+
+  // Trigger squad respawn while P2 carries the Critical Evacuation medic
+  game.player.downed = true;
+  game.player2.invulnerable = 0;
+  game.damage(999, { x: 0, z: 0 }, game.player2);
+  assert.equal(game.contract.replacementAtBase, true);
+  assert.equal(game.contract.replacementCarrier, 'p2');
+
+  // First tick on pad with move input must NOT auto-offload & fail the contract!
+  game.tick(1 / 60, { p2: { moveX: 1, boost: true, hasLiveInput: true } });
+  assert.equal(game.player2.cargo, 1, 'Tick 1 after squad respawn must defer P2 medic offload');
+  assert.equal(evSite.status, 'aboard');
+  assert.equal(game.contract.status, 'active');
+
+  // Even if P1 flies away from base first, P2 replacement flag stays until P2 clears base!
+  game.player.x = game.mission.base.x + 30;
+  game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  assert.equal(game.contract.replacementAtBase, true);
+
+  // Now P2 flies outside base clearance (>=15m), then flies back and lands slowly -> contract COMPLETES!
+  game.player2.x = game.mission.base.x + 22;
+  game.player2.z = game.mission.base.z;
+  game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  assert.equal(game.contract.replacementAtBase, false);
+
+  game.player2.x = game.mission.base.x;
+  game.player2.z = game.mission.base.z;
+  game.player2.y = 12;
+  game.player2.vx = 0; game.player2.vz = 0;
+  game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  assert.equal(evSite.status, 'safe');
+  assert.equal(game.contract.status, 'complete', 'Flown P2 return after squad respawn must complete Critical Evacuation');
+});
+
+test('PR50-C7-5: Volcano ash plumes and Polar aurora fall back to MeshBasicMaterial in Canvas 2D compatibility mode', async () => {
+  const { createStageSetPieceVisuals } = await import('../src/world-setpieces.js');
+  for (const mapKind of ['volcano', 'glacier', 'wildfire']) {
+    const mission = MISSIONS.find(m => m.mapKind === mapKind);
+    assert.ok(mission);
+    const sp = createStageSetPieceVisuals({ base: mission.base }, mission, { compatibility: true });
+    let shaderCount = 0;
+    sp.group.traverse(obj => {
+      if (obj.isMesh && obj.material?.isShaderMaterial) shaderCount++;
+    });
+    assert.equal(shaderCount, 0, `${mapKind} compatibility mode must contain 0 ShaderMaterials`);
+    if (mapKind === 'volcano') {
+      assert.ok(sp.elements.ashPlumes.children.length >= 6, 'Volcano compatibility mode must retain all ash plume meshes');
+      assert.equal(sp.elements.ashPlumes.children[0].material.isMeshBasicMaterial, true);
+    }
+    sp.dispose();
+  }
+});
+
+test('PR50-C7-6 & C7-7: build_radio_pack rejects invalid bitrate without deleting live clips, and build_music_stems rolls back on KeyboardInterrupt', () => {
+  // C7-6: Invalid --bitrate 1000 rejected before touching live radio bank
+  const radioPy = `
+import importlib.util, tempfile, pathlib
+spec = importlib.util.spec_from_file_location("brp", ${JSON.stringify(path.join(REPO_ROOT, 'dev', 'audio_bake', 'build_radio_pack.py'))})
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+with tempfile.TemporaryDirectory() as td:
+    root = pathlib.Path(td)
+    radio = root / "audio" / "radio"
+    radio.mkdir(parents=True)
+    sentinel = radio / "rad_cabin_full.ogg"
+    sentinel.write_bytes(b"KEEP_ME_SAFE")
+    mod.RADIO_DIR = radio
+    mod.RADIO_MANIFEST_PATH = radio / "manifest.json"
+    mod.PROVENANCE_PATH = root / "AUDIO-PROVENANCE.md"
+    try:
+        mod.main(["--bitrate", "1000"])
+        raise SystemExit("expected SystemExit for invalid bitrate")
+    except SystemExit as exc:
+        assert exc.code != 0
+    assert sentinel.read_bytes() == b"KEEP_ME_SAFE", "invalid bitrate deleted live radio clip!"
+print("RADIO_BITRATE_GUARD_OK")
+`;
+  const radioOut = execFileSync('python3', ['-c', radioPy], { encoding: 'utf8' });
+  assert.match(radioOut, /RADIO_BITRATE_GUARD_OK/);
+
+  // C7-7: KeyboardInterrupt between first stem replacement and manifest write restores ALL files identically
+  const musicPy = `
+import importlib.util, tempfile, pathlib
+spec = importlib.util.spec_from_file_location("bms", ${JSON.stringify(path.join(REPO_ROOT, 'dev', 'audio_bake', 'build_music_stems.py'))})
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+with tempfile.TemporaryDirectory() as td:
+    root = pathlib.Path(td)
+    audio = root / "audio"
+    audio.mkdir()
+    stem_live = audio / "score_hangar_loop.ogg"
+    stem_live.write_bytes(b"OLD_STEM_BYTES")
+    manifest = audio / "manifest.json"
+    manifest.write_text('{"old": 1}', encoding="utf-8")
+    prov = root / "AUDIO-PROVENANCE.md"
+    prov.write_text("OLD_PROV", encoding="utf-8")
+    staged = root / "staged_stem.ogg"
+    staged.write_bytes(b"NEW_STEM_BYTES")
+    mod.AUDIO_DIR = audio
+    mod.MANIFEST_PATH = manifest
+    mod.PROVENANCE_PATH = prov
+    real_write = mod._atomic_write_bytes
+    calls = {"n": 0}
+    def interrupting_write(dest, data):
+        calls["n"] += 1
+        if dest == manifest and calls["n"] == 2:
+            raise KeyboardInterrupt("simulated SIGINT before manifest write")
+        return real_write(dest, data)
+    mod._atomic_write_bytes = interrupting_write
+    try:
+        mod._publish_staged_bank([(staged, stem_live)], '{"new": 2}', "NEW_PROV", root / "backup")
+        raise SystemExit("expected KeyboardInterrupt")
+    except KeyboardInterrupt:
+        pass
+    assert stem_live.read_bytes() == b"OLD_STEM_BYTES", "stem was not rolled back after KeyboardInterrupt!"
+    assert manifest.read_text(encoding="utf-8") == '{"old": 1}'
+    assert prov.read_text(encoding="utf-8") == "OLD_PROV"
+print("MUSIC_SIGINT_ROLLBACK_OK")
+`;
+  const musicOut = execFileSync('python3', ['-c', musicPy], { encoding: 'utf8' });
+  assert.match(musicOut, /MUSIC_SIGINT_ROLLBACK_OK/);
+});

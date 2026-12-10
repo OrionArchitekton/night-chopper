@@ -116,7 +116,16 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0], opts = 
       uTime: { value: 0 },
       uIntensity: { value: intensity },
     };
-    const auroraMat = regMat(new THREE.ShaderMaterial({
+    const auroraMat = regMat(compatibility
+      ? new THREE.MeshBasicMaterial({
+        color: '#4de8c8',
+        transparent: true,
+        opacity: Math.min(0.45, intensity * 0.4),
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      })
+      : new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -878,7 +887,16 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0], opts = 
     group.add(craterVentGlow);
 
     const plumeUniforms = { uTime: { value: 0 }, uTier: { value: 1 } };
-    const ashMat = regMat(new THREE.ShaderMaterial({
+    const ashMat = regMat(compatibility
+      ? new THREE.MeshBasicMaterial({
+        color: '#6d4b43',
+        transparent: true,
+        opacity: 0.44,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      })
+      : new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -949,6 +967,10 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0], opts = 
       craterGlowMat.color.set(tier === 3 ? '#ffaa44' : tier === 2 ? '#ff7d33' : '#eb5a28');
       plumeUniforms.uTime.value = reduceMotion ? 0 : time;
       plumeUniforms.uTier.value = tier;
+      if (compatibility) {
+        ashMat.opacity = 0.36 + tier * 0.1;
+        ashMat.color.set(tier === 3 ? '#b85c38' : tier === 2 ? '#8f5242' : '#6d4b43');
+      }
       ashPlumes.scale.set(1, 0.88 + tier * 0.12, 1);
 
       const hotExfil = Boolean(late?.hotExtractionUnlocked || game?.hotExtractionActive);

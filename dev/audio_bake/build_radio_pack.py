@@ -14,11 +14,13 @@ MIT `chatterbox-tts 0.1.7` (retaining Resemble `PerthNet Implicit` watermark).
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -228,26 +230,28 @@ def append_radio_provenance(radio_manifest: dict) -> None:
             f"`{c['truePeakDbtp']:.2f}` | {c['captionText']} | `{c['sha256']}` |"
         )
     section.append("")
-    PROVENANCE_PATH.write_text(base_text + "\n".join(section), encoding="utf-8")
+    PROVENANCE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp_prov = PROVENANCE_PATH.parent / f".{PROVENANCE_PATH.name}.tmp.{os.getpid()}"
+    tmp_prov.write_text(base_text + "\n".join(section), encoding="utf-8")
+    os.replace(tmp_prov, PROVENANCE_PATH)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Build Night Chopper VHF Mission Control radio pack.")
     ap.add_argument("--mode", default="vhf-formant", choices=["vhf-formant", "chatterbox"])
     ap.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"])
     ap.add_argument("--voice-prompt", default="", help="Optional WAV/audio reference clip for zero-shot voice cloning")
     ap.add_argument("--persona", default="", help="Human-readable voice persona label for provenance")
-    ap.add_argument("--bitrate", type=int, default=16, help="VoIP libopus bitrate in kbps (default 16)")
-    args = ap.parse_args()
+    ap.add_argument("--bitrate", type=int, default=16, help="VoIP libopus bitrate in kbps (6..510, default 16)")
+    args = ap.parse_args(argv)
+
+    if not (6 <= args.bitrate <= 510):
+        ap.error(f"--bitrate must be between 6 and 510 kbps for libopus (got {args.bitrate})")
 
     use_chatterbox = args.mode == "chatterbox"
     voice_prompt = args.voice_prompt.strip()
     if voice_prompt and not Path(voice_prompt).is_file():
         raise FileNotFoundError(f"Voice reference file not found: {voice_prompt}")
-
-    RADIO_DIR.mkdir(parents=True, exist_ok=True)
-    for old in RADIO_DIR.glob("*.ogg"):
-        old.unlink()
 
     tts_model = None
     if use_chatterbox:
@@ -266,6 +270,12 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp_dir = Path(tmp_str)
+        stage_dir = tmp_dir / "stage"
+        backup_dir = tmp_dir / "backup"
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        backup_dir.mkdir(parents=True, exist_ok=True)
+
+        # Stage and validate every radio clip before acquiring lock or touching live public/audio/radio
         for idx, (cid, priority, events, text) in enumerate(RADIO_SPECS):
             if tts_model is not None:
                 import torch
@@ -289,7 +299,7 @@ def main() -> None:
 
             stereo = _vhf_condition_stereo(mono_48k, 5000 + idx, neural=use_chatterbox)
             wav_path = tmp_dir / f"{cid}.wav"
-            ogg_path = RADIO_DIR / f"{cid}.ogg"
+            ogg_path = stage_dir / f"{cid}.ogg"
             target_db = -3.4
             lufs, tp_dbtp = None, 0.0
             for _ in range(5):
@@ -347,43 +357,101 @@ def main() -> None:
             )
             print(f"  [{idx + 1}/{len(RADIO_SPECS)}] {cid}: {len(raw_bytes)} B, {dur_sec:.2f}s, {tp_dbtp:.2f} dBTP", flush=True)
 
-    if total_bytes > MAX_RADIO_BYTES:
-        raise AssertionError(f"Radio pack {total_bytes} B exceeds 240 KiB cap ({MAX_RADIO_BYTES} B)")
+        if total_bytes > MAX_RADIO_BYTES:
+            raise AssertionError(f"Radio pack {total_bytes} B exceeds 240 KiB cap ({MAX_RADIO_BYTES} B)")
 
-    persona = args.persona.strip() or (
-        "Uncle Dan Mission Control (first-party voice reference)"
-        if voice_prompt
-        else (
-            "Mission Control Neural Voice (chatterbox-tts default persona)"
-            if use_chatterbox
-            else "Mission Control VHF Formant Synth"
+        persona = args.persona.strip() or (
+            "Uncle Dan Mission Control (first-party voice reference)"
+            if voice_prompt
+            else (
+                "Mission Control Neural Voice (chatterbox-tts default persona)"
+                if use_chatterbox
+                else "Mission Control VHF Formant Synth"
+            )
         )
-    )
-    radio_manifest = {
-        "schemaVersion": 1,
-        "license": "MIT" if use_chatterbox else "CC0-1.0",
-        "generator": "dev/audio_bake/build_radio_pack.py",
-        "ttsEngine": (
-            "chatterbox-tts 0.1.7 (MIT offline neural voice)"
-            if use_chatterbox
-            else "first-party Rosenberg-Klatt VHF formant dispatch synthesizer (--mode chatterbox supported)"
-        ),
-        "voicePersona": persona,
-        "bitrateKbps": args.bitrate,
-        "containsSyntheticMedia": True,
-        "watermark": (
-            "Resemble-PerTh-Implicit"
-            if use_chatterbox
-            else "procedural-vhf-formant (Resemble-PerTh-Implicit retained when baked with --mode chatterbox)"
-        ),
-        "sampleRate": SAMPLE_RATE,
-        "codec": "libopus",
-        "totalBytes": total_bytes,
-        "maxTruePeakDbtp": round(max_tp, 3),
-        "clips": clips_meta,
-    }
-    RADIO_MANIFEST_PATH.write_text(json.dumps(radio_manifest, indent=2) + "\n", encoding="utf-8")
-    append_radio_provenance(radio_manifest)
+        radio_manifest = {
+            "schemaVersion": 1,
+            "license": "MIT" if use_chatterbox else "CC0-1.0",
+            "generator": "dev/audio_bake/build_radio_pack.py",
+            "ttsEngine": (
+                "chatterbox-tts 0.1.7 (MIT offline neural voice)"
+                if use_chatterbox
+                else "first-party Rosenberg-Klatt VHF formant dispatch synthesizer (--mode chatterbox supported)"
+            ),
+            "voicePersona": persona,
+            "bitrateKbps": args.bitrate,
+            "containsSyntheticMedia": True,
+            "watermark": (
+                "Resemble-PerTh-Implicit"
+                if use_chatterbox
+                else "procedural-vhf-formant (Resemble-PerTh-Implicit retained when baked with --mode chatterbox)"
+            ),
+            "sampleRate": SAMPLE_RATE,
+            "codec": "libopus",
+            "totalBytes": total_bytes,
+            "maxTruePeakDbtp": round(max_tp, 3),
+            "clips": clips_meta,
+        }
+        manifest_text = json.dumps(radio_manifest, indent=2) + "\n"
+
+        RADIO_DIR.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = RADIO_DIR.parent / ".publish.lock"
+        with open(lock_path, "w", encoding="utf-8") as lock_fh:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            try:
+                RADIO_DIR.mkdir(parents=True, exist_ok=True)
+                had_radio_files = {}
+                for old in RADIO_DIR.glob("*.ogg"):
+                    shutil.copy2(old, backup_dir / old.name)
+                    had_radio_files[old.name] = backup_dir / old.name
+                had_manifest = RADIO_MANIFEST_PATH.exists()
+                if had_manifest:
+                    shutil.copy2(RADIO_MANIFEST_PATH, backup_dir / "manifest.json")
+                had_provenance = PROVENANCE_PATH.exists()
+                if had_provenance:
+                    shutil.copy2(PROVENANCE_PATH, backup_dir / "AUDIO-PROVENANCE.md")
+
+                new_names = {c["file"] for c in clips_meta}
+                try:
+                    for c in clips_meta:
+                        fname = c["file"]
+                        tmp_target = RADIO_DIR / f".{fname}.tmp.{os.getpid()}"
+                        shutil.copy2(stage_dir / fname, tmp_target)
+                        os.replace(tmp_target, RADIO_DIR / fname)
+                    for old in list(RADIO_DIR.glob("*.ogg")):
+                        if old.name not in new_names:
+                            old.unlink()
+                    tmp_manifest = RADIO_DIR / f".manifest.json.tmp.{os.getpid()}"
+                    tmp_manifest.write_text(manifest_text, encoding="utf-8")
+                    os.replace(tmp_manifest, RADIO_MANIFEST_PATH)
+                    append_radio_provenance(radio_manifest)
+
+                    for c in clips_meta:
+                        installed = RADIO_DIR / c["file"]
+                        if hashlib.sha256(installed.read_bytes()).hexdigest() != c["sha256"]:
+                            raise AssertionError(f"Installed radio digest mismatch for {c['file']}")
+                    verify_script = Path(__file__).with_name("verify_audio_bank.py")
+                    if verify_script.exists() and (RADIO_DIR.parent / "manifest.json").exists() and RADIO_DIR.resolve() == (ROOT_DIR / "public" / "audio" / "radio").resolve():
+                        subprocess.run([sys.executable, str(verify_script)], check=True)
+                except BaseException:
+                    for tmp_left in RADIO_DIR.glob(".*.tmp.*"):
+                        tmp_left.unlink(missing_ok=True)
+                    for cur in list(RADIO_DIR.glob("*.ogg")):
+                        if cur.name not in had_radio_files:
+                            cur.unlink(missing_ok=True)
+                    for fname, snap in had_radio_files.items():
+                        shutil.copy2(snap, RADIO_DIR / fname)
+                    if had_manifest:
+                        shutil.copy2(backup_dir / "manifest.json", RADIO_MANIFEST_PATH)
+                    elif RADIO_MANIFEST_PATH.exists():
+                        RADIO_MANIFEST_PATH.unlink(missing_ok=True)
+                    if had_provenance:
+                        shutil.copy2(backup_dir / "AUDIO-PROVENANCE.md", PROVENANCE_PATH)
+                    elif PROVENANCE_PATH.exists():
+                        PROVENANCE_PATH.unlink(missing_ok=True)
+                    raise
+            finally:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
     print(f"Built {len(clips_meta)} VHF radio clips | totalBytes={total_bytes} B | maxTruePeakDbtp={max_tp:.2f} dBTP")
 
 
