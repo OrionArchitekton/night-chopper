@@ -155,6 +155,7 @@ export class FlightInput {
       wingmateCmd: false,
     };
     this.enabled = false;
+    this.coopActive = false;
     this.disposed = false;
     this.coarse = false;
     this.onInteraction = onInteraction;
@@ -218,6 +219,25 @@ export class FlightInput {
       'KeyB',
       'Digit1',
       'Digit2',
+      'Enter',
+      'Slash',
+      'Period',
+      'Comma',
+      'Quote',
+      'BracketLeft',
+      'BracketRight',
+      'Semicolon',
+      'Backslash',
+      'PageUp',
+      'PageDown',
+      'Numpad0',
+      'Numpad1',
+      'Numpad2',
+      'Numpad3',
+      'Numpad5',
+      'Numpad8',
+      'NumpadEnter',
+      'NumpadAdd',
     ]);
 
     const matchesKey = (action, code) => this.keyBindings[action]?.includes(code);
@@ -746,18 +766,19 @@ export class FlightInput {
     this.wheelTrimOffset *= Math.exp(-7.5 * trimDt);
     if (Math.abs(this.wheelTrimOffset) < 0.015) this.wheelTrimOffset = 0;
 
+    const allowArrows = !this.coopActive;
     return {
       moveX: clamp(
-        (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) -
-          (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) +
+        (k.has('KeyD') || (allowArrows && k.has('ArrowRight')) ? 1 : 0) -
+          (k.has('KeyA') || (allowArrows && k.has('ArrowLeft')) ? 1 : 0) +
           this.touch.x +
           gp.moveX,
         -1,
         1
       ),
       moveZ: clamp(
-        (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) -
-          (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) +
+        (k.has('KeyS') || (allowArrows && k.has('ArrowDown')) ? 1 : 0) -
+          (k.has('KeyW') || (allowArrows && k.has('ArrowUp')) ? 1 : 0) +
           this.touch.z +
           gp.moveZ,
         -1,

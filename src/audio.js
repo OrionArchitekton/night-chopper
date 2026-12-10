@@ -351,6 +351,9 @@ export const AUDIO_EVENT_CONTRACT = Object.freeze({
   wingmateOrder: { cue: 'wingmateOrder', spatial: true },
   wingmatePrompt: { cue: 'wingmateJoined', spatial: false },
   wingmateRelay: { cue: 'wingmateRelay', spatial: true },
+  wingmanHighFive: { cue: 'wingmateRelay', spatial: true },
+  playerDowned: { cue: 'hit', spatial: true },
+  playerRevived: { cue: 'perfectRescue', spatial: true },
   zoneUnlocked: { cue: 'zoneUnlocked', spatial: true }
 });
 

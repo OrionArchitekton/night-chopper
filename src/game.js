@@ -829,10 +829,10 @@ export class FlightGame {
   }
   altitudeLimits(x,z,y=this.player.y,r=2.4){return altitudeLimits(this,x,z,y,r);}
   isBlocked(x,z,r=2.4,y=this.player.y){return isBlocked(this,x,z,r,y);}
-  shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null,pitch=0,overdrive=false,rail=false,crit=false,wingmate=false}={}){
+  shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null,pitch=0,overdrive=false,rail=false,crit=false,wingmate=false,shooter=null}={}){
     const lead=owner.type==='boss'?7:3.2;
     const shot={id:this.nextId++,x:owner.x,y:owner.y,z:owner.z,angle,pitch,speed,
-      life:rocket?3.3:enemy?4:1,enemy,rocket,damage,homing,overdrive,rail,crit,wingmate,dead:false};
+      life:rocket?3.3:enemy?4:1,enemy,rocket,damage,homing,overdrive,rail,crit,wingmate,shooter,dead:false};
     setShotVelocity(shot);
     shot.x+=shot.vx*lead/speed;shot.y+=shot.vy*lead/speed;shot.z+=shot.vz*lead/speed;
     // A muzzle extending into a wall still has to clear that wall.
@@ -1179,6 +1179,7 @@ export class FlightGame {
       }
     }
     if(e.hp>0)return;e.dead=true;this.kills++;this.totalKills++;this.combo++;this.comboTime=5;
+    if(this.coopStats){if(source?.shooter==='p2')this.coopStats.p2.kills++;else this.coopStats.p1.kills++;}
     if(this.combo>=6&&this.combo%3===0&&this.player.rockets<this.maxRockets){
       this.player.rockets=Math.min(this.maxRockets,this.player.rockets+1);
       this.player.energy=Math.min(100,this.player.energy+20);
@@ -1248,6 +1249,10 @@ export class FlightGame {
     clearExpiredZoneLocks(this);
   }
   damage(amount,source=null){
+    if(this.coop?.enabled&&this.coopEngine?.handlePlayerDamage){
+      this.coopEngine.handlePlayerDamage(this,this.player,amount,source);
+      return;
+    }
     const p=this.player;if(this.state!=='playing'||p.invulnerable>0||p.shield>0)return;
     const calmScale=this.assist?.calmHazards&&source?.hazard?.5:1;
     const value=amount*this.rules.damage*calmScale;
@@ -1299,10 +1304,12 @@ export class FlightGame {
     this.emit('respawn',{text:'Replacement aircraft ready. Your rescued crew is safe.'});
   }
   updateEnemies(dt,previousPlayer=this.player){
-    const p=this.player, lives=this.lives, aggroScale=p.lowCover?.76:(p.spotted??0)>0?1.25:1;
+    const p=this.player, p2Live=this.coop?.enabled&&this.coop.mode==='dual'&&this.player2&&!this.player2.downed?this.player2:null, lives=this.lives;
     let maxSamLock=0,samLockSource=null;
     for(const e of this.enemies){
       if(e.dead)continue;
+      const p=p2Live&&(this.player.downed||dist(e,p2Live)<dist(e,this.player))?p2Live:this.player;
+      const aggroScale=p.lowCover?.76:(p.spotted??0)>0?1.25:1;
       e.cryoSlow=Math.max(0,(e.cryoSlow??0)-dt);
       e.evasiveBreakCd=Math.max(0,(e.evasiveBreakCd??0)-dt);
       const slowScale=e.cryoSlow>0&&e.type!=='boss'?.5:1;
@@ -2074,6 +2081,7 @@ export class FlightGame {
             this.emit('bulkheadGuard',{x:p.x,y:p.y,z:p.z});
           }
           this._addScore(stepRes.boardedNow*700);this.totalRescued+=stepRes.boardedNow;
+          if(this.coopStats)this.coopStats.p1.rescues+=stepRes.boardedNow;
           if(perfect){this._addScore(250);this.perfectRescues++;this.missionPerfectRescues++;}
           if(steadyHoist){this._addScore(100);}
           if(hotZone){this._addScore(150);this.hotZoneRescues++;}
@@ -2105,7 +2113,7 @@ export class FlightGame {
           if(this.rescuedCount===this.totalRescues){this.completeMission();return;}
           this.prepareBossEncounter();
         }
-      }else{
+      }else if(!(this.coop?.enabled&&this.coop.mode==='dual'&&this.player2&&!this.player2.downed&&dist(this.player2,r)<=10.5)){
         const totalEvac=Math.max(1,Math.floor(r.evacuees??1));
         const minDoneRatio=(totalEvac-Math.max(0,r.remainingEvacuees??totalEvac))/totalEvac;
         r.progress=Math.max(minDoneRatio,r.progress-dt*.28);
@@ -2518,11 +2526,12 @@ export class FlightGame {
     updateSortieDirector(this);
     if(this._supplyCrateCollected){this._supplyCrateCollected=false;advanceRadioOrder(this,'supply_crate');}
     const flightLives=this.lives;
-    this.updateFlight(dt,input);if(this.state!=='playing')return;
-    this.weapons(dt,input);this.updateEnemies(dt,this.lives===flightLives?previousPosition:p);if(this.state!=='playing')return;
+    if(!p.downed){this.updateFlight(dt,input);if(this.state!=='playing')return;this.weapons(dt,input);}
+    this.updateEnemies(dt,this.lives===flightLives?previousPosition:p);if(this.state!=='playing')return;
     this.updateShots(dt,previousPosition);if(this.state!=='playing')return;
     this.applyMapHazardImpacts(previousPosition);if(this.state!=='playing')return;
-    this.updateRescues(dt,previousPosition);
+    if(!p.downed)this.updateRescues(dt,previousPosition);
+    if(this.coop?.enabled&&this.coopEngine?.stepCoopTick){this.coopEngine.stepCoopTick(this,dt,input);if(this.state!=='playing')return;}
     if(!this.hoverTarget){this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;}
     if(this.wingmateAction?.active){
       this.wingmateAction.remaining=Math.max(0,this.wingmateAction.remaining-dt);

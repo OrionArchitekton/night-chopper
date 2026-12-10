@@ -386,6 +386,7 @@ export class FlightView {
   setGame(game) {
     const isAutostart = typeof globalThis.location?.search === 'string' && /[?&]autostart=1(?:&|$)/.test(globalThis.location.search);
     const fromMenu = this.menu && !isAutostart;
+    this.clearCoopVisual?.();
     disposeModel(this.wingmate); this.wingmate = null;
     this.flightEffects?.userData.reset(); this.vfx?.clear();
     this.game = game; this.menu = false;
@@ -573,6 +574,15 @@ export class FlightView {
         this.vfx?.spawnWreckage?.(ix, iy, iz, 0.85, e.enemyType || 'wreck');
       }
       if (this.particles && this.settings) this.burst({ x: ix, y: iy, z: iz, big: Boolean(e.waterImpact) }, e.waterImpact ? 'rescue' : 'explosion');
+    } else if (e.type === 'wingmanHighFive' || e.type === 'playerDowned' || e.type === 'playerRevived') {
+      const col = e.type === 'playerDowned' ? '#ffcf6b' : e.type === 'playerRevived' ? '#68ffba' : '#8ef6ff';
+      const label = e.type === 'playerDowned' ? 'REVIVE!' : e.type === 'playerRevived' ? 'BACK IN ACTION!' : 'HIGH-FIVE! +25%';
+      this.spawnCallout?.(e.x ?? 0, (e.y ?? 18) + 3.2, e.z ?? 0, label, e.type === 'playerDowned' ? 'boss' : 'rescue');
+      this.vfx?.spawnShockwave?.(e.x ?? 0, e.y ?? 18, e.z ?? 0, col, e.type === 'wingmanHighFive' ? 28 : 22);
+      if (this._transientLights) {
+        if (this._transientLights.length >= 16) this._transientLights.shift();
+        this._transientLights.push({ x: e.x ?? 0, y: (e.y ?? 18) + 1.5, z: e.z ?? 0, color: col, intensity: 16, radius: 42, life: .6, maxLife: .6 });
+      }
     } else if (e.type === 'hitstop') {
       if (!reduce && e.durationMs > 0) this.hitStopTimer = Math.max(this.hitStopTimer || 0, e.durationMs / 1000);
     }
@@ -697,7 +707,13 @@ export class FlightView {
       const snapX = Math.round(p.x / texel) * texel, snapZ = Math.round(p.z / texel) * texel;
       this.sun.target.position.set(snapX, 0, snapZ); this.sun.position.set(snapX + this._sunOffset.x, this._sunOffset.y, snapZ + this._sunOffset.z);
       const winchTarget = this.game.hoverTarget;
-      if (close) {
+      const coopCam = (!celebrating && this.game?.coop?.enabled && this.game.coop.mode === 'dual' && this.game.player2 && this._computeCoopCamera)
+        ? this._computeCoopCamera(p, this.game.player2, portrait) : null;
+      this._coopFovBoost = coopCam?.fovBoost || 0;
+      if (coopCam) {
+        this.cameraTarget.set(coopCam.camX, coopCam.camY, coopCam.camZ);
+        this.lookTarget.set(coopCam.lookX, coopCam.lookY, coopCam.lookZ);
+      } else if (close) {
         const fx = Math.sin(p.angle), fz = -Math.cos(p.angle);
         const winchTilt = !this.settings.reduceMotion && this.game.aircraft === 'helicopter' && winchTarget ? 1 : 0;
         const chaseDist = (portrait ? 26 : 21) - winchTilt * 1.5, chaseHeight = (portrait ? 11.5 : 6.8) + winchTilt * 4.2;
@@ -839,6 +855,7 @@ export class FlightView {
       }
       updateViewWinchAndLaser(this, p, winchTarget, plane, wf, simDt, time);
       this.updateWingmate(time);
+      this.coopRig?.update(this.game, simDt, time);
       this.updateRescueModels(p, time);
       syncViewSlingAndSetPieces(this, this.game, this.game.slingMission ?? this.game.slingLoad ?? null, simDt, time);
       this.baseBeacon.visible = true;
@@ -897,7 +914,7 @@ export class FlightView {
       }
     }
     const overdriveFov = (this.game?.combo ?? 0) >= 6 ? 1.8 : 0;
-    const targetFov = (!this.menu && p && !this.settings.reduceMotion) ? (close ? 46.5 : 43.5) + (p.boosting ? 5.5 : 0) + overdriveFov + (visualHitstop ? -2.2 : 0) + Math.max(0, clamp(Math.hypot(p.vx, p.vz) / Math.max(1, this.game.speed), 0, 1.6) - .9) * 3 : 44;
+    const targetFov = (!this.menu && p && !this.settings.reduceMotion) ? (close ? 46.5 : 43.5) + (this._coopFovBoost || 0) + (p.boosting ? 5.5 : 0) + overdriveFov + (visualHitstop ? -2.2 : 0) + Math.max(0, clamp(Math.hypot(p.vx, p.vz) / Math.max(1, this.game.speed), 0, 1.6) - .9) * 3 : 44;
     if (Math.abs(this.camera.fov - targetFov) > .04) { this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-dt * 5)); this.camera.updateProjectionMatrix(); }
     this.updateCabinPips(time);
     this.updateCrashSpirals(simDt, time);
@@ -1042,6 +1059,19 @@ export class FlightView {
   }
   updateLabels() { return updateViewLabels(this, this._resolveForwardVessel()); }
   drawRadar() { return drawViewRadar(this, this._resolveForwardVessel()); }
+  mountCoopVisual(coopVisualMod) {
+    this.clearCoopVisual?.();
+    if (!coopVisualMod || !this.game?.coop?.enabled) return null;
+    this._computeCoopCamera = coopVisualMod.computeCoopCinemaCamera || null;
+    this.coopRig = coopVisualMod.createCoopVisualRig?.(this, this.game) || null;
+    return this.coopRig;
+  }
+  clearCoopVisual() {
+    this.coopRig?.dispose?.();
+    this.coopRig = null;
+    this._computeCoopCamera = null;
+    this._coopFovBoost = 0;
+  }
   prepareGraphicsRecovery() { return prepareViewGraphicsRecovery(this); }
   restoreGraphics() { return restoreViewGraphics(this); }
   dispose() { return disposeViewResources(this); }

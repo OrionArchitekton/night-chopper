@@ -25,6 +25,7 @@ function createGlslTemplateMinifyPlugin() {
 
 const STAGE_BIOMES_PATTERNS = [
   '/src/stage-biomes-bundle.js',
+  '/src/studio-graphics-remaster.js',
   '/src/world-setpieces.js',
   '/src/rescue-visuals.js',
   '/src/nc03-highlands.js',
