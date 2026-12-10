@@ -84,12 +84,45 @@ test('Sprint 4: Hangar Dual-Chopper Wingman preview mounts beside lead helicopte
   const lead = new THREE.Group();
   lead.position.set(21, 24, 9);
   lead.rotation.set(0, -1.05, -0.045);
-  const rig = createHangarWingmanRig({ scene, compatibility: true, width: 1280, height: 720, settings: {} }, 'kyrie');
+  const rig = createHangarWingmanRig({ scene, compatibility: true, width: 1280, height: 720, settings: {} }, 'kyrie', 'emerald');
   assert.equal(rig.group.parent, scene);
+  assert.equal(typeof rig.setLivery, 'function', 'Hangar wingman rig must support live P2 Paint Shop setLivery');
+  rig.setLivery('crimson');
   rig.update(lead, 1.5, true);
   assert.equal(rig.group.visible, true);
   rig.update(lead, 2.0, false);
   assert.equal(rig.group.visible, false);
   rig.dispose();
   assert.equal(rig.group.parent, null);
+});
+
+test('Sprint 5: Dual-gamepad haptics target P1, P2, or all connected pads safely', async () => {
+  const { FlightInput } = await import('../src/input.js');
+  const calls = [];
+  const mkPad = (id) => ({
+    connected: true,
+    vibrationActuator: {
+      playEffect: (type, opts) => { calls.push({ id, type, ...opts }); return Promise.resolve(); }
+    }
+  });
+  const prevNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { getGamepads: () => [mkPad(1), mkPad(2)] }
+  });
+  try {
+    const ic = new FlightInput(null);
+    assert.equal(ic.rumble(0.5, 0.3, 120, 1), true);
+    assert.deepEqual(calls.map((c) => c.id), [1]);
+    calls.length = 0;
+    assert.equal(ic.rumble(0.6, 0.4, 150, 2), true);
+    assert.deepEqual(calls.map((c) => c.id), [2]);
+    calls.length = 0;
+    assert.equal(ic.rumble(0.7, 0.5, 200, 'all'), true);
+    assert.deepEqual(calls.map((c) => c.id), [1, 2]);
+    ic.dispose();
+  } finally {
+    if (prevNav) Object.defineProperty(globalThis, 'navigator', prevNav);
+    else delete globalThis.navigator;
+  }
 });

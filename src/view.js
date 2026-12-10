@@ -349,9 +349,12 @@ export class FlightView {
     else { this.helicopter.userData?.setLivery?.(this.activeLivery || 'stock'); }
     if (this.mission?.mapKind) applyTacticalDioramaLighting(this, this.mission, { syncFillLight: false });
   }
-  setUpgrades(upgrades = {}, livery = this.activeLivery || 'stock') {
+  setUpgrades(upgrades = {}, livery = this.activeLivery || 'stock', p2Livery = this.activeP2Livery || 'stock') {
     this.activeUpgrades = { armor: upgrades?.armor || 0, guns: upgrades?.guns || 0, rotor: upgrades?.rotor || 0, rockets: upgrades?.rockets || 0 };
     this.activeLivery = normalizeLivery(livery, true);
+    this.activeP2Livery = normalizeLivery(p2Livery, true);
+    this.coopRig?.setLivery?.(this.activeP2Livery);
+    this._hangarWingman?.setLivery?.(this.activeP2Livery);
     const liverySpec = getLiverySpec(this.activeLivery);
     this.helicopter?.userData?.setLivery?.(this.activeLivery);
     if (!this.upgradeRig) return;
@@ -1109,14 +1112,16 @@ export class FlightView {
     this._computeCoopCamera = null;
     this._coopFovBoost = 0;
   }
-  setHangarCoopPreview(active, p2Pilot = 'kyrie') {
+  setHangarCoopPreview(active, p2Pilot = 'kyrie', p2Livery = this.activeP2Livery || 'stock') {
     this._hangarCoopActive = Boolean(active);
     this._hangarCoopPilot = p2Pilot;
+    this.activeP2Livery = normalizeLivery(p2Livery, true);
     if (!this._hangarCoopActive) {
       if (this._hangarWingman?.group) this._hangarWingman.group.visible = false;
       return;
     }
     if (this._hangarWingman && this._hangarWingman.pilot === p2Pilot) {
+      this._hangarWingman.setLivery?.(this.activeP2Livery);
       this._hangarWingman.group.visible = Boolean(this.menu);
       return;
     }
@@ -1126,7 +1131,7 @@ export class FlightView {
       this._hangarWingmanLoading = false;
       if (this.disposed) return;
       this._hangarWingman?.dispose?.();
-      this._hangarWingman = mod.createHangarWingmanRig?.(this, this._hangarCoopPilot) || null;
+      this._hangarWingman = mod.createHangarWingmanRig?.(this, this._hangarCoopPilot, this.activeP2Livery) || null;
       if (this._hangarWingman?.group) this._hangarWingman.group.visible = Boolean(this.menu && this._hangarCoopActive);
     }).catch(() => { this._hangarWingmanLoading = false; });
   }

@@ -30,7 +30,7 @@ const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSav
 let progress=readProgress(stored),saveStatus=initialSave.status,qualityController;
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),riskMod=savedChoice(RISK_MODIFIERS,stored.riskMod,'none'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view=null,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
-let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopLoading=false,lastP1WasdAt=0;
+let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopLoading=false,lastP1WasdAt=0,paintTarget='p1';
 let graphicsRecovery='ready',rebindGraphicsRestored=null,recoveryAudioHold=false,transition=null,entrySnapshot=null;
 let viewReady=false,viewInitPromise=null,pendingLaunch=null,highEffectsRequested=false,hitstopElapsed=0;
 let recentPickup = null;
@@ -482,7 +482,8 @@ function syncMenu(){
   $('menu').querySelectorAll('button[data-coop]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.coop===coopMode)));
   const keyTester=$('coop-key-tester');
   if(keyTester)keyTester.hidden=coopMode==='solo';
-  view?.setHangarCoopPreview?.(coopMode!=='solo',pilot==='niko'?'kyrie':'niko');
+  if(coopMode==='solo')paintTarget='p1';
+  view?.setHangarCoopPreview?.(coopMode!=='solo',pilot==='niko'?'kyrie':'niko',progress.p2Livery||'stock');
   if($('coop-autofire'))$('coop-autofire').checked=Boolean(coopAutoFire);
   setText('dispatch-level', `${daily ? 'DAILY SORTIE' : stormSurge ? 'STORM SURGE' : locked ? 'PREVIEW' : 'MISSION'} ${String(selectedMission + 1).padStart(2, '0')} / ${String(MISSIONS.length).padStart(2, '0')}`);
   const sector = $('sector-sites');
@@ -523,12 +524,20 @@ function syncMenu(){
   const liveryRow=$('livery-row');
   if(liveryRow){
     liveryRow.hidden=false;
+    const pBtn=$('paint-target-btn');
+    if(pBtn){
+      pBtn.hidden=coopMode==='solo';
+      const p2Call=PILOTS[pilot==='niko'?'kyrie':'niko']?.callsign||'BLUEJAY';
+      pBtn.dataset.target=paintTarget;
+      pBtn.textContent=paintTarget==='p2'?`P2 ${p2Call}`:`P1 ${PILOTS[pilot].callsign}`;
+    }
+    const activeLiveryVal=paintTarget==='p2'?(progress.p2Livery||'stock'):(progress.livery||'stock');
     liveryRow.querySelectorAll('button[data-livery]').forEach(b=>{
       const id=b.dataset.livery;
       const lockedAce=id==='ace'&&!progress.aceUnlocked;
       b.hidden=lockedAce;
       b.disabled=lockedAce;
-      b.setAttribute('aria-pressed',String(id===progress.livery));
+      b.setAttribute('aria-pressed',String(id===activeLiveryVal));
     });
   }
   const activeLoadout=loadoutForStage(saved,selectedMission);
@@ -574,7 +583,7 @@ function syncMenu(){
     if(parts.length)endlessBadge.textContent=parts.join(' · ');
   }
   $('best-flight').textContent='BEST '+scoreText(progress.best);$('craft-callsign').textContent=PILOTS[pilot].callsign;
-  view?.setUpgrades?.(activeLoadout,progress.livery);
+  view?.setUpgrades?.(activeLoadout,progress.livery,progress.p2Livery||'stock');
   syncControlHints();updateSoundButtons();syncStorageNote();
 }
 function resumeAudio(){recoveryAudioHold=false;audio.setPaused(false);}
@@ -664,7 +673,7 @@ function completeFlightViewInit(FlightViewCtor){
   }
   const menuStage=patrolMode==='daily'?dailyMutatorForDate().stage:selectedMission;
   created.setMenu(pilot,menuStage,aircraft);
-  created.setHangarCoopPreview?.(coopMode!=='solo',pilot==='niko'?'kyrie':'niko');
+  created.setHangarCoopPreview?.(coopMode!=='solo',pilot==='niko'?'kyrie':'niko',progress.p2Livery||'stock');
   created.warmMissionShaders?.({stage:menuStage,mission:MISSIONS[menuStage]});
   updateDeckReadiness('ready');
   const queued=pendingLaunch;
@@ -708,7 +717,7 @@ function enterMission(next,autoStart=false){
   entrySnapshot={score:next.score,totalRescued:next.totalRescued,totalKills:next.totalKills,perfectRescues:next.perfectRescues||0};
   damageArcTimers.top=damageArcTimers.right=damageArcTimers.bottom=damageArcTimers.left=0;
   hitConfirmTimer=0;killConfirmTimer=0;
-  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setVisor?.(false);view.setGame(game);view.setUpgrades?.(next.upgrades,progress.livery);view.warmMissionShaders?.(game);qualityController?.notifyShaderCompile?.(2.2);audio.setAircraft(game.aircraft);audio.setBiome?.(game.mission.mapKind);audio.setMissionAudioProfile?.({stage:game.stage,biome:game.mission.mapKind,mode:'mission',musicFamily:game.mission?.audioProfile?.musicFamily});audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false,hpRatio:1});
+  screen='briefing';$('menu').hidden=true;$('hud').hidden=false;view.setVisor?.(false);view.setGame(game);view.setUpgrades?.(next.upgrades,progress.livery,progress.p2Livery||'stock');view.warmMissionShaders?.(game);qualityController?.notifyShaderCompile?.(2.2);audio.setAircraft(game.aircraft);audio.setBiome?.(game.mission.mapKind);audio.setMissionAudioProfile?.({stage:game.stage,biome:game.mission.mapKind,mode:'mission',musicFamily:game.mission?.audioProfile?.musicFamily});audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(game.mission.weather,false);audio.setIntensity(.15);audio.setRotor({speed:.3,active:true,boost:false,hpRatio:1});
   if(input)input.coopActive=coopMode!=='solo';
   if(coopMode!=='solo')ensureCoopAttached(game,coopMode,false);
   $('hud').dataset.mapKind=game.mission.mapKind;
@@ -1863,8 +1872,17 @@ function handleEvents(){for(const e of game.drainEvents()){
     input?.rumble?.(0.14,0.22,55);
   }
   else if(e.type==='salvoFire'){
-    input?.rumble?.(0.42,0.32,140);
+    if(!settings.reduceMotion)input?.rumble?.(e.twin?0.72:0.42,e.twin?0.55:0.32,e.twin?220:140,e.twin?'all':1);
     if(e.text)toast(e.text,1800,'perfect','salvoFire',e);
+  }
+  else if(e.type==='wingmanHighFive'||e.type==='playerRevived'){
+    if(!settings.reduceMotion)input?.rumble?.(0.55,0.45,180,'all');
+  }
+  else if(e.type==='playerDowned'){
+    if(!settings.reduceMotion)input?.rumble?.(0.70,0.40,240,e.player||2);
+  }
+  else if(e.type==='rescueCelebration'&&(e.count||0)>=3){
+    if(!settings.reduceMotion)input?.rumble?.(0.42,0.38,160,'all');
   }
   else if(e.type==='gpwsPullUp'){
     input?.rumble?.(0.28,0.18,90);
@@ -2295,10 +2313,15 @@ function init(){
     };
     if($('visor-toggle'))$('visor-toggle').onclick=toggleVisor;
     if($('doctrine-status'))$('doctrine-status').onclick=cycleDoctrine;
+    if($('paint-target-btn'))$('paint-target-btn').onclick=()=>{
+      paintTarget=paintTarget==='p1'?'p2':'p1';
+      syncMenu();if(audioStarted)audio.play('ui');
+    };
     $('menu').querySelectorAll('button[data-livery]').forEach(b=>b.addEventListener('click',()=>{
       const nextLivery=normalizeLivery(b.dataset.livery,progress.aceUnlocked);
       if(b.dataset.livery==='ace'&&!progress.aceUnlocked)return;
-      progress.livery=nextLivery;
+      if(paintTarget==='p2'&&coopMode!=='solo')progress.p2Livery=nextLivery;
+      else progress.livery=nextLivery;
       persist();syncMenu();if(audioStarted)audio.play('ui');
     }));
     // Hangar 360-degree turntable pointer drag so players can spin their painted aircraft live.

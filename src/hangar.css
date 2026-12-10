@@ -81,6 +81,8 @@
 #menu .ribbon-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
 #menu .ribbon-tag { padding: 2px 5px; border: 1px solid #ffd39b5c; border-radius: 2px; background: #262219; color: #ffe3ad; font: 9px/1.2 var(--mono); letter-spacing: .05em; }
 #menu .deck-livery { display: grid; gap: 4px; margin-top: 4px; }
+#menu .paint-target-btn { margin-left: 6px; padding: 1px 7px; min-height: 18px; min-width: 0; font: 700 9.5px/1.2 var(--mono); letter-spacing: .06em; border: 1px solid #6ee8ff77; background: #0f2a38cc; color: #8ef4ff; border-radius: 3px; cursor: pointer; }
+#menu .paint-target-btn[data-target="p1"] { border-color: #ff9b5477; color: #ffba78; }
 #menu .livery-options { flex-wrap: wrap; gap: 3px; }
 #menu .livery-options button { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; min-width: 0; padding: 3px 7px; font-size: 10.5px; }
 #menu .livery-options button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--sw, #f29b38); box-shadow: 0 0 0 1px #ffffff55; flex: none; }

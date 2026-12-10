@@ -524,24 +524,35 @@ export class FlightInput {
     this.touchQueued.clear();
   }
 
-  rumble(strong = 0.35, weak = 0.25, durationMs = 120) {
+  rumble(strong = 0.35, weak = 0.25, durationMs = 120, padTarget = 'all') {
     try {
       const pads = globalThis.navigator?.getGamepads?.();
       if (!pads) return false;
+      const connected = [];
       for (const pad of pads) {
-        const act = pad?.connected && pad?.vibrationActuator;
-        if (act && typeof act.playEffect === 'function') {
-          act
-            .playEffect('dual-rumble', {
-              startDelay: 0,
-              duration: Math.max(20, Math.round(durationMs)),
-              weakMagnitude: Math.max(0, Math.min(1, weak)),
-              strongMagnitude: Math.max(0, Math.min(1, strong)),
-            })
-            .catch?.(() => {});
-          return true;
+        if (pad?.connected && pad?.vibrationActuator && typeof pad.vibrationActuator.playEffect === 'function') {
+          connected.push(pad);
         }
       }
+      if (!connected.length) return false;
+      const targets = padTarget === 1
+        ? [connected[0]]
+        : padTarget === 2
+          ? [connected[1] || connected[0]]
+          : connected;
+      let fired = false;
+      for (const pad of targets) {
+        pad.vibrationActuator
+          .playEffect('dual-rumble', {
+            startDelay: 0,
+            duration: Math.max(20, Math.round(durationMs)),
+            weakMagnitude: Math.max(0, Math.min(1, weak)),
+            strongMagnitude: Math.max(0, Math.min(1, strong)),
+          })
+          .catch?.(() => {});
+        fired = true;
+      }
+      return fired;
     } catch {
       /* Gamepad haptics optional. */
     }

@@ -15,6 +15,7 @@ export function createCoopVisualRig(view, game) {
   const key = `${p2Aircraft}-${p2Pilot}`;
   const craft = view.assets ? view.assets.create(key, fallback) : fallback;
   craft.name = `Co-Op P2 ${PILOTS[p2Pilot]?.callsign || 'BLUEJAY'}`;
+  if (view.activeP2Livery) craft.userData?.setLivery?.(view.activeP2Livery);
   group.add(craft);
 
   // Cyan volumetric searchlight cone on Bluejay so both brothers slice through the night!
@@ -120,6 +121,9 @@ export function createCoopVisualRig(view, game) {
     craft,
     linkBeam,
     reviveGroup,
+    setLivery(liveryId = 'stock') {
+      craft.userData?.setLivery?.(liveryId || 'stock');
+    },
     update(gameState, dt, time) {
       if (disposed || !gameState?.coop?.enabled) { group.visible = false; return; }
       const p1 = gameState.player;
@@ -242,12 +246,13 @@ export function computeCoopCinemaCamera(p1, p2, portrait = false) {
   };
 }
 
-export function createHangarWingmanRig(view, p2Pilot = 'kyrie') {
+export function createHangarWingmanRig(view, p2Pilot = 'kyrie', p2Livery = 'stock') {
   const group = new THREE.Group();
   group.name = 'Hangar Co-Op Wingman Preview';
   const p2Color = PILOTS[p2Pilot]?.color || '#7cd9e9';
   const fallback = createHelicopter(p2Color);
   const craft = view.assets ? view.assets.create(`helicopter-${p2Pilot}`, fallback) : fallback;
+  craft.userData?.setLivery?.(p2Livery || 'stock');
   group.add(craft);
   const searchlightCone = !view.compatibility ? createSearchlightCone() : null;
   if (searchlightCone) {
@@ -264,6 +269,9 @@ export function createHangarWingmanRig(view, p2Pilot = 'kyrie') {
   return {
     group,
     pilot: p2Pilot,
+    setLivery(liveryId = 'stock') {
+      craft.userData?.setLivery?.(liveryId || 'stock');
+    },
     update(leadCraft, time, visible = true) {
       if (disposed) return;
       group.visible = Boolean(visible && leadCraft);
