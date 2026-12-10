@@ -68,11 +68,11 @@ def _living_world_palette():
         # 4: Dark gunmetal / chassis / industrial frame
         _make_source_material('Gunmetal', (0.16, 0.20, 0.25), roughness=0.44, metallic=0.68, ao_distance=0.35, ao_only_local=True),
         # 5: Warm LED headlights / deck floodlights (emissive)
-        _make_source_material('Headlight', (1.0, 0.92, 0.72), roughness=0.14, emission=(1.0, 0.90, 0.64), emission_strength=2.6, ao_distance=0.15, ao_only_local=True),
+        _make_source_material('Headlight', (1.0, 0.93, 0.74), roughness=0.14, emission=(1.0, 0.92, 0.68), emission_strength=3.2, ao_distance=0.15, ao_only_local=True),
         # 6: Red brake taillights / navigation markers (emissive)
-        _make_source_material('Taillight', (1.0, 0.18, 0.14), roughness=0.18, emission=(1.0, 0.16, 0.12), emission_strength=2.2, ao_distance=0.15, ao_only_local=True),
+        _make_source_material('Taillight', (1.0, 0.18, 0.14), roughness=0.18, emission=(1.0, 0.16, 0.12), emission_strength=2.8, ao_distance=0.15, ao_only_local=True),
         # 7: Amber hazard / utility lightbar / fuel glow (emissive)
-        _make_source_material('AmberGlow', (1.0, 0.62, 0.18), roughness=0.18, emission=(1.0, 0.58, 0.14), emission_strength=2.0, ao_distance=0.20, ao_only_local=True),
+        _make_source_material('AmberGlow', (1.0, 0.64, 0.18), roughness=0.18, emission=(1.0, 0.60, 0.16), emission_strength=2.6, ao_distance=0.20, ao_only_local=True),
         # 8: Fuel silo crimson industrial enamel
         _make_source_material('FuelRed', (0.68, 0.17, 0.12), roughness=0.36, metallic=0.38, ao_distance=0.50, ao_only_local=True),
         # 9: Radar armored slate hull
@@ -82,9 +82,9 @@ def _living_world_palette():
         # 11: Capacitor cobalt-steel armor
         _make_source_material('CapBlue', (0.15, 0.33, 0.48), roughness=0.34, metallic=0.56, ao_distance=0.50, ao_only_local=True),
         # 12: Magenta radar telemetry emissive
-        _make_source_material('RadarGlow', (1.0, 0.32, 0.82), roughness=0.16, emission=(1.0, 0.28, 0.78), emission_strength=2.1, ao_distance=0.20, ao_only_local=True),
+        _make_source_material('RadarGlow', (1.0, 0.34, 0.84), roughness=0.16, emission=(1.0, 0.30, 0.80), emission_strength=2.7, ao_distance=0.20, ao_only_local=True),
         # 13: Cyan cryo / plasma arc emissive
-        _make_source_material('CyanGlow', (0.36, 0.96, 1.0), roughness=0.14, emission=(0.30, 0.94, 1.0), emission_strength=2.3, ao_distance=0.20, ao_only_local=True),
+        _make_source_material('CyanGlow', (0.36, 0.96, 1.0), roughness=0.14, emission=(0.32, 0.95, 1.0), emission_strength=2.9, ao_distance=0.20, ao_only_local=True),
         # 14: Maritime navy hull steel
         _make_source_material('NavyHull', (0.11, 0.19, 0.29), roughness=0.44, metallic=0.45, ao_distance=0.75, ao_only_local=True),
         # 15: Maritime rust-orange deck / anti-fouling accent
@@ -437,17 +437,17 @@ def _build_sling_pod(b: DualBuilder):
 
 # (slug, builder, target_tris, min_tris, max_tris, tex_size, uniform_scale)
 LIVING_WORLD_SPECS = [
-    ('prop-vehicle-sedan', _build_vehicle_sedan, 860, 620, 1080, 256, 1.0),
-    ('prop-vehicle-van', _build_vehicle_van, 860, 620, 1080, 256, 1.0),
-    ('prop-vehicle-truck', _build_vehicle_truck, 940, 700, 1180, 256, 1.0),
-    ('prop-destructible-fuel', _build_destructible_fuel, 960, 720, 1220, 128, 1.0),
-    ('prop-destructible-radar', _build_destructible_radar, 960, 720, 1220, 128, 1.0),
-    ('prop-destructible-cryo', _build_destructible_cryo, 960, 720, 1220, 128, 1.0),
-    ('prop-destructible-capacitor', _build_destructible_capacitor, 960, 720, 1220, 128, 1.0),
-    ('prop-harbor-tug', _build_harbor_tug, 1280, 960, 1600, 256, 0.5),
-    ('prop-shipping-container', _build_shipping_container, 820, 580, 1040, 128, 1.0),
-    ('prop-rescue-basket', _build_rescue_basket, 520, 380, 660, 128, 1.0),
-    ('prop-sling-pod', _build_sling_pod, 840, 620, 1140, 128, 1.0),
+    ('prop-vehicle-sedan', _build_vehicle_sedan, 860, 620, 1080, 512, 1.0),
+    ('prop-vehicle-van', _build_vehicle_van, 860, 620, 1080, 512, 1.0),
+    ('prop-vehicle-truck', _build_vehicle_truck, 940, 700, 1180, 512, 1.0),
+    ('prop-destructible-fuel', _build_destructible_fuel, 960, 720, 1220, 256, 1.0),
+    ('prop-destructible-radar', _build_destructible_radar, 960, 720, 1220, 256, 1.0),
+    ('prop-destructible-cryo', _build_destructible_cryo, 960, 720, 1220, 256, 1.0),
+    ('prop-destructible-capacitor', _build_destructible_capacitor, 960, 720, 1220, 256, 1.0),
+    ('prop-harbor-tug', _build_harbor_tug, 1280, 960, 1600, 512, 0.5),
+    ('prop-shipping-container', _build_shipping_container, 820, 580, 1040, 256, 1.0),
+    ('prop-rescue-basket', _build_rescue_basket, 520, 380, 660, 256, 1.0),
+    ('prop-sling-pod', _build_sling_pod, 840, 620, 1140, 256, 1.0),
 ]
 
 

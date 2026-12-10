@@ -1126,7 +1126,7 @@ def _boss_materials(skin_hex, stripe_hex, signal_hex):
         make_pbr_material("Machined alloy", _srgb_hex("A8AFAB"), 0.28, 0.64),
         make_pbr_material("Identity stripe", _srgb_hex(stripe_hex), 0.40, 0.22),
         make_pbr_material("Laminated cockpit glass", _srgb_hex("2D4951"), 0.16, 0.35, alpha=1.0, glass=True),
-        make_pbr_material("Recessed running lamps", _srgb_hex(signal_hex), 0.35, 0.14, emission=_srgb_hex(signal_hex), emission_strength=0.7),
+        make_pbr_material("Recessed running lamps", _srgb_hex(signal_hex), 0.28, 0.12, emission=_srgb_hex(signal_hex), emission_strength=1.8),
     ]
 
 
