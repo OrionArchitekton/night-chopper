@@ -46,14 +46,14 @@ def _enemy_palette_materials():
         _make_source_material('EnemyArmor', (0.14, 0.16, 0.20), roughness=0.46, metallic=0.38, ao_distance=0.45, ao_only_local=True),
         # 1: Gunmetal steel frame / barrels
         _make_source_material('EnemySteel', (0.09, 0.10, 0.13), roughness=0.34, metallic=0.72, ao_distance=0.35, ao_only_local=True),
-        # 2: Crimson/rust hostile accent stripe
-        _make_source_material('EnemyAccent', (0.58, 0.15, 0.14), roughness=0.42, metallic=0.18, ao_distance=0.40, ao_only_local=True),
+        # 2: High-contrast crimson hostile accent stripe
+        _make_source_material('EnemyAccent', (0.74, 0.14, 0.12), roughness=0.38, metallic=0.20, ao_distance=0.40, ao_only_local=True),
         # 3: Smoked armored canopy glass
-        _make_source_material('EnemyCanopy', (0.05, 0.09, 0.14), roughness=0.10, metallic=0.45, ao_distance=0.30, ao_only_local=True),
+        _make_source_material('EnemyCanopy', (0.04, 0.08, 0.14), roughness=0.08, metallic=0.48, ao_distance=0.30, ao_only_local=True),
         # 4: Glowing amber/orange engine & thruster core
-        _make_source_material('EnemyThruster', (1.0, 0.48, 0.14), roughness=0.20, emission=(1.0, 0.44, 0.10), emission_strength=1.4, ao_distance=0.25, ao_only_local=True),
+        _make_source_material('EnemyThruster', (1.0, 0.52, 0.12), roughness=0.18, emission=(1.0, 0.48, 0.08), emission_strength=2.3, ao_distance=0.25, ao_only_local=True),
         # 5: Glowing crimson sensor / optic eye
-        _make_source_material('EnemyOptic', (1.0, 0.16, 0.16), roughness=0.16, emission=(1.0, 0.14, 0.14), emission_strength=1.5, ao_distance=0.25, ao_only_local=True),
+        _make_source_material('EnemyOptic', (1.0, 0.14, 0.14), roughness=0.14, emission=(1.0, 0.12, 0.14), emission_strength=2.5, ao_distance=0.25, ao_only_local=True),
         # 6: Weathered concrete / heavy plinth
         _make_source_material('EnemyPlinth', (0.24, 0.25, 0.27), roughness=0.78, metallic=0.05, ao_distance=0.55, ao_only_local=True),
     ]

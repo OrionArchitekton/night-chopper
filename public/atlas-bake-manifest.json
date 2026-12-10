@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-25T20:39:42Z",
+  "generatedAt": "2026-12-10T05:24:28Z",
   "host": "atlas-01",
   "blenderVersion": "5.2.2 LTS",
   "blenderBuildHash": "d13f752e3b9c",
@@ -154,19 +154,19 @@
   "gp01Summary": {
     "lod0Count": 17,
     "lod1Count": 17,
-    "totalBytes": 5961512
+    "totalBytes": 6252484
   },
   "assets": [
     {
       "path": "public/gp01/airplane-kyrie.glb",
       "bytes": 163008,
-      "sha256": "0b0b0f825d98141f9b690eced8e8c7503679e89dee3fe2e355669932e4cf47c4",
+      "sha256": "09a28b64e9ae967350991242bca3ecafcc86cf0f778cbc5c2ec696558625f47b",
       "tris": 4146
     },
     {
       "path": "public/gp01/airplane-niko.glb",
       "bytes": 153200,
-      "sha256": "ee882f95554914fca1a1d0ed5eeabb0bf3eb5650fde07fffc6222686574c2fec",
+      "sha256": "02a4a64c026bf85bfbb29f0d1089c28f34e8426e071cd80854328ac3ecdbd16d",
       "tris": 3924
     },
     {
@@ -249,26 +249,26 @@
     },
     {
       "path": "public/gp01/helicopter-kyrie.glb",
-      "bytes": 179820,
-      "sha256": "d1a91931ab85a522f4b7ec8198d892241ef7667c05dd534e8860f1514a5e6637",
+      "bytes": 179824,
+      "sha256": "c15418a2ee469252142692b49af2679d4758e036b314c735a37299cb9de6061c",
       "tris": 3744
     },
     {
       "path": "public/gp01/helicopter-niko.glb",
-      "bytes": 180716,
-      "sha256": "5a019e4762ffbeaf07e4463a99fdd61146cde23fe3433b801d706227a8348e5b",
+      "bytes": 180720,
+      "sha256": "4f874b8e729f956750ccaf9fc0950d86d45c5c2a39acbbb07b6995758d37eb44",
       "tris": 3904
     },
     {
       "path": "public/gp01/lod1/airplane-kyrie-lod1.glb",
-      "bytes": 99828,
-      "sha256": "90d35e9b5c13a65b5122a9acf4fd61df2286103cae45907931798cd28b55ead8",
+      "bytes": 99824,
+      "sha256": "9369c36b37950914185cf80d2808f41343f3a8edc91ec478247c233933a27526",
       "tris": 1840
     },
     {
       "path": "public/gp01/lod1/airplane-niko-lod1.glb",
       "bytes": 88196,
-      "sha256": "5b3ad0c8618d2b4835189e3ff04b4063dbce121ff967858dea966f0a371ac755",
+      "sha256": "29b030e1ffcf074331a5a3147813492caff1d3750a514c9b8c0b80c59b8e8e44",
       "tris": 1734
     },
     {
@@ -351,45 +351,45 @@
     },
     {
       "path": "public/gp01/lod1/helicopter-kyrie-lod1.glb",
-      "bytes": 110588,
-      "sha256": "e5e216ef62a9b8381c48218ef10e84f94961b4dea0acb922bede6f869010c5db",
+      "bytes": 110592,
+      "sha256": "789078c42772727166904549947bcd7d8fed04e18fee8a4cedd4e7404c971b26",
       "tris": 1730
     },
     {
       "path": "public/gp01/lod1/helicopter-niko-lod1.glb",
       "bytes": 111608,
-      "sha256": "6bc5766b34155ba7bc18cf31e5c14c77636ceca063846c4ad58f16eb85087f7b",
+      "sha256": "350d81802c876d5a082791ea7ada161f8416905a8d071ee2b41b59879c7c7f62",
       "tris": 1809
     },
     {
       "path": "public/gp01/tex/airplane-kyrie-albedo.webp",
-      "bytes": 53904,
-      "sha256": "792a7cc898f1035209d2c0e1b39a765b727e2527cc8b97d3d020409a2ce93886"
+      "bytes": 74204,
+      "sha256": "5b14d51fa6a20f9b211eee98865f2bc770534fd1c586e5ebb6586ced28cecf1c"
     },
     {
       "path": "public/gp01/tex/airplane-kyrie-normal.webp",
-      "bytes": 48452,
-      "sha256": "e1472ff65486f1edc2ae39c565e0f021142c6f86779ea9199d27e0a473b90bbc"
+      "bytes": 69824,
+      "sha256": "0ee14648c39d251116dabc10068cd2a38ebb67ebec55ae37182b308be61438cb"
     },
     {
       "path": "public/gp01/tex/airplane-kyrie-orm.webp",
-      "bytes": 63224,
-      "sha256": "8b4dbc1506d3f67992e93c230f9cb275c7613fa9edd70effabfdf01f5b9d8f5b"
+      "bytes": 90360,
+      "sha256": "94c50049bbe68e6e04b28fe7d403a1057e4cf032461464954b23db00d19eb95a"
     },
     {
       "path": "public/gp01/tex/airplane-niko-albedo.webp",
-      "bytes": 55424,
-      "sha256": "6a03cd492329b969cc8cb424815c913e3e7bef6264de7740384bc105bd0f937f"
+      "bytes": 77154,
+      "sha256": "145ce0be35479bf6db6d10fcf06fc61f0cd731c9df709d5d974cdcfac177601f"
     },
     {
       "path": "public/gp01/tex/airplane-niko-normal.webp",
-      "bytes": 44550,
-      "sha256": "801f958e065ae089a257d924d64c380c23f9cd3316017dafe375731034224e56"
+      "bytes": 64886,
+      "sha256": "be0b56b5ed1b7b8e376963a6d2085d891e1a78412659ea4e906323725b6e1208"
     },
     {
       "path": "public/gp01/tex/airplane-niko-orm.webp",
-      "bytes": 57764,
-      "sha256": "68d65cf4c58cadbdfd9bb5d4502a8fd0cf366568d84b1df3bb1613bbf53f5ed2"
+      "bytes": 81326,
+      "sha256": "ab842636db01f9046b17570a7a5805244468e270904c0d46cdd075e8cbd3a136"
     },
     {
       "path": "public/gp01/tex/boss-gunship-albedo.webp",
@@ -588,33 +588,33 @@
     },
     {
       "path": "public/gp01/tex/helicopter-kyrie-albedo.webp",
-      "bytes": 63516,
-      "sha256": "fb7050feffc0f528617f3877ed665fca146afba716431a375a1fbffb0a35d101"
+      "bytes": 85754,
+      "sha256": "078ba118a7f6f6c8e74bb4bd132cbf4ef0d8b4c3d0535b4b1bf5dfa28a99efe9"
     },
     {
       "path": "public/gp01/tex/helicopter-kyrie-normal.webp",
-      "bytes": 58334,
-      "sha256": "4675d9511a3aa32df4aeac6a26e0ead9b58f02b1064693e8d4b31b9891169dad"
+      "bytes": 84232,
+      "sha256": "ea878d9b5b0ab1aa636116c324207d8555d62b1176d6a3ab5d7fb9baff5a9ef2"
     },
     {
       "path": "public/gp01/tex/helicopter-kyrie-orm.webp",
-      "bytes": 82206,
-      "sha256": "1149040a308b88887ee500eccaa3f596caa60e46095b828efbd07faf29201684"
+      "bytes": 113424,
+      "sha256": "d29c2c55e8caecbd3048e3dbde369e3f83d0582b68453cce3f9fa65e37f5030b"
     },
     {
       "path": "public/gp01/tex/helicopter-niko-albedo.webp",
-      "bytes": 69178,
-      "sha256": "01cf7640361d165bf35c124db707a6d6a4b5e292e4583075e2da3c8860f359ca"
+      "bytes": 91754,
+      "sha256": "ef77ff7d66b0c943147bf2e39b62f481c659bfc9fc8ea83a9ad755c7e58c4bc4"
     },
     {
       "path": "public/gp01/tex/helicopter-niko-normal.webp",
-      "bytes": 56590,
-      "sha256": "e80a9b320afd82b70d2263bb7825ee58f23a1a417f9646a742b431399df11524"
+      "bytes": 80464,
+      "sha256": "09dd49c680e6822f200ea60a8787e5b6ff7f99074e6ed2cf6c2b41c57e59f561"
     },
     {
       "path": "public/gp01/tex/helicopter-niko-orm.webp",
-      "bytes": 77910,
-      "sha256": "e3ecdded0f7aa99f64f2dc5e4bbac80d1ade8b790fb58cddca7082f652989a44"
+      "bytes": 108634,
+      "sha256": "5c928271bc8072e91cfdd27b0570dc32e61de80b68f9ad20643cb2b378e83d62"
     },
     {
       "path": "public/atlas/crew-survivor.glb",
@@ -625,7 +625,7 @@
     {
       "path": "public/atlas/enemies/enemy-drone.glb",
       "bytes": 77548,
-      "sha256": "6794326ed9ada8e752926d0ac3eaf76120e6d46cb45fb0ebf6fbba920c2ff66a",
+      "sha256": "c3d43b5fe32ac136caa791bbf58627e8f1d0bea467cdb359a2cafbc384cbce09",
       "tris": 1500
     },
     {
@@ -636,20 +636,20 @@
     },
     {
       "path": "public/atlas/enemies/enemy-flak.glb",
-      "bytes": 52212,
-      "sha256": "3b3a0067d2caa6daea48e6464698298cd4fa2bcf546575cce144a3c48ba37497",
+      "bytes": 52208,
+      "sha256": "a18d0dd323da096b8ddc01ec08c50f5bcc72db4c68ca1595be4f3f507f796765",
       "tris": 1088
     },
     {
       "path": "public/atlas/enemies/enemy-gunship.glb",
-      "bytes": 61732,
-      "sha256": "f14d54e739af368b518bc8b0d435f1be9abcb3574d4561ee8b76d8a93af07224",
+      "bytes": 61736,
+      "sha256": "ea457f96946734fb7a90be306b10585f9fe85dbb46a67af4f9915096ec9abed5",
       "tris": 1208
     },
     {
       "path": "public/atlas/enemies/enemy-interceptor.glb",
       "bytes": 55248,
-      "sha256": "5adb0fe6687cc351df8992ec4ec7ab8b64ac0edeb0744ef0211c376796c87102",
+      "sha256": "5a9036f855149fde62179e0961e5ca91b32b386249299ffdb98f021ae90422e1",
       "tris": 1108
     },
     {
@@ -1104,23 +1104,23 @@
     },
     {
       "path": "public/atlas/tex/enemy-drone-albedo.webp",
-      "bytes": 22170,
-      "sha256": "d51745a5959c93a5175ef164bc38741585c9353a9759bda08fd03591af65920e"
+      "bytes": 22334,
+      "sha256": "aea83698016716c28fcde89fe236e4a479956ec5e983c4d578f2994a77bd0315"
     },
     {
       "path": "public/atlas/tex/enemy-drone-emissive.webp",
-      "bytes": 5978,
-      "sha256": "8f417bdd0b786fe36e12d7d6df959d7d7f8519c676f7fd9415778eca3e0e800c"
+      "bytes": 6034,
+      "sha256": "e1269d2694a65de0eb4874246207be0fabc39df7e5291943b549eabfc82cf0ef"
     },
     {
       "path": "public/atlas/tex/enemy-drone-normal.webp",
-      "bytes": 13802,
-      "sha256": "c558fe63c05e9e85e85a362bedbe204b023d80982ea7d87e0c3ac781e6d8886e"
+      "bytes": 13752,
+      "sha256": "098e9cb530c52acd089ed2b29675d935e8fdf41f9c1d9d30343df8b2ec4a3c4f"
     },
     {
       "path": "public/atlas/tex/enemy-drone-orm.webp",
-      "bytes": 46026,
-      "sha256": "7144225f8bb9eba83e08f2ab25aeb788794a065b6cc813c8921cd9c41c6f8c7a"
+      "bytes": 46152,
+      "sha256": "3a57f17f4feb1f88211a49d8ed9903fcf3c7c3e4bf439d675ceafa071f702ee1"
     },
     {
       "path": "public/atlas/tex/enemy-dropship-albedo.webp",
@@ -1144,63 +1144,63 @@
     },
     {
       "path": "public/atlas/tex/enemy-flak-albedo.webp",
-      "bytes": 27118,
-      "sha256": "7ead9eb153bc34c8a3acf8cca358f3cfdc2085c81e54892bd5df54c50529e920"
+      "bytes": 27678,
+      "sha256": "f7248181df89fd5e017225422573b11963a0ec883c3e2812651396eeb3a1ac7c"
     },
     {
       "path": "public/atlas/tex/enemy-flak-emissive.webp",
-      "bytes": 2626,
-      "sha256": "67b09fbd89df7519576128341d98a4794a5f42711daedb54cb5d80dfb3508ce0"
+      "bytes": 2622,
+      "sha256": "3a5d9229a6967a0707bf835a8d2c7f23d0028a49281636d6b7de9b2c970d26c9"
     },
     {
       "path": "public/atlas/tex/enemy-flak-normal.webp",
-      "bytes": 20908,
-      "sha256": "e0f8ccdcf064af1a136f651921fdbed69908bb64defca40b93bbc446da541720"
+      "bytes": 20760,
+      "sha256": "bb2fa5564d765b148a564f62c9619179d27555227a800cadc1177414b23ba4ce"
     },
     {
       "path": "public/atlas/tex/enemy-flak-orm.webp",
-      "bytes": 44190,
-      "sha256": "10c52196f07036cf8aeebc19ef43d11b9c93422d43dcc3b47639736613c0c3d0"
+      "bytes": 49202,
+      "sha256": "605571815ba091fc493e52b0295b8f510b7d36bb37355b0e9e4b39fde500712f"
     },
     {
       "path": "public/atlas/tex/enemy-gunship-albedo.webp",
-      "bytes": 19274,
-      "sha256": "d078a34a2671c461f60d04824fa4b3377e4ff700bb66d6654884cb4be80b1bb0"
+      "bytes": 19618,
+      "sha256": "dd811e6665f44c27ec92d1059b74c0be4f47617b1b80a20480edf4f97c6a9da5"
     },
     {
       "path": "public/atlas/tex/enemy-gunship-emissive.webp",
-      "bytes": 3928,
-      "sha256": "dafde6d9dde93ce71343aeb7f4239c32bd6fefb3ad57cb443ea793191af3afed"
+      "bytes": 3932,
+      "sha256": "1b2d404660d7eed50156a61c8370e95b840a73df32f791e13d340629bede62d5"
     },
     {
       "path": "public/atlas/tex/enemy-gunship-normal.webp",
-      "bytes": 14470,
-      "sha256": "4092a359fb8b00ac04e1bbd5096b68e608ccd09f37e3d999e03affc5e67f578b"
+      "bytes": 14538,
+      "sha256": "9dfb946cd61a7ae23f456e2f9f6f97e73cb14fc5626e22dc091e3ff4538b8e31"
     },
     {
       "path": "public/atlas/tex/enemy-gunship-orm.webp",
-      "bytes": 41434,
-      "sha256": "0dbc10a32bce69692a3992a7b0d1fcb1ec250fd58fe89de0bb9acedc3f0d47ea"
+      "bytes": 41342,
+      "sha256": "2cff0c7002f6f759a2261d58b535b3792ac29a0357c4798fa54f5c777eee8d61"
     },
     {
       "path": "public/atlas/tex/enemy-interceptor-albedo.webp",
-      "bytes": 17688,
-      "sha256": "51a5c743c302330a9faa9e0df5e14225908ab923cc270c6986b1462e0bb96db5"
+      "bytes": 17934,
+      "sha256": "afba60f32db7b43769853b1e9a7ac58d7f2a124a35509ea84cebaf1c9d5cfbd4"
     },
     {
       "path": "public/atlas/tex/enemy-interceptor-emissive.webp",
-      "bytes": 3634,
-      "sha256": "460184ee9e202d79285698e269274f621e259167760dd2f8d97ec100678a41b5"
+      "bytes": 3654,
+      "sha256": "716728c14f628a5afb98a7ac485baada6e266524410c76aa7fca7807aec0b4aa"
     },
     {
       "path": "public/atlas/tex/enemy-interceptor-normal.webp",
-      "bytes": 15724,
-      "sha256": "1d098f33c7f2d31a0b6d9cecfafc488b72dff5137218c2528de7b6e92719dd88"
+      "bytes": 15768,
+      "sha256": "fc8c049bc983fd3e43454743b1037d476dec0b2023f03903bf47eae861b43bf0"
     },
     {
       "path": "public/atlas/tex/enemy-interceptor-orm.webp",
-      "bytes": 39218,
-      "sha256": "5ea4a66b7eaf5b7e014f7884b7450dcf01e6f29e12ca1bd5600d226b61d2e184"
+      "bytes": 39496,
+      "sha256": "034f5e351bc7248e11a781d209d728ceacd3b81976cdc2282739f8b3b1f6f152"
     },
     {
       "path": "public/atlas/tex/enemy-jammer-albedo.webp",
