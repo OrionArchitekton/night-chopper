@@ -449,7 +449,7 @@ test('PR50-F11: install_uncle_dan_voice.sh uses private mktemp workspace, 0600 u
   assert.match(script, /mktemp -d \/tmp\/night-chopper-voice-XXXXXX/);
   assert.match(script, /chmod 700/);
   assert.match(script, /--chmod=F600/);
-  assert.match(script, /trap cleanup_all EXIT INT TERM/);
+  assert.match(script, /trap cleanup_all EXIT/);
   assert.match(script, /LOCAL_STAGE=/);
   assert.match(script, /rollback_local/);
   assert.doesNotThrow(() => execFileSync('bash', ['-n', scriptPath], { stdio: 'pipe' }), 'shell script must pass bash -n');
@@ -1664,4 +1664,210 @@ print("MUSIC_SIGINT_ROLLBACK_OK")
 `;
   const musicOut = execFileSync('python3', ['-c', musicPy], { encoding: 'utf8' });
   assert.match(musicOut, /MUSIC_SIGINT_ROLLBACK_OK/);
+});
+
+test('PR50-C8-1: ACE-Step music stem playback suppresses colliding procedural sequencer notes while keeping fallback intact', async () => {
+  const { AudioEngine } = await import('../src/audio.js');
+  const engine = new AudioEngine();
+  let stepsScheduled = 0;
+  engine.unlocked = true;
+  engine.muted = false;
+  engine.paused = false;
+  engine._hidden = false;
+  engine.musicEnabled = true;
+  engine.context = { state: 'running', currentTime: 10.0 };
+  const fakeNode = () => ({ gain: { value: 0 }, frequency: { value: 0 } });
+  engine.rotorBus = fakeNode();
+  engine.weatherBus = fakeNode();
+  engine.musicBus = fakeNode();
+  engine._rotor = {
+    body: fakeNode(), sub: fakeNode(), blade: fakeNode(),
+    bodyGain: fakeNode(), subGain: fakeNode(), bladeDepth: fakeNode(),
+    airFilter: fakeNode(), airGain: fakeNode(),
+    turbine: fakeNode(), turbineFilter: fakeNode(), turbineGain: fakeNode(),
+  };
+  engine._nextStepTime = 10.0;
+  engine._scoreStep = () => { stepsScheduled++; };
+  engine._stopVoices = () => {};
+  engine._syncOutput = () => {};
+  engine._target = () => {};
+
+  // Case A: Stems available and playing -> procedural sequencer MUST schedule 0 notes
+  const volumes = {};
+  engine.samples = {
+    ready: true,
+    has: id => id === 'score_mission_loop' || id === 'score_boss_loop' || id === 'score_hangar_loop',
+    startLoop: id => ({ setVolume: v => { volumes[id] = v; }, setRate: () => {} }),
+  };
+  engine._suiteMode = 'mission';
+  engine._bossActive = false;
+  engine.update(1 / 60);
+  assert.equal(engine._activeMusicStem, 'score_mission_loop');
+  assert.equal(stepsScheduled, 0, 'Procedural music sequencer must stay silent while ACE-Step stem is playing');
+
+  // Case B: Stems unavailable -> procedural sequencer cleanly falls back and schedules notes
+  engine.samples = { ready: false, has: () => false };
+  engine._sampleLoops = {};
+  engine._nextStepTime = 10.0;
+  engine.update(1 / 60);
+  assert.equal(engine._activeMusicStem, null);
+  assert.ok(stepsScheduled > 0, 'Procedural music sequencer must run as fallback when stems are unavailable');
+});
+
+test('PR50-C8-2: mid-sortie keyboard drop-in preserves P1 active gamepad instead of stealing it for P2', () => {
+  const mkBtn = pressed => ({ pressed, value: pressed ? 1 : 0 });
+  const pad0 = {
+    index: 0, connected: true, axes: [0.85, 0, 0, 0],
+    buttons: Array.from({ length: 16 }, () => mkBtn(false)),
+  };
+  const savedNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { getGamepads: () => [pad0] },
+  });
+  const input = new FlightInput(null);
+  try {
+    input.setEnabled(true);
+    // P1 flies solo with gamepad 0
+    const soloSample = input.sample(null, 1 / 60);
+    assert.ok(soloSample.moveX > 0.5, 'P1 must steer with gamepad 0 before drop-in');
+    assert.equal(input.gamepadActive, true);
+
+    // P2 drops in on keyboard -> P1 MUST keep gamepad 0!
+    input.coopActive = true;
+    const slots = input.resolveCoopGamepadSlots([pad0]);
+    assert.equal(slots.p1Pad, pad0, 'Keyboard drop-in must preserve P1 active gamepad');
+    assert.equal(slots.p2Pad, null, 'Lone gamepad already active on P1 must not be stolen by P2');
+    const coopP1Sample = input.sample(null, 1 / 60);
+    assert.ok(coopP1Sample.moveX > 0.5, 'P1 must keep steering with gamepad 0 after P2 keyboard drop-in');
+  } finally {
+    input.dispose();
+    if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav);
+    else delete globalThis.navigator;
+  }
+});
+
+test('PR50-C8-3: when shot #1 downs P2 on a tick, shot #2 on the same tick passes through to P1 behind P2', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  game.enemies = [];
+  game.player.x = 0; game.player.y = 18; game.player.z = 12;
+  game.player.invulnerable = 0; game.player.shield = 0; game.player.hp = 100;
+  game.player2.x = 0; game.player2.y = 18; game.player2.z = 6;
+  game.player2.invulnerable = 0; game.player2.shield = 0; game.player2.hp = 10;
+  // Two enemy shots in the same tick heading +Z through P2 (z=6) toward P1 (z=12)
+  game.shots = [
+    { id: 93001, enemy: true, x: 0, y: 18, z: 3, vx: 0, vy: 0, vz: 300, speed: 300, angle: Math.PI, pitch: 0, life: 1, damage: 25, dead: false },
+    { id: 93002, enemy: true, x: 0, y: 18, z: 3, vx: 0, vy: 0, vz: 300, speed: 300, angle: Math.PI, pitch: 0, life: 1, damage: 20, dead: false },
+  ];
+  game.updateShots(0.05, { x: 0, y: 18, z: 12 }, { x: 0, y: 18, z: 6 });
+  assert.equal(game.player2.downed, true, 'Shot #1 must down P2');
+  assert.ok(game.player.hp < 100, `Shot #2 must pass through newly-downed P2 to hit P1 (P1 hp=${game.player.hp})`);
+});
+
+test('PR50-C8-4: P2 perfect hover pickup on Canal moving survivor completes accepted Precision Pickup contract', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 1 });
+  game.acceptContract();
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  game.enemies = [];
+  const moving = game.rescues.find(r => r.platform && r.status === 'waiting' && !game.isRescueLocked(r));
+  assert.ok(moving, 'expected moving rescue site on Canal');
+  moving.evacuees = 1;
+  moving.remainingEvacuees = 1;
+  // Match moving platform position and velocity cleanly for a perfect P2 hover pickup
+  for (let i = 0; i < 120 && moving.status === 'waiting'; i++) {
+    game.updateMovingRescues(1 / 60);
+    game.player2.x = moving.x;
+    game.player2.z = moving.z;
+    game.player2.y = (moving.y ?? 2) + 6;
+    game.player2.vx = moving.vx;
+    game.player2.vz = moving.vz;
+    stepCoopTick(game, 1 / 60, { p1: {}, p2: { hasLiveInput: true } }, { phase: 'post' });
+  }
+  assert.equal(moving.status, 'aboard');
+  assert.equal(game.contract.status, 'complete', 'Clean moving pickup by P2 must complete Canal Precision Pickup contract');
+});
+
+test('PR50-C8-5 & C8-6: SIGTERM rolls back Python audio publish under lock, and voice installer INT/TERM traps exit cleanly via EXIT rollback', () => {
+  // C8-5: Real SIGTERM delivered to process right between stem #1 replace and manifest write restores pre-publish digests
+  const sigtermPy = `
+import importlib.util, os, signal, tempfile, pathlib
+spec = importlib.util.spec_from_file_location("bms", ${JSON.stringify(path.join(REPO_ROOT, 'dev', 'audio_bake', 'build_music_stems.py'))})
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+with tempfile.TemporaryDirectory() as td:
+    root = pathlib.Path(td)
+    audio = root / "audio"
+    audio.mkdir()
+    stem_live = audio / "score_hangar_loop.ogg"
+    stem_live.write_bytes(b"PRE_PUBLISH_STEM")
+    manifest = audio / "manifest.json"
+    manifest.write_text('{"pre": 1}', encoding="utf-8")
+    prov = root / "AUDIO-PROVENANCE.md"
+    prov.write_text("PRE_PROV", encoding="utf-8")
+    staged = root / "staged.ogg"
+    staged.write_bytes(b"POST_PUBLISH_STEM")
+    mod.AUDIO_DIR = audio
+    mod.MANIFEST_PATH = manifest
+    mod.PROVENANCE_PATH = prov
+    real_write = mod._atomic_write_bytes
+    def term_before_manifest(dest, data):
+        if dest == manifest:
+            os.kill(os.getpid(), signal.SIGTERM)
+        return real_write(dest, data)
+    mod._atomic_write_bytes = term_before_manifest
+    exited = None
+    try:
+        mod._publish_staged_bank([(staged, stem_live)], '{"post": 2}', "POST_PROV", root / "backup")
+        raise RuntimeError("expected SystemExit(143) on SIGTERM")
+    except SystemExit as e:
+        exited = e.code
+    assert exited == 143, f"expected exit 143, got {exited}"
+    assert stem_live.read_bytes() == b"PRE_PUBLISH_STEM", "SIGTERM failed to roll back stem!"
+    assert manifest.read_text(encoding="utf-8") == '{"pre": 1}'
+    assert prov.read_text(encoding="utf-8") == "PRE_PROV"
+print("SIGTERM_ROLLBACK_OK")
+`;
+  const sigOut = execFileSync('python3', ['-c', sigtermPy], { encoding: 'utf8' });
+  assert.match(sigOut, /SIGTERM_ROLLBACK_OK/);
+
+  // C8-6: Verify install_uncle_dan_voice.sh exits 143 (never prints DONE) when TERM fires during publish
+  const shSrc = fs.readFileSync(path.join(REPO_ROOT, 'dev', 'audio_bake', 'install_uncle_dan_voice.sh'), 'utf8');
+  assert.match(shSrc, /trap 'exit 130' INT/);
+  assert.match(shSrc, /trap 'exit 143' TERM/);
+  assert.match(shSrc, /trap cleanup_all EXIT/);
+  const termHarness = `
+set -euo pipefail
+TMPD=$(mktemp -d)
+ORIG="$TMPD/live"
+BAK="$TMPD/bak"
+mkdir -p "$ORIG" "$BAK"
+echo "OLD_BANK" > "$ORIG/manifest.json"
+cp "$ORIG/manifest.json" "$BAK/manifest.json"
+PUBLISH_IN_PROGRESS=1
+cleanup_all() {
+  if [[ "$PUBLISH_IN_PROGRESS" -eq 1 ]]; then
+    cp "$BAK/manifest.json" "$ORIG/manifest.json"
+    PUBLISH_IN_PROGRESS=0
+  fi
+  rm -rf "$BAK"
+}
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap cleanup_all EXIT
+echo "NEW_BANK" > "$ORIG/manifest.json"
+kill -TERM $$
+echo "DONE_SHOULD_NOT_PRINT"
+`;
+  let caught = null;
+  try {
+    execFileSync('bash', ['-c', termHarness], { encoding: 'utf8' });
+  } catch (err) {
+    caught = err;
+  }
+  assert.ok(caught, 'SIGTERM harness must exit non-zero');
+  assert.equal(caught.status, 143);
+  assert.equal(String(caught.stdout || '').includes('DONE_SHOULD_NOT_PRINT'), false, 'Script must never resume to print DONE after SIGTERM');
 });

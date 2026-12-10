@@ -70,7 +70,9 @@ cleanup_all() {
     rm -rf -- "${LOCAL_BACKUP}" >/dev/null 2>&1 || true
   fi
 }
-trap cleanup_all EXIT INT TERM
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap cleanup_all EXIT
 
 echo "[1/6] Preparing private temporary workspaces..."
 LOCAL_STAGE="$(mktemp -d)"

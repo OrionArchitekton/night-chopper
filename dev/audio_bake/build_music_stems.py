@@ -14,6 +14,7 @@ and instrument cues, while enforcing Gate 1 invariants:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -21,6 +22,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -357,6 +359,18 @@ def _atomic_write_bytes(dest: Path, data: bytes) -> None:
         raise
 
 
+@contextlib.contextmanager
+def _sigterm_to_exit():
+    def _handle(signum, _frame):
+        raise SystemExit(128 + signum)
+    prev = signal.getsignal(signal.SIGTERM)
+    signal.signal(signal.SIGTERM, _handle)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, prev)
+
+
 def _publish_staged_bank(staged_files: list[tuple[Path, Path]], manifest_text: str, prov_text: str, backup_dir: Path) -> None:
     targets: list[tuple[Path, bytes]] = [(dest, src.read_bytes()) for src, dest in staged_files]
     targets.append((MANIFEST_PATH, manifest_text.encode("utf-8")))
@@ -372,19 +386,26 @@ def _publish_staged_bank(staged_files: list[tuple[Path, Path]], manifest_text: s
         else:
             backups.append((dest, None))
 
-    try:
-        for dest, payload in targets:
-            _atomic_write_bytes(dest, payload)
-    except BaseException:
-        for dest, snap in reversed(backups):
+    with _sigterm_to_exit():
+        try:
+            for dest, payload in targets:
+                _atomic_write_bytes(dest, payload)
+        except BaseException:
+            prev_term = signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            prev_int = signal.signal(signal.SIGINT, signal.SIG_IGN)
             try:
-                if snap is not None and snap.exists():
-                    _atomic_write_bytes(dest, snap.read_bytes())
-                elif dest.exists():
-                    dest.unlink(missing_ok=True)
-            except BaseException:
-                pass
-        raise
+                for dest, snap in reversed(backups):
+                    try:
+                        if snap is not None and snap.exists():
+                            _atomic_write_bytes(dest, snap.read_bytes())
+                        elif dest.exists():
+                            dest.unlink(missing_ok=True)
+                    except BaseException:
+                        pass
+            finally:
+                signal.signal(signal.SIGTERM, prev_term)
+                signal.signal(signal.SIGINT, prev_int)
+            raise
 
 
 def main() -> None:

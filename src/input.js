@@ -535,9 +535,12 @@ export class FlightInput {
   set coopActive(value) {
     const next = Boolean(value);
     if (next === this._coopActive) return;
+    const preserveP1Pad = next && (this.gamepadActive || this.mode === 'gamepad') && this._activeGamepadIndex >= 0
+      ? this._activeGamepadIndex
+      : null;
     this._coopActive = next;
     this._coopPadSlots = null;
-    if (next) this.resolveCoopGamepadSlots();
+    if (next) this.resolveCoopGamepadSlots(globalThis.navigator?.getGamepads?.(), preserveP1Pad);
   }
 
   getActiveP1KeySet() {
@@ -553,7 +556,7 @@ export class FlightInput {
     return out;
   }
 
-  resolveCoopGamepadSlots(pads = globalThis.navigator?.getGamepads?.()) {
+  resolveCoopGamepadSlots(pads = globalThis.navigator?.getGamepads?.(), preserveP1Id = null) {
     const connected = [];
     if (pads) {
       for (let idx = 0; idx < pads.length; idx++) {
@@ -570,9 +573,17 @@ export class FlightInput {
     }
     if (!this._coopPadSlots) {
       if (connected.length >= 2) {
-        this._coopPadSlots = { p1Id: connected[0].id, p2Id: connected[1].id };
+        if (preserveP1Id != null && connected.some(c => c.id === preserveP1Id)) {
+          const other = connected.find(c => c.id !== preserveP1Id);
+          this._coopPadSlots = { p1Id: preserveP1Id, p2Id: other ? other.id : null };
+        } else {
+          this._coopPadSlots = { p1Id: connected[0].id, p2Id: connected[1].id };
+        }
       } else if (connected.length === 1) {
-        this._coopPadSlots = { p1Id: null, p2Id: connected[0].id };
+        const keepOnP1 = preserveP1Id != null && connected[0].id === preserveP1Id;
+        this._coopPadSlots = keepOnP1
+          ? { p1Id: connected[0].id, p2Id: null }
+          : { p1Id: null, p2Id: connected[0].id };
       }
     } else {
       if (this._coopPadSlots.p1Id == null) {

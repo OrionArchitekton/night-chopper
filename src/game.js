@@ -1623,7 +1623,7 @@ export class FlightGame {
           const t=sphereEntry(start,s,p,previousPlayer,p.shield>0?5:2.5);
           if(t<first){first=t;victim=p;}
         }
-        if(p2Live){
+        if(p2Live&&!p2Live.downed){
           const t2=sphereEntry(start,s,p2Live,previousPlayer2||p2Live,p2Live.shield>0?5:2.5);
           if(t2<first){first=t2;victim=p2Live;}
         }

@@ -21,6 +21,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -412,6 +413,11 @@ def main(argv: list[str] | None = None) -> None:
                     shutil.copy2(PROVENANCE_PATH, backup_dir / "AUDIO-PROVENANCE.md")
 
                 new_names = {c["file"] for c in clips_meta}
+
+                def _raise_sigterm(signum, _frame):
+                    raise SystemExit(128 + signum)
+
+                prev_term_handler = signal.signal(signal.SIGTERM, _raise_sigterm)
                 try:
                     for c in clips_meta:
                         fname = c["file"]
@@ -434,22 +440,29 @@ def main(argv: list[str] | None = None) -> None:
                     if verify_script.exists() and (RADIO_DIR.parent / "manifest.json").exists() and RADIO_DIR.resolve() == (ROOT_DIR / "public" / "audio" / "radio").resolve():
                         subprocess.run([sys.executable, str(verify_script)], check=True)
                 except BaseException:
-                    for tmp_left in RADIO_DIR.glob(".*.tmp.*"):
-                        tmp_left.unlink(missing_ok=True)
-                    for cur in list(RADIO_DIR.glob("*.ogg")):
-                        if cur.name not in had_radio_files:
-                            cur.unlink(missing_ok=True)
-                    for fname, snap in had_radio_files.items():
-                        shutil.copy2(snap, RADIO_DIR / fname)
-                    if had_manifest:
-                        shutil.copy2(backup_dir / "manifest.json", RADIO_MANIFEST_PATH)
-                    elif RADIO_MANIFEST_PATH.exists():
-                        RADIO_MANIFEST_PATH.unlink(missing_ok=True)
-                    if had_provenance:
-                        shutil.copy2(backup_dir / "AUDIO-PROVENANCE.md", PROVENANCE_PATH)
-                    elif PROVENANCE_PATH.exists():
-                        PROVENANCE_PATH.unlink(missing_ok=True)
+                    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                    prev_int = signal.signal(signal.SIGINT, signal.SIG_IGN)
+                    try:
+                        for tmp_left in RADIO_DIR.glob(".*.tmp.*"):
+                            tmp_left.unlink(missing_ok=True)
+                        for cur in list(RADIO_DIR.glob("*.ogg")):
+                            if cur.name not in had_radio_files:
+                                cur.unlink(missing_ok=True)
+                        for fname, snap in had_radio_files.items():
+                            shutil.copy2(snap, RADIO_DIR / fname)
+                        if had_manifest:
+                            shutil.copy2(backup_dir / "manifest.json", RADIO_MANIFEST_PATH)
+                        elif RADIO_MANIFEST_PATH.exists():
+                            RADIO_MANIFEST_PATH.unlink(missing_ok=True)
+                        if had_provenance:
+                            shutil.copy2(backup_dir / "AUDIO-PROVENANCE.md", PROVENANCE_PATH)
+                        elif PROVENANCE_PATH.exists():
+                            PROVENANCE_PATH.unlink(missing_ok=True)
+                    finally:
+                        signal.signal(signal.SIGINT, prev_int)
                     raise
+                finally:
+                    signal.signal(signal.SIGTERM, prev_term_handler)
             finally:
                 fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
     print(f"Built {len(clips_meta)} VHF radio clips | totalBytes={total_bytes} B | maxTruePeakDbtp={max_tp:.2f} dBTP")

@@ -16,6 +16,7 @@ public/licenses/AUDIO-PROVENANCE.md with verified SHA-256 checksums.
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -23,6 +24,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -1186,6 +1188,10 @@ def build_all(verify: bool = True) -> dict:
                 if had_provenance:
                     shutil.copy2(PROVENANCE_PATH, backup_dir / "AUDIO-PROVENANCE.md")
 
+                def _raise_sigterm(signum, _frame):
+                    raise SystemExit(128 + signum)
+
+                prev_term_handler = signal.signal(signal.SIGTERM, _raise_sigterm)
                 try:
                     for cue_id in owned_ids:
                         tmp_target = OUT_DIR / f".{cue_id}.ogg.tmp.{os.getpid()}"
@@ -1208,27 +1214,34 @@ def build_all(verify: bool = True) -> dict:
                     if verify and verify_script.exists() and OUT_DIR.resolve() == (ROOT_DIR / "public" / "audio").resolve():
                         subprocess.run([sys.executable, str(verify_script)], check=True)
                 except BaseException:
-                    for cue_id in owned_ids:
-                        tmp_target = OUT_DIR / f".{cue_id}.ogg.tmp.{os.getpid()}"
-                        if tmp_target.exists():
-                            tmp_target.unlink()
-                        live_ogg = OUT_DIR / f"{cue_id}.ogg"
-                        if cue_id in backed_up_cues:
-                            shutil.copy2(backup_dir / f"{cue_id}.ogg", live_ogg)
-                        elif live_ogg.exists():
-                            live_ogg.unlink()
-                    tmp_manifest = OUT_DIR / f".manifest.json.tmp.{os.getpid()}"
-                    if tmp_manifest.exists():
-                        tmp_manifest.unlink()
-                    if had_manifest:
-                        shutil.copy2(backup_dir / "manifest.json", MANIFEST_PATH)
-                    elif MANIFEST_PATH.exists():
-                        MANIFEST_PATH.unlink()
-                    if had_provenance:
-                        shutil.copy2(backup_dir / "AUDIO-PROVENANCE.md", PROVENANCE_PATH)
-                    elif PROVENANCE_PATH.exists():
-                        PROVENANCE_PATH.unlink()
+                    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+                    prev_int = signal.signal(signal.SIGINT, signal.SIG_IGN)
+                    try:
+                        for cue_id in owned_ids:
+                            tmp_target = OUT_DIR / f".{cue_id}.ogg.tmp.{os.getpid()}"
+                            if tmp_target.exists():
+                                tmp_target.unlink()
+                            live_ogg = OUT_DIR / f"{cue_id}.ogg"
+                            if cue_id in backed_up_cues:
+                                shutil.copy2(backup_dir / f"{cue_id}.ogg", live_ogg)
+                            elif live_ogg.exists():
+                                live_ogg.unlink()
+                        tmp_manifest = OUT_DIR / f".manifest.json.tmp.{os.getpid()}"
+                        if tmp_manifest.exists():
+                            tmp_manifest.unlink()
+                        if had_manifest:
+                            shutil.copy2(backup_dir / "manifest.json", MANIFEST_PATH)
+                        elif MANIFEST_PATH.exists():
+                            MANIFEST_PATH.unlink()
+                        if had_provenance:
+                            shutil.copy2(backup_dir / "AUDIO-PROVENANCE.md", PROVENANCE_PATH)
+                        elif PROVENANCE_PATH.exists():
+                            PROVENANCE_PATH.unlink()
+                    finally:
+                        signal.signal(signal.SIGINT, prev_int)
                     raise
+                finally:
+                    signal.signal(signal.SIGTERM, prev_term_handler)
             finally:
                 fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
     return manifest

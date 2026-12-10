@@ -2131,7 +2131,10 @@ export class AudioEngine {
   }
 
   _syncSampleLoops({ active, blend, speed, boost, climbFactor, bankLoad, groundWarmth, stealthDamp, winching, winchLoad, spoolGain = 1, spoolPitch = 1, flutterPitch = 1 }) {
-    if (!this.samples || !this.samples.ready || !this._canPlay()) return;
+    if (!this.samples || !this.samples.ready || !this._canPlay()) {
+      this._activeMusicStem = null;
+      return;
+    }
     const ensureLoop = (slot, cueId, targetBus) => {
       if (!this._sampleLoops[slot] && this.samples.has(cueId)) {
         const handle = this.samples.startLoop(cueId, targetBus, { slot, volume: 0, rate: 1 });
@@ -2188,6 +2191,7 @@ export class AudioEngine {
         this._sampleLoops[`district:${cueId}`].setVolume(0, 0.25);
       }
     }
+    let activeMusicStem = null;
     const targetMusicStem = this.musicEnabled
       ? ((this._suiteMode === 'hangar' || this._harmony?.beatless)
         ? 'score_hangar_loop'
@@ -2199,11 +2203,14 @@ export class AudioEngine {
         if (handle) {
           const stemGain = stemId === 'score_hangar_loop' ? 0.68 : (stemId === 'score_boss_loop' ? 0.84 : 0.76);
           handle.setVolume(stemGain, 0.55);
+          activeMusicStem = stemId;
         }
       } else if (this._sampleLoops[`music:${stemId}`]) {
         this._sampleLoops[`music:${stemId}`].setVolume(0, 0.45);
       }
     }
+    if (activeMusicStem && !this._activeMusicStem) this._stopVoices('music');
+    this._activeMusicStem = activeMusicStem;
   }
 
   _canPlay() {
@@ -2444,7 +2451,7 @@ export class AudioEngine {
       this._target(this.musicFilter.frequency, duckCutoff, 0.25);
     }
 
-    if (!this.musicEnabled) return;
+    if (!this.musicEnabled || this._activeMusicStem) return;
     const now = this.context.currentTime;
     // Long frames resume at the next note rather than scheduling missed beats.
     if (this._nextStepTime < now - 0.2) this._nextStepTime = now + 0.03;

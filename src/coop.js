@@ -674,28 +674,43 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
           : (p2.y >= (r.y ?? 2) + 1.5 && p2.y <= (r.y ?? 2) + 22);
         const relSpeed = Math.hypot((p2.vx || 0) - (r.vx || 0), (p2.vz || 0) - (r.vz || 0));
         if (dist(p2, r) <= 10.5 && inAltBand && relSpeed < 10.5) {
+          if (r.p2AttemptHp == null) r.p2AttemptHp = p2.hp;
+          if (r.attemptDamage == null) r.attemptDamage = game.damageTaken || 0;
           r.progress = Math.min(1, (r.progress || 0) + dt * 0.85);
           if (r.progress >= 1) {
             const avail = Math.max(1, Math.floor(r.remainingEvacuees ?? r.evacuees ?? 1));
             const boarded = Math.min(avail, maxBoard);
+            const firstBoardHere = !r._shelterBonusAwarded;
+            r._shelterBonusAwarded = true;
+            const perfect = Boolean(
+              firstBoardHere && r.platform && dist(p2, r) <= 2.8 && relSpeed < 2.2
+              && p2.hp >= (r.p2AttemptHp ?? p2.hp)
+              && (game.damageTaken || 0) === (r.attemptDamage ?? (game.damageTaken || 0))
+            );
+            const perfectMoving = Boolean(perfect && ((r.vx || 0) !== 0 || (r.vz || 0) !== 0));
             r.remainingEvacuees = Math.max(0, avail - boarded);
             const cleared = r.remainingEvacuees <= 0;
             r.status = cleared ? 'aboard' : 'waiting';
             r.visibleSurvivors = cleared ? 0 : r.remainingEvacuees;
-            if (!cleared) r.progress = 0;
+            if (!cleared) { r.progress = 0; r.p2AttemptHp = null; }
             r.p2Aboard = (r.p2Aboard || 0) + boarded;
             p2.cargo = (p2.cargo || 0) + boarded;
             game.cargo = (game.cargo || 0) + boarded;
             game.totalRescued = (game.totalRescued || 0) + boarded;
             game.coopStats.p2.rescues += boarded;
             const pts = game._addScore ? game._addScore(boarded * (link.active ? 800 : 700)) : 700;
+            if (perfect) {
+              game._addScore?.(250);
+              game.perfectRescues = (game.perfectRescues || 0) + 1;
+              game.missionPerfectRescues = (game.missionPerfectRescues || 0) + 1;
+            }
             game.syncSarState?.();
             game.emit('rescue', {
-              x: r.x, y: (r.y ?? 2) + 3, z: r.z, points: pts, player: 2, boarded,
+              x: r.x, y: (r.y ?? 2) + 3, z: r.z, points: pts, player: 2, boarded, perfect,
               text: `${p2.callsign || 'BLUEJAY'} RESCUED ${boarded} CREW! (${game.rescuedCount}/${game.totalRescues})`,
             });
             if (cleared) {
-              game.recordShelterCleared?.(r, false);
+              game.recordShelterCleared?.(r, perfectMoving);
             }
             if (game.rescuedCount === game.totalRescues) {
               game.completeMission?.();
