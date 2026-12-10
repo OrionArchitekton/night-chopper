@@ -20,7 +20,9 @@ import fcntl
 import hashlib
 import json
 import math
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1064,25 +1066,15 @@ def _write_provenance(manifest: dict, owned_ids: set[str]) -> None:
             "",
         ]
     )
-    PROVENANCE_PATH.write_text("\n".join(lines) + existing_tail, encoding="utf-8")
+    PROVENANCE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp_prov = PROVENANCE_PATH.parent / f".{PROVENANCE_PATH.name}.tmp.{os.getpid()}"
+    tmp_prov.write_text("\n".join(lines) + existing_tail, encoding="utf-8")
+    os.replace(tmp_prov, PROVENANCE_PATH)
 
 
-def build_all() -> dict:
+def build_all(verify: bool = True) -> dict:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     owned_ids = {cue_id for cue_id, _ in CUE_SPECS}
-    preserved_external_cues = []
-    if MANIFEST_PATH.exists():
-        try:
-            prev_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-            for c in prev_manifest.get("cues", []):
-                if c.get("id") not in owned_ids and (OUT_DIR / str(c.get("file", ""))).exists():
-                    preserved_external_cues.append(c)
-        except Exception:
-            preserved_external_cues = []
-    for cue_id in owned_ids:
-        owned_ogg = OUT_DIR / f"{cue_id}.ogg"
-        if owned_ogg.exists():
-            owned_ogg.unlink()
 
     cues_meta = []
     total_bytes = 0
@@ -1091,10 +1083,16 @@ def build_all() -> dict:
 
     with tempfile.TemporaryDirectory() as tmp_str:
         tmp_dir = Path(tmp_str)
+        stage_dir = tmp_dir / "stage"
+        backup_dir = tmp_dir / "backup"
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        backup_dir.mkdir(parents=True, exist_ok=True)
+
+        # Synthesize, encode, and validate all owned cues in staging before touching live public/audio
         for cue_id, synth_fn in CUE_SPECS:
             samples, is_loop, bitrate_kbps, target_db = synth_fn()
             wav_path = tmp_dir / f"{cue_id}.wav"
-            ogg_path = OUT_DIR / f"{cue_id}.ogg"
+            ogg_path = stage_dir / f"{cue_id}.ogg"
 
             peak_db, rms_db, lufs, tp_dbtp = _encode_with_safe_headroom(
                 samples, wav_path, ogg_path, bitrate_kbps, target_db
@@ -1140,52 +1138,105 @@ def build_all() -> dict:
                 }
             )
 
-    lock_path = OUT_DIR / ".publish.lock"
-    with open(lock_path, "w", encoding="utf-8") as lock_fh:
-        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
-        try:
-            preserved_external_cues = []
-            if MANIFEST_PATH.exists():
+        lock_path = OUT_DIR / ".publish.lock"
+        with open(lock_path, "w", encoding="utf-8") as lock_fh:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            try:
+                preserved_external_cues = []
+                if MANIFEST_PATH.exists():
+                    try:
+                        prev_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+                        for c in prev_manifest.get("cues", []):
+                            if c.get("id") not in owned_ids and (OUT_DIR / str(c.get("file", ""))).exists():
+                                preserved_external_cues.append(c)
+                    except Exception:
+                        preserved_external_cues = []
+                for ext_cue in preserved_external_cues:
+                    cues_meta.append(ext_cue)
+                    total_bytes += int(ext_cue.get("bytes", 0))
+                    max_peak_dbfs = max(max_peak_dbfs, float(ext_cue.get("peakDbfs", -120.0)))
+                    max_tp_dbtp = max(max_tp_dbtp, float(ext_cue.get("truePeakDbtp", -120.0)))
+
+                if total_bytes > MAX_TOTAL_BYTES:
+                    raise AssertionError(f"Total Opus payload {total_bytes} exceeds cap {MAX_TOTAL_BYTES} bytes")
+
+                manifest = {
+                    "schemaVersion": 2,
+                    "license": "CC0-1.0",
+                    "generator": "dev/audio_bake/build_acoustic_bank.py",
+                    "sampleRate": SAMPLE_RATE,
+                    "codec": "libopus",
+                    "totalBytes": total_bytes,
+                    "maxPeakDbfs": round(max_peak_dbfs, 3),
+                    "maxTruePeakDbtp": round(max_tp_dbtp, 3),
+                    "cues": cues_meta,
+                }
+
+                # Back up live owned cues, manifest, and provenance so any failure rolls back cleanly
+                backed_up_cues = set()
+                for cue_id in owned_ids:
+                    live_ogg = OUT_DIR / f"{cue_id}.ogg"
+                    if live_ogg.exists():
+                        shutil.copy2(live_ogg, backup_dir / f"{cue_id}.ogg")
+                        backed_up_cues.add(cue_id)
+                had_manifest = MANIFEST_PATH.exists()
+                if had_manifest:
+                    shutil.copy2(MANIFEST_PATH, backup_dir / "manifest.json")
+                had_provenance = PROVENANCE_PATH.exists()
+                if had_provenance:
+                    shutil.copy2(PROVENANCE_PATH, backup_dir / "AUDIO-PROVENANCE.md")
+
                 try:
-                    prev_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-                    for c in prev_manifest.get("cues", []):
-                        if c.get("id") not in owned_ids and (OUT_DIR / str(c.get("file", ""))).exists():
-                            preserved_external_cues.append(c)
-                except Exception:
-                    preserved_external_cues = []
-            for ext_cue in preserved_external_cues:
-                cues_meta.append(ext_cue)
-                total_bytes += int(ext_cue.get("bytes", 0))
-                max_peak_dbfs = max(max_peak_dbfs, float(ext_cue.get("peakDbfs", -120.0)))
-                max_tp_dbtp = max(max_tp_dbtp, float(ext_cue.get("truePeakDbtp", -120.0)))
+                    for cue_id in owned_ids:
+                        tmp_target = OUT_DIR / f".{cue_id}.ogg.tmp.{os.getpid()}"
+                        shutil.copy2(stage_dir / f"{cue_id}.ogg", tmp_target)
+                        os.replace(tmp_target, OUT_DIR / f"{cue_id}.ogg")
 
-            if total_bytes > MAX_TOTAL_BYTES:
-                raise AssertionError(f"Total Opus payload {total_bytes} exceeds cap {MAX_TOTAL_BYTES} bytes")
+                    tmp_manifest = OUT_DIR / f".manifest.json.tmp.{os.getpid()}"
+                    tmp_manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+                    os.replace(tmp_manifest, MANIFEST_PATH)
 
-            manifest = {
-                "schemaVersion": 2,
-                "license": "CC0-1.0",
-                "generator": "dev/audio_bake/build_acoustic_bank.py",
-                "sampleRate": SAMPLE_RATE,
-                "codec": "libopus",
-                "totalBytes": total_bytes,
-                "maxPeakDbfs": round(max_peak_dbfs, 3),
-                "maxTruePeakDbtp": round(max_tp_dbtp, 3),
-                "cues": cues_meta,
-            }
-            MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-            _write_provenance(manifest, owned_ids)
-        finally:
-            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+                    _write_provenance(manifest, owned_ids)
+
+                    # Verify installed owned cues match staged digests before releasing lock
+                    for c in cues_meta:
+                        if c.get("id") in owned_ids:
+                            installed = OUT_DIR / str(c["file"])
+                            if hashlib.sha256(installed.read_bytes()).hexdigest() != c["sha256"]:
+                                raise AssertionError(f"Installed digest mismatch for {c['file']}")
+                    verify_script = Path(__file__).with_name("verify_audio_bank.py")
+                    if verify and verify_script.exists() and OUT_DIR.resolve() == (ROOT_DIR / "public" / "audio").resolve():
+                        subprocess.run([sys.executable, str(verify_script)], check=True)
+                except BaseException:
+                    for cue_id in owned_ids:
+                        tmp_target = OUT_DIR / f".{cue_id}.ogg.tmp.{os.getpid()}"
+                        if tmp_target.exists():
+                            tmp_target.unlink()
+                        live_ogg = OUT_DIR / f"{cue_id}.ogg"
+                        if cue_id in backed_up_cues:
+                            shutil.copy2(backup_dir / f"{cue_id}.ogg", live_ogg)
+                        elif live_ogg.exists():
+                            live_ogg.unlink()
+                    tmp_manifest = OUT_DIR / f".manifest.json.tmp.{os.getpid()}"
+                    if tmp_manifest.exists():
+                        tmp_manifest.unlink()
+                    if had_manifest:
+                        shutil.copy2(backup_dir / "manifest.json", MANIFEST_PATH)
+                    elif MANIFEST_PATH.exists():
+                        MANIFEST_PATH.unlink()
+                    if had_provenance:
+                        shutil.copy2(backup_dir / "AUDIO-PROVENANCE.md", PROVENANCE_PATH)
+                    elif PROVENANCE_PATH.exists():
+                        PROVENANCE_PATH.unlink()
+                    raise
+            finally:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
     return manifest
 
 
 if __name__ == "__main__":
-    result = build_all()
+    result = build_all(verify=True)
     print(
         f"Built {len(result['cues'])} Opus v2 cues | totalBytes={result['totalBytes']} "
         f"| maxPeakDbfs={result['maxPeakDbfs']} | maxTruePeakDbtp={result['maxTruePeakDbtp']}"
     )
-    verify_script = Path(__file__).with_name("verify_audio_bank.py")
-    if verify_script.exists():
-        subprocess.run([sys.executable, str(verify_script)], check=True)

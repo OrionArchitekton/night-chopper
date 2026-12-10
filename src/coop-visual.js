@@ -227,16 +227,19 @@ export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false, baseFo
     ? clamp(portraitOrAspect, 0.45, 2.6)
     : (portraitOrAspect ? 9 / 16 : 16 / 9);
   const portrait = aspect < 1;
+  const p2Primary = Boolean(p1?.downed && !p2?.downed);
+  const primary = p2Primary ? p2 : p1;
   const dx = (p2.x ?? 0) - (p1.x ?? 0);
   const dy = (p2.y ?? 0) - (p1.y ?? 0);
   const dz = (p2.z ?? 0) - (p1.z ?? 0);
   const sep3d = Math.hypot(dx, dy * 1.4, dz);
   const spreadT = clamp((sep3d - 12) / 68, 0, 1);
-  // Blend smoothly from P1's heading chase into a north-oriented shared cinema view as brothers spread apart
-  const chaseDist = lerp(portrait ? 28 : 24, portrait ? 68 : 58, spreadT);
-  const chaseHeight = lerp(portrait ? 13 : 9.5, portrait ? 62 : 50, spreadT);
-  const fx = lerp(Math.sin(p1.angle || 0), 0, clamp(spreadT * 1.4, 0, 1));
-  const fz = lerp(-Math.cos(p1.angle || 0), -1, clamp(spreadT * 1.4, 0, 1));
+  // Blend smoothly from the active pilot's heading chase into a north-oriented shared cinema view as brothers spread apart
+  const baseChaseDist = lerp(portrait ? 28 : 24, portrait ? 68 : 58, spreadT);
+  const baseChaseHeight = lerp(portrait ? 13 : 9.5, portrait ? 62 : 50, spreadT);
+  const heading = primary?.angle || 0;
+  const fx = lerp(Math.sin(heading), 0, clamp(spreadT * 1.4, 0, 1));
+  const fz = lerp(-Math.cos(heading), -1, clamp(spreadT * 1.4, 0, 1));
   const fLen = Math.hypot(fx, fz) || 1;
   const nx = fx / fLen, nz = fz / fLen;
   const fovBoost = reduceMotion ? 0 : spreadT * 7.5;
@@ -246,10 +249,12 @@ export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false, baseFo
   const lookAhead = lerp(10, 3, spreadT);
   const lookDrop = lerp(0, 6, spreadT);
 
-  // Project P1 through the actual 3D camera frustum (handling horizontal AND vertical climb splits)
-  const p1NdcMargin = (w) => {
+  // Project any world target through the exact 3D camera frustum (horizontal splits, vertical climbs, portrait & reduceMotion)
+  const targetNdcMargin = (target, w, scale) => {
+    const cDist = baseChaseDist * scale;
+    const cHeight = baseChaseHeight * scale;
     const ax = p1.x + dx * w, ay = p1.y + dy * w, az = p1.z + dz * w;
-    const cx = ax - nx * chaseDist, cy = ay + chaseHeight, cz = az - nz * chaseDist;
+    const cx = ax - nx * cDist, cy = ay + cHeight, cz = az - nz * cDist;
     const lx = ax + nx * lookAhead, ly = ay - lookDrop, lz = az + nz * lookAhead;
     let fx2 = lx - cx, fy2 = ly - cy, fz2 = lz - cz;
     const fl = Math.hypot(fx2, fy2, fz2) || 1;
@@ -258,25 +263,47 @@ export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false, baseFo
     const rl = Math.hypot(rx2, rz2) || 1;
     rx2 /= rl; rz2 /= rl;
     const ux2 = -fy2 * rz2, uy2 = rz2 * fx2 - rx2 * fz2, uz2 = fy2 * rx2;
-    const vx = p1.x - cx, vy = p1.y - cy, vz = p1.z - cz;
+    const vx = (target.x ?? 0) - cx, vy = (target.y ?? 0) - cy, vz = (target.z ?? 0) - cz;
     const depth = vx * fx2 + vy * fy2 + vz * fz2;
     if (depth <= 1) return Infinity;
     const projX = Math.abs((vx * rx2 + vz * rz2) / (depth * tanHalfH));
     const projY = Math.abs((vx * ux2 + vy * uy2 + vz * uz2) / (depth * tanHalfV));
     return Math.max(projX, projY);
   };
+  const bothNdcMargin = (w, scale) => Math.max(targetNdcMargin(p1, w, scale), targetNdcMargin(p2, w, scale));
 
+  // First pull camera back symmetrically to keep BOTH brothers framed simultaneously (including 9:16 portrait splits)
+  const maxScale = Math.max(1, Math.min(2.6, 155 / Math.max(1, baseChaseDist), 135 / Math.max(1, baseChaseHeight)));
+  let pullScale = 1;
   let p2Weight = 0.5;
-  if (p1NdcMargin(p2Weight) > 0.78) {
-    let lo = 0, hi = 0.5;
-    for (let i = 0; i < 8; i++) {
-      const mid = (lo + hi) * 0.5;
-      if (p1NdcMargin(mid) <= 0.78) lo = mid;
-      else hi = mid;
+  if (bothNdcMargin(0.5, 1) > 0.78) {
+    if (bothNdcMargin(0.5, maxScale) <= 0.78) {
+      let lo = 1, hi = maxScale;
+      for (let i = 0; i < 10; i++) {
+        const mid = (lo + hi) * 0.5;
+        if (bothNdcMargin(0.5, mid) <= 0.78) hi = mid;
+        else lo = mid;
+      }
+      pullScale = hi;
+    } else {
+      // At extreme map-wide separation beyond max pullback, prioritize the live pilot (P2 when P1 is downed)
+      pullScale = maxScale;
+      const anchorGoal = p2Primary ? 1 : 0;
+      if (targetNdcMargin(primary, 0.5, pullScale) > 0.78) {
+        let safeW = anchorGoal;
+        let sharedW = 0.5;
+        for (let i = 0; i < 9; i++) {
+          const mid = (safeW + sharedW) * 0.5;
+          if (targetNdcMargin(primary, mid, pullScale) <= 0.78) safeW = mid;
+          else sharedW = mid;
+        }
+        p2Weight = safeW;
+      }
     }
-    p2Weight = lo;
   }
 
+  const chaseDist = baseChaseDist * pullScale;
+  const chaseHeight = baseChaseHeight * pullScale;
   const anchorX = p1.x + dx * p2Weight;
   const anchorY = p1.y + dy * p2Weight;
   const anchorZ = p1.z + dz * p2Weight;

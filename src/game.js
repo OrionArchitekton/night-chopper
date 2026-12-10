@@ -439,9 +439,9 @@ export class FlightGame {
     return nearestAny||this.mission.base;
   }
   pickupAltitude(rescue){return skyhookAltitude(rescue);}
-  rescueAltitudeRange(rescue){return rescueAltitudeRange(rescue,this.aircraft==='airplane');}
-  inRescueAltitudeRange(rescue,y=this.player.y){
-    const {min,max}=this.rescueAltitudeRange(rescue);return y>=min&&y<=max;
+  rescueAltitudeRange(rescue,aircraft=this.aircraft){return rescueAltitudeRange(rescue,aircraft==='airplane');}
+  inRescueAltitudeRange(rescue,y=this.player.y,aircraft=this.aircraft){
+    const {min,max}=this.rescueAltitudeRange(rescue,aircraft);return y>=min&&y<=max;
   }
   inBaseAltitudeRange(y=this.player.y){return y>=this.mission.base.y&&y<=22;}
   get baseRadius(){return this.aircraft==='airplane'?12:9;}
@@ -556,8 +556,8 @@ export class FlightGame {
     }
   }
   sheltered(point=this.player){
-    const y=point.y??this.player.y;
-    return (this.inBaseAltitudeRange(y)&&dist(point,this.mission.base)<=20)||this.rescues.some(r=>r.status==='waiting'&&this.inRescueAltitudeRange(r,y)&&dist(point,r)<=12);
+    const y=point.y??this.player.y,ac=point===this.coopPlayer?(point.aircraft||'helicopter'):this.aircraft;
+    return (this.inBaseAltitudeRange(y)&&dist(point,this.mission.base)<=20)||this.rescues.some(r=>r.status==='waiting'&&this.inRescueAltitudeRange(r,y,ac)&&dist(point,r)<=12);
   }
   updateMapHazards(){
     this.activeWarning=null;let nearest=Infinity;
@@ -2238,30 +2238,34 @@ export class FlightGame {
     if(this.relay?.pose&&['formation','guide','mark'].includes(this.relay.phase)&&this.cargo>0&&!this.endless&&boardedThisTickSite!==this.relay.siteIndex){
       const relayRad=this.relay.relayRadius??14;
       if(dist(p,this.relay.pose)<=relayRad&&Math.abs(p.y-this.relay.pose.y)<=10){
-        this.syncSarState();
-        const relayRes=stepSkyhookRelay(this.sarState,this.relay,dt,{maxTransfer:2,cooldownSeconds:1.5});
-        if(relayRes.relayedNow>0){
-          this.cargo=Math.max(0,this.cargo-relayRes.relayedNow);
-          const evIdx=this.contract?.type==='critical-evacuation'&&this.contract.status==='active'&&this.contract.progress===1?this.contract.siteIndex:-1;
-          const orderedRescues=evIdx>=0?[...this.rescues.filter(r=>r.index!==evIdx),...this.rescues.filter(r=>r.index===evIdx)]:this.rescues;
-          let remRelay=relayRes.relayedNow;
-          for(const r of orderedRescues){
-            if(remRelay<=0)break;
-            const take=Math.min(remRelay,r.p1Aboard||0);
-            if(take>0){
-              r.p1Aboard-=take;
-              remRelay-=take;
-              if(r.status==='aboard'&&(r.remainingEvacuees??0)<=0&&r.p1Aboard===0&&!(r.p2Aboard>0)){
-                r.status='safe';r.visibleSurvivors=0;
-                if(r.index===evIdx)this.awardContract(scoreContractDelivery(this.contract,r.index));
+        const evIdx=this.contract?.type==='critical-evacuation'&&this.contract.status==='active'&&this.contract.progress===1?this.contract.siteIndex:-1;
+        const p2Cargo=this.coopPlayer?.cargo||0;
+        const reservedContract=evIdx>=0?this.rescues.reduce((s,r)=>s+(r.index===evIdx?(r.p1Aboard||(r.status==='aboard'&&!(r.p2Aboard>0)?Math.max(1,r.evacuees||1):0)):0),0):0;
+        const relayable=Math.max(0,this.cargo-p2Cargo-reservedContract);
+        if(relayable>0){
+          this.syncSarState();
+          const relayRes=stepSkyhookRelay(this.sarState,this.relay,dt,{maxTransfer:Math.min(2,relayable),cooldownSeconds:1.5});
+          if(relayRes.relayedNow>0){
+            this.cargo=Math.max(0,this.cargo-relayRes.relayedNow);
+            let remRelay=relayRes.relayedNow;
+            for(const r of this.rescues){
+              if(remRelay<=0)break;
+              if(r.index===evIdx)continue;
+              const take=Math.min(remRelay,r.p1Aboard||0);
+              if(take>0){
+                r.p1Aboard-=take;
+                remRelay-=take;
+                if(r.status==='aboard'&&(r.remainingEvacuees??0)<=0&&r.p1Aboard===0&&!(r.p2Aboard>0)){
+                  r.status='safe';r.visibleSurvivors=0;
+                }
               }
             }
-          }
-          this.delivered+=relayRes.relayedNow;
-          this._addScore(relayRes.relayedNow*500+relayRes.bonusPoints);
-          this.emit('wingmateRelay',{count:relayRes.relayedNow,bonus:relayRes.bonusPoints,x:this.relay.pose.x,y:this.relay.pose.y,z:this.relay.pose.z,text:`WINGMATE RELAY - ${relayRes.relayedNow} TRANSFERRED`});
-          if(this.rescuedCount===this.totalRescues&&this.cargo===0&&(!this.mission.boss||this.bossDefeated)){
-            this.completeMission(true);return;
+            this.delivered+=relayRes.relayedNow;
+            this._addScore(relayRes.relayedNow*500+relayRes.bonusPoints);
+            this.emit('wingmateRelay',{count:relayRes.relayedNow,bonus:relayRes.bonusPoints,x:this.relay.pose.x,y:this.relay.pose.y,z:this.relay.pose.z,text:`WINGMATE RELAY - ${relayRes.relayedNow} TRANSFERRED`});
+            if(this.rescuedCount===this.totalRescues&&this.cargo===0&&(!this.mission.boss||this.bossDefeated)){
+              this.completeMission(true);return;
+            }
           }
         }
       }

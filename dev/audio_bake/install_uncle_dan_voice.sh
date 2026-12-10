@@ -139,10 +139,11 @@ if [[ -f "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" ]]; then
 fi
 
 PUBLISH_IN_PROGRESS=1
-if ! (
-  mkdir -p "${REPO_ROOT}/public/audio/radio" &&
-  rsync -az --delete "${LOCAL_STAGE}/radio/" "${REPO_ROOT}/public/audio/radio/" &&
-  python3 - "${LOCAL_STAGE}/AUDIO-PROVENANCE.md" "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" <<'PYMERGE'
+publish_staged_bank() {
+  mkdir -p "${REPO_ROOT}/public/audio/radio" || return 1
+  rsync -az --delete "${LOCAL_STAGE}/radio/" "${REPO_ROOT}/public/audio/radio/" || return 1
+  cmp -s "${LOCAL_STAGE}/radio/manifest.json" "${REPO_ROOT}/public/audio/radio/manifest.json" || return 1
+  python3 - "${LOCAL_STAGE}/AUDIO-PROVENANCE.md" "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" <<'PYMERGE' || return 1
 import sys
 from pathlib import Path
 staged_text = Path(sys.argv[1]).read_text(encoding="utf-8")
@@ -156,8 +157,10 @@ idx_cur = cur_text.find(marker)
 merged = (cur_text[:idx_cur].rstrip() + "\n\n" + new_radio_block) if idx_cur != -1 else (cur_text.rstrip() + "\n\n" + new_radio_block)
 target_path.write_text(merged, encoding="utf-8")
 PYMERGE
-  python3 "${REPO_ROOT}/dev/audio_bake/verify_audio_bank.py"
-); then
+  python3 "${REPO_ROOT}/dev/audio_bake/verify_audio_bank.py" || return 1
+  cmp -s "${LOCAL_STAGE}/radio/manifest.json" "${REPO_ROOT}/public/audio/radio/manifest.json" || return 1
+}
+if ! publish_staged_bank; then
   rollback_local
   PUBLISH_IN_PROGRESS=0
   exit 1

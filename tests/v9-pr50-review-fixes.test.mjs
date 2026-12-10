@@ -1268,3 +1268,197 @@ test('PR50-C5-4 & C5-5 & C5-6 & C5-7: Twin Salvo launch callout omits points, P2
     assert.ok(src.includes('.publish.lock'), `${rel} must serialize publication on .publish.lock`);
   }
 });
+
+test('PR50-C6-1: P2 gamepad stick forward/back, D-pad up/down, and right-stick Gunner aim produce non-zero finite vectors', () => {
+  const mkBtn = pressed => ({ pressed, value: pressed ? 1 : 0 });
+  const emptyBtns = () => Array.from({ length: 16 }, () => mkBtn(false));
+  const savedNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const setPads = pads => {
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { getGamepads: () => pads },
+    });
+  };
+  try {
+    const input = { keys: new Set() };
+    const p1Pad = { index: 0, connected: true, axes: [0, 0, 0, 0], buttons: emptyBtns() };
+    const p2Stick = { index: 1, connected: true, axes: [0, -1, 0.2, -0.95], buttons: emptyBtns() };
+    setPads([p1Pad, p2Stick]);
+    const sampledStick = sampleCoopInputs(input, { enabled: true, mode: 'gunner' }, 1 / 60);
+    assert.ok(Number.isFinite(sampledStick.p2.moveZ) && sampledStick.p2.moveZ < -0.9, `expected stick forward moveZ < -0.9, got ${sampledStick.p2.moveZ}`);
+    assert.equal(sampledStick.p2.aimActive, true, 'right-stick deflection must activate Gunner aim');
+    assert.ok(sampledStick.p2.aimZ < -0.7, `expected aimZ < -0.7, got ${sampledStick.p2.aimZ}`);
+
+    const dpadBtns = emptyBtns();
+    dpadBtns[13] = mkBtn(true); // D-pad down -> +moveZ
+    const p2Dpad = { index: 1, connected: true, axes: [0, 0, 0, 0], buttons: dpadBtns };
+    setPads([p1Pad, p2Dpad]);
+    const sampledDpad = sampleCoopInputs(input, { enabled: true, mode: 'dual' }, 1 / 60);
+    assert.equal(sampledDpad.p2.moveZ, 1, 'D-pad down must produce moveZ = +1');
+    assert.equal(sampledDpad.p2.hasLiveInput, true);
+  } finally {
+    if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav);
+    else delete globalThis.navigator;
+  }
+});
+
+test('PR50-C6-2: solo wingmate relay excludes active Critical Evacuation medic on medic-only cabin and after cooldown', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.chooseEvacuationContract();
+  game.acceptContract();
+  game.start();
+  const evSite = game.rescues[game.contract.siteIndex];
+  const other = game.rescues.find(r => r !== evSite);
+  assert.ok(other);
+  evSite.status = 'aboard'; evSite.remainingEvacuees = 0; evSite.p1Aboard = 1; evSite.p2Aboard = 0;
+  other.status = 'aboard'; other.remainingEvacuees = 0; other.p1Aboard = 1; other.p2Aboard = 0;
+  game.contract.progress = 1;
+  game.cargo = 2;
+  game.syncSarState();
+
+  // Position P1 50m away from Home Base next to the wingmate relay
+  game.player.x = game.mission.base.x + 50;
+  game.player.z = game.mission.base.z;
+  game.relay = {
+    pilot: 'kyrie', phase: 'formation', siteIndex: 99, relayRadius: 20, cooldown: 0,
+    pose: { x: game.player.x, y: game.player.y, z: game.player.z },
+  };
+  // Pass 1: only the 1 non-contract passenger transfers; the medic stays aboard!
+  game.updateRescues(1 / 60);
+  assert.equal(game.cargo, 1);
+  assert.equal(other.status, 'safe');
+  assert.equal(evSite.status, 'aboard');
+  assert.equal(game.contract.status, 'active', 'Midair relay 50m from home must NEVER complete Critical Evacuation');
+
+  // Pass 2 after cooldown expires (medic-only cabin): relay transfers 0 and medic stays aboard!
+  game.relay.cooldown = 0;
+  game.updateRescues(1 / 60);
+  assert.equal(game.cargo, 1, 'Medic-only cabin must not be relayed midair');
+  assert.equal(evSite.status, 'aboard');
+  assert.equal(game.contract.status, 'active');
+
+  // Delivering at Home Base completes Critical Evacuation
+  game.player.x = game.mission.base.x; game.player.z = game.mission.base.z; game.player.y = 12;
+  game.player.vx = 0; game.player.vz = 0;
+  game.baseProgress = 1;
+  game.deliverCargo();
+  assert.equal(game.contract.status, 'complete');
+});
+
+test('PR50-C6-3: P2 helicopter boards Harbor survivor at 21m even when P1 flies an airplane', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'airplane', stage: 0 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  const site = game.rescues.find(r => r.status === 'waiting' && !game.isRescueLocked(r));
+  assert.ok(site);
+  site.evacuees = 1;
+  site.remainingEvacuees = 1;
+  const planeBand = game.rescueAltitudeRange(site, 'airplane');
+  const heliBand = game.rescueAltitudeRange(site, 'helicopter');
+  const testY = (planeBand.max + heliBand.max) * 0.5; // strictly above airplane max, inside helicopter max (~21.75m)
+  assert.equal(game.inRescueAltitudeRange(site, testY, 'airplane'), false, 'testY must lie outside P1 airplane skyhook band');
+  assert.equal(game.inRescueAltitudeRange(site, testY, 'helicopter'), true, 'testY must lie inside P2 helicopter band');
+  game.player2.x = site.x;
+  game.player2.z = site.z;
+  game.player2.y = testY;
+  game.player2.vx = 0; game.player2.vz = 0;
+  for (let i = 0; i < 100 && site.status === 'waiting'; i++) {
+    game.player2.y = testY;
+    stepCoopTick(game, 1 / 60, { p1: {}, p2: { hasLiveInput: true } });
+  }
+  assert.equal(site.status, 'aboard', 'P2 helicopter must board using helicopter altitude band regardless of P1 airplane');
+});
+
+test('PR50-C6-4: portrait 9:16 Co-Op camera frames BOTH pilots at 30m split and prioritizes live P2 when P1 is downed', () => {
+  const project = (pose, target, aspect = 9 / 16, baseFov = 46.5) => {
+    const cam = new THREE.PerspectiveCamera(baseFov + pose.fovBoost, aspect, 0.2, 700);
+    cam.position.set(pose.camX, pose.camY, pose.camZ);
+    cam.lookAt(pose.lookX, pose.lookY, pose.lookZ);
+    cam.updateMatrixWorld();
+    return new THREE.Vector3(target.x, target.y, target.z).project(cam);
+  };
+
+  // 30m lateral split in 9:16 portrait with P1 downed: BOTH P1 beacon and live P2 stay framed!
+  const p1Down = { x: -15, y: 18, z: 0, angle: 0, downed: true };
+  const p2Live = { x: 15, y: 18, z: 0, angle: 0, downed: false };
+  const pose30 = computeCoopCinemaCamera(p1Down, p2Live, 9 / 16, 46.5, false);
+  const ndcP1 = project(pose30, p1Down);
+  const ndcP2 = project(pose30, p2Live);
+  assert.ok(Math.abs(ndcP1.x) <= 0.85 && Math.abs(ndcP1.y) <= 0.85, `P1 beacon clipped at 30m portrait: (${ndcP1.x.toFixed(2)}, ${ndcP1.y.toFixed(2)})`);
+  assert.ok(Math.abs(ndcP2.x) <= 0.85 && Math.abs(ndcP2.y) <= 0.85, `Live P2 rescuer clipped at 30m portrait: (${ndcP2.x.toFixed(2)}, ${ndcP2.y.toFixed(2)})`);
+
+  // Extreme 150m portrait split with P1 downed: live P2 (only pilot who can revive) stays strictly framed!
+  const p1Far = { x: -75, y: 18, z: -60, angle: 0, downed: true };
+  const p2Far = { x: 75, y: 18, z: 60, angle: 0, downed: false };
+  const poseFar = computeCoopCinemaCamera(p1Far, p2Far, 9 / 16, 46.5, false);
+  const ndcP2Far = project(poseFar, p2Far);
+  assert.ok(Math.abs(ndcP2Far.x) <= 0.85 && Math.abs(ndcP2Far.y) <= 0.85 && ndcP2Far.z >= -1 && ndcP2Far.z <= 1,
+    `Live P2 must remain framed during extreme portrait split while P1 is downed: (${ndcP2Far.x.toFixed(2)}, ${ndcP2Far.y.toFixed(2)})`);
+});
+
+test('PR50-C6-5 & C6-6: acoustic baker preserves live cues on mid-synthesis failure and voice installer fails closed on rsync error', () => {
+  // C6-5: Simulate mid-synthesis failure in isolated temp copy -> live cues & manifest stay untouched
+  const pyCheck = `
+import importlib.util, tempfile, pathlib
+spec = importlib.util.spec_from_file_location("bab", ${JSON.stringify(path.join(REPO_ROOT, 'dev', 'audio_bake', 'build_acoustic_bank.py'))})
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+with tempfile.TemporaryDirectory() as td:
+    root = pathlib.Path(td)
+    out = root / "audio"
+    out.mkdir()
+    first_id = mod.CUE_SPECS[0][0]
+    sentinel = out / f"{first_id}.ogg"
+    sentinel.write_bytes(b"ORIGINAL_LIVE_AUDIO")
+    manifest = out / "manifest.json"
+    manifest.write_text('{"sentinel": true}', encoding="utf-8")
+    mod.OUT_DIR = out
+    mod.MANIFEST_PATH = manifest
+    mod.PROVENANCE_PATH = root / "AUDIO-PROVENANCE.md"
+    def boom():
+        raise RuntimeError("simulated synthesis crash")
+    mod.CUE_SPECS = [(first_id, boom)] + list(mod.CUE_SPECS[1:])
+    try:
+        mod.build_all(verify=False)
+        raise SystemExit("expected build_all to fail")
+    except RuntimeError:
+        pass
+    assert sentinel.read_bytes() == b"ORIGINAL_LIVE_AUDIO", "live ogg was modified or deleted before lock/publish!"
+    assert manifest.read_text(encoding="utf-8") == '{"sentinel": true}'
+print("STAGED_ACOUSTIC_ROLLBACK_OK")
+`;
+  const pyOut = execFileSync('python3', ['-c', pyCheck], { encoding: 'utf8' });
+  assert.match(pyOut, /STAGED_ACOUSTIC_ROLLBACK_OK/);
+
+  // C6-6: Verify install_uncle_dan_voice.sh fails closed when rsync fails over an already-valid radio bank
+  const shSrc = fs.readFileSync(path.join(REPO_ROOT, 'dev', 'audio_bake', 'install_uncle_dan_voice.sh'), 'utf8');
+  assert.match(shSrc, /publish_staged_bank\(\)/);
+  assert.match(shSrc, /rsync -az --delete .* \|\| return 1/);
+  assert.match(shSrc, /cmp -s "\$\{LOCAL_STAGE\}\/radio\/manifest\.json" "\$\{REPO_ROOT\}\/public\/audio\/radio\/manifest\.json" \|\| return 1/);
+  // Run publish_staged_bank directly in bash with a stubbed failing rsync and valid verifier -> MUST return non-zero!
+  const fnStart = shSrc.indexOf('publish_staged_bank() {');
+  const fnEnd = shSrc.indexOf('\nif ! publish_staged_bank; then', fnStart);
+  assert.ok(fnStart !== -1 && fnEnd > fnStart);
+  const fnBody = shSrc.slice(fnStart, fnEnd);
+  const bashHarness = `
+set -euo pipefail
+TMPD=$(mktemp -d)
+trap 'rm -rf "$TMPD"' EXIT
+REPO_ROOT="$TMPD/repo"
+LOCAL_STAGE="$TMPD/stage"
+mkdir -p "$REPO_ROOT/public/audio/radio" "$REPO_ROOT/public/licenses" "$REPO_ROOT/dev/audio_bake" "$LOCAL_STAGE/radio"
+echo '{"old":1}' > "$REPO_ROOT/public/audio/radio/manifest.json"
+echo '{"new":2}' > "$LOCAL_STAGE/radio/manifest.json"
+printf '## Optional VHF Radio Dispatch Voice Pack\\nnew\\n' > "$LOCAL_STAGE/AUDIO-PROVENANCE.md"
+printf 'import sys\\nsys.exit(0)\\n' > "$REPO_ROOT/dev/audio_bake/verify_audio_bank.py"
+rsync() { return 23; }
+${fnBody}
+if publish_staged_bank; then
+  echo "UNEXPECTED_SUCCESS"
+  exit 99
+fi
+echo "FAIL_CLOSED_RSYNC_OK"
+`;
+  const shOut = execFileSync('bash', ['-c', bashHarness], { encoding: 'utf8' });
+  assert.match(shOut, /FAIL_CLOSED_RSYNC_OK/);
+});

@@ -69,7 +69,7 @@ function pollGamepadSlot(pad) {
   const move = applyRadialDeadZone(axes[0] || 0, axes[1] || 0, 0.16);
   const aim = applyRadialDeadZone(axes[2] || 0, axes[3] || 0, 0.22);
   const moveX = clamp(move.x + (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0), -1, 1);
-  const moveZ = clamp(move.y + (pressed(13) ? 1 : 0) - (pressed(12) ? 1 : 0), -1, 1);
+  const moveZ = clamp(move.z + (pressed(13) ? 1 : 0) - (pressed(12) ? 1 : 0), -1, 1);
   return {
     moveX,
     moveZ,
@@ -80,8 +80,8 @@ function pollGamepadSlot(pad) {
     flare: pressed(6),
     boost: pressed(10) || pressed(6),
     aimX: aim.x,
-    aimZ: aim.y,
-    aimActive: Math.hypot(aim.x, aim.y) > 0.25,
+    aimZ: aim.z,
+    aimActive: Math.hypot(aim.x, aim.z) > 0.25,
     anyInput: Math.hypot(moveX, moveZ) > 0.1 || pressed(0) || pressed(2) || pressed(4) || pressed(5) || pressed(7),
   };
 }
@@ -645,7 +645,7 @@ export function stepCoopTick(game, dt, controls = {}) {
       for (const r of game.rescues || []) {
         if (r.status !== 'waiting' || game.isRescueLocked?.(r)) continue;
         const inAltBand = typeof game.inRescueAltitudeRange === 'function'
-          ? game.inRescueAltitudeRange(r, p2.y)
+          ? game.inRescueAltitudeRange(r, p2.y, p2.aircraft || 'helicopter')
           : (p2.y >= (r.y ?? 2) + 1.5 && p2.y <= (r.y ?? 2) + 22);
         const relSpeed = Math.hypot((p2.vx || 0) - (r.vx || 0), (p2.vz || 0) - (r.vz || 0));
         if (dist(p2, r) <= 10.5 && inAltBand && relSpeed < 10.5) {
