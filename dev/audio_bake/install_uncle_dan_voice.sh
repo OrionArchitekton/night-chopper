@@ -41,8 +41,25 @@ CHATTERBOX_PY="/data/raid/youtube-factory/entered-into-evidence/.venv-chatterbox
 REMOTE_DIR=""
 LOCAL_STAGE=""
 LOCAL_BACKUP=""
+PUBLISH_IN_PROGRESS=0
+
+rollback_local() {
+  trap '' INT TERM
+  echo "ERROR: Voice bank publish/verification failed or interrupted; rolling back working tree..." >&2
+  if [[ -d "${LOCAL_BACKUP}/radio" ]]; then
+    rm -rf -- "${REPO_ROOT}/public/audio/radio"
+    cp -a "${LOCAL_BACKUP}/radio" "${REPO_ROOT}/public/audio/radio"
+  fi
+  if [[ -f "${LOCAL_BACKUP}/AUDIO-PROVENANCE.md" ]]; then
+    cp -a "${LOCAL_BACKUP}/AUDIO-PROVENANCE.md" "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md"
+  fi
+}
 
 cleanup_all() {
+  if [[ "${PUBLISH_IN_PROGRESS}" -eq 1 ]]; then
+    rollback_local
+    PUBLISH_IN_PROGRESS=0
+  fi
   if [[ -n "${REMOTE_DIR}" ]]; then
     ssh -o BatchMode=yes "${REMOTE_HOST}" "rm -rf -- '${REMOTE_DIR}'" >/dev/null 2>&1 || true
   fi
@@ -54,17 +71,6 @@ cleanup_all() {
   fi
 }
 trap cleanup_all EXIT INT TERM
-
-rollback_local() {
-  echo "ERROR: Voice bank publish/verification failed; rolling back working tree..." >&2
-  if [[ -d "${LOCAL_BACKUP}/radio" ]]; then
-    rm -rf -- "${REPO_ROOT}/public/audio/radio"
-    cp -a "${LOCAL_BACKUP}/radio" "${REPO_ROOT}/public/audio/radio"
-  fi
-  if [[ -f "${LOCAL_BACKUP}/AUDIO-PROVENANCE.md" ]]; then
-    cp -a "${LOCAL_BACKUP}/AUDIO-PROVENANCE.md" "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md"
-  fi
-}
 
 echo "[1/6] Preparing private temporary workspaces..."
 LOCAL_STAGE="$(mktemp -d)"
@@ -128,6 +134,7 @@ if [[ -f "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" ]]; then
   cp -a "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" "${LOCAL_BACKUP}/AUDIO-PROVENANCE.md"
 fi
 
+PUBLISH_IN_PROGRESS=1
 if ! (
   mkdir -p "${REPO_ROOT}/public/audio/radio" &&
   rsync -az --delete "${LOCAL_STAGE}/radio/" "${REPO_ROOT}/public/audio/radio/" &&
@@ -135,6 +142,8 @@ if ! (
   python3 "${REPO_ROOT}/dev/audio_bake/verify_audio_bank.py"
 ); then
   rollback_local
+  PUBLISH_IN_PROGRESS=0
   exit 1
 fi
+PUBLISH_IN_PROGRESS=0
 echo "DONE: Uncle Dan Mission Control voice pack installed and Gate 1 verified."

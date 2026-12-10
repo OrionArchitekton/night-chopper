@@ -1011,7 +1011,15 @@ def _encode_with_safe_headroom(
     raise RuntimeError(f"Failed to constrain peak/TP below -1.2 dB for {ogg_path.name}")
 
 
-def _write_provenance(manifest: dict) -> None:
+def _write_provenance(manifest: dict, owned_ids: set[str]) -> None:
+    existing_tail = ""
+    if PROVENANCE_PATH.exists():
+        prev_text = PROVENANCE_PATH.read_text(encoding="utf-8")
+        for marker in ("## Adaptive Soundtrack Loop Stems", "## Optional VHF Radio Dispatch Voice Pack"):
+            idx = prev_text.find(marker)
+            if idx != -1:
+                existing_tail = "\n" + prev_text[idx:].rstrip() + "\n"
+                break
     lines = [
         "# Acoustic Sample Bank v2 Provenance & Checksums",
         "",
@@ -1036,6 +1044,8 @@ def _write_provenance(manifest: dict) -> None:
         "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
     ]
     for c in manifest["cues"]:
+        if c["id"] not in owned_ids:
+            continue
         lines.append(
             f"| `{c['id']}` | `{c['file']}` | `{str(c['loop']).lower()}` | `{c['durationSec']:.4f}` | "
             f"`{c['bitrateKbps']}` | `{c['bytes']}` | `{c['peakDbfs']:.3f}` | `{c['truePeakDbtp']:.2f}` | "
@@ -1053,13 +1063,25 @@ def _write_provenance(manifest: dict) -> None:
             "",
         ]
     )
-    PROVENANCE_PATH.write_text("\n".join(lines), encoding="utf-8")
+    PROVENANCE_PATH.write_text("\n".join(lines) + existing_tail, encoding="utf-8")
 
 
 def build_all() -> dict:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for existing in OUT_DIR.glob("*.ogg"):
-        existing.unlink()
+    owned_ids = {cue_id for cue_id, _ in CUE_SPECS}
+    preserved_external_cues = []
+    if MANIFEST_PATH.exists():
+        try:
+            prev_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+            for c in prev_manifest.get("cues", []):
+                if c.get("id") not in owned_ids and (OUT_DIR / str(c.get("file", ""))).exists():
+                    preserved_external_cues.append(c)
+        except Exception:
+            preserved_external_cues = []
+    for cue_id in owned_ids:
+        owned_ogg = OUT_DIR / f"{cue_id}.ogg"
+        if owned_ogg.exists():
+            owned_ogg.unlink()
 
     cues_meta = []
     total_bytes = 0
@@ -1117,6 +1139,12 @@ def build_all() -> dict:
                 }
             )
 
+    for ext_cue in preserved_external_cues:
+        cues_meta.append(ext_cue)
+        total_bytes += int(ext_cue.get("bytes", 0))
+        max_peak_dbfs = max(max_peak_dbfs, float(ext_cue.get("peakDbfs", -120.0)))
+        max_tp_dbtp = max(max_tp_dbtp, float(ext_cue.get("truePeakDbtp", -120.0)))
+
     if total_bytes > MAX_TOTAL_BYTES:
         raise AssertionError(f"Total Opus payload {total_bytes} exceeds cap {MAX_TOTAL_BYTES} bytes")
 
@@ -1132,7 +1160,7 @@ def build_all() -> dict:
         "cues": cues_meta,
     }
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    _write_provenance(manifest)
+    _write_provenance(manifest, owned_ids)
     return manifest
 
 

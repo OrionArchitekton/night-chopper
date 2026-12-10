@@ -38,7 +38,7 @@ function attachStageExtrasVisuals(view, mission, mod) {
   if (!mod || view.disposed || view.mission !== mission) return;
   view.setPieceVisuals?.dispose?.();
   view.rescueVisuals?.dispose?.();
-  view.setPieceVisuals = mod.createStageSetPieceVisuals(view.world, mission);
+  view.setPieceVisuals = mod.createStageSetPieceVisuals(view.world, mission, { compatibility: Boolean(view.compatibility) });
   if (view.setPieceVisuals?.group) {
     view.setPieceVisuals.group.visible = !view.menu;
     view.dynamic.add(view.setPieceVisuals.group);

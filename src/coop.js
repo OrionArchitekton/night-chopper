@@ -426,20 +426,20 @@ function triggerTwinSalvo(game, p1, p2, link) {
   link.syncCharge = 0;
   game.coopStats.twinSalvos = (game.coopStats.twinSalvos || 0) + 1;
   const target = findNearestThreat(game, p1, 95) || findNearestThreat(game, p2, 95);
+  const salvoToken = { rewarded: false, bonus: 500 };
   const spread = [-0.14, 0.14];
   for (const off of spread) {
     const a1 = (target ? angleTo(p1, target) : p1.angle) + off;
     const pit1 = target ? elevationTo(p1, target) : 0;
-    game.shoot(p1, a1, { pitch: pit1, damage: 72, speed: 118, rocket: true, shooter: 'p1' });
+    game.shoot(p1, a1, { pitch: pit1, damage: 72, speed: 118, rocket: true, shooter: 'p1', twinSalvoToken: salvoToken });
     const a2 = (target ? angleTo(p2, target) : p2.angle) + off;
     const pit2 = target ? elevationTo(p2, target) : 0;
-    game.shoot(p2, a2, { pitch: pit2, damage: 72, speed: 118, rocket: true, shooter: 'p2' });
+    game.shoot(p2, a2, { pitch: pit2, damage: 72, speed: 118, rocket: true, shooter: 'p2', twinSalvoToken: salvoToken });
   }
-  const pts = game._addScore ? game._addScore(500) : 500;
   const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5, mz = (p1.z + p2.z) * 0.5;
   game.emit('salvoFire', {
-    x: mx, y: my, z: mz, twin: true, points: pts,
-    text: `TWIN SALVO! SUNBIRD & BLUEJAY BARRAGE (+${pts})`,
+    x: mx, y: my, z: mz, twin: true, points: 0,
+    text: 'TWIN SALVO! SUNBIRD & BLUEJAY BARRAGE!',
   });
   return true;
 }
@@ -557,14 +557,15 @@ export function stepCoopTick(game, dt, controls = {}) {
     p2.x = clamp(p2.x + p2.vx * dt, WORLD.minX + 6, WORLD.maxX - 6);
     p2.z = clamp(p2.z + p2.vz * dt, WORLD.minZ + 6, WORLD.maxZ - 6);
 
-    // Smart altitude keeps P2 clearing rooftops automatically while allowing optional climb/descend
-    const limits = game.altitudeLimits?.(p2.x, p2.z, p2.y, 0) || { surface: 1.5, ceiling: 44 };
-    const safeMinY = Math.max(limits.surface + 3.2, 8);
+    // Smart altitude respects FlightGame floor/ceiling bounds (including overhead obstacles like Frostline gondola)
+    const limits = game.altitudeLimits?.(p2.x, p2.z, p2.y, 2.2) || { min: 4.7, max: 44, surface: 1.5 };
+    const upperBound = Math.min(44, Number.isFinite(limits.max) ? limits.max : (limits.ceiling ?? 44));
+    const lowerBound = Math.min(upperBound, Math.max(Number.isFinite(limits.min) ? limits.min : ((limits.surface ?? 1.5) + 3.2), 4.5));
     const targetY = (p2Input.vertical || 0) !== 0
-      ? clamp(p2.y + p2Input.vertical * 16 * dt, safeMinY, Math.min(42, limits.ceiling ?? 42))
-      : Math.max(safeMinY, 18);
+      ? clamp(p2.y + p2Input.vertical * 16 * dt, lowerBound, upperBound)
+      : clamp(18, lowerBound, upperBound);
     p2.vy = (targetY - p2.y) * 5;
-    p2.y = clamp(p2.y + p2.vy * dt, safeMinY, 44);
+    p2.y = clamp(p2.y + p2.vy * dt, lowerBound, upperBound);
 
     if (Math.hypot(p2.vx, p2.vz) > 1.5) {
       const targetAngle = Math.atan2(p2.vx, -p2.vz);

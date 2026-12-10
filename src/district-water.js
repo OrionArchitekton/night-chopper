@@ -254,22 +254,16 @@ export function enhanceDistrictWater(material, kind = 'harbor', options = {}) {
       ${needCapHelper ? CAPILLARY_FBM_GLSL : ''}
     ` + shader.fragmentShader
       .replace(
-        `            vec2 rCell=fract(vWorldPos.xz*0.72)-0.5;
-            vec2 rId=floor(vWorldPos.xz*0.72);
-            float rPhase=fract(t*1.85+fract(sin(dot(rId,vec2(12.9898,78.233)))*43758.5453));
-            float rRing=sin((length(rCell)-rPhase*0.45)*28.0)*exp(-pow((length(rCell)-rPhase*0.45)*14.0,2.0))*(1.0-rPhase);
-            rainSplash=rRing*nearFade*smoothstep(0.15,0.85,uWet);
-            vec2 rDir=normalize(rCell+vec2(1e-4));
-            n=normalize(n+vec3(rDir.x*rainSplash*0.22,0.,rDir.y*rainSplash*0.22));`,
-        `            float wetAmp = nearFade * smoothstep(0.15, 0.85, uWet);
-            if (wetAmp > 0.005) {
-              vec2 capP = vWorldPos.xz * 0.92;
-              float cap0 = ncCapillaryFbm(capP, t * 0.95);
-              float capX = ncCapillaryFbm(capP + vec2(0.22, 0.0), t * 0.95) - cap0;
-              float capZ = ncCapillaryFbm(capP + vec2(0.0, 0.22), t * 0.95) - cap0;
-              rainSplash = max(0.0, cap0) * wetAmp * 0.38;
-              n = normalize(n + vec3(-capX * wetAmp * 0.28, 0.0, -capZ * wetAmp * 0.28));
-            }`
+        /vec2\s+rCell\s*=\s*fract\(vWorldPos\.xz\s*\*\s*0\.72\)\s*-\s*0\.5;[\s\S]*?n\s*=\s*normalize\(n\s*\+\s*vec3\(rDir\.x\s*\*\s*rainSplash\s*\*\s*0\.22\s*,\s*0\.\s*,\s*rDir\.y\s*\*\s*rainSplash\s*\*\s*0\.22\)\);/,
+        `float wetAmp = nearFade * smoothstep(0.15, 0.85, uWet);
+if (wetAmp > 0.005) {
+  vec2 capP = vWorldPos.xz * 0.92;
+  float cap0 = ncCapillaryFbm(capP, t * 0.95);
+  float capX = ncCapillaryFbm(capP + vec2(0.22, 0.0), t * 0.95) - cap0;
+  float capZ = ncCapillaryFbm(capP + vec2(0.0, 0.22), t * 0.95) - cap0;
+  rainSplash = max(0.0, cap0) * wetAmp * 0.38;
+  n = normalize(n + vec3(-capX * wetAmp * 0.28, 0.0, -capZ * wetAmp * 0.28));
+}`
       )
       .replace(
         'float valid=edge.x*edge.y*uReflectionStrength;',

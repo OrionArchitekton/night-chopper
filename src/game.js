@@ -838,10 +838,10 @@ export class FlightGame {
   }
   altitudeLimits(x,z,y=this.player.y,r=2.4){return altitudeLimits(this,x,z,y,r);}
   isBlocked(x,z,r=2.4,y=this.player.y){return isBlocked(this,x,z,r,y);}
-  shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null,pitch=0,overdrive=false,rail=false,crit=false,wingmate=false,shooter=null}={}){
+  shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null,pitch=0,overdrive=false,rail=false,crit=false,wingmate=false,shooter=null,twinSalvoToken=null}={}){
     const lead=owner.type==='boss'?7:3.2;
     const shot={id:this.nextId++,x:owner.x,y:owner.y,z:owner.z,angle,pitch,speed,
-      life:rocket?3.3:enemy?4:1,enemy,rocket,damage,homing,overdrive,rail,crit,wingmate,shooter,dead:false};
+      life:rocket?3.3:enemy?4:1,enemy,rocket,damage,homing,overdrive,rail,crit,wingmate,shooter,twinSalvoToken,dead:false};
     setShotVelocity(shot);
     shot.x+=shot.vx*lead/speed;shot.y+=shot.vy*lead/speed;shot.z+=shot.vz*lead/speed;
     // A muzzle extending into a wall still has to clear that wall.
@@ -1186,6 +1186,10 @@ export class FlightGame {
         this.hitEnemy(alt,damage*arcScale,{x:e.x,y:e.y,z:e.z,chainArc:true,wingmate:true});
         this.emit('chainArc',{x1:e.x,y1:e.y,z1:e.z,x2:alt.x,y2:alt.y,z2:alt.z});
       }
+    }
+    if(source?.twinSalvoToken&&!source.twinSalvoToken.rewarded){
+      source.twinSalvoToken.rewarded=true;
+      this._addScore(source.twinSalvoToken.bonus||500);
     }
     if(e.hp>0)return;e.dead=true;this.kills++;this.totalKills++;this.combo++;this.comboTime=5;
     if(this.coopStats){if(source?.shooter==='p2')this.coopStats.p2.kills++;else this.coopStats.p1.kills++;}
@@ -1705,6 +1709,10 @@ export class FlightGame {
   detonateDestructible(canister,source=null){
     if(!canister||canister.dead)return;
     canister.dead=true;
+    if(source?.twinSalvoToken&&!source.twinSalvoToken.rewarded){
+      source.twinSalvoToken.rewarded=true;
+      this._addScore(source.twinSalvoToken.bonus||500);
+    }
     const isEmp=canister.kind==='capacitor',isCryo=canister.kind==='cryo',isRadar=canister.kind==='radar',isBarricade=canister.kind==='barricade',isGenerator=canister.kind==='generator';
     if(isGenerator){
       const pts=this._addScore(200);
@@ -2232,6 +2240,18 @@ export class FlightGame {
         const relayRes=stepSkyhookRelay(this.sarState,this.relay,dt,{maxTransfer:2,cooldownSeconds:1.5});
         if(relayRes.relayedNow>0){
           this.cargo=Math.max(0,this.cargo-relayRes.relayedNow);
+          let remRelay=relayRes.relayedNow;
+          for(const r of this.rescues){
+            if(remRelay<=0)break;
+            const take=Math.min(remRelay,r.p1Aboard||0);
+            if(take>0){
+              r.p1Aboard-=take;
+              remRelay-=take;
+              if(r.status==='aboard'&&(r.remainingEvacuees??0)<=0&&r.p1Aboard===0&&!(r.p2Aboard>0)){
+                r.status='safe';r.visibleSurvivors=0;
+              }
+            }
+          }
           this.delivered+=relayRes.relayedNow;
           this._addScore(relayRes.relayedNow*500+relayRes.bonusPoints);
           this.emit('wingmateRelay',{count:relayRes.relayedNow,bonus:relayRes.bonusPoints,x:this.relay.pose.x,y:this.relay.pose.y,z:this.relay.pose.z,text:`WINGMATE RELAY - ${relayRes.relayedNow} TRANSFERRED`});
@@ -2258,6 +2278,9 @@ export class FlightGame {
       const p1Cargo=Math.max(0,this.cargo-(this.coop?.enabled&&this.coop.mode==='dual'?(this.player2?.cargo||0):0));
       if(p1Cargo>0){this.baseProgress+=dt/(this.hotExtractionActive?(this.missionOverhaul?2.2:.75):1.25);if(this.baseProgress>=1)this.deliverCargo();}
     }else{this.baseProgress=0;this.refillClock=0;}
+    this.updateBossCountdown(dt);
+  }
+  updateBossCountdown(dt){
     if(this.bossWarning>0){this.bossWarning-=dt;if(this.bossWarning<=0){
       const position=this.bossSpawnPosition();
       if(position){this.spawnEnemy(position.x,position.z,'boss');this.emit('bossSpawn',{bossName:this.bossName});}
@@ -2580,6 +2603,7 @@ export class FlightGame {
     this.applyMapHazardImpacts(previousPosition);if(this.state!=='playing')return;
     if(!p.downed)this.updateRescues(dt,previousPosition);
     if(this.coop?.enabled&&this.coopEngine?.stepCoopTick){this.coopEngine.stepCoopTick(this,dt,input);if(this.state!=='playing')return;}
+    if(p.downed)this.updateBossCountdown(dt);
     if(!this.hoverTarget){this.comboTime=Math.max(0,this.comboTime-dt);if(!this.comboTime)this.combo=0;}
     if(this.wingmateAction?.active){
       this.wingmateAction.remaining=Math.max(0,this.wingmateAction.remaining-dt);

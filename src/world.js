@@ -1510,7 +1510,7 @@ export function createWorld(scene,mission,{texturedFacades=true,multiLightRig=nu
     if(r.axis!=='x'||r.bridge||r.length<=40)continue;
     const segMin=r.x-r.length/2+2,segMax=r.x+r.length/2-2;
     if(Math.abs(r.z-base.z)<17.5){
-      const leftMax=base.x-19,rightMin=base.x+19;
+      const leftMax=Math.min(segMax,base.x-19),rightMin=Math.max(segMin,base.x+19);
       if(leftMax-segMin>=22)trafficSpans.push({z:r.z,min:segMin,max:leftMax});
       if(segMax-rightMin>=22)trafficSpans.push({z:r.z,min:rightMin,max:segMax});
     } else {

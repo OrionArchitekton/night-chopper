@@ -70,7 +70,8 @@ function bakeParts(entries, { keepUv = false } = {}) {
  * Section 8.4 Live Set-Piece World Visuals across all 10 campaign stages.
  * Zero imports from src/missions/* or src/game.js so world-scenery stays 100% lazy-loaded.
  */
-export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
+export function createStageSetPieceVisuals(world, mission = MISSIONS[0], opts = {}) {
+  const compatibility = Boolean(opts?.compatibility);
   const stage = clamp(Number.isInteger(mission?.index) ? mission.index : MAP_KINDS.indexOf(mission?.mapKind), 0, 9);
   const mapKind = mission?.mapKind ?? MAP_KINDS[stage] ?? 'harbor';
   const base = mission?.base ?? world?.base ?? { x: -68, y: 1.5, z: 52 };
@@ -631,7 +632,16 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
       uTime: { value: 0 },
       uOpacity: { value: 0.78 },
     };
-    const firelineMat = regMat(new THREE.ShaderMaterial({
+    const firelineMat = regMat(compatibility
+      ? new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false,
+      })
+      : new THREE.ShaderMaterial({
       uniforms: firelineUniforms,
       transparent: true,
       depthWrite: false,
@@ -758,6 +768,7 @@ export function createStageSetPieceVisuals(world, mission = MISSIONS[0]) {
       steamCorridor.visible = extinguished;
       firelineUniforms.uTime.value = time;
       firelineUniforms.uOpacity.value = extinguished ? 0.16 : 0.78;
+      if (compatibility) firelineMat.opacity = extinguished ? 0.16 : 0.78;
       firelineCurtain.scale.set(1, extinguished ? 0.26 : 0.96 + 0.08 * Math.sin(time * 4.2), 1);
     };
   } else if (mapKind === 'glacier') {

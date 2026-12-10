@@ -249,6 +249,18 @@ def verify_all() -> tuple[bool, list[str], dict]:
     manifest = json.loads(manifest_raw)
     errors.extend(validate_manifest_contract(manifest, manifest_raw, is_radio=False))
 
+    # Require every runtime cue & soundtrack stem referenced by src/audio-samples.js
+    audio_samples_js = REPO_ROOT / "src" / "audio-samples.js"
+    if audio_samples_js.exists():
+        js_text = audio_samples_js.read_text(encoding="utf-8")
+        m_cues = re.search(r"ACOUSTIC_CUE_FILES\s*=\s*Object\.freeze\(\{([\s\S]*?)\}\);", js_text)
+        if m_cues:
+            expected_ids = re.findall(r"([a-zA-Z0-9_]+)\s*:\s*['\"]([^'\"]+\.ogg)['\"]", m_cues.group(1))
+            manifest_ids = {c.get("id") for c in manifest.get("cues", [])}
+            for req_id, req_file in expected_ids:
+                if req_id not in manifest_ids:
+                    errors.append(f"Missing runtime cue '{req_id}' ({req_file}) from public/audio/manifest.json")
+
     total_bytes = 0
     metrics_by_id: dict[str, dict] = {}
 

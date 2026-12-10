@@ -914,3 +914,192 @@ test('PR50-C3-8: active mapHazards (storms, fire, traffic) damage both P1 and P2
   game.applyMapHazardImpacts({ x: 10, y: 18, z: 10 });
   assert.equal(game.player2.hp, hp2AfterFirst, 'mapHazard must apply at most once per cycle to P2');
 });
+
+test('PR50-C4-1: main.js shares coopModulesPromise independently from per-sortie attachment', () => {
+  const mainSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'main.js'), 'utf8');
+  assert.match(mainSrc, /function loadCoopModules\(\)/, 'must separate shared module loading from per-game attach');
+  assert.match(mainSrc, /loadCoopModules\(\)\.then\(\(\[cMod,vMod\]\)=>apply\(cMod,vMod\)\)/, 'each launch must attach its own current sortie');
+});
+
+test('PR50-C4-2: P2 neutral altitude respects FlightGame limits.max overhead collider (Frostline gondola)', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 4 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  // Simulate an overhead ceiling (e.g. Frostline gondola at max=8.99m)
+  game.altitudeLimits = () => ({ min: 4.5, max: 8.99, surface: 1.5 });
+  game.player2.y = 8.5;
+  game.player2.vy = 0;
+  for (let i = 0; i < 30; i++) {
+    stepCoopTick(game, 1 / 60, { p1: {}, p2: { vertical: 0, hasLiveInput: true } });
+    assert.ok(game.player2.y <= 8.99 + 1e-6, `P2 exceeded overhead collider max 8.99m: ${game.player2.y}`);
+  }
+});
+
+test('PR50-C4-3: solo wingmate relay decrements p1Aboard so post-drop-in P2 delivery marks shelter safe', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.start();
+  const site = game.rescues.find(r => r.status === 'waiting' && !game.isRescueLocked(r));
+  assert.ok(site);
+  site.evacuees = 2;
+  site.remainingEvacuees = 1;
+  site.status = 'waiting';
+  site.p1Aboard = 1;
+  site.p2Aboard = 0;
+  game.cargo = 1;
+  game.syncSarState();
+
+  // Trigger solo wingmate skyhook relay transfer of P1's 1 survivor
+  game.relay = {
+    pilot: 'kyrie', phase: 'formation', siteIndex: 99, relayRadius: 20, cooldown: 0,
+    pose: { x: game.player.x, y: game.player.y, z: game.player.z },
+  };
+  game.updateRescues(1 / 60);
+  assert.equal(game.cargo, 0, 'Solo relay should transfer P1 survivor');
+  assert.equal(site.p1Aboard, 0, 'Solo relay must clear p1Aboard on relayed shelter');
+
+  // Now Kyrie drops in and rescues + delivers the second survivor
+  attachCoopToGame(game, { mode: 'dual', droppedIn: true, autoFire: false });
+  site.remainingEvacuees = 0;
+  site.status = 'aboard';
+  site.p2Aboard = 1;
+  game.cargo = 1;
+  game.player2.cargo = 1;
+  game.player2.x = game.mission.base.x;
+  game.player2.z = game.mission.base.z;
+  game.player2.y = 14;
+  game.player2.vx = 0; game.player2.vz = 0;
+  game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  assert.equal(site.status, 'safe', 'Shelter must transition to safe after relay + P2 delivery');
+});
+
+test('PR50-C4-4: district-water capillary rain shader replacement works after production GLSL whitespace minification', async () => {
+  const { enhanceDistrictWater } = await import('../src/district-water.js');
+  // Simulate Vite production transform stripping leading indentation from template GLSL
+  const minifiedFrag = [
+    'float shoreEdge=0.2;',
+    'vec2 rCell=fract(vWorldPos.xz*0.72)-0.5;',
+    'vec2 rId=floor(vWorldPos.xz*0.72);',
+    'float rPhase=fract(t*1.85+fract(sin(dot(rId,vec2(12.9898,78.233)))*43758.5453));',
+    'float rRing=sin((length(rCell)-rPhase*0.45)*28.0)*exp(-pow((length(rCell)-rPhase*0.45)*14.0,2.0))*(1.0-rPhase);',
+    'rainSplash=rRing*nearFade*smoothstep(0.15,0.85,uWet);',
+    'vec2 rDir=normalize(rCell+vec2(1e-4));',
+    'n=normalize(n+vec3(rDir.x*rainSplash*0.22,0.,rDir.y*rainSplash*0.22));',
+    'float valid=edge.x*edge.y*uReflectionStrength;',
+    'vec3 col=mix(base,skyRef,0.5);',
+  ].join('\n');
+  const mat = new THREE.ShaderMaterial({ uniforms: {} });
+  enhanceDistrictWater(mat, 'rain', { compatibility: false });
+  const shader = { uniforms: {}, fragmentShader: minifiedFrag, vertexShader: '' };
+  mat.onBeforeCompile(shader);
+  assert.ok(shader.fragmentShader.includes('ncCapillaryFbm(capP'), 'Capillary rain must install even when GLSL indentation is stripped');
+  assert.equal(shader.fragmentShader.includes('rRing*nearFade'), false, 'Legacy rRing block must be replaced');
+  mat.dispose();
+});
+
+test('PR50-C4-5: helipad clearance traffic spans stay strictly clamped within their source road bounds', async () => {
+  const { getMapLayout } = await import('../src/map-layouts.js');
+  for (const m of MISSIONS) {
+    const layout = getMapLayout(m.mapKind, m.base);
+    const xRoads = layout.roads.filter(r => r.axis === 'x' && !r.bridge && r.length > 40);
+    const world = createWorld(new THREE.Scene(), m, { texturedFacades: false });
+    try {
+      const cars = world.userData?.cars || [];
+      for (const car of cars) {
+        const road = xRoads.find(r => Math.abs(r.z - Math.round(car.z)) <= 2.5);
+        if (!road) continue;
+        const rMin = road.x - road.length / 2;
+        const rMax = road.x + road.length / 2;
+        assert.ok(
+          car.min >= rMin - 0.01 && car.max <= rMax + 0.01,
+          `${m.mapKind}: traffic span [${car.min}, ${car.max}] escaped source road [${rMin}, ${rMax}]`
+        );
+      }
+    } finally {
+      world.dispose?.();
+    }
+  }
+});
+
+test('PR50-C4-6: Twin Salvo awards zero score in empty air and awards +500 once on actual combat impact', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  game.enemies = [];
+  game.destructibles = [];
+  game.player2.x = game.player.x + 6;
+  game.player2.y = game.player.y;
+  game.player2.z = game.player.z;
+
+  const scoreBefore = game.score;
+  for (let s = 0; s < 3; s++) {
+    game.coopLink.active = true;
+    game.coopLink.syncCharge = 1;
+    game.player2.rocketCd = 0;
+    stepCoopTick(game, 1 / 60, { p1: {}, p2: { rocket: true, hasLiveInput: true } });
+  }
+  assert.equal(game.score, scoreBefore, 'Repeated Twin Salvos into empty air must award 0 points');
+
+  // Now fire a Twin Salvo and hit an enemy -> awards +500 bonus ONCE (not 4x for 4 rockets)
+  const target = game.spawnEnemy(game.player.x, game.player.z - 25, 'drone');
+  target.hp = 500; target.maxHp = 500;
+  game.shots = [];
+  game.coopLink.active = true;
+  game.coopLink.syncCharge = 1;
+  game.player2.rocketCd = 0;
+  stepCoopTick(game, 1 / 60, { p1: {}, p2: { rocket: true, hasLiveInput: true } });
+  const salvoRockets = game.shots.filter(sh => sh.twinSalvoToken);
+  assert.equal(salvoRockets.length, 4);
+  const preHitScore = game.score;
+  game.hitEnemy(target, 10, salvoRockets[0]);
+  const afterFirstHit = game.score;
+  assert.equal(afterFirstHit - preHitScore, 500, 'First Twin Salvo rocket impact must award +500 bonus');
+  game.hitEnemy(target, 10, salvoRockets[1]);
+  assert.equal(game.score, afterFirstHit, 'Subsequent rockets from same Twin Salvo must not double-award +500');
+});
+
+test('PR50-C4-7: boss warning countdown and spawn continue advancing while P1 is downed in Co-Op', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.start();
+  attachCoopToGame(game, { mode: 'dual', autoFire: false });
+  game.player.downed = true;
+  game.bossSpawned = true;
+  game.bossWarning = 0.2;
+  for (let i = 0; i < 20 && game.bossWarning > 0; i++) {
+    game.tick(1 / 60, { p2: { hasLiveInput: true } });
+  }
+  assert.ok(game.bossWarning <= 0, 'Boss countdown must not freeze while P1 is downed');
+  assert.ok(game.boss, 'Boss must spawn on schedule while P2 is airborne');
+});
+
+test('PR50-C4-8 & C4-9: acoustic baker preserves stems/provenance, verifier requires runtime stems, and voice installer rolls back on signal', () => {
+  const acousticSrc = fs.readFileSync(path.join(REPO_ROOT, 'dev', 'audio_bake', 'build_acoustic_bank.py'), 'utf8');
+  assert.equal(acousticSrc.includes('OUT_DIR.glob("*.ogg")'), false, 'build_acoustic_bank.py must not unlink non-owned stem files');
+  assert.match(acousticSrc, /preserved_external_cues/, 'build_acoustic_bank.py must preserve external soundtrack stems');
+  assert.match(acousticSrc, /existing_tail/, 'build_acoustic_bank.py must preserve stem & radio provenance sections');
+
+  const verifySrc = fs.readFileSync(path.join(REPO_ROOT, 'dev', 'audio_bake', 'verify_audio_bank.py'), 'utf8');
+  assert.match(verifySrc, /ACOUSTIC_CUE_FILES/, 'verify_audio_bank.py must require all runtime cues/stems from src/audio-samples.js');
+
+  const installSrc = fs.readFileSync(path.join(REPO_ROOT, 'dev', 'audio_bake', 'install_uncle_dan_voice.sh'), 'utf8');
+  assert.match(installSrc, /PUBLISH_IN_PROGRESS=1/, 'voice installer must guard in-flight publication');
+  assert.match(installSrc, /if \[\[ "\$\{PUBLISH_IN_PROGRESS\}" -eq 1 \]\]; then[\s\S]*rollback_local/, 'cleanup_all must roll back interrupted publish before deleting LOCAL_BACKUP');
+});
+
+test('PR50-C4-10: Wildfire Reach fireline uses Canvas 2D compatible MeshBasicMaterial when compatibility=true', () => {
+  const wf = MISSIONS.find(m => m.mapKind === 'wildfire');
+  const world = createWorld(new THREE.Scene(), wf, { texturedFacades: false });
+  const layer = createStageSetPieceVisuals(world, wf, { compatibility: true });
+  try {
+    const curtain = layer.elements?.firelineCurtain;
+    assert.ok(curtain, 'expected firelineCurtain in compatibility mode');
+    assert.equal(curtain.material.isMeshBasicMaterial, true, 'Compatibility mode must use MeshBasicMaterial so Canvas 2D SoftwareRenderer draws fireline');
+    assert.equal(curtain.material.isShaderMaterial, undefined);
+    layer.update({}, 1 / 60, 1.0);
+    assert.equal(curtain.material.opacity, 0.78);
+    layer.update({ lateMissionSlice: { smokeWallCleared: true } }, 1 / 60, 2.0);
+    assert.equal(curtain.material.opacity, 0.16);
+  } finally {
+    layer.dispose?.();
+    world.dispose?.();
+  }
+});

@@ -30,7 +30,7 @@ const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSav
 let progress=readProgress(stored),saveStatus=initialSave.status,qualityController;
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),riskMod=savedChoice(RISK_MODIFIERS,stored.riskMod,'none'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view=null,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
-let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopLoading=false,coopAttachPromise=null,prevDropInDown=false,paintTarget='p1';
+let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopLoading=false,coopModulesPromise=null,coopAttachPromise=null,prevDropInDown=false,paintTarget='p1';
 let graphicsRecovery='ready',rebindGraphicsRestored=null,recoveryAudioHold=false,transition=null,entrySnapshot=null;
 let viewReady=false,viewInitPromise=null,pendingLaunch=null,highEffectsRequested=false,hitstopElapsed=0;
 let recentPickup = null;
@@ -452,10 +452,22 @@ function showCoopLoadFailure(targetGame,mode,droppedIn){
   action('BACK TO HANGAR',goMenu);
   focusDialog();
 }
+function loadCoopModules(){
+  if(coopMod&&coopVisualMod)return Promise.resolve([coopMod,coopVisualMod]);
+  if(coopModulesPromise)return coopModulesPromise;
+  coopLoading=true;
+  coopModulesPromise=Promise.all([import('./coop.js'),import('./coop-visual.js')]).then(([cMod,vMod])=>{
+    coopMod=cMod;coopVisualMod=vMod;coopLoading=false;coopModulesPromise=null;
+    return [cMod,vMod];
+  }).catch(err=>{
+    coopLoading=false;coopModulesPromise=null;
+    throw err;
+  });
+  return coopModulesPromise;
+}
 function ensureCoopAttached(targetGame,mode=coopMode,droppedIn=false){
   if(!targetGame||mode==='solo')return Promise.resolve(false);
   if(targetGame.coop?.enabled)return Promise.resolve(true);
-  if(coopLoading&&coopAttachPromise)return coopAttachPromise;
   const apply=(cMod,vMod)=>{
     if(!targetGame||targetGame!==game)return false;
     cMod.attachCoopToGame(targetGame,{mode,autoFire:coopAutoFire,droppedIn});
@@ -471,16 +483,12 @@ function ensureCoopAttached(targetGame,mode=coopMode,droppedIn=false){
     return true;
   };
   if(coopMod&&coopVisualMod)return Promise.resolve(apply(coopMod,coopVisualMod));
-  coopLoading=true;
-  coopAttachPromise=Promise.all([import('./coop.js'),import('./coop-visual.js')]).then(([cMod,vMod])=>{
-    coopMod=cMod;coopVisualMod=vMod;coopLoading=false;coopAttachPromise=null;
-    return apply(cMod,vMod);
-  }).catch(()=>{
-    coopLoading=false;coopAttachPromise=null;
+  const req=loadCoopModules().then(([cMod,vMod])=>apply(cMod,vMod)).catch(()=>{
     showCoopLoadFailure(targetGame,mode,droppedIn);
     return false;
   });
-  return coopAttachPromise;
+  coopAttachPromise=req;
+  return req;
 }
 function renderCoopMvpCards(flightGame){
   if(!flightGame?.coop?.enabled||!flightGame.coopEngine?.computeCoopMvpAwards)return '';

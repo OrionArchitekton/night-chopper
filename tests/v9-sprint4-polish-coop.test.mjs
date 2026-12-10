@@ -72,7 +72,8 @@ test('Sprint 4: Co-Op Wingman Link charges Twin Salvo super move and fires 4 syn
   assert.equal(rockets.filter((r) => r.shooter === 'p2').length, 2);
   assert.ok(game.coopLink.syncCharge < 0.05, 'Twin Salvo must consume syncCharge');
   assert.equal(game.coopStats.twinSalvos, 1);
-  assert.ok(score >= 500);
+  assert.equal(score, 0, 'Twin Salvo launch into air must not award points until combat impact');
+  assert.ok(rockets.every((r) => r.twinSalvoToken && r.twinSalvoToken.bonus === 500), 'Twin Salvo rockets must carry shared combat bonus token');
   assert.ok(events.some((e) => e.type === 'salvoFire' && e.twin === true), 'expected twin salvoFire event');
 
   const awards = computeCoopMvpAwards(game);
