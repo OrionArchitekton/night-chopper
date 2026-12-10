@@ -1189,7 +1189,8 @@ export class FlightGame {
     }
     if(source?.twinSalvoToken&&!source.twinSalvoToken.rewarded){
       source.twinSalvoToken.rewarded=true;
-      this._addScore(source.twinSalvoToken.bonus||500);
+      const bonus=this._addScore(source.twinSalvoToken.bonus||500);
+      this.emit('salvoFire',{x:e.x,y:e.y,z:e.z,twin:true,impact:true,points:bonus});
     }
     if(e.hp>0)return;e.dead=true;this.kills++;this.totalKills++;this.combo++;this.comboTime=5;
     if(this.coopStats){if(source?.shooter==='p2')this.coopStats.p2.kills++;else this.coopStats.p1.kills++;}
@@ -1711,7 +1712,8 @@ export class FlightGame {
     canister.dead=true;
     if(source?.twinSalvoToken&&!source.twinSalvoToken.rewarded){
       source.twinSalvoToken.rewarded=true;
-      this._addScore(source.twinSalvoToken.bonus||500);
+      const bonus=this._addScore(source.twinSalvoToken.bonus||500);
+      this.emit('salvoFire',{x:canister.x,y:canister.y,z:canister.z,twin:true,impact:true,points:bonus});
     }
     const isEmp=canister.kind==='capacitor',isCryo=canister.kind==='cryo',isRadar=canister.kind==='radar',isBarricade=canister.kind==='barricade',isGenerator=canister.kind==='generator';
     if(isGenerator){
@@ -2240,8 +2242,10 @@ export class FlightGame {
         const relayRes=stepSkyhookRelay(this.sarState,this.relay,dt,{maxTransfer:2,cooldownSeconds:1.5});
         if(relayRes.relayedNow>0){
           this.cargo=Math.max(0,this.cargo-relayRes.relayedNow);
+          const evIdx=this.contract?.type==='critical-evacuation'&&this.contract.status==='active'&&this.contract.progress===1?this.contract.siteIndex:-1;
+          const orderedRescues=evIdx>=0?[...this.rescues.filter(r=>r.index!==evIdx),...this.rescues.filter(r=>r.index===evIdx)]:this.rescues;
           let remRelay=relayRes.relayedNow;
-          for(const r of this.rescues){
+          for(const r of orderedRescues){
             if(remRelay<=0)break;
             const take=Math.min(remRelay,r.p1Aboard||0);
             if(take>0){
@@ -2249,6 +2253,7 @@ export class FlightGame {
               remRelay-=take;
               if(r.status==='aboard'&&(r.remainingEvacuees??0)<=0&&r.p1Aboard===0&&!(r.p2Aboard>0)){
                 r.status='safe';r.visibleSurvivors=0;
+                if(r.index===evIdx)this.awardContract(scoreContractDelivery(this.contract,r.index));
               }
             }
           }

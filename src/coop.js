@@ -287,6 +287,7 @@ function findNearestThreat(game, actor, maxRange = 64) {
 function triggerWingmanHighFive(game, p1, p2) {
   if (game.coopLink.highFiveCd > 0) return false;
   game.coopLink.highFiveCd = 14;
+  const p1Before = p1.hp, p2Before = p2.hp;
   p1.hp = Math.min(p1.maxHp, p1.hp + Math.round(p1.maxHp * 0.25));
   p2.hp = Math.min(p2.maxHp, p2.hp + Math.round(p2.maxHp * 0.25));
   p1.shield = Math.max(p1.shield || 0, 2.4);
@@ -296,11 +297,18 @@ function triggerWingmanHighFive(game, p1, p2) {
   game.coopStats.highFives++;
   game.coopStats.p1.highFives++;
   game.coopStats.p2.highFives++;
-  const pts = game._addScore ? game._addScore(250) : 250;
+  const healed = (p1.hp - p1Before) + (p2.hp - p2Before);
+  const inCombat = Boolean(findNearestThreat(game, p1, 65) || findNearestThreat(game, p2, 65));
+  const scoredCount = game.coopStats.scoredHighFives || 0;
+  let pts = 0;
+  if ((healed > 0 || inCombat) && scoredCount < 3) {
+    game.coopStats.scoredHighFives = scoredCount + 1;
+    pts = game._addScore ? game._addScore(250) : 250;
+  }
   const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5, mz = (p1.z + p2.z) * 0.5;
   game.emit('wingmanHighFive', {
     x: mx, y: my, z: mz, points: pts,
-    text: `WINGMAN HIGH-FIVE! +25% HULL & SHIELD (+${pts})`,
+    text: pts > 0 ? `WINGMAN HIGH-FIVE! +25% HULL & SHIELD (+${pts})` : 'WINGMAN HIGH-FIVE! FULL SHIELDS & BOOST!',
   });
   game.emit('rescueCelebration', { x: mx, y: my, z: mz, radius: 22 });
   return true;
@@ -554,8 +562,17 @@ export function stepCoopTick(game, dt, controls = {}) {
     const accel = 1 - Math.exp(-dt * 7.5);
     p2.vx += (desiredVx - p2.vx) * accel;
     p2.vz += (desiredVz - p2.vz) * accel;
-    p2.x = clamp(p2.x + p2.vx * dt, WORLD.minX + 6, WORLD.maxX - 6);
-    p2.z = clamp(p2.z + p2.vz * dt, WORLD.minZ + 6, WORLD.maxZ - 6);
+    const nextX = clamp(p2.x + p2.vx * dt, WORLD.minX + 6, WORLD.maxX - 6);
+    const nextZ = clamp(p2.z + p2.vz * dt, WORLD.minZ + 6, WORLD.maxZ - 6);
+    if (typeof game.isBlocked === 'function') {
+      if (!game.isBlocked(nextX, p2.z, 2.2, p2.y)) p2.x = nextX;
+      else p2.vx *= -0.25;
+      if (!game.isBlocked(p2.x, nextZ, 2.2, p2.y)) p2.z = nextZ;
+      else p2.vz *= -0.25;
+    } else {
+      p2.x = nextX;
+      p2.z = nextZ;
+    }
 
     // Smart altitude respects FlightGame floor/ceiling bounds (including overhead obstacles like Frostline gondola)
     const limits = game.altitudeLimits?.(p2.x, p2.z, p2.y, 2.2) || { min: 4.7, max: 44, surface: 1.5 };
@@ -627,7 +644,11 @@ export function stepCoopTick(game, dt, controls = {}) {
     if (maxBoard > 0) {
       for (const r of game.rescues || []) {
         if (r.status !== 'waiting' || game.isRescueLocked?.(r)) continue;
-        if (dist(p2, r) <= 10.5 && Math.abs(p2.y - (r.y ?? 2)) <= 22) {
+        const inAltBand = typeof game.inRescueAltitudeRange === 'function'
+          ? game.inRescueAltitudeRange(r, p2.y)
+          : (p2.y >= (r.y ?? 2) + 1.5 && p2.y <= (r.y ?? 2) + 22);
+        const relSpeed = Math.hypot((p2.vx || 0) - (r.vx || 0), (p2.vz || 0) - (r.vz || 0));
+        if (dist(p2, r) <= 10.5 && inAltBand && relSpeed < 10.5) {
           r.progress = Math.min(1, (r.progress || 0) + dt * 0.85);
           if (r.progress >= 1) {
             const avail = Math.max(1, Math.floor(r.remainingEvacuees ?? r.evacuees ?? 1));

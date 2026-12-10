@@ -126,7 +126,11 @@ assert total <= 240 * 1024, f"staged radio bank {total} exceeds 240 KiB budget"
 print(f"STAGED_RADIO_VERIFY_OK clips={len(clips)} totalBytes={total}")
 PYEOF
 
-echo "[6/6] Backing up working bank, publishing verified files, and running Gate 1..."
+echo "[6/6] Acquiring publish lock, backing up working bank, merging verified files, and running Gate 1..."
+mkdir -p "${REPO_ROOT}/public/audio"
+exec 9>"${REPO_ROOT}/public/audio/.publish.lock"
+flock -x 9
+
 if [[ -d "${REPO_ROOT}/public/audio/radio" ]]; then
   cp -a "${REPO_ROOT}/public/audio/radio" "${LOCAL_BACKUP}/radio"
 fi
@@ -138,7 +142,20 @@ PUBLISH_IN_PROGRESS=1
 if ! (
   mkdir -p "${REPO_ROOT}/public/audio/radio" &&
   rsync -az --delete "${LOCAL_STAGE}/radio/" "${REPO_ROOT}/public/audio/radio/" &&
-  cp "${LOCAL_STAGE}/AUDIO-PROVENANCE.md" "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" &&
+  python3 - "${LOCAL_STAGE}/AUDIO-PROVENANCE.md" "${REPO_ROOT}/public/licenses/AUDIO-PROVENANCE.md" <<'PYMERGE'
+import sys
+from pathlib import Path
+staged_text = Path(sys.argv[1]).read_text(encoding="utf-8")
+target_path = Path(sys.argv[2])
+marker = "## Optional VHF Radio Dispatch Voice Pack"
+idx_new = staged_text.find(marker)
+assert idx_new != -1, "staged AUDIO-PROVENANCE.md missing radio section"
+new_radio_block = staged_text[idx_new:].rstrip() + "\n"
+cur_text = target_path.read_text(encoding="utf-8") if target_path.exists() else ""
+idx_cur = cur_text.find(marker)
+merged = (cur_text[:idx_cur].rstrip() + "\n\n" + new_radio_block) if idx_cur != -1 else (cur_text.rstrip() + "\n\n" + new_radio_block)
+target_path.write_text(merged, encoding="utf-8")
+PYMERGE
   python3 "${REPO_ROOT}/dev/audio_bake/verify_audio_bank.py"
 ); then
   rollback_local
@@ -146,4 +163,5 @@ if ! (
   exit 1
 fi
 PUBLISH_IN_PROGRESS=0
+flock -u 9
 echo "DONE: Uncle Dan Mission Control voice pack installed and Gate 1 verified."

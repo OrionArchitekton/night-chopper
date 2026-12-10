@@ -244,7 +244,10 @@ export class FlightInput {
     const matchesKey = (action, code) => this.keyBindings[action]?.includes(code);
 
     listen(win, 'keydown', e => {
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target?.tagName)) return;
+      const tag = e.target?.tagName;
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
+      const isControl = tag === 'BUTTON' || tag === 'A' || e.target?.getAttribute?.('role') === 'button';
+      if (isControl && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) return;
       this.setTouch(false);
       if (matchesKey('pause', e.code)) {
         if (!e.repeat) onPause?.();

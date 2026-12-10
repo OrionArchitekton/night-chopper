@@ -557,9 +557,12 @@ export class FlightView {
       }
     } else if (e.type === 'salvoFire' && e.twin) {
       const tx = e.x ?? 0, ty = e.y ?? 18, tz = e.z ?? 0;
-      this.spawnCallout?.(tx, ty + 3.6, tz, 'TWIN SALVO! +500', 'boss');
-      this.vfx?.spawnShockwave?.(tx, ty, tz, '#ffe270', 34);
-      if (!reduce) { this.vfx?.spawnFirework?.(tx, ty + 4, tz, 'sunbird'); this.camRecoil = Math.max(this.camRecoil, .42); }
+      const label = e.points > 0 ? `TWIN SALVO HIT! +${e.points}` : 'TWIN SALVO!';
+      this.spawnCallout?.(tx, ty + 3.6, tz, label, 'boss');
+      if (!e.impact) {
+        this.vfx?.spawnShockwave?.(tx, ty, tz, '#ffe270', 34);
+        if (!reduce) { this.vfx?.spawnFirework?.(tx, ty + 4, tz, 'sunbird'); this.camRecoil = Math.max(this.camRecoil, .42); }
+      }
     } else if (e.type==='bossDown') {
       const bx = e.x ?? 0, by = e.y ?? 18, bz = e.z ?? 0;
       const surf = this.game?.altitudeLimits(bx, bz, 18, 0).surface ?? 0.5;

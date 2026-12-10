@@ -16,6 +16,7 @@ public/licenses/AUDIO-PROVENANCE.md with verified SHA-256 checksums.
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import math
@@ -1139,28 +1140,43 @@ def build_all() -> dict:
                 }
             )
 
-    for ext_cue in preserved_external_cues:
-        cues_meta.append(ext_cue)
-        total_bytes += int(ext_cue.get("bytes", 0))
-        max_peak_dbfs = max(max_peak_dbfs, float(ext_cue.get("peakDbfs", -120.0)))
-        max_tp_dbtp = max(max_tp_dbtp, float(ext_cue.get("truePeakDbtp", -120.0)))
+    lock_path = OUT_DIR / ".publish.lock"
+    with open(lock_path, "w", encoding="utf-8") as lock_fh:
+        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+        try:
+            preserved_external_cues = []
+            if MANIFEST_PATH.exists():
+                try:
+                    prev_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+                    for c in prev_manifest.get("cues", []):
+                        if c.get("id") not in owned_ids and (OUT_DIR / str(c.get("file", ""))).exists():
+                            preserved_external_cues.append(c)
+                except Exception:
+                    preserved_external_cues = []
+            for ext_cue in preserved_external_cues:
+                cues_meta.append(ext_cue)
+                total_bytes += int(ext_cue.get("bytes", 0))
+                max_peak_dbfs = max(max_peak_dbfs, float(ext_cue.get("peakDbfs", -120.0)))
+                max_tp_dbtp = max(max_tp_dbtp, float(ext_cue.get("truePeakDbtp", -120.0)))
 
-    if total_bytes > MAX_TOTAL_BYTES:
-        raise AssertionError(f"Total Opus payload {total_bytes} exceeds cap {MAX_TOTAL_BYTES} bytes")
+            if total_bytes > MAX_TOTAL_BYTES:
+                raise AssertionError(f"Total Opus payload {total_bytes} exceeds cap {MAX_TOTAL_BYTES} bytes")
 
-    manifest = {
-        "schemaVersion": 2,
-        "license": "CC0-1.0",
-        "generator": "dev/audio_bake/build_acoustic_bank.py",
-        "sampleRate": SAMPLE_RATE,
-        "codec": "libopus",
-        "totalBytes": total_bytes,
-        "maxPeakDbfs": round(max_peak_dbfs, 3),
-        "maxTruePeakDbtp": round(max_tp_dbtp, 3),
-        "cues": cues_meta,
-    }
-    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    _write_provenance(manifest, owned_ids)
+            manifest = {
+                "schemaVersion": 2,
+                "license": "CC0-1.0",
+                "generator": "dev/audio_bake/build_acoustic_bank.py",
+                "sampleRate": SAMPLE_RATE,
+                "codec": "libopus",
+                "totalBytes": total_bytes,
+                "maxPeakDbfs": round(max_peak_dbfs, 3),
+                "maxTruePeakDbtp": round(max_tp_dbtp, 3),
+                "cues": cues_meta,
+            }
+            MANIFEST_PATH.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            _write_provenance(manifest, owned_ids)
+        finally:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
     return manifest
 
 

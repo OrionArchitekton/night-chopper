@@ -14,6 +14,7 @@ and instrument cues, while enforcing Gate 1 invariants:
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import math
@@ -479,8 +480,14 @@ def main() -> None:
                 f"tp={entry['truePeakDbtp']}dBTP wrap={entry['wrapStepDelta']}"
             )
 
-        manifest_text, prov_text = _prepare_manifest_and_provenance(new_entries)
-        _publish_staged_bank(staged_files, manifest_text, prov_text, backup_dir)
+        lock_path = AUDIO_DIR / ".publish.lock"
+        with open(lock_path, "w", encoding="utf-8") as lock_fh:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            try:
+                manifest_text, prov_text = _prepare_manifest_and_provenance(new_entries)
+                _publish_staged_bank(staged_files, manifest_text, prov_text, backup_dir)
+            finally:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
     print(f"Updated manifest.json & AUDIO-PROVENANCE.md with {len(new_entries)} ACE-Step 1.5 music stems.")
 
 

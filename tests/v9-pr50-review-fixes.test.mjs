@@ -1103,3 +1103,168 @@ test('PR50-C4-10: Wildfire Reach fireline uses Canvas 2D compatible MeshBasicMat
     world.dispose?.();
   }
 });
+
+test('PR50-C5-1: Player 2 obeys solid obstacle collision on low side approach and clears above obstacle', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  const world = createWorld(new THREE.Scene(), game.mission, { texturedFacades: false });
+  game.setObstacles(world.obstacles);
+  try {
+    game.start();
+    attachCoopToGame(game, { mode: 'dual', autoFire: false });
+    const tallObs = game.obstacles.find(o => o.h >= 24);
+    assert.ok(tallObs, 'expected tall Harbor obstacle');
+
+    // Approach tall obstacle from the side at y=16 (below its top) -> P2 must be blocked horizontally, NOT snapped onto its roof!
+    const startX = tallObs.x - tallObs.w / 2 - 4;
+    game.player2.x = startX;
+    game.player2.z = tallObs.z;
+    game.player2.y = 16;
+    game.player2.vx = 25;
+    game.player2.vz = 0;
+    for (let i = 0; i < 15; i++) {
+      stepCoopTick(game, 1 / 60, { p1: {}, p2: { moveX: 1, moveZ: 0, hasLiveInput: true } });
+    }
+    assert.ok(game.player2.x < tallObs.x - tallObs.w / 2 + 0.5, `P2 must stop before penetrating obstacle (${game.player2.x} vs ${tallObs.x})`);
+    assert.ok(game.player2.y < tallObs.h, `P2 must not snap over tall obstacle (${game.player2.y} vs ${tallObs.h})`);
+
+    // Climb clearly above obstacle -> P2 passes cleanly across
+    game.player2.y = tallObs.h + 6;
+    game.player2.x = startX;
+    for (let i = 0; i < 40; i++) {
+      stepCoopTick(game, 1 / 60, { p1: {}, p2: { moveX: 1, moveZ: 0, vertical: 0.2, hasLiveInput: true } });
+    }
+    assert.ok(game.player2.x > tallObs.x, 'P2 above obstacle height must fly cleanly over it');
+  } finally {
+    world.dispose?.();
+  }
+});
+
+test('PR50-C5-2: partial wingmate relay reserves Critical Evacuation medic so home offload completes contract', () => {
+  const game = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 0 });
+  game.chooseEvacuationContract();
+  game.acceptContract();
+  game.start();
+  const evSite = game.rescues[game.contract.siteIndex];
+  const others = game.rescues.filter(r => r !== evSite).slice(0, 2);
+  assert.equal(others.length, 2);
+  // Medic + 2 other passengers aboard P1
+  for (const r of [evSite, ...others]) {
+    r.status = 'aboard'; r.remainingEvacuees = 0; r.p1Aboard = 1; r.p2Aboard = 0;
+  }
+  game.contract.progress = 1;
+  game.cargo = 3;
+  game.syncSarState();
+
+  // Wingmate relay transfers 2 passengers -> must transfer the 2 non-contract passengers first!
+  game.relay = {
+    pilot: 'kyrie', phase: 'formation', siteIndex: 99, relayRadius: 20, cooldown: 0,
+    pose: { x: game.player.x, y: game.player.y, z: game.player.z },
+  };
+  game.updateRescues(1 / 60);
+  assert.equal(game.cargo, 1, 'Relay should transfer 2 of 3 passengers');
+  assert.equal(evSite.status, 'aboard', 'Active Critical Evacuation medic must stay aboard P1 for home offload');
+  assert.equal(evSite.p1Aboard, 1);
+
+  // Now P1 delivers the medic at Home Base -> Critical Evacuation contract MUST complete!
+  game.player.x = game.mission.base.x; game.player.z = game.mission.base.z; game.player.y = 12;
+  game.player.vx = 0; game.player.vz = 0;
+  game.baseProgress = 1;
+  game.deliverCargo();
+  assert.equal(game.contract.status, 'complete', 'Home offload after partial relay must complete Critical Evacuation contract');
+});
+
+test('PR50-C5-3: pressing Enter on a focused HUD button preserves native button activation and does not record flight key', () => {
+  const savedWin = globalThis.window;
+  const listeners = new Map();
+  globalThis.window = {
+    addEventListener: (ev, fn) => { listeners.set(ev, fn); },
+    removeEventListener: (ev) => { listeners.delete(ev); },
+  };
+  const input = new FlightInput(null);
+  try {
+    input.setEnabled(true);
+    const keydown = listeners.get('keydown');
+    assert.ok(keydown, 'expected keydown listener');
+    let prevented = false;
+    keydown({ code: 'Enter', target: { tagName: 'BUTTON' }, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, false, 'Enter on focused BUTTON must NOT be preventDefault-cancelled');
+    assert.equal(input.keys.has('Enter'), false, 'Enter on focused BUTTON must NOT enter flight/join keys');
+
+    // On flight canvas, Enter IS captured normally
+    keydown({ code: 'Enter', target: { tagName: 'CANVAS' }, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true, 'Enter on flight canvas should be captured');
+    assert.equal(input.keys.has('Enter'), true);
+  } finally {
+    input.dispose();
+    if (savedWin === undefined) delete globalThis.window;
+    else globalThis.window = savedWin;
+  }
+});
+
+test('PR50-C5-4 & C5-5 & C5-6 & C5-7: Twin Salvo launch callout omits points, P2 rejects below-deck train boarding, idle High-Five awards 0 score, and audio writers share publish lock', () => {
+  // C5-4: View launch callout omits points until impact
+  const viewSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'view.js'), 'utf8');
+  assert.equal(viewSrc.includes("'TWIN SALVO! +500'"), false, 'view.js must not hardcode +500 on Twin Salvo launch');
+  assert.match(viewSrc, /e\.points > 0 \? `TWIN SALVO HIT! \+\$\{e\.points\}` : 'TWIN SALVO!'/);
+
+  // C5-5: P2 cannot board Stage 2 moving train survivor from beneath its solid deck, but boards cleanly above deck
+  const trainGame = new FlightGame({ pilot: 'niko', difficulty: 'pilot', aircraft: 'helicopter', stage: 1 });
+  const trainWorld = createWorld(new THREE.Scene(), trainGame.mission, { texturedFacades: false });
+  trainGame.setObstacles(trainWorld.obstacles);
+  try {
+    trainGame.start();
+    attachCoopToGame(trainGame, { mode: 'dual', autoFire: false });
+    const trainSite = trainGame.rescues.find(r => r.platform?.type === 'train');
+    assert.ok(trainSite, 'expected Stage 2 train rescue site');
+    trainSite.evacuees = 1;
+    trainSite.remainingEvacuees = 1;
+    // Beneath the 11.2m train deck (y=6.6 < min band 13.0) -> boarding MUST be rejected!
+    trainGame.player2.x = trainSite.x;
+    trainGame.player2.z = trainSite.z;
+    trainGame.player2.y = 6.6;
+    trainGame.player2.vx = 0; trainGame.player2.vz = 0;
+    for (let i = 0; i < 90; i++) {
+      stepCoopTick(trainGame, 1 / 60, { p1: {}, p2: { vertical: -1, hasLiveInput: true } });
+    }
+    assert.equal(trainSite.status, 'waiting', 'P2 beneath solid train deck must NOT board elevated survivor');
+
+    // Above the deck inside legal helicopter pickup band [13, 28.2] -> boards cleanly!
+    trainGame.player2.x = trainSite.x;
+    trainGame.player2.z = trainSite.z;
+    trainGame.player2.y = 18;
+    trainGame.player2.vx = trainSite.vx || 0; trainGame.player2.vz = trainSite.vz || 0;
+    for (let i = 0; i < 120 && trainSite.status === 'waiting'; i++) {
+      stepCoopTick(trainGame, 1 / 60, { p1: {}, p2: { hasLiveInput: true } });
+    }
+    assert.equal(trainSite.status, 'aboard', 'P2 above train deck in pickup band must board survivor');
+  } finally {
+    trainWorld.dispose?.();
+  }
+
+  // C5-6: Full-hull Home Base High-Five with zero threats awards 0 points (while still activating shield/boost!)
+  const baseGame = new FlightGame({ pilot: 'niko', difficulty: 'rookie', aircraft: 'helicopter', stage: 0 });
+  baseGame.start();
+  attachCoopToGame(baseGame, { mode: 'dual', autoFire: false });
+  baseGame.enemies = [];
+  baseGame.destructibles = [];
+  baseGame.player.hp = baseGame.player.maxHp;
+  baseGame.player2.hp = baseGame.player2.maxHp;
+  baseGame.player2.x = baseGame.player.x + 5;
+  baseGame.player2.y = baseGame.player.y;
+  baseGame.player2.z = baseGame.player.z;
+  const beforeScore = baseGame.score;
+  baseGame.tick(1 / 60, { p2: { hasLiveInput: true } });
+  baseGame.tick(1 / 60, { p2: { flare: true, hasLiveInput: true } });
+  assert.equal(baseGame.coopStats.highFives, 1);
+  assert.equal(baseGame.score, beforeScore, 'Idle Home Base high-five at full hull with no threats must award 0 score');
+
+  // C5-7: All 3 audio publication scripts serialize on public/audio/.publish.lock
+  for (const rel of [
+    'dev/audio_bake/build_music_stems.py',
+    'dev/audio_bake/build_acoustic_bank.py',
+    'dev/audio_bake/install_uncle_dan_voice.sh',
+  ]) {
+    const src = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    assert.ok(src.includes('.publish.lock'), `${rel} must serialize publication on .publish.lock`);
+  }
+});
