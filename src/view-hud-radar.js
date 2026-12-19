@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { positionInterceptorLabels } from './interceptor-visual.js';
 import { positionRescueLabels } from './rescue-labels.js';
-import { clamp, dist } from './config.js';
+import { clamp, dist, PILOTS } from './config.js';
 import { drawCachedRadarBackground } from './engine/gpu-lifecycle.js';
 
 const v = new THREE.Vector3();
@@ -185,20 +185,41 @@ export function updateViewLabels(view, forwardVessel = null) {
   if (p2Ptr) {
     const p2 = g.coop?.enabled && g.coop.mode === 'dual' ? g.player2 : null;
     if (p2) {
+      const p1 = g.player;
+      const p1Call = PILOTS[g.pilot]?.callsign || 'SUNBIRD';
+      const p2Call = p2.callsign || PILOTS[g.coop?.p2Pilot]?.callsign || 'BLUEJAY';
+      const isOff = (proj) => !proj.visible || proj.x < 64 || proj.x > view.width - 64 || proj.y < safeTop || proj.y > view.height - 175;
+      const p1Proj = view.project(p1.x, p1.y ?? 18, p1.z);
       const p2Proj = view.project(p2.x, p2.y ?? 18, p2.z);
-      const p2Off = !p2Proj.visible || p2Proj.x < 64 || p2Proj.x > view.width - 64 || p2Proj.y < safeTop || p2Proj.y > view.height - 175;
-      if (p2Off || p2.downed) {
-        const px = clamp(p2Proj.x, 58, view.width - 140);
-        const maxPy = px > view.width - 330 ? view.height - minimapClearance : view.height - 185;
-        const py = clamp(p2Proj.y, safeTop, Math.max(safeTop, maxPy));
-        const ang = Math.atan2(p2Proj.y - view.height / 2, p2Proj.x - view.width / 2) + Math.PI / 2;
+      let track = null, other = null, call = '', proj = null, who = 2;
+      if (p1.downed) { track = p1; other = p2; call = p1Call; proj = p1Proj; who = 1; }
+      else if (p2.downed) { track = p2; other = p1; call = p2Call; proj = p2Proj; who = 2; }
+      else if (isOff(p2Proj)) { track = p2; other = p1; call = p2Call; proj = p2Proj; who = 2; }
+      else if (isOff(p1Proj)) { track = p1; other = p2; call = p1Call; proj = p1Proj; who = 1; }
+      if (track) {
+        let px, py, ang;
+        if (!proj.visible && view.camera?.matrixWorldInverse) {
+          v.set(track.x, track.y ?? 18, track.z).applyMatrix4(view.camera.matrixWorldInverse);
+          const dirAngle = Math.atan2(-v.y, v.x);
+          px = clamp(view.width * 0.5 + Math.cos(dirAngle) * (view.width * 0.42), 58, view.width - 150);
+          const maxPy = px > view.width - 330 ? view.height - minimapClearance : view.height - 185;
+          py = clamp(view.height * 0.5 + Math.sin(dirAngle) * (view.height * 0.38), safeTop, Math.max(safeTop, maxPy));
+          ang = dirAngle + Math.PI / 2;
+        } else {
+          px = clamp(proj.x, 58, view.width - 150);
+          const maxPy = px > view.width - 330 ? view.height - minimapClearance : view.height - 185;
+          py = clamp(proj.y, safeTop, Math.max(safeTop, maxPy));
+          ang = Math.atan2(proj.y - view.height / 2, proj.x - view.width / 2) + Math.PI / 2;
+        }
         p2Ptr.style.left = `${px}px`;
         p2Ptr.style.top = `${py}px`;
         p2Ptr.firstElementChild.style.transform = `rotate(${ang}rad)`;
-        p2Ptr.dataset.downed = String(Boolean(p2.downed));
-        p2Ptr.lastElementChild.textContent = p2.downed
-          ? `REVIVE ${p2.callsign || 'BLUEJAY'} · ${Math.round(dist(g.player, p2))} M`
-          : `${p2.callsign || 'BLUEJAY'} · ${Math.round(dist(g.player, p2))} M`;
+        p2Ptr.dataset.downed = String(Boolean(track.downed));
+        p2Ptr.dataset.player = String(who);
+        const horiz = Math.round(dist(other, track));
+        p2Ptr.lastElementChild.textContent = track.downed
+          ? `REVIVE ${call} · ${horiz} M`
+          : `${call} · ${horiz} M`;
         p2Ptr.hidden = false;
       } else p2Ptr.hidden = true;
     } else p2Ptr.hidden = true;

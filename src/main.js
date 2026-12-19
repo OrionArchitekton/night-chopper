@@ -30,7 +30,7 @@ const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSav
 let progress=readProgress(stored),saveStatus=initialSave.status,qualityController;
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),riskMod=savedChoice(RISK_MODIFIERS,stored.riskMod,'none'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view=null,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
-let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopLoading=false,coopModulesPromise=null,coopAttachPromise=null,prevDropInDown=false,paintTarget='p1';
+let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopUiMod=null,coopLoading=false,coopModulesPromise=null,coopAttachPromise=null,prevDropInDown=false,paintTarget='p1';
 let graphicsRecovery='ready',rebindGraphicsRestored=null,recoveryAudioHold=false,transition=null,entrySnapshot=null;
 let viewReady=false,viewInitPromise=null,pendingLaunch=null,highEffectsRequested=false,hitstopElapsed=0;
 let recentPickup = null;
@@ -40,6 +40,7 @@ let hitConfirmTimer = 0, killConfirmTimer = 0;
 const hudNotifications=typeof createHudNotificationQueue==='function'?createHudNotificationQueue():null;
 const renderInterpolator=typeof createRenderInterpolator==='function'?createRenderInterpolator():null;
 const sampledPlayerPose={x:0,y:0,z:0,angle:0,bank:0,pitch:0};
+const sampledPlayer2Pose={x:0,y:0,z:0,angle:0,bank:0,pitch:0};
 const flightSchoolSeq=typeof createFlightSchoolSequencer==='function'?createFlightSchoolSequencer({minSpacingMs:4800}):null;
 let hangarMenuSynced=false,advancedHangarExpanded=false,activeFlightInputSec=0,lastHoverCueMs=0,activeRebindCleanup=null;
 function cancelPendingRebind(){if(activeRebindCleanup){const fn=activeRebindCleanup;activeRebindCleanup=null;fn();}}
@@ -904,16 +905,26 @@ function showPause(){
   action('BACK TO THE SKY ↗',resume,true);action('FLIGHT SCHOOL',()=>showManual(true));action('SETTINGS',()=>showSettings(true));action('HANGAR',confirmMenu);focusDialog();
 }
 function confirmMenu(){dialog('RETURN TO HANGAR','End this flight?','Completed districts and your best score stay saved. Your current district will restart on your next flight.');action('KEEP FLYING',resume,true);action('RETURN TO HANGAR',goMenu);focusDialog();}
+function loadCoopUi(){
+  if(coopUiMod)return Promise.resolve(coopUiMod);
+  return import('./coop-ui.js').then(m=>{coopUiMod=m;return m;});
+}
 function showManual(paused=false){
   const plane=(paused?game.aircraft:aircraft)==='airplane';
+  const activeMode=paused?(game?.coop?.enabled?game.coop.mode:'solo'):coopMode;
+  const p1Id=paused?(game?.pilot||pilot):pilot;
+  const p2Id=paused?(game?.coop?.p2Pilot||(p1Id==='niko'?'kyrie':'niko')):(p1Id==='niko'?'kyrie':'niko');
   screen=paused?'manual':'manual-menu';
   dialog('A LITTLE COURAGE. A WHOLE SKY.','Flight school',plane?'Your airplane keeps moving. Bank through green skyhook rings, even on moving boats, trains, and convoys.':'Fly above a green rescue ring and let go of movement. Match the moving deck and lower the winch.');
-  const keyboard=plane?[['A / D · ← / →','Bank left or right'],['W / S · ↑ / ↓','Speed up or slow down'],['MOUSE + CLICK','Fire in the forward arc'],['SPACE','Assisted fire at a drone ahead']]:[['WASD / ARROWS','Fly in any direction'],['RELEASE MOVEMENT','Match the rescue and lower the winch'],['MOUSE + CLICK','Aim and hold to fire'],['SPACE','Assisted fire at a nearby drone']];
-  keyboard.push(['R / F','Climb / descend. Release to level out.'],['E / RIGHT CLICK','Launch a guided rocket'],['SHIFT','Boost (tap near shots to Evade)'],['Q','Shield for 3 seconds'],['X','Countermeasure flares (decoy incoming fire)'],['V','Coolant purge (cool heat bursts & boost winch)'],['G','Command active wingmate strike or drop'],['B','Cycle wingmate doctrine (Escort / Breaker / Pathfinder)'],['N','Toggle Thermal / Night-Vision visor'],['C','Cycle camera view'],['ESC / P','Pause the flight'],['M','Toggle sound']);
-  const touch=plane?[['LEFT / RIGHT','Bank with the left stick'],['STICK UP / DOWN','Change speed with the left stick']]:[['LEFT STICK','Fly in any direction'],['LET GO','Match a rescue and lower the winch']];
-  touch.push(['▲ UP / ▼ DOWN','Hold to climb or descend. Release to level out.'],['HOLD FIRE',plane?'Assisted shots in front of your plane':'Assisted shots toward nearby drones'],['TAP ROCKET','Launch a guided rocket'],['HOLD BOOST','Speed up; recharges when released'],['TAP SHIELD','3 seconds of protection'],['TAP FLARE','Decoy incoming missiles and break spotlight lock'],['TAP COOLANT','Purge icing/heat stress and boost winch speed'],['TAP RELAY','Command active wingmate strike or supply drop'],['Ⅱ BUTTON','Pause and open settings']);
-  const rows=items=>items.map(([key,label])=>'<div><kbd>'+key+'</kbd><span>'+label+'</span></div>').join('');
-  $('dialog-content').innerHTML='<div class="manual-grid keyboard-specific">'+rows(keyboard)+'</div><div class="manual-grid touch-specific">'+rows(touch)+'</div><p class="caption-note keyboard-specific">Controller: Left Stick flies · Right Stick aims · RB / D-Pad Up climb · LB / D-Pad Down descend · RT/A fire · LT/X rocket salvo · B shield · Y flare · R3 coolant · D-Pad Right wingmate relay · D-Pad Left / View doctrine (hold View visor, View+Y camera) · L3 boost · Menu pause.</p><p class="perfect-tip"><strong>✦ PERFECT RESCUE · +250</strong><span>'+(plane?'Avoid hits and fly through the center of a moving skyhook ring.':'Stay centered above a moving deck. Finish the winch without taking a hit.')+'</span></p><section class="patrol-school" aria-label="Enemy patrol guide"><h3>Know your patrols</h3><div class="patrol-guide"><article data-role="chaser"><span>KEEP MOVING</span><strong>Chaser &amp; Jammer</strong><p>Jammers scramble radar and harden nearby foes: drop them early.</p></article><article data-role="escort"><span>FLY AROUND IT</span><strong>Shield &amp; Flak AA</strong><p>Flak shells punish altitude &gt;24 m. Fly low under cover.</p></article><article data-role="bomber"><span>LEAVE THE RING</span><strong>Bomber &amp; Pylons</strong><p>Clear orange rings before blast. Break boss Relay Pylons first!</p></article></div></section><section class="boss-school"><span>CABIN CAPACITY &amp; BOSS PHASES</span><strong>Bring squads home. Break the boss relays.</strong><p>Your cabin holds 4-6 survivors at once: offload at the blue H to repair hull. Named bosses deploy Shield Relay Pylons at 60% and 30% HP; shatter the cyan crystals, then '+(plane?'fly through the final ring':'lower the winch')+' to finish.</p></section><div class="flight-record"><span>CHASE YOUR PERSONAL BEST</span><strong>Gold: under 3:10 and less than 45 damage.</strong><small>Silver: less than 160 damage. Every completed rescue mission earns wings. Your best time, score, and medal stay on the map card.</small></div><p class="manual-note"><strong>'+MISSIONS.length+' maps. '+CAMPAIGN_RESCUES+' people to save.</strong> Snow, rain, fire and ash make each route different. Leave marked hazard rings before the warning ends. Boss defeated + everyone rescued = level complete.<br><br>Choose an upgrade between levels. After level '+MISSIONS.length+', the campaign ends until you choose to replay. '+(plane?'Fly over the blue base to repair and reload.':'Hover above the blue H to repair and reload.')+'<br><br>Continue returns you to your current level with saved upgrades. It starts that mission fresh. Back up or restore progress in Settings.</p>';
+  const fill=mod=>{
+    if((paused&&screen!=='manual')||(!paused&&screen!=='manual-menu'))return;
+    $('dialog-content').innerHTML=mod.buildFlightSchoolHtml({plane,coopMode:activeMode,p1Pilot:p1Id,p2Pilot:p2Id,coopAutoFire:paused?Boolean(game?.coop?.autoFire):coopAutoFire,touch:touchMode()});
+  };
+  if(coopUiMod)fill(coopUiMod);
+  else{
+    $('dialog-content').innerHTML='<p class="manual-note">Loading Flight School guide (cabin holds 4-6 survivors)...</p>';
+    loadCoopUi().then(fill).catch(()=>{});
+  }
   action(paused?'BACK TO FLIGHT':'READY FOR TAKEOFF',()=>{if(paused)resume();else{screen='menu';closeDialog();$('launch').focus();}},true);focusDialog();
 }
 function showSettings(paused=false){
@@ -2073,9 +2084,11 @@ function frame(now){
       let controls=accumulator>=1/60?{...input.sample(frameAim),closeCamera:settings.camera!=='overview'}:{};
       if(game.coop?.enabled&&coopMod&&accumulator>=1/60){
         const pair=coopMod.sampleCoopInputs(input,game.coop,dt);
+        const coopClose=coopMod.resolveCoopCloseCamera?coopMod.resolveCoopCloseCamera(game,settings.camera):settings.camera!=='overview';
+        const camYaw=coopClose?view?.getCoopCameraYaw?.():0;
         controls=coopMod.mergeCoopFrameControls
-          ?coopMod.mergeCoopFrameControls(controls,pair,settings.camera!=='overview')
-          :{...controls,p1:{...controls},p2:pair.p2,closeCamera:settings.camera!=='overview'};
+          ?coopMod.mergeCoopFrameControls(controls,pair,coopClose,camYaw)
+          :{...controls,p1:{...controls},p2:pair.p2,closeCamera:coopClose};
       }
       if(Math.hypot(controls.moveX||0,controls.moveZ||0)>0.08||Math.abs(controls.vertical||0)>0.05||controls.firing||controls.rocket||controls.boost){
         activeFlightInputSec+=dt;
@@ -2183,7 +2196,8 @@ function frame(now){
   }else{
     const renderAlpha=typeof computeRenderAlpha==='function'?computeRenderAlpha(accumulator,1/60,hitstopActive||game?.state!=='playing'):1;
     const renderPose=(!hitstopActive&&game?.state==='playing'&&renderInterpolator)?renderInterpolator.samplePlayer(game,accumulator,1/60,sampledPlayerPose):null;
-    view.update(hitstopActive?0:dt,now/1000,renderAlpha,renderPose);
+    const renderPose2=(!hitstopActive&&game?.state==='playing'&&game.player2&&renderInterpolator?.samplePlayer2)?renderInterpolator.samplePlayer2(game,accumulator,1/60,sampledPlayer2Pose):null;
+    view.update(hitstopActive?0:dt,now/1000,renderAlpha,renderPose,renderPose2);
   }
   drawAcousticHud();
   const blackout = game?.stage === 2 && game.state === 'playing' ? game.boss : null;

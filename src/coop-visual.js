@@ -124,10 +124,10 @@ export function createCoopVisualRig(view, game) {
     setLivery(liveryId = 'stock') {
       craft.userData?.setLivery?.(liveryId || 'stock');
     },
-    update(gameState, dt, time) {
+    update(gameState, dt, time, interpolatedP2 = null, interpolatedP1 = null) {
       if (disposed || !gameState?.coop?.enabled) { group.visible = false; return; }
-      const p1 = gameState.player;
-      const p2 = gameState.player2;
+      const p1 = interpolatedP1 || gameState.player;
+      const p2 = interpolatedP2 || gameState.player2;
       const isDual = gameState.coop.mode === 'dual' && Boolean(p2);
       group.visible = isDual;
       if (!isDual) return;
@@ -222,11 +222,17 @@ export function createCoopVisualRig(view, game) {
   };
 }
 
-export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false, baseFov = null, reduceMotion = false) {
+const normalizeCamAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const smoothstepCam = (t) => t * t * (3 - 2 * t);
+
+export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false, baseFov = null, reduceMotion = false, opts = null) {
   const aspect = typeof portraitOrAspect === 'number' && Number.isFinite(portraitOrAspect)
     ? clamp(portraitOrAspect, 0.45, 2.6)
     : (portraitOrAspect ? 9 / 16 : 16 / 9);
   const portrait = aspect < 1;
+  const northUp = Boolean(opts?.northUp);
+  const prevYaw = Number.isFinite(opts?.prevYaw) ? opts.prevYaw : null;
+  const dt = Number.isFinite(opts?.dt) && opts.dt > 0 ? opts.dt : null;
   const p2Primary = Boolean(p1?.downed && !p2?.downed);
   const primary = p2Primary ? p2 : p1;
   const dx = (p2.x ?? 0) - (p1.x ?? 0);
@@ -234,14 +240,62 @@ export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false, baseFo
   const dz = (p2.z ?? 0) - (p1.z ?? 0);
   const sep3d = Math.hypot(dx, dy * 1.4, dz);
   const spreadT = clamp((sep3d - 12) / 68, 0, 1);
-  // Blend smoothly from the active pilot's heading chase into a north-oriented shared cinema view as brothers spread apart
-  const baseChaseDist = lerp(portrait ? 28 : 24, portrait ? 68 : 58, spreadT);
-  const baseChaseHeight = lerp(portrait ? 13 : 9.5, portrait ? 62 : 50, spreadT);
-  const heading = primary?.angle || 0;
-  const fx = lerp(Math.sin(heading), 0, clamp(spreadT * 1.4, 0, 1));
-  const fz = lerp(-Math.cos(heading), -1, clamp(spreadT * 1.4, 0, 1));
-  const fLen = Math.hypot(fx, fz) || 1;
-  const nx = fx / fLen, nz = fz / fLen;
+  // North-up Rookie/overview uses elevated stable framing; chase blends yaw continuously toward north as aircraft spread
+  const baseChaseDist = northUp
+    ? lerp(portrait ? 34 : 30, portrait ? 68 : 58, spreadT)
+    : lerp(portrait ? 28 : 24, portrait ? 68 : 58, spreadT);
+  const baseChaseHeight = northUp
+    ? lerp(portrait ? 26 : 22, portrait ? 62 : 50, spreadT)
+    : lerp(portrait ? 13 : 9.5, portrait ? 62 : 50, spreadT);
+
+  const yawBlend = northUp ? 1 : smoothstepCam(clamp(spreadT * 1.4, 0, 1));
+  const chaseYaw = normalizeCamAngle(primary?.angle || 0);
+  let yaw = 0;
+  if (!northUp) {
+    if (yawBlend <= 1e-4) {
+      if (prevYaw !== null && dt !== null) {
+        const delta = normalizeCamAngle(chaseYaw - prevYaw);
+        const maxStep = Math.max(0.02, dt * 3.2);
+        yaw = Math.abs(delta) <= maxStep ? chaseYaw : normalizeCamAngle(prevYaw + Math.sign(delta) * maxStep);
+      } else {
+        yaw = chaseYaw;
+      }
+    } else if (yawBlend >= 1 - 1e-4) {
+      if (prevYaw !== null && dt !== null) {
+        const delta = normalizeCamAngle(0 - prevYaw);
+        const maxStep = Math.max(0.02, dt * 3.2);
+        yaw = Math.abs(delta) <= maxStep ? 0 : normalizeCamAngle(prevYaw + Math.sign(delta) * maxStep);
+      } else {
+        yaw = 0;
+      }
+    } else {
+      let signedHeading = chaseYaw;
+      if (Math.abs(Math.abs(chaseYaw) - Math.PI) < 0.02) {
+        signedHeading = prevYaw !== null && prevYaw < -1e-4 ? -Math.PI : Math.PI;
+      }
+      let desiredYaw = signedHeading * (1 - yawBlend);
+      if (prevYaw !== null) {
+        const nearOpposing = Math.cos(chaseYaw) < -0.78;
+        const directJump = Math.abs(normalizeCamAngle(desiredYaw - prevYaw));
+        if (nearOpposing && directJump > Math.PI * 0.45) {
+          const sameSideHeading = prevYaw >= 0 ? Math.abs(chaseYaw) : -Math.abs(chaseYaw);
+          const sameSideYaw = sameSideHeading * (1 - yawBlend);
+          const sameSideJump = Math.abs(normalizeCamAngle(sameSideYaw - prevYaw));
+          desiredYaw = sameSideJump < directJump ? sameSideYaw : prevYaw;
+        }
+        if (dt !== null) {
+          const delta = normalizeCamAngle(desiredYaw - prevYaw);
+          const maxStep = Math.max(0.02, dt * 3.2);
+          yaw = Math.abs(delta) <= maxStep ? desiredYaw : normalizeCamAngle(prevYaw + Math.sign(delta) * maxStep);
+        } else {
+          yaw = desiredYaw;
+        }
+      } else {
+        yaw = desiredYaw;
+      }
+    }
+  }
+  const nx = Math.sin(yaw), nz = -Math.cos(yaw);
   const fovBoost = reduceMotion ? 0 : spreadT * 7.5;
   const effectiveFov = (Number.isFinite(baseFov) ? baseFov : (reduceMotion ? 44 : 46.5)) + fovBoost;
   const tanHalfV = Math.tan((effectiveFov * 0.5) * (Math.PI / 180));
@@ -315,6 +369,7 @@ export function computeCoopCinemaCamera(p1, p2, portraitOrAspect = false, baseFo
     lookY: anchorY - lookDrop,
     lookZ: anchorZ + nz * lookAhead,
     fovBoost,
+    yaw,
   };
 }
 

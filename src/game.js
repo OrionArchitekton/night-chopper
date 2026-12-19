@@ -924,7 +924,11 @@ export class FlightGame {
     if(plane&&fallback)angle=p.angle;
     if(target){angle=angleTo(p,target);pitch=elevationTo(p,target);}
     if(plane)angle=p.angle+clamp(angleDelta(p.angle,angle),-PLANE_AIM_ARC,PLANE_AIM_ARC);
-    else if(input.closeCamera)p.aimAngle=angle;
+    else if(input.closeCamera&&!(this.coop?.enabled&&this.coop.mode==='dual'))p.aimAngle=angle;
+    else if(this.coop?.enabled&&this.coop.mode==='dual'){
+      p.aimAngle=angle;
+      if(Math.hypot(p.vx,p.vz)>1.5)p.angle=turn(p.angle,Math.atan2(p.vx,-p.vz),dt*11);
+    }
     else if(input.firing||input.rocket||input.aimActive)p.angle=turn(p.angle,angle,dt*12);
     else if(Math.hypot(p.vx,p.vz)>2)p.angle=turn(p.angle,Math.atan2(p.vx,-p.vz),dt*7);
     const overdrive=this.combo>=6,isKyrie=this.pilot==='kyrie',glassScale=this.mutator==='glass_cannon'?1.65:1;
@@ -2434,7 +2438,14 @@ export class FlightGame {
       const speed=this.speed*heavySpeedScale*(boost?1.8*slipstream:1),smoothing=1-Math.exp(-9*cargoMass*dt);
       const platform=n<=.1?this.rescues.find(r=>r.status==='waiting'&&!this.isRescueLocked(r)&&r.platform&&this.inRescueAltitudeRange(r)&&dist(p,r)<this.rescueRadius):null;
       let targetX=mx*speed,targetZ=mz*speed;p.winchAssist=!!platform;
-      if(input.closeCamera){
+      const dualCoopHeli=Boolean(this.coop?.enabled&&this.coop.mode==='dual');
+      if(input.closeCamera&&dualCoopHeli){
+        const camYaw=Number.isFinite(input.cameraYaw)?input.cameraYaw:(this.coopEngine?.resolveCoopCameraYaw?.(this,dt,input)??(p.angle||0));
+        const sinC=Math.sin(camYaw),cosC=Math.cos(camYaw),fwd=-mz;
+        targetX=(mx*cosC+fwd*sinC)*speed;
+        targetZ=(mx*sinC-fwd*cosC)*speed;
+        p.yawRate=0;
+      }else if(input.closeCamera){
         const heliTurnRate=boost?2.05:2.35;
         const targetYaw=mx*heliTurnRate;
         p.yawRate=(p.yawRate||0)+(targetYaw-(p.yawRate||0))*(1-Math.exp(-16*dt));

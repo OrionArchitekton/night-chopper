@@ -3,6 +3,99 @@ import { airDistance, elevationTo } from './air-combat.js';
 import { applyRadialDeadZone } from './input.js';
 
 const angleTo = (a, b) => Math.atan2((b.x ?? 0) - (a.x ?? 0), -((b.z ?? 0) - (a.z ?? 0)));
+const normalizeAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const smoothstep01 = (t) => t * t * (3 - 2 * t);
+
+export function isCoopNorthUpCamera(game, cameraSetting = 'mission') {
+  if (!game?.coop?.enabled) return cameraSetting === 'overview';
+  if (cameraSetting === 'overview') return true;
+  if (cameraSetting === 'close') return false;
+  return game.coop.mode === 'dual' && game.aircraft === 'helicopter' && game.difficulty === 'rookie';
+}
+
+export function resolveCoopCloseCamera(game, cameraSetting = 'mission') {
+  return !isCoopNorthUpCamera(game, cameraSetting);
+}
+
+export function computeCoopCameraYaw(p1, p2, { northUp = false, prevYaw = null, dt = null } = {}) {
+  if (northUp) return 0;
+  const p2Primary = Boolean(p1?.downed && !p2?.downed);
+  const primary = p2Primary ? p2 : p1;
+  const dx = (p2?.x ?? 0) - (p1?.x ?? 0);
+  const dy = (p2?.y ?? 0) - (p1?.y ?? 0);
+  const dz = (p2?.z ?? 0) - (p1?.z ?? 0);
+  const sep3d = Math.hypot(dx, dy * 1.4, dz);
+  const spreadT = clamp((sep3d - 12) / 68, 0, 1);
+  const yawBlend = smoothstep01(clamp(spreadT * 1.4, 0, 1));
+  const chaseYaw = normalizeAngle(primary?.angle || 0);
+
+  if (yawBlend <= 1e-4) {
+    if (Number.isFinite(prevYaw) && Number.isFinite(dt) && dt > 0) {
+      const delta = normalizeAngle(chaseYaw - prevYaw);
+      const maxStep = Math.max(0.02, dt * 3.2);
+      return Math.abs(delta) <= maxStep ? chaseYaw : normalizeAngle(prevYaw + Math.sign(delta) * maxStep);
+    }
+    return chaseYaw;
+  }
+  if (yawBlend >= 1 - 1e-4) {
+    if (Number.isFinite(prevYaw) && Number.isFinite(dt) && dt > 0) {
+      const delta = normalizeAngle(0 - prevYaw);
+      const maxStep = Math.max(0.02, dt * 3.2);
+      return Math.abs(delta) <= maxStep ? 0 : normalizeAngle(prevYaw + Math.sign(delta) * maxStep);
+    }
+    return 0;
+  }
+
+  let signedHeading = chaseYaw;
+  if (Math.abs(Math.abs(chaseYaw) - Math.PI) < 0.02) {
+    signedHeading = Number.isFinite(prevYaw) && prevYaw < -1e-4 ? -Math.PI : Math.PI;
+  }
+  let desiredYaw = signedHeading * (1 - yawBlend);
+
+  if (Number.isFinite(prevYaw)) {
+    const nearOpposing = Math.cos(chaseYaw) < -0.78;
+    const directJump = Math.abs(normalizeAngle(desiredYaw - prevYaw));
+    if (nearOpposing && directJump > Math.PI * 0.45) {
+      const sameSideHeading = prevYaw >= 0 ? Math.abs(chaseYaw) : -Math.abs(chaseYaw);
+      const sameSideYaw = sameSideHeading * (1 - yawBlend);
+      const sameSideJump = Math.abs(normalizeAngle(sameSideYaw - prevYaw));
+      desiredYaw = sameSideJump < directJump ? sameSideYaw : prevYaw;
+    }
+    if (Number.isFinite(dt) && dt > 0) {
+      const delta = normalizeAngle(desiredYaw - prevYaw);
+      const maxStep = Math.max(0.02, dt * 3.2);
+      return Math.abs(delta) <= maxStep ? desiredYaw : normalizeAngle(prevYaw + Math.sign(delta) * maxStep);
+    }
+  }
+  return desiredYaw;
+}
+
+export function resolveCoopCameraYaw(game, dt = 1 / 60, controls = {}) {
+  if (!game?.coop?.enabled) return 0;
+  if (!controls.closeCamera) {
+    game.coop.camYaw = 0;
+    game.coop._camYawTime = game.time;
+    return 0;
+  }
+  if (Number.isFinite(controls.cameraYaw)) {
+    game.coop.camYaw = normalizeAngle(controls.cameraYaw);
+    game.coop._camYawTime = game.time;
+    return game.coop.camYaw;
+  }
+  if (game.coop._camYawTime === game.time && Number.isFinite(game.coop.camYaw)) {
+    return game.coop.camYaw;
+  }
+  const yaw = game.coop.mode === 'gunner'
+    ? normalizeAngle(game.player?.angle || 0)
+    : computeCoopCameraYaw(game.player, game.player2, {
+        northUp: false,
+        prevYaw: Number.isFinite(game.coop.camYaw) ? game.coop.camYaw : null,
+        dt,
+      });
+  game.coop.camYaw = yaw;
+  game.coop._camYawTime = game.time;
+  return yaw;
+}
 
 export const COOP_MODES = Object.freeze(['solo', 'dual', 'gunner']);
 
@@ -164,12 +257,13 @@ export function sampleCoopInputs(input, coopState, dt = 1 / 60) {
   };
 }
 
-export function mergeCoopFrameControls(baseControls = {}, pair = {}, closeCamera = true) {
+export function mergeCoopFrameControls(baseControls = {}, pair = {}, closeCamera = true, cameraYaw = null) {
   return {
     ...baseControls,
     p1: { ...baseControls },
     p2: pair?.p2 || {},
     closeCamera,
+    ...(Number.isFinite(cameraYaw) ? { cameraYaw } : {}),
   };
 }
 
@@ -247,6 +341,8 @@ export function attachCoopToGame(game, opts = {}) {
     p2IdleSec: 0,
     p2HumanActive: !opts.dropInIdle,
     droppedIn: Boolean(opts.droppedIn),
+    camYaw: null,
+    _camYawTime: -1,
   };
   game.coopLink = { active: false, distance: 99, seconds: 0, syncCharge: 0, highFiveCd: 0 };
   game.coopStats = {
@@ -261,6 +357,7 @@ export function attachCoopToGame(game, opts = {}) {
     handlePlayerDamage,
     handleZeroHull,
     computeCoopMvpAwards,
+    resolveCoopCameraYaw,
   };
   game.emit?.('coopJoined', { pilot: p2Pilot, callsign: p2.callsign, mode });
   return game.coop;
@@ -498,7 +595,11 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
       const ax = p2Input.aimActive ? p2Input.aimX : (p2Input.moveX || 0);
       const az = p2Input.aimActive ? p2Input.aimZ : (p2Input.moveZ || 0);
       if (Math.hypot(ax, az) > 0.15) {
-        p2.gunnerAngle = Math.atan2(ax, -az);
+        const gunnerCamYaw = resolveCoopCameraYaw(game, dt, controls);
+        const sinC = Math.sin(gunnerCamYaw), cosC = Math.cos(gunnerCamYaw);
+        const aimWorldX = ax * cosC + (-az) * sinC;
+        const aimWorldZ = ax * sinC - (-az) * cosC;
+        p2.gunnerAngle = Math.atan2(aimWorldX, -aimWorldZ);
         p1.aimAngle = p2.gunnerAngle;
       }
       const target = findNearestThreat(game, p1, 68);
@@ -557,6 +658,12 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         const dx = targetX - p2.x, dz = targetZ - p2.z;
         const d = Math.hypot(dx, dz);
         if (d > 3) { mx = clamp(dx / 12, -1, 1); mz = clamp(dz / 12, -1, 1); }
+      } else if (controls.closeCamera) {
+        const camYaw = resolveCoopCameraYaw(game, dt, controls);
+        const sinC = Math.sin(camYaw), cosC = Math.cos(camYaw);
+        const fwd = -mz;
+        mx = (p2Input.moveX || 0) * cosC + fwd * sinC;
+        mz = (p2Input.moveX || 0) * sinC - fwd * cosC;
       }
       const mag = Math.hypot(mx, mz);
       if (mag > 1) { mx /= mag; mz /= mag; }
