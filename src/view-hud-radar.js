@@ -3,6 +3,7 @@ import { positionInterceptorLabels } from './interceptor-visual.js';
 import { positionRescueLabels } from './rescue-labels.js';
 import { clamp, dist, PILOTS } from './config.js';
 import { drawCachedRadarBackground } from './engine/gpu-lifecycle.js';
+import { getDownedReviveInfo } from './mission-expansion.js';
 
 const v = new THREE.Vector3();
 
@@ -217,9 +218,14 @@ export function updateViewLabels(view, forwardVessel = null) {
         p2Ptr.dataset.downed = String(Boolean(track.downed));
         p2Ptr.dataset.player = String(who);
         const horiz = Math.round(dist(other, track));
-        p2Ptr.lastElementChild.textContent = track.downed
-          ? `REVIVE ${call} · ${horiz} M`
-          : `${call} · ${horiz} M`;
+        const rev = track.downed ? getDownedReviveInfo(g) : null;
+        if (rev) {
+          const altTag = rev.altDir ? ` · ${rev.altDir.toUpperCase()} ${rev.altDelta}M` : '';
+          const pctTag = rev.pct > 0 ? ` · ${rev.pct}%` : '';
+          p2Ptr.lastElementChild.textContent = `REVIVE ${rev.downedCallsign} · ${rev.horiz} M${altTag}${pctTag}`;
+        } else {
+          p2Ptr.lastElementChild.textContent = `${call} · ${horiz} M`;
+        }
         p2Ptr.hidden = false;
       } else p2Ptr.hidden = true;
     } else p2Ptr.hidden = true;
@@ -367,8 +373,16 @@ export function drawViewRadar(view, forwardVessel = null) {
     c.fillStyle = 'rgba(8, 12, 22, 0.72)';
     c.fillRect(0, 0, w, h);
   }
-  c.save(); c.translate(X(p.x), Z(p.z)); c.rotate(p.angle); c.fillStyle = (p.spotted ?? 0) > 0 ? '#ff7878' : '#ffffff';
-  c.beginPath(); c.moveTo(0, -5); c.lineTo(-3.5, 4); c.lineTo(0, 2); c.lineTo(3.5, 4); c.closePath(); c.fill(); c.restore();
+  c.save(); c.translate(X(p.x), Z(p.z));
+  if (p.downed) {
+    c.strokeStyle = '#68ffba'; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(-4, 0); c.lineTo(4, 0); c.moveTo(0, -4); c.lineTo(0, 4); c.stroke();
+    c.beginPath(); c.arc(0, 0, 6.5 + (view.settings.reduceMotion ? 0 : Math.sin(view.time * 7) * 1.4), 0, Math.PI * 2); c.stroke();
+  } else {
+    c.rotate(p.angle); c.fillStyle = (p.spotted ?? 0) > 0 ? '#ff7878' : '#ffffff';
+    c.beginPath(); c.moveTo(0, -5); c.lineTo(-3.5, 4); c.lineTo(0, 2); c.lineTo(3.5, 4); c.closePath(); c.fill();
+  }
+  c.restore();
   if (g.coop?.enabled && g.coop.mode === 'dual' && g.player2) {
     const p2 = g.player2;
     const p2x = X(p2.x), p2z = Z(p2.z);

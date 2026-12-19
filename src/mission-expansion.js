@@ -205,6 +205,131 @@ export function initStageExpansion(game) {
   };
 }
 
+export const SERVICE_CEILING_M = 22;
+
+export function getSeatCargoCounts(game) {
+  const total = Math.max(0, Math.floor(game?.cargo || 0));
+  const isDual = Boolean(game?.coop?.enabled && game.coop.mode === 'dual' && game.player2);
+  const p2 = isDual ? Math.min(total, Math.max(0, Math.floor(game.player2.cargo || 0))) : 0;
+  const p1 = Math.max(0, total - p2);
+  return { p1, p2, total };
+}
+
+export function resolveServiceZoneForCraft(game, craft = game?.player, aircraft = null) {
+  const empty = { zone: null, kind: null, label: '', inHorizontal: false, inAltitude: false, eligible: false, blockedReason: null, altitudeDelta: 0 };
+  if (!game || !craft) return empty;
+  const isP2 = Boolean(craft === game.player2);
+  const ac = aircraft || (isP2 ? (craft.aircraft || 'helicopter') : (game.aircraft || 'helicopter'));
+  const isPlane = ac === 'airplane';
+  const y = Number.isFinite(craft.y) ? craft.y : 18;
+  const base = game.mission?.base;
+  if (base) {
+    const baseRad = isP2 ? Math.max(12, game.baseRadius || 9) : (isPlane ? 12 : 9);
+    if (dist(craft, base) < baseRad) {
+      const inAlt = y >= (base.y ?? 1.5) && y <= SERVICE_CEILING_M;
+      return {
+        zone: base,
+        kind: 'home',
+        label: 'Home H',
+        inHorizontal: true,
+        inAltitude: inAlt,
+        eligible: inAlt,
+        blockedReason: inAlt ? null : 'altitude',
+        altitudeDelta: inAlt ? 0 : Math.max(1, Math.ceil(y - SERVICE_CEILING_M)),
+      };
+    }
+  }
+  const auxRad = isPlane ? 12 : 10;
+  const auxList = [];
+  if (game.farpPad?.captured) auxList.push({ zone: game.farpPad, kind: 'farp', label: 'Forward FARP', rad: isPlane ? 12 : (game.farpPad.radius || auxRad) });
+  if (game.farpState?.captured && game.extractionZones?.farp) auxList.push({ zone: game.extractionZones.farp, kind: 'farp', label: 'Forward FARP', rad: Math.max(auxRad, game.extractionZones.farp.radius || 10) });
+  if (game.extractionZones?.forwardVessel) auxList.push({ zone: game.extractionZones.forwardVessel, kind: 'forwardVessel', label: 'Cutter deck', rad: Math.max(auxRad, game.extractionZones.forwardVessel.radius || 10) });
+
+  for (const item of auxList) {
+    if (dist(craft, item.zone) >= item.rad) continue;
+    const inAlt = y >= (item.zone.y ?? 1.5) && y <= SERVICE_CEILING_M;
+    if (game.hotExtractionActive) {
+      return {
+        zone: item.zone,
+        kind: item.kind,
+        label: item.label,
+        inHorizontal: true,
+        inAltitude: inAlt,
+        eligible: false,
+        blockedReason: 'hot_extraction_home_only',
+        altitudeDelta: inAlt ? 0 : Math.max(1, Math.ceil(y - SERVICE_CEILING_M)),
+      };
+    }
+    return {
+      zone: item.zone,
+      kind: item.kind,
+      label: item.label,
+      inHorizontal: true,
+      inAltitude: inAlt,
+      eligible: inAlt,
+      blockedReason: inAlt ? null : 'altitude',
+      altitudeDelta: inAlt ? 0 : Math.max(1, Math.ceil(y - SERVICE_CEILING_M)),
+    };
+  }
+  return empty;
+}
+
+export function getDownedReviveInfo(game) {
+  if (!game?.coop?.enabled || game.coop.mode !== 'dual' || !game.player || !game.player2) return null;
+  const p1 = game.player, p2 = game.player2;
+  if (!p1.downed && !p2.downed) return null;
+  if (p1.downed && p2.downed) return null;
+  const downed = p1.downed ? p1 : p2;
+  const rescuer = p1.downed ? p2 : p1;
+  const downedPlayer = p1.downed ? 1 : 2;
+  const downedCallsign = p1.downed
+    ? (PILOTS[game.pilot]?.callsign || 'SUNBIRD')
+    : (p2.callsign || PILOTS[game.coop?.p2Pilot]?.callsign || 'BLUEJAY');
+  const horizExact = dist(rescuer, downed);
+  const horiz = Math.round(horizExact);
+  const dy = (downed.y ?? 18) - (rescuer.y ?? 18);
+  const absDy = Math.abs(dy);
+  const altDelta = absDy > 10 ? Math.max(1, Math.ceil(absDy - 10)) : 0;
+  const altDir = dy > 10 ? 'Climb' : dy < -10 ? 'Descend' : '';
+  const progress = clamp(downed.reviveProgress || 0, 0, 1);
+  const pct = Math.round(progress * 100);
+  const inRange = horizExact <= 13.5 && absDy <= 10;
+  return { downed, rescuer, downedPlayer, downedCallsign, horiz, dy, altDelta, altDir, progress, pct, inRange };
+}
+
+export function getBlockedHandoffHint(game) {
+  if (!game || game.state !== 'playing') return null;
+  const counts = getSeatCargoCounts(game);
+  const p1Call = PILOTS[game.pilot]?.callsign || 'SUNBIRD';
+  const p2Call = game.player2?.callsign || PILOTS[game.coop?.p2Pilot]?.callsign || 'BLUEJAY';
+  const seats = [{ craft: game.player, call: p1Call, cargo: counts.p1, ac: game.aircraft }];
+  if (game.coop?.enabled && game.coop.mode === 'dual' && game.player2 && !game.player2.downed) {
+    seats.push({ craft: game.player2, call: p2Call, cargo: counts.p2, ac: game.player2.aircraft || 'helicopter' });
+  }
+  for (const s of seats) {
+    if (!s.craft || s.craft.downed || s.cargo <= 0) continue;
+    const z = resolveServiceZoneForCraft(game, s.craft, s.ac);
+    if (!z.inHorizontal) continue;
+    if (z.blockedReason === 'hot_extraction_home_only') {
+      return { kind: 'locked', title: 'Hot extraction · Home H only', detail: `${s.call} must offload at Home H at 22 m or lower` };
+    }
+    if (z.blockedReason === 'altitude') {
+      return { kind: 'base', title: `${s.call} · descend ${z.altitudeDelta} m`, detail: `Drop to 22 m or lower to offload at ${z.label}` };
+    }
+  }
+  if (game.coop?.enabled && game.coop.mode === 'dual' && game.player2 && counts.total > 0) {
+    const z1 = resolveServiceZoneForCraft(game, game.player, game.aircraft);
+    const z2 = resolveServiceZoneForCraft(game, game.player2, game.player2.aircraft || 'helicopter');
+    if (z1.eligible && counts.p1 === 0 && counts.p2 > 0) {
+      return { kind: 'base', title: `${p2Call} still carrying ${counts.p2}`, detail: `Bring ${p2Call} to ${game.hotExtractionActive ? 'Home H' : 'a service pad'} at 22 m or lower` };
+    }
+    if (z2.eligible && counts.p2 === 0 && counts.p1 > 0) {
+      return { kind: 'base', title: `${p1Call} still carrying ${counts.p1}`, detail: `Bring ${p1Call} to ${game.hotExtractionActive ? 'Home H' : 'a service pad'} at 22 m or lower` };
+    }
+  }
+  return null;
+}
+
 function activeServiceZones(game) {
   const zones = [game.mission.base];
   if (game.hotExtractionActive) return zones;
@@ -228,24 +353,9 @@ export function closestServicePad(game) {
   return best;
 }
 
-export function isAtFarpServiceZone(game) {
-  if (game.hotExtractionActive) return false;
-  const p = game.player;
-  const radius = game.aircraft === 'airplane' ? 12 : 10;
-  if (game.farpPad?.captured) {
-    const pad = game.farpPad;
-    const padRadius = game.aircraft === 'airplane' ? 12 : pad.radius;
-    if (p.y >= pad.y && p.y <= 22 && dist(p, pad) < padRadius) return true;
-  }
-  if (game.farpState?.captured && game.extractionZones?.farp) {
-    const farp = game.extractionZones.farp;
-    if (p.y >= farp.y && p.y <= 22 && dist(p, farp) < Math.max(radius, farp.radius || 10)) return true;
-  }
-  if (game.extractionZones?.forwardVessel) {
-    const vessel = game.extractionZones.forwardVessel;
-    if (p.y >= vessel.y && p.y <= 22 && dist(p, vessel) < Math.max(radius, vessel.radius || 10)) return true;
-  }
-  return false;
+export function isAtFarpServiceZone(game, craft = game?.player, aircraft = null) {
+  const z = resolveServiceZoneForCraft(game, craft, aircraft);
+  return Boolean(z.eligible && z.kind && z.kind !== 'home');
 }
 
 export function addAlert(game, amount, reason = '') {

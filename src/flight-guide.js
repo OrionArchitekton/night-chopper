@@ -1,9 +1,30 @@
 import { dist } from './config.js';
 import { activeUrgentRescue } from './mission-overhaul.js';
+import { getDownedReviveInfo, getBlockedHandoffHint } from './mission-expansion.js';
 
 /** One useful next action, with urgent warnings left to their dedicated banner. */
 export function flightGuide(game, { touch = false, enabled = true, warning = false } = {}) {
-  if (!enabled || warning || game?.state !== 'playing') return null;
+  if (!enabled || game?.state !== 'playing') return null;
+  const rev = getDownedReviveInfo(game);
+  if (rev) {
+    const alt = rev.altDir ? ` · ${rev.altDir} ${rev.altDelta} m` : '';
+    const text = rev.inRange
+      ? `Hold steady over ${rev.downedCallsign} beacon (${rev.pct}% / 1.8 s).`
+      : rev.horiz <= 13.5 && rev.altDir
+        ? `${rev.altDir} ${rev.altDelta} m to match ${rev.downedCallsign} beacon (${Math.round(rev.downed.y ?? 18)} m).`
+        : `Fly ${rev.horiz} m to ${rev.downedCallsign} beacon${alt} and hover 1.8 s.`;
+    return {
+      kind: 'rescue',
+      icon: '+',
+      title: `REVIVE ${rev.downedCallsign} · ${rev.pct > 0 ? rev.pct + '%' : rev.horiz + ' M'}`,
+      text,
+    };
+  }
+  if (warning) return null;
+  const blocked = getBlockedHandoffHint(game);
+  if (blocked) {
+    return { kind: blocked.kind === 'locked' ? 'boss' : 'repair', icon: '+', title: blocked.title.toUpperCase(), text: blocked.detail };
+  }
   const p = game.player, plane = game.aircraft === 'airplane';
   const baseDistance = dist(p, game.mission.base), nearBase = baseDistance < (plane ? 16 : 11);
   if (p.hp < p.maxHp * .32) {
@@ -17,7 +38,7 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
     return { kind: 'boss', icon: '◇', title: 'SEEKER POD CLOSING · EVADE [SHIFT]', text: touch ? 'Tap BOOST or FLARE as interceptors close in!' : 'Barrel-roll EVADE [Space/Shift] or FLARE [X] to shake pursuers.' };
   }
   if (game.hotExtractionActive) {
-    return { kind: 'rescue', icon: '↗', title: 'HOT EXTRACTION · ' + Math.ceil(game.hotExtractionTimer) + 's', text: plane ? 'Bank fast for the blue H before pursuers box you in!' : 'Sprint back to the blue H and descend below 24 m!' };
+    return { kind: 'rescue', icon: '↗', title: 'HOT EXTRACTION · ' + Math.ceil(game.hotExtractionTimer) + 's', text: plane ? 'Bank fast for the blue H at 22 m or lower!' : 'Sprint back to the blue H at 22 m or lower!' };
   }
   if (game.cabinFull && game.totalRescues > game.rescuedCount) {
     return { kind: 'repair', icon: '+', title: `CABIN FULL (${game.cargo}/${game.cabinCapacity}) · RETURN TO BASE`, text: plane ? 'Pass over the blue H to offload and repair.' : 'Hover at the blue H to offload squad (+150/extra).' };

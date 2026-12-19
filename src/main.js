@@ -1477,20 +1477,33 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   const relayReady=!!(game.relay?.pose&&game.relay.phase!=='complete');$('wingmate-readout').hidden=!relayReady;
   if(relayReady){$('wingmate-status').textContent=p.wingmateCmdCd>0?`${Math.ceil(p.wingmateCmdCd)}s`:'READY';$('wingmate-status').style.color=p.wingmateCmdCd>0?'#88a5b8':'#a6ebff';}
   const p2Hud=$('p2-hud');
+  const isDualCoop=Boolean(game.coop?.enabled&&game.coop.mode==='dual'&&game.player2);
+  const p2CargoCount=isDualCoop?Math.min(game.cargo||0,Math.max(0,Math.floor(game.player2?.cargo||0))):0;
+  const p1CargoCount=Math.max(0,Math.floor(game.cargo||0)-p2CargoCount);
+  const p1CargoEl=$('p1-cargo');
+  if(p1CargoEl){
+    p1CargoEl.hidden=!isDualCoop||Boolean(game.endless);
+    if(!p1CargoEl.hidden&&p1CargoEl.firstElementChild)p1CargoEl.firstElementChild.textContent=String(p1CargoCount);
+  }
   if(p2Hud){
     const hasCoop=Boolean(game.coop?.enabled&&game.player2);
     p2Hud.hidden=!hasCoop;
     if(hasCoop){
       const p2=game.player2,pct=Math.ceil(clamp((p2.hp||0)/Math.max(1,p2.maxHp||100),0,1)*100);
       p2Hud.dataset.linked=String(Boolean(game.coopLink?.active));
-      p2Hud.dataset.downed=String(Boolean(p2.downed));
+      p2Hud.dataset.downed=String(Boolean(p2.downed||p.downed));
       setText('p2-callsign',p2.callsign||'BLUEJAY');
       setText('p2-badge',game.coop.mode==='gunner'?'GUNNER':p2.aiEscort?'AI':'P2');
       setText('p2-health',String(pct));
       setText('p2-rockets',String(game.coop.mode==='gunner'?(p.rockets??0):(p2.rockets??0)).padStart(2,'0'));
+      const p2CargoEl=$('p2-cargo');
+      if(p2CargoEl){
+        p2CargoEl.hidden=!isDualCoop||Boolean(game.endless);
+        if(!p2CargoEl.hidden&&p2CargoEl.firstElementChild)p2CargoEl.firstElementChild.textContent=String(p2CargoCount);
+      }
       if($('p2-hull-fill')){$('p2-hull-fill').style.width=`${pct}%`;$('p2-hull-fill').style.background=p2.downed?'#ffcf6b':pct<30?'#ff885f':'#6ee8ff';}
       const syncReady=Boolean(game.coopLink?.active&&(game.coopLink.syncCharge||0)>=1);
-      const p2Note=p2.downed?`REVIVE ${Math.round((p2.reviveProgress||0)*100)}%`:game.coop.mode==='gunner'?'ARROWS AIM · ENT':syncReady?'TWIN SALVO READY!':game.coopLink?.active?`LINKED ${Math.round((game.coopLink.syncCharge||0)*100)}%`:p2.aiEscort?'AI ESCORT':'ARROWS · ENT';
+      const p2Note=p2.downed?`REVIVE ${Math.round((p2.reviveProgress||0)*100)}%`:p.downed?`REVIVE ${PILOTS[game.pilot]?.callsign||'SUNBIRD'} ${Math.round((p.reviveProgress||0)*100)}%`:game.coop.mode==='gunner'?'ARROWS AIM · ENT':syncReady?'TWIN SALVO READY!':game.coopLink?.active?`LINKED ${Math.round((game.coopLink.syncCharge||0)*100)}%`:p2.aiEscort?'AI ESCORT':'ARROWS · ENT';
       setText('p2-status',p2Note);
     }
   }
@@ -1684,7 +1697,8 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
     cue={kind:'approach',title:action,detail:`${gate.label} · ${gate.y} m`};
   }
   renderRescueCue(cue);
-  const guide=flightGuide(game,{touch:touchMode(),enabled:settings.coach,warning:!$('flight-warning').hidden||(!!boss && !!$('boss-hud').dataset.cue)||!!cue});
+  const downedNow=Boolean(isDualCoop&&(p.downed||game.player2?.downed));
+  const guide=flightGuide(game,{touch:touchMode(),enabled:settings.coach,warning:!downedNow&&(!$('flight-warning').hidden||(!!boss && !!$('boss-hud').dataset.cue)||!!cue)});
   $('flight-objective').hidden=!guide;
   if(guide){$('flight-objective').dataset.kind=guide.kind;setGuideIcon(guide.kind);setText('guide-title',guide.title);setText('guide-text',guide.text);}
   $('touch-rocket').dataset.ready=String(p.rockets>0);
@@ -1864,44 +1878,13 @@ function drawAcousticHud(){
 }
 const SILENT_HUD_EVENTS=new Set(['start','hitstop','complete']);
 const VM_EVENT_AUDIO_CUES=Object.freeze({
-  actShift:'actShift',afterlightLifeboat:'afterlightLifeboat',afterlightPhase:'afterlightPhase',afterlightPowerRestored:'afterlightPowerRestored',
-  afterlightSubstationDestroyed:'chainBlast',alertLockdown:'alertLockdown',altWeatherShift:'altWeatherShift',ambushKill:'ambushKill',
-  approachGate:'approachGate',barricadeCleared:'barricadeCleared',beaconHacked:'beaconHacked',blackoutRing:'blackoutRing',
-  blackoutSurge:'blackoutSurge',blackout_surge:'blackoutSurge',bombWarning:'hazardWarning',bossDown:'bossDown',
-  bossIncoming:'bossIncoming',bossPhaseShift:'bossPhaseShift',bossSignature:'bossSignature',bossSpawn:'bossSpawn',
-  bossTell:'bossTell',cabinFull:'cabinFull',canyonRadarLock:'canyonRadarLock',canyonSamFired:'samLaunch',
-  chainArc:'chainArc',chainBlast:'chainBlast',contractComplete:'contractComplete',contractReset:'contractReset',
-  crashImpact:'crashImpact',crit:'crit',delivery:'delivery',dropshipDeployed:'dropshipDeployed',
-  dropshipInbound:'dropshipInbound',dropshipIntercepted:'dropshipIntercepted',dryFire:'dryFire',earlyBossPhaseChanged:'bossPhaseShift',
-  earlyFlightPrompt:'earlyFlightPrompt',earlyHotLaunchReady:'earlyHotLaunchReady',earlyRadarSuppressed:'earlyRadarSuppressed',earlyShortcutUnlocked:'earlyShortcutUnlocked',
-  endlessDraft:'endlessDraft',endlessWave:'endlessWave',enemyFire:'enemyFire',enemyHit:'enemyHit',
-  escortCleared:'escortCleared',escortStalled:'escortStalled',escortStarted:'escortStarted',evade:'evade',
-  explosion:'explosion',farpCaptured:'farpCaptured',fire:'fire',firebreakBurned:'firebreakBurned',
-  firebreakSaved:'firebreakSaved',firebreakWarn:'firebreakWarn',flakCleared:'flakCleared',flakWarning:'flakWarning',
-  flare:'flare',frostlineWhiteout:'frostlineWhiteout',gpwsPullUp:'gpws',hardpointBreak:'hardpointBreak',
-  hit:'hit',hotExfil:'hotExfil',hotExfilComplete:'hotExfilComplete',icingAlert:'icingAlert',
-  interceptorNearMiss:'interceptorNearMiss',jammerDown:'jammerDown',lateMissionBreach:'lateMissionBreach',lateMissionCalderaPhase:'lateMissionCalderaPhase',
-  lateMissionConvoyLost:'lateMissionConvoyLost',lateMissionEmpCountered:'lateMissionEmpCountered',lateMissionEmpDisrupted:'lateMissionEmpDisrupted',lateMissionEmpPulse:'lateMissionEmpPulse',
-  lateMissionEmpTelegraph:'lateMissionEmpTelegraph',lateMissionFloodCleared:'lateMissionFloodCleared',lateMissionFloodCrest:'lateMissionFloodCrest',lateMissionFloodReceding:'lateMissionFloodReceding',
-  lateMissionFloodWarning:'lateMissionFloodWarning',lateMissionHotExfilUnlocked:'lateMissionHotExfilUnlocked',lateMissionPylonsRestored:'lateMissionPylonsRestored',lateMissionSmokeCleared:'lateMissionSmokeCleared',
-  lose:'lose',mapActive:'mapActive',mapImpact:'mapImpact',mapWarning:'hazardWarning',
-  missileIntercept:'missileIntercept',overdrive:'ui',perkApplied:'perkPicked',pickup:'pickup',
-  pickupDrop:'pickupDrop',pylonsCleared:'pylonsCleared',radarDestroyed:'radarDestroyed',radarJam:'radarJam',
-  radioChoice:'radioChoice',radioDrop:'radioDrop',radioOrder:'radioOrder',radioOrderComplete:'radioOrderComplete',
-  rescue:'rescue',respawn:'respawn',rocket:'rocket',rookieGuard:'rookieGuard',
-  runawayTrainWarning:'runawayTrainWarning',salvoFire:'salvoFire',salvoLock:'salvoLock',samLaunch:'samLaunch',
-  samLock:'samLock',scrape:'scrape',seekerPod:'seekerPod',shield:'shield',
-  shieldBlock:'shieldBlock',shieldHit:'shieldHit',signalAcquired:'signalAcquired',slingDelivered:'slingDelivered',
-  slingLoaded:'slingLoaded',spotted:'spotted',spotterSaved:'spotterSaved',streakBonus:'streakBonus',
-  supplyCrate:'supplyCrate',suppress:'suppress',tenderCrossing:'tenderCrossing',urgentCall:'urgentCall',
-  weatherFront:'weatherFront',whiteoutPulse:'whiteoutPulse',winchTick:'winchTick',wingmateActive:'wingmateActive',
-  wingmateDoctrine:'wingmateDoctrine',wingmateJoined:'wingmateJoined',wingmateOrder:'wingmateOrder',wingmateRelay:'wingmateRelay',
-  zoneUnlocked:'zoneUnlocked',
+  afterlightSubstationDestroyed:'chainBlast',blackout_surge:'blackoutSurge',bombWarning:'hazardWarning',canyonSamFired:'samLaunch',
+  earlyBossPhaseChanged:'bossPhaseShift',gpwsPullUp:'gpws',mapWarning:'hazardWarning',overdrive:'ui',perkApplied:'perkPicked',
   armorBreak:'hardpointBreak',assistRecovery:'shield',blackoutGridCleared:'afterlightPowerRestored',bulkheadGuard:'rookieGuard',
   convoyTruckLost:'lateMissionConvoyLost',generatorDestroyed:'radarDestroyed',reactiveShockwave:'chainBlast',rescueCelebration:'campaignVictory',
-  shieldDeflect:'shieldBlock',siblingCallout:'wingmateOrder',skyhookSnatch:'skyhookSnatch',speedChain:'streakBonus',
-  tenderBridgeSaved:'firebreakSaved',thermobaricBlast:'chainBlast',trainBarricadeImpact:'mapImpact',wingmatePrompt:'wingmateJoined',
-  wingmanHighFive:'rescueCelebration',playerDowned:'hit',playerRevived:'rescue'
+  shieldDeflect:'shieldBlock',siblingCallout:'wingmateOrder',speedChain:'streakBonus',tenderBridgeSaved:'firebreakSaved',
+  thermobaricBlast:'chainBlast',trainBarricadeImpact:'mapImpact',wingmatePrompt:'wingmateJoined',wingmanHighFive:'rescueCelebration',
+  playerDowned:'hit',playerRevived:'rescue'
 });
 function playVmFallbackEventAudio(e,cue,vol){
   if(!audio||SILENT_HUD_EVENTS.has(e.type))return;
@@ -1910,20 +1893,10 @@ function playVmFallbackEventAudio(e,cue,vol){
     if(e.hotZone)audio.play('hotZone',cue);
     return;
   }
-  if(e.type==='crashImpact'&&e.waterImpact){
-    audio.play('waterSplash',{...cue,volume:vol});
-    return;
-  }
-  if(e.type==='weatherFront'){
-    audio.play(e.phase==='active'&&e.lightning?'thunder':'weatherFront');
-    return;
-  }
-  if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow'){
-    audio.play('thunder',{...cue,volume:vol});
-    return;
-  }
-  const mapped=VM_EVENT_AUDIO_CUES[e.type];
-  if(!mapped)return;
+  if(e.type==='crashImpact'&&e.waterImpact){audio.play('waterSplash',{...cue,volume:vol});return;}
+  if(e.type==='weatherFront'){audio.play(e.phase==='active'&&e.lightning?'thunder':'weatherFront');return;}
+  if(e.type==='mapActive'&&e.kind==='storm'&&e.effect!=='snow'){audio.play('thunder',{...cue,volume:vol});return;}
+  const mapped=VM_EVENT_AUDIO_CUES[e.type]||e.type;
   const hitSource=e.type==='hit'&&Number.isFinite(e.sourceX)?spatialCue({x:e.sourceX,z:e.sourceZ,y:game?.player?.y??18}):cue;
   audio.play(mapped,{...hitSource,volume:vol,intensity:e.big?1:.8,progress:e.progress,overdrive:!!e.overdrive,urgency:game?.samLock??0.5,slot:e.slot??1,phase:e.phase});
 }

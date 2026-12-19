@@ -1,6 +1,7 @@
 import { WORLD, PILOTS, clamp, dist } from './config.js';
 import { airDistance, elevationTo } from './air-combat.js';
 import { applyRadialDeadZone } from './input.js';
+import { resolveServiceZoneForCraft } from './mission-expansion.js';
 
 const angleTo = (a, b) => Math.atan2((b.x ?? 0) - (a.x ?? 0), -((b.z ?? 0) - (a.z ?? 0)));
 const normalizeAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -842,11 +843,13 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
       ? game.contract.siteIndex : -1;
     const p2HoldsEvMedic = evContractIdx >= 0 && (game.rescues?.[evContractIdx]?.p2Aboard || 0) > 0;
     const deferP2Offload = Boolean(p2._deferContractOffload || (game.contract?.replacementAtBase && p2HoldsEvMedic));
-    if (base && dist(p2, base) <= 14) {
+    const p2Zone = resolveServiceZoneForCraft(game, p2, p2.aircraft || 'helicopter');
+    if (p2Zone.eligible) {
       const p2Cargo = Math.min(game.cargo || 0, p2.cargo || 0);
       const p2Speed = Math.hypot(p2.vx || 0, p2.vz || 0);
-      const p2InAlt = typeof game.inBaseAltitudeRange === 'function' ? game.inBaseAltitudeRange(p2.y) : (p2.y <= 22);
-      if (p2Cargo > 0 && p2InAlt && p2Speed < 10 && !deferP2Offload) {
+      const zoneKind = p2Zone.kind || 'home';
+      const deferHere = zoneKind === 'home' && deferP2Offload;
+      if (p2Cargo > 0 && p2Speed < 10 && !deferHere) {
         const count = p2Cargo;
         const squadBonus = count >= 2 ? (count - 1) * 150 : 0;
         const clean = !game.tookDamageWithCargo;
@@ -861,7 +864,7 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
             deliveredSites.push(r);
           }
         }
-        game.recordCoopOffload?.(count, deliveredSites, { zoneKind: 'home', clean });
+        game.recordCoopOffload?.(count, deliveredSites, { zoneKind, clean });
         p2.cargo = 0;
         game.cargo = Math.max(0, (game.cargo || 0) - count);
         if (game.cargo === 0) game.tookDamageWithCargo = false;
@@ -870,11 +873,12 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         p2.hp = Math.min(p2.maxHp, p2.hp + Math.min(28, count * 10));
         p1.hp = Math.min(p1.maxHp, p1.hp + Math.min(18, count * 6));
         game.syncSarState?.();
+        const zonePhrase = zoneKind === 'forwardVessel' ? 'AT CUTTER DECK' : zoneKind === 'farp' ? 'AT FORWARD FARP' : 'HOME SAFE';
         game.emit('delivery', {
-          count, squadBonus, player: 2,
-          text: `${p2.callsign || 'BLUEJAY'} DELIVERED ${count} CREW HOME SAFE!`,
+          count, squadBonus, player: 2, zoneKind,
+          text: `${p2.callsign || 'BLUEJAY'} DELIVERED ${count} CREW ${zonePhrase}!`,
         });
-        game.emit('rescueCelebration', { count, x: p2.x, y: p2.y, z: p2.z });
+        game.emit('rescueCelebration', { count, zoneKind, x: p2.x, y: p2.y, z: p2.z });
         if (game.rescuedCount === game.totalRescues && (!game.mission?.boss || game.bossDefeated)) {
           if (game.cargo === 0) {
             if (game.hotExtractionActive && !game.hotExtractionBonusAwarded && game.hotExtractionTimer > 0) {
