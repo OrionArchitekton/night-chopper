@@ -322,7 +322,8 @@ function dialog(kicker,title,description){
   overlay.style.setProperty('--crew-color',crew.color);
   $('sortie-strip').hidden=!game;
   if(game){
-    $('sortie-pilot').textContent=cleanUi(crew.name+' / '+crew.callsign);
+    const p2Info=game.coop?.enabled?(PILOTS[game.coop.p2Pilot]||PILOTS.kyrie):null;
+    $('sortie-pilot').textContent=cleanUi(p2Info?`${crew.name} (${crew.callsign}) + ${p2Info.name} (${p2Info.callsign})`:`${crew.name} / ${crew.callsign}`);
     $('sortie-airframe').textContent=cleanUi(AIRCRAFT[game.aircraft].model+' '+AIRCRAFT[game.aircraft].name);
   }
   $('dialog-kicker').textContent=cleanUi(kicker);
@@ -454,10 +455,10 @@ function showCoopLoadFailure(targetGame,mode,droppedIn){
   focusDialog();
 }
 function loadCoopModules(){
-  if(coopMod&&coopVisualMod)return Promise.resolve([coopMod,coopVisualMod]);
+  if(coopMod&&coopVisualMod&&coopUiMod)return Promise.resolve([coopMod,coopVisualMod]);
   if(coopModulesPromise)return coopModulesPromise;
   coopLoading=true;
-  coopModulesPromise=Promise.all([import('./coop.js'),import('./coop-visual.js')]).then(([cMod,vMod])=>{
+  coopModulesPromise=Promise.all([import('./coop.js'),import('./coop-visual.js'),loadCoopUi()]).then(([cMod,vMod])=>{
     coopMod=cMod;coopVisualMod=vMod;coopLoading=false;coopModulesPromise=null;
     return [cMod,vMod];
   }).catch(err=>{
@@ -477,13 +478,13 @@ function ensureCoopAttached(targetGame,mode=coopMode,droppedIn=false){
     view?.mountCoopVisual?.(vMod);
     if(droppedIn){
       audio?.play?.('wingmateJoined');
-      const p2Name=PILOTS[targetGame.coop?.p2Pilot]?.name||'Kyrie';
-      toast(`BLUEJAY DROP-IN · ${p2Name.toUpperCase()} JOINED THE SKY!`,3800,'perfect','coopDropIn');
+      const p2Info=PILOTS[targetGame.coop?.p2Pilot]||PILOTS.kyrie;
+      toast(`${p2Info.callsign} DROP-IN · ${p2Info.name.toUpperCase()} JOINED THE SKY!`,3800,'perfect','coopDropIn');
     }
     updateHUD();
     return true;
   };
-  if(coopMod&&coopVisualMod)return Promise.resolve(apply(coopMod,coopVisualMod));
+  if(coopMod&&coopVisualMod&&coopUiMod)return Promise.resolve(apply(coopMod,coopVisualMod));
   const req=loadCoopModules().then(([cMod,vMod])=>apply(cMod,vMod)).catch(()=>{
     showCoopLoadFailure(targetGame,mode,droppedIn);
     return false;
@@ -496,6 +497,36 @@ function renderCoopMvpCards(flightGame){
   const awards=flightGame.coopEngine.computeCoopMvpAwards(flightGame);
   if(!awards?.length)return '';
   return `<section class="coop-mvp-grid" aria-label="Co-Op Squad Awards">${awards.map(a=>`<article class="coop-mvp-card" style="--mvp-accent:${a.color}"><span>P${a.player} · ${a.name.toUpperCase()} (${a.callsign})</span><strong>${a.title}</strong><small>${a.detail}</small></article>`).join('')}</section>`;
+}
+function swapCoopSeats(){
+  const prevP1=progress.livery||'stock';
+  progress.livery=progress.p2Livery||'stock';
+  progress.p2Livery=prevP1;
+  pilot=pilot==='niko'?'kyrie':'niko';
+  view?.setPilot?.(pilot);
+  persist();
+  syncMenu();
+  if(audioStarted)audio.play('ui');
+}
+function refreshCoopSeatPanel(){
+  const keyTester=$('coop-key-tester');
+  if(!keyTester)return;
+  keyTester.hidden=coopMode==='solo';
+  if(coopMode==='solo')return;
+  const p2Id=pilot==='niko'?'kyrie':'niko';
+  const apply=mod=>{
+    if(coopMode==='solo'||!$('coop-key-tester'))return;
+    mod.syncCoopSeatPanel($('coop-key-tester'),{
+      coopMode,p1Pilot:pilot,p2Pilot:p2Id,
+      p1Livery:progress.livery||'stock',p2Livery:progress.p2Livery||'stock',
+      coopAutoFire,touch:touchMode(),input
+    },{
+      onToggleAutoFire:val=>{coopAutoFire=val;if(game?.coop)game.coop.autoFire=val;if(audioStarted)audio.play('ui');},
+      onSwapSeats:swapCoopSeats
+    });
+  };
+  if(coopUiMod)apply(coopUiMod);
+  else loadCoopUi().then(apply).catch(()=>{});
 }
 function syncMenu(){
   hangarMenuSynced=true;
@@ -520,13 +551,12 @@ function syncMenu(){
   const locked=daily?false:stormSurge?(selectedMission>saved.unlocked&&!stormUnlocked):selectedMission>saved.unlocked;
   const resumeStage=resumeStageFor(saved);
   $('menu').dataset.crew = pilot;
-  setText('crew-brief', `${coopMode==='solo'?'':(coopMode==='gunner'?'2P GUNNER · ':'2P CO-OP · ')}${PILOTS[pilot].callsign} · ${AIRCRAFT[aircraft].name} · ${DIFFICULTIES[difficulty].name} · ${TACTICAL_MODS[tacticalMod].name}${riskMod!=='none'?' · '+RISK_MODIFIERS[riskMod].name:''}`);
+  const p2PilotId=pilot==='niko'?'kyrie':'niko';
+  setText('crew-brief', `${coopMode==='solo'?PILOTS[pilot].callsign:`${coopMode==='gunner'?'2P GUNNER':'2P CO-OP'} · ${PILOTS[pilot].callsign} + ${PILOTS[p2PilotId].callsign}`} · ${AIRCRAFT[aircraft].name} · ${DIFFICULTIES[difficulty].name} · ${TACTICAL_MODS[tacticalMod].name}${riskMod!=='none'?' · '+RISK_MODIFIERS[riskMod].name:''}`);
   $('menu').querySelectorAll('button[data-coop]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.coop===coopMode)));
-  const keyTester=$('coop-key-tester');
-  if(keyTester)keyTester.hidden=coopMode==='solo';
   if(coopMode==='solo')paintTarget='p1';
-  view?.setHangarCoopPreview?.(coopMode!=='solo',pilot==='niko'?'kyrie':'niko',progress.p2Livery||'stock');
-  if($('coop-autofire'))$('coop-autofire').checked=Boolean(coopAutoFire);
+  refreshCoopSeatPanel();
+  view?.setHangarCoopPreview?.(coopMode!=='solo',p2PilotId,progress.p2Livery||'stock');
   setText('dispatch-level', `${daily ? 'DAILY SORTIE' : stormSurge ? 'STORM SURGE' : locked ? 'PREVIEW' : 'MISSION'} ${String(selectedMission + 1).padStart(2, '0')} / ${String(MISSIONS.length).padStart(2, '0')}`);
   const sector = $('sector-sites');
   if (sector.dataset.chartMission !== String(selectedMission)) {
@@ -1412,6 +1442,8 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
 
   const crew=PILOTS[game.pilot],hud=$('hud');
   if(hud.dataset.pilot!==game.pilot)hud.dataset.pilot=game.pilot;
+  hud.dataset.coop=String(Boolean(game.coop?.enabled));
+  hud.style?.setProperty?.('--p1-color',crew.color||'#ff8856');
   setText('hud-model',`${crew.name} / ${AIRCRAFT[game.aircraft].model}`);
   setText('hud-callsign',crew.callsign);
   setText('compact-callsign',crew.callsign);
@@ -1476,37 +1508,8 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
   }
   const relayReady=!!(game.relay?.pose&&game.relay.phase!=='complete');$('wingmate-readout').hidden=!relayReady;
   if(relayReady){$('wingmate-status').textContent=p.wingmateCmdCd>0?`${Math.ceil(p.wingmateCmdCd)}s`:'READY';$('wingmate-status').style.color=p.wingmateCmdCd>0?'#88a5b8':'#a6ebff';}
-  const p2Hud=$('p2-hud');
-  const isDualCoop=Boolean(game.coop?.enabled&&game.coop.mode==='dual'&&game.player2);
-  const p2CargoCount=isDualCoop?Math.min(game.cargo||0,Math.max(0,Math.floor(game.player2?.cargo||0))):0;
-  const p1CargoCount=Math.max(0,Math.floor(game.cargo||0)-p2CargoCount);
-  const p1CargoEl=$('p1-cargo');
-  if(p1CargoEl){
-    p1CargoEl.hidden=!isDualCoop||Boolean(game.endless);
-    if(!p1CargoEl.hidden&&p1CargoEl.firstElementChild)p1CargoEl.firstElementChild.textContent=String(p1CargoCount);
-  }
-  if(p2Hud){
-    const hasCoop=Boolean(game.coop?.enabled&&game.player2);
-    p2Hud.hidden=!hasCoop;
-    if(hasCoop){
-      const p2=game.player2,pct=Math.ceil(clamp((p2.hp||0)/Math.max(1,p2.maxHp||100),0,1)*100);
-      p2Hud.dataset.linked=String(Boolean(game.coopLink?.active));
-      p2Hud.dataset.downed=String(Boolean(p2.downed||p.downed));
-      setText('p2-callsign',p2.callsign||'BLUEJAY');
-      setText('p2-badge',game.coop.mode==='gunner'?'GUNNER':p2.aiEscort?'AI':'P2');
-      setText('p2-health',String(pct));
-      setText('p2-rockets',String(game.coop.mode==='gunner'?(p.rockets??0):(p2.rockets??0)).padStart(2,'0'));
-      const p2CargoEl=$('p2-cargo');
-      if(p2CargoEl){
-        p2CargoEl.hidden=!isDualCoop||Boolean(game.endless);
-        if(!p2CargoEl.hidden&&p2CargoEl.firstElementChild)p2CargoEl.firstElementChild.textContent=String(p2CargoCount);
-      }
-      if($('p2-hull-fill')){$('p2-hull-fill').style.width=`${pct}%`;$('p2-hull-fill').style.background=p2.downed?'#ffcf6b':pct<30?'#ff885f':'#6ee8ff';}
-      const syncReady=Boolean(game.coopLink?.active&&(game.coopLink.syncCharge||0)>=1);
-      const p2Note=p2.downed?`REVIVE ${Math.round((p2.reviveProgress||0)*100)}%`:p.downed?`REVIVE ${PILOTS[game.pilot]?.callsign||'SUNBIRD'} ${Math.round((p.reviveProgress||0)*100)}%`:game.coop.mode==='gunner'?'ARROWS AIM · ENT':syncReady?'TWIN SALVO READY!':game.coopLink?.active?`LINKED ${Math.round((game.coopLink.syncCharge||0)*100)}%`:p2.aiEscort?'AI ESCORT':'ARROWS · ENT';
-      setText('p2-status',p2Note);
-    }
-  }
+  if(coopUiMod?.syncCoopHud)coopUiMod.syncCoopHud(game,{$,setText,clamp});
+  else{if($('p1-cargo'))$('p1-cargo').hidden=true;if($('p2-hud'))$('p2-hud').hidden=true;}
   const docBtn=$('doctrine-status');
   if(docBtn){
     docBtn.hidden=!game.relay;
@@ -1697,7 +1700,7 @@ function updateHUD(){if(!game)return;const p=game.player,target=game.target,boss
     cue={kind:'approach',title:action,detail:`${gate.label} · ${gate.y} m`};
   }
   renderRescueCue(cue);
-  const downedNow=Boolean(isDualCoop&&(p.downed||game.player2?.downed));
+  const downedNow=Boolean(game.coop?.enabled&&game.coop.mode==='dual'&&(p.downed||game.player2?.downed));
   const guide=flightGuide(game,{touch:touchMode(),enabled:settings.coach,warning:!downedNow&&(!$('flight-warning').hidden||(!!boss && !!$('boss-hud').dataset.cue)||!!cue)});
   $('flight-objective').hidden=!guide;
   if(guide){$('flight-objective').dataset.kind=guide.kind;setGuideIcon(guide.kind);setText('guide-title',guide.title);setText('guide-text',guide.text);}
@@ -2182,7 +2185,7 @@ function frame(now){
   }
   const renderCpuMs=performance.now()-frameStarted;
   const fallback=view.isSoftwareGl?null:qualityController.observe(Math.max(0,rawFrameMs),game?.state==='playing',renderCpuMs);if(fallback)view.setQuality(fallback);
-  if(import.meta.env.DEV){$('game-canvas').dataset.renderMs=renderCpuMs.toFixed(1);$('game-canvas').dataset.frameDt=dt.toFixed(3);$('game-canvas').dataset.renderer=view.compatibility?'software':'webgl';}uiClock+=dt;if(uiClock>.075){uiClock=0;updateHUD();}
+  if(import.meta.env.DEV){$('game-canvas').dataset.renderMs=renderCpuMs.toFixed(1);$('game-canvas').dataset.frameDt=dt.toFixed(3);$('game-canvas').dataset.renderer=view.compatibility?'software':'webgl';}uiClock+=dt;if(uiClock>.075){uiClock=0;if(screen==='menu'&&coopMode!=='solo')coopUiMod?.pollCoopSeatGamepads?.($('coop-key-tester'),input);updateHUD();}
   $('damage-vignette').style.opacity=game?.player.hitFlash>0?String(game.player.hitFlash*(settings.reduceMotion ? .35 : 1.4)):'0';
   syncActiveGameNotification(now);
   if(hudNotifications)hudNotifications.tick(now,$('toast'));
@@ -2316,6 +2319,7 @@ function init(){
       onModeChange:touch=>{
         if(graphicsRecovery!=='ready')return;
         syncControlHints();
+        if(screen==='menu'&&coopMode!=='solo')refreshCoopSeatPanel();
         if(touch&&settings.quality==='auto'&&qualityController.level==='high'){
           qualityController.touch=true;view?.setQuality?.(qualityController.reset('auto'));
         }
@@ -2325,18 +2329,15 @@ function init(){
       coopMode=['solo','dual','gunner'].includes(b.dataset.coop)?b.dataset.coop:'solo';
       syncMenu();if(audioStarted)audio.play('ui');
     }));
-    if($('coop-autofire'))$('coop-autofire').addEventListener('change',e=>{
-      coopAutoFire=Boolean(e.target.checked);
-      if(game?.coop)game.coop.autoFire=coopAutoFire;
-      if(audioStarted)audio.play('ui');
-    });
     const setTestKey=(code,pressed)=>{
       if(screen!=='menu'||coopMode==='solo')return;
-      const pill=$('coop-key-tester')?.querySelector?.(`kbd[data-test-key="${code}"]`);
-      if(pill)pill.dataset.pressed=String(Boolean(pressed));
+      coopUiMod?.highlightCoopSeatKey?.($('coop-key-tester'),code,pressed);
     };
     window.addEventListener?.('keydown',e=>setTestKey(e.code,true));
     window.addEventListener?.('keyup',e=>setTestKey(e.code,false));
+    const onPadChange=()=>{if(screen==='menu'&&coopMode!=='solo')refreshCoopSeatPanel();};
+    window.addEventListener?.('gamepadconnected',onPadChange);
+    window.addEventListener?.('gamepaddisconnected',onPadChange);
     $('menu').querySelectorAll('button[data-pilot]').forEach(b=>b.addEventListener('click',()=>{pilot=b.dataset.pilot;view?.setPilot?.(pilot);persist();syncMenu();if(audioStarted)audio.play('ui');}));
     $('menu').querySelectorAll('button[data-aircraft]').forEach(b=>b.addEventListener('click',()=>{aircraft=b.dataset.aircraft;selectedMission=resumeStageFor(campaign());view?.setMenu?.(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);persist();syncMenu();if(audioStarted)audio.play('ui');}));
     $('menu').querySelectorAll('button[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{difficulty=b.dataset.difficulty;selectedMission=resumeStageFor(campaign());view?.setMenu?.(pilot,selectedMission,aircraft);persist();syncMenu();if(audioStarted)audio.play('ui');}));

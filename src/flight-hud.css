@@ -353,24 +353,33 @@
   box-shadow: 0 0 10px currentColor;
 }
 #hud #p2-pointer > small {
-  background: rgb(8 26 38 / 78%); border: 1px solid currentColor; border-radius: 3px;
-  font: bold 9px/1.2 var(--mono); padding: 3px 6px; letter-spacing: .35px; color: #e2fbff; white-space: nowrap;
+  background: rgb(8 26 38 / 86%); border: 1px solid currentColor; border-radius: 3px;
+  font: bold 12px/1.2 var(--mono); padding: 4px 8px; letter-spacing: .3px; color: #e2fbff; white-space: nowrap;
 }
+#hud[data-coop="true"] .hull-panel { border-left: 4px solid var(--p1-color, #ff8856); }
+#hud[data-coop="true"] .hull-panel > .field-label::before { content: "▲ "; color: var(--p1-color, #ff8856); font-size: 11px; }
 #hud .p2-hud-panel {
-  width: 122px; flex: 0 0 122px; padding: 4px 7px;
-  border: 1px solid #4ca6c4; border-left: 3px solid #6ee8ff; border-radius: 5px;
-  background: rgb(8 24 38 / 86%); color: #dff8ff;
+  width: 184px; flex: 0 0 184px; padding: 6px 9px;
+  border: 1px solid #4ca6c4; border-left: 4px solid var(--p2-color, #6ee8ff); border-radius: 5px;
+  background: rgb(8 24 38 / 90%); color: #dff8ff;
 }
 #hud .p2-hud-panel[hidden] { display: none; }
 #hud .p2-hud-panel[data-linked="true"] { border-color: #79ffce; box-shadow: 0 0 12px #5ef6ff44; }
-#hud .p2-hud-panel[data-downed="true"] { border-color: #ffcf6b; background: rgb(42 26 14 / 90%); }
-#hud .p2-hud-panel .field-label { display: flex; justify-content: space-between; font: 700 8px/1.1 var(--mono); color: #7ef4ff; }
-#hud .p2-hull-row { display: flex; align-items: baseline; gap: 3px; margin: 1px 0; }
-#hud .p2-hull-row strong { font: 700 19px/1 var(--display); color: #f5fcff; }
-#hud .p2-hull-row small { font: 8px/1 var(--mono); color: #9ad8ea; }
-#hud .p2-rockets { margin-left: auto; font: 700 8.5px/1 var(--mono); color: #ffd996; }
-#hud #p2-hull-fill { background: #6ee8ff; }
-#hud .p2-status { margin-top: 3px; font: 700 7.5px/1.15 var(--mono); color: #a7efff; letter-spacing: .25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud .p2-hud-panel[data-downed="true"] { border-color: #ffcf6b; background: rgb(42 26 14 / 92%); }
+#hud .p2-hud-panel .field-label { display: flex; justify-content: space-between; align-items: center; gap: 4px; font: 700 12px/1.15 var(--mono); color: var(--p2-color, #7ef4ff); }
+#hud .p2-hull-row { display: flex; align-items: baseline; gap: 5px; margin: 2px 0; }
+#hud .p2-hull-row strong { font: 700 20px/1 var(--display); color: #f5fcff; }
+#hud .p2-hull-row small { font: 700 11px/1 var(--mono); color: #9ad8ea; }
+#hud .p2-rockets { margin-left: auto; font: 700 12px/1.1 var(--mono); color: #ffd996; }
+#hud .seat-cargo { font: 700 12px/1.1 var(--mono); color: #a8ffe2; padding: 1px 5px; border: 1px solid #59d6ad88; border-radius: 3px; background: #10332b; }
+#hud .seat-cargo[hidden] { display: none; }
+#hud .p2-turret { font: 700 12px/1.15 var(--mono); color: #a7f4ff; letter-spacing: .3px; }
+#hud .p2-turret[hidden] { display: none; }
+#hud .p2-hud-panel[data-mode="gunner"] #p2-health,
+#hud .p2-hud-panel[data-mode="gunner"] .p2-hull-pct,
+#hud .p2-hud-panel[data-mode="gunner"] .p2-hull-meter { display: none; }
+#hud #p2-hull-fill { background: var(--p2-color, #6ee8ff); }
+#hud .p2-status { margin-top: 4px; font: 700 12px/1.2 var(--mono); color: #d8f8ff; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #hud .hud-bottom { z-index: 2; gap: 10px; }
 #hud .hull-panel, #hud .weapon-readouts, #hud .minimap-wrap {
   border: 1px solid var(--seam); border-radius: 5px; background: var(--panel);

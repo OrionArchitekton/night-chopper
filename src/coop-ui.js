@@ -1,6 +1,324 @@
 import { MISSIONS, PILOTS } from './config.js';
+import { getLiverySpec, signaturePaintHexForPilot } from './hangar-paint-shop.js';
 
 const CAMPAIGN_RESCUES = MISSIONS.reduce((total, mission) => total + (mission.evacueeTotal ?? mission.sites.length), 0);
+
+const COOP_UI_STYLE_ID = 'coop-ui-styles';
+const COOP_UI_CSS = `
+#menu .coop-seat-grid { display: grid; gap: 6px; }
+#menu .coop-seat-card {
+  display: grid; gap: 4px; padding: 6px 8px;
+  border: 1px solid #3c6578; border-left: 3px solid var(--seat-color, #7ef4ff);
+  border-radius: 5px; background: rgb(10 26 40 / 88%);
+  transition: border-color .12s, box-shadow .12s, background .12s;
+}
+#menu .coop-seat-card[data-active="true"] {
+  border-color: #68ffba; background: rgb(14 42 52 / 94%);
+  box-shadow: 0 0 12px rgb(104 255 186 / 30%);
+}
+#menu .coop-seat-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  font: 700 11px/1.2 var(--mono); color: #eef9ff;
+}
+#menu .coop-seat-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  color: var(--seat-color, #7ef4ff); letter-spacing: .4px;
+}
+#menu .coop-seat-paint {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 6px; border-radius: 99px; border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(6 18 28 / 72%); font: 700 10px/1.2 var(--ui); color: #d9f2fa;
+}
+#menu .coop-seat-swatch {
+  width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+  background: var(--paint-swatch, #f09235); border: 1px solid rgb(255 255 255 / 55%);
+}
+#menu .coop-seat-device {
+  margin-left: auto; padding: 1px 6px; border-radius: 3px;
+  background: #143246; border: 1px solid #487992;
+  font: 700 10px/1.2 var(--mono); color: #b7eaff;
+}
+#menu .coop-seat-keys {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px;
+  font: 700 10px/1.15 var(--mono); color: #9fc5d6;
+}
+#menu .coop-seat-keys kbd {
+  min-width: 22px; padding: 2px 5px; text-align: center;
+  border: 1px solid #486c80; border-radius: 3px;
+  background: #132838; color: #e6f6ff; font: 700 10px/1.15 var(--mono);
+  transition: background .08s, border-color .08s, transform .08s;
+}
+#menu .coop-seat-keys kbd[data-pressed="true"] {
+  background: #59f0c4; border-color: #c2ffea; color: #082026; transform: scale(1.08);
+}
+#menu .coop-seat-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px; margin-top: 2px; padding-top: 4px; border-top: 1px solid rgb(120 185 210 / 18%);
+}
+#menu .coop-swap-btn {
+  padding: 4px 9px; border-radius: 4px; border: 1px solid #59a8c8;
+  background: #14364a; color: #e4f8ff; font: 700 11px/1.2 var(--mono); cursor: pointer;
+}
+#menu .coop-swap-btn:hover, #menu .coop-swap-btn:focus-visible {
+  background: #1d4d68; border-color: #8eeaff;
+}
+#menu .coop-touch-note {
+  margin: 0; padding: 5px 7px; border-radius: 4px;
+  border: 1px solid #e6a856; background: rgb(52 33 14 / 84%);
+  color: #ffe2b3; font: 600 11px/1.3 var(--ui);
+}
+#menu .coop-autofire-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: #d3f2fc; font: 600 11px/1.25 var(--ui); cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  #menu .coop-seat-card, #menu .coop-seat-keys kbd { transition: none; transform: none; }
+}
+`;
+
+export function ensureCoopUiStyles() {
+  const doc = globalThis.document;
+  if (!doc?.head || doc.getElementById(COOP_UI_STYLE_ID)) return;
+  const style = doc.createElement('style');
+  style.id = COOP_UI_STYLE_ID;
+  style.textContent = COOP_UI_CSS;
+  doc.head.appendChild(style);
+}
+
+export function resolveSeatPaint(pilotId = 'niko', liveryId = 'stock') {
+  const spec = getLiverySpec(liveryId || 'stock');
+  const swatch = spec.id === 'stock' ? signaturePaintHexForPilot(pilotId) : spec.swatch;
+  return { id: spec.id, label: spec.label, swatch };
+}
+
+export function resolveCoopDeviceSummary(input, touch = false) {
+  const slots = typeof input?.resolveCoopGamepadSlots === 'function'
+    ? input.resolveCoopGamepadSlots()
+    : { p1Pad: null, p2Pad: null, connected: [] };
+  const p1HasPad = Boolean(slots?.p1Pad?.connected);
+  const p2HasPad = Boolean(slots?.p2Pad?.connected);
+  const p1PadNum = p1HasPad ? (Number.isInteger(slots.p1Pad.index) ? slots.p1Pad.index + 1 : 1) : 0;
+  const p2PadNum = p2HasPad ? (Number.isInteger(slots.p2Pad.index) ? slots.p2Pad.index + 1 : (p1HasPad ? 2 : 1)) : 0;
+  if (touch) {
+    return {
+      p1: p1HasPad ? `Gamepad ${p1PadNum}` : 'Touch',
+      p2: p2HasPad ? `Gamepad ${p2PadNum}` : 'Needs keyboard or controller',
+      p1HasPad,
+      p2HasPad,
+      connectedCount: slots?.connected?.length || 0,
+    };
+  }
+  return {
+    p1: p1HasPad ? `Gamepad ${p1PadNum}` : 'WASD + Mouse',
+    p2: p2HasPad ? `Gamepad ${p2PadNum}` : 'Arrows + Keys',
+    p1HasPad,
+    p2HasPad,
+    connectedCount: slots?.connected?.length || 0,
+  };
+}
+
+export function formatAutoFireLabel(autoFire = true, coopMode = 'dual') {
+  if (autoFire) {
+    return coopMode === 'gunner'
+      ? 'Auto-Fire ON (pilot & chin turret auto-engage nearby drones)'
+      : 'Auto-Fire ON (both craft fire automatically at nearby drones)';
+  }
+  return 'Auto-Fire OFF (manual fire: P1 Space/Click · P2 Enter)';
+}
+
+const P1_KEY_PILLS = [
+  ['KeyW', 'W'], ['KeyA', 'A'], ['KeyS', 'S'], ['KeyD', 'D'],
+  ['KeyR', 'R↑'], ['KeyF', 'F↓'], ['Space', 'SPC'], ['KeyE', 'E'],
+  ['KeyQ', 'Q'], ['KeyX', 'X'], ['ShiftLeft', 'SHF'],
+];
+
+const P2_DUAL_KEY_PILLS = [
+  ['ArrowUp', '↑'], ['ArrowLeft', '←'], ['ArrowDown', '↓'], ['ArrowRight', '→'],
+  ['BracketRight', ']↑'], ['BracketLeft', '[↓'], ['Enter', 'ENT'], ['Period', '.'],
+  ['Comma', ','], ['Quote', '\''], ['Semicolon', ';'],
+];
+
+const P2_GUNNER_KEY_PILLS = [
+  ['ArrowUp', '↑'], ['ArrowLeft', '←'], ['ArrowDown', '↓'], ['ArrowRight', '→'],
+  ['Enter', 'ENT'], ['Period', '.'], ['Quote', '\''],
+];
+
+const P1_KEY_SET = new Set(P1_KEY_PILLS.map(([code]) => code));
+const P2_KEY_SET = new Set([
+  ...P2_DUAL_KEY_PILLS.map(([code]) => code),
+  'Slash', 'ShiftRight', 'PageUp', 'PageDown', 'Backslash',
+  'Numpad0', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad5', 'Numpad8', 'NumpadEnter', 'NumpadAdd',
+]);
+
+export function buildCoopSeatPanelHtml({
+  coopMode = 'dual',
+  p1Pilot = 'niko',
+  p2Pilot = p1Pilot === 'niko' ? 'kyrie' : 'niko',
+  p1Livery = 'stock',
+  p2Livery = 'stock',
+  coopAutoFire = true,
+  touch = false,
+  devices = { p1: 'WASD + Mouse', p2: 'Arrows + Keys' },
+} = {}) {
+  const p1 = PILOTS[p1Pilot] || PILOTS.niko;
+  const p2 = PILOTS[p2Pilot] || PILOTS.kyrie;
+  const p1Paint = resolveSeatPaint(p1Pilot, p1Livery);
+  const p2Paint = resolveSeatPaint(p2Pilot, p2Livery);
+  const isGunner = coopMode === 'gunner';
+  const renderPills = (list) => list.map(([code, label]) => `<kbd data-test-key="${code}">${label}</kbd>`).join('');
+  const p1Role = isGunner ? 'PILOT' : 'LEAD';
+  const p2Role = isGunner ? 'GUNNER' : 'WINGMAN';
+  const p2Pills = isGunner ? P2_GUNNER_KEY_PILLS : P2_DUAL_KEY_PILLS;
+  const p2Hint = isGunner
+    ? 'Arrows aim 360 turret · ENT fire · . rocket · \' flare'
+    : 'Arrows fly · ]/[ alt · ENT fire · . rkt · , shield · \' flare · ; boost';
+  const p1Hint = 'WASD fly · R/F alt · SPC fire · E rkt · Q shield · X flare · SHF boost';
+  const touchNote = touch
+    ? `<p class="coop-touch-note" role="note">Touch screen detected: touch controls Player 1 only. Connect a keyboard or Bluetooth controller for Player 2 before flying together.</p>`
+    : '';
+
+  return `<div class="coop-seat-grid">
+    ${touchNote}
+    <div class="coop-seat-card" data-seat="1" style="--seat-color:${p1.color}">
+      <div class="coop-seat-head">
+        <span class="coop-seat-badge">▲ P1 ${p1.name.toUpperCase()} · ${p1.callsign} (${p1Role})</span>
+        <span class="coop-seat-paint"><i class="coop-seat-swatch" style="--paint-swatch:${p1Paint.swatch}"></i>${p1Paint.label}</span>
+        <span class="coop-seat-device">${devices.p1 || 'WASD + Mouse'}</span>
+      </div>
+      <div class="coop-seat-keys" title="${p1Hint}">${renderPills(P1_KEY_PILLS)}</div>
+    </div>
+    <div class="coop-seat-card" data-seat="2" style="--seat-color:${p2.color}">
+      <div class="coop-seat-head">
+        <span class="coop-seat-badge">◆ P2 ${p2.name.toUpperCase()} · ${p2.callsign} (${p2Role})</span>
+        <span class="coop-seat-paint"><i class="coop-seat-swatch" style="--paint-swatch:${p2Paint.swatch}"></i>${isGunner ? 'Shared Craft' : p2Paint.label}</span>
+        <span class="coop-seat-device">${devices.p2 || 'Arrows + Keys'}</span>
+      </div>
+      <div class="coop-seat-keys" title="${p2Hint}">${renderPills(p2Pills)}</div>
+    </div>
+    <div class="coop-seat-controls">
+      <label class="coop-autofire-toggle"><input id="coop-autofire" type="checkbox" ${coopAutoFire ? 'checked' : ''} /><span id="coop-autofire-label">${formatAutoFireLabel(coopAutoFire, coopMode)}</span></label>
+      <button id="coop-swap-seats" type="button" class="coop-swap-btn" title="Swap Player 1 and Player 2 pilots and paint">⇄ Swap seats</button>
+    </div>
+  </div>`;
+}
+
+export function syncCoopSeatPanel(host, state, { onToggleAutoFire, onSwapSeats } = {}) {
+  if (!host) return;
+  ensureCoopUiStyles();
+  const devices = state.devices || resolveCoopDeviceSummary(state.input, state.touch);
+  host.innerHTML = buildCoopSeatPanelHtml({ ...state, devices });
+  const autoBox = host.querySelector('#coop-autofire');
+  const autoLbl = host.querySelector('#coop-autofire-label');
+  if (autoBox) {
+    autoBox.addEventListener('change', (e) => {
+      const checked = Boolean(e.target.checked);
+      if (autoLbl) autoLbl.textContent = formatAutoFireLabel(checked, state.coopMode);
+      onToggleAutoFire?.(checked);
+    });
+  }
+  const swapBtn = host.querySelector('#coop-swap-seats');
+  if (swapBtn) {
+    swapBtn.addEventListener('click', () => onSwapSeats?.());
+  }
+}
+
+export function highlightCoopSeatKey(host, code, pressed) {
+  if (!host) return;
+  const on = Boolean(pressed);
+  const pill = host.querySelector(`kbd[data-test-key="${code}"]`);
+  if (pill) pill.dataset.pressed = String(on);
+  const seatNum = P1_KEY_SET.has(code) ? 1 : P2_KEY_SET.has(code) ? 2 : 0;
+  if (seatNum) {
+    const card = host.querySelector(`.coop-seat-card[data-seat="${seatNum}"]`);
+    if (card) {
+      const anyPressed = on || Boolean(card.querySelector('kbd[data-pressed="true"]'));
+      card.dataset.active = String(anyPressed);
+    }
+  }
+}
+
+export function pollCoopSeatGamepads(host, input) {
+  if (!host || !input || typeof input.resolveCoopGamepadSlots !== 'function') return;
+  const slots = input.resolveCoopGamepadSlots();
+  const padActive = (pad) => {
+    if (!pad?.connected) return false;
+    const axes = pad.axes || [];
+    if (Math.hypot(axes[0] || 0, axes[1] || 0) > 0.24 || Math.hypot(axes[2] || 0, axes[3] || 0) > 0.24) return true;
+    return Boolean((pad.buttons || []).some((b) => b && (b.pressed || b.value > 0.35)));
+  };
+  for (const [seatNum, pad] of [[1, slots.p1Pad], [2, slots.p2Pad]]) {
+    const card = host.querySelector(`.coop-seat-card[data-seat="${seatNum}"]`);
+    if (!card) continue;
+    const keyOn = Boolean(card.querySelector('kbd[data-pressed="true"]'));
+    card.dataset.active = String(keyOn || padActive(pad));
+  }
+}
+
+export function syncCoopHud(game, { $, setText, clamp }) {
+  const p = game?.player;
+  const p2Hud = $('p2-hud');
+  const isDualCoop = Boolean(game?.coop?.enabled && game.coop.mode === 'dual' && game.player2);
+  const p2CargoCount = isDualCoop ? Math.min(game.cargo || 0, Math.max(0, Math.floor(game.player2?.cargo || 0))) : 0;
+  const p1CargoCount = Math.max(0, Math.floor(game?.cargo || 0) - p2CargoCount);
+  const p1CargoEl = $('p1-cargo');
+  if (p1CargoEl) {
+    p1CargoEl.hidden = !isDualCoop || Boolean(game?.endless);
+    if (!p1CargoEl.hidden && p1CargoEl.firstElementChild) p1CargoEl.firstElementChild.textContent = String(p1CargoCount);
+  }
+  if (!p2Hud) return;
+  const hasCoop = Boolean(game?.coop?.enabled && game.player2);
+  p2Hud.hidden = !hasCoop;
+  if (!hasCoop) return;
+  const p2 = game.player2;
+  const isGunner = game.coop.mode === 'gunner';
+  const srcHull = isGunner ? p : p2;
+  const pct = Math.ceil(clamp((srcHull.hp || 0) / Math.max(1, srcHull.maxHp || 100), 0, 1) * 100);
+  const p2Meta = PILOTS[p2.pilot || game.coop.p2Pilot] || PILOTS.kyrie;
+  const p2Accent = p2Meta.color || '#6ee8ff';
+  p2Hud.dataset.mode = game.coop.mode;
+  p2Hud.dataset.linked = String(Boolean(game.coopLink?.active));
+  p2Hud.dataset.downed = String(Boolean(p2.downed || p.downed));
+  p2Hud.style?.setProperty?.('--p2-color', p2Accent);
+  p2Hud.setAttribute?.('aria-label', `Player 2 ${p2Meta.name} (${p2Meta.callsign}) ${isGunner ? 'gunner' : 'wingman'} status`);
+  setText('p2-callsign', `◆ ${p2.callsign || p2Meta.callsign}`);
+  setText('p2-badge', isGunner ? 'GUNNER' : p2.aiEscort ? 'AI' : 'P2');
+  setText('p2-health', String(pct));
+  setText('p2-rockets', String(isGunner ? (p.rockets ?? 0) : (p2.rockets ?? 0)).padStart(2, '0'));
+  const turretEl = $('p2-turret');
+  if (turretEl) {
+    turretEl.hidden = !isGunner;
+    if (isGunner) {
+      const deg = ((Math.round(((p2.gunnerAngle ?? p.angle ?? 0) * 180) / Math.PI) % 360) + 360) % 360;
+      const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+      turretEl.textContent = `TURRET ${compass} ${deg}°`;
+    }
+  }
+  const p2CargoEl = $('p2-cargo');
+  if (p2CargoEl) {
+    p2CargoEl.hidden = !isDualCoop || Boolean(game.endless);
+    if (!p2CargoEl.hidden && p2CargoEl.firstElementChild) p2CargoEl.firstElementChild.textContent = String(p2CargoCount);
+  }
+  const fillEl = $('p2-hull-fill');
+  if (fillEl) {
+    fillEl.style.width = `${pct}%`;
+    fillEl.style.background = p2.downed ? '#ffcf6b' : pct < 30 ? '#ff885f' : p2Accent;
+  }
+  const syncReady = Boolean(game.coopLink?.active && (game.coopLink.syncCharge || 0) >= 1);
+  const p2Note = p2.downed
+    ? `REVIVE ${Math.round((p2.reviveProgress || 0) * 100)}%`
+    : p.downed
+      ? `REVIVE ${PILOTS[game.pilot]?.callsign || 'SUNBIRD'} ${Math.round((p.reviveProgress || 0) * 100)}%`
+      : isGunner
+        ? (game.coop.autoFire ? 'AUTO-FIRE · ENT/.' : 'ARROWS AIM · ENT/.')
+        : syncReady
+          ? 'TWIN SALVO [E/.]'
+          : game.coopLink?.active
+            ? `LINK ${Math.round((game.coopLink.syncCharge || 0) * 100)}%`
+            : p2.aiEscort
+              ? 'AI ESCORT'
+              : (game.coop.autoFire ? 'AUTO-FIRE · ↑↓←→' : 'ARROWS · ENT/.');
+  setText('p2-status', p2Note);
+}
 
 export function buildFlightSchoolHtml({
   plane = false,

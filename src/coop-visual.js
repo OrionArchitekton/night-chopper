@@ -18,10 +18,10 @@ export function createCoopVisualRig(view, game) {
   if (view.activeP2Livery) craft.userData?.setLivery?.(view.activeP2Livery);
   group.add(craft);
 
-  // Cyan volumetric searchlight cone on Bluejay so both brothers slice through the night!
+  // Volumetric searchlight cone tinted to the assigned P2 pilot color
   const searchlightCone = !view.compatibility && p2Aircraft === 'helicopter' ? createSearchlightCone() : null;
   if (searchlightCone) {
-    if (searchlightCone.material?.uniforms?.uColor) searchlightCone.material.uniforms.uColor.value.set('#7ef4ff');
+    if (searchlightCone.material?.uniforms?.uColor) searchlightCone.material.uniforms.uColor.value.set(p2Color);
     searchlightCone.rotation.x = -0.28;
     craft.add(searchlightCone);
   }

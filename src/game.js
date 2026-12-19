@@ -945,7 +945,8 @@ export class FlightGame {
       this.emit('fire',{x:p.x,y:p.y,z:p.z,overdrive:effOverdrive,rail:isKyrie});
     }
     const rocketCdDuration=Math.max(.28,(.8-this.upgrades.rockets*.14)*(this.loadoutEffects.rocketCooldownMult??1)*(this.perks?.has('cryo_rockets')?.75:1));
-    const salvoHandled=stepSalvoSystem(this,dt,input,{angle,pitch,cursor,target,plane,glassScale,rocketCdDuration});
+    const twinHandled=Boolean(this.coop?.enabled&&this.coopEngine?.tryConsumeTwinSalvo?.(this,input));
+    const salvoHandled=twinHandled||stepSalvoSystem(this,dt,input,{angle,pitch,cursor,target,plane,glassScale,rocketCdDuration});
     if(!salvoHandled&&input.rocket&&p.rocketCd<=0){
       if(p.rockets>0){
         const ord=getOrdnanceProfile(plane);
@@ -1191,7 +1192,12 @@ export class FlightGame {
       this.emit('salvoFire',{x:e.x,y:e.y,z:e.z,twin:true,impact:true,points:bonus});
     }
     if(e.hp>0)return;e.dead=true;this.kills++;this.totalKills++;this.combo++;this.comboTime=5;
-    if(this.coopStats){if(source?.shooter==='p2')this.coopStats.p2.kills++;else this.coopStats.p1.kills++;}
+    if(this.coopStats){
+      if(source?.shooter==='p2'){
+        this.coopStats.p2.kills++;
+        if(!this.player2?.aiEscort)this.coopStats.p2.humanKills=(this.coopStats.p2.humanKills||0)+1;
+      }else this.coopStats.p1.kills++;
+    }
     if(this.combo>=6&&this.combo%3===0&&this.player.rockets<this.maxRockets){
       this.player.rockets=Math.min(this.maxRockets,this.player.rockets+1);
       this.player.energy=Math.min(100,this.player.energy+20);
@@ -1272,7 +1278,7 @@ export class FlightGame {
       this.emit('shield',{autoGuard:true,...(this.coop?.enabled?{player:isP2?2:1}:{}),x:p.x,y:p.y,z:p.z,text:'CO-PILOT AUTO-GUARD · SHIELD ENGAGED'});
       return false;
     }
-    p.hp=Math.max(0,p.hp-value);this.damageTaken+=value;this.lastDamageTime=this.time;if(value>0){this.cleanPickupStreak=0;if(this.cargo>0){this.tookDamageWithCargo=true;if(this.sarState){this.sarState.cleanChainStreak=0;this.sarState.chainMultiplier=1.0;}}}onDamageExpansion(this,value);p.invulnerable=.65;p.hitFlash=.3;this.combo=0;
+    p.hp=Math.max(0,p.hp-value);if(this.coop?.enabled&&this.coop.mode==='gunner'&&this.player2){this.player2.hp=this.player.hp;this.player2.maxHp=this.player.maxHp;}this.damageTaken+=value;this.lastDamageTime=this.time;if(value>0){this.cleanPickupStreak=0;if(this.cargo>0){this.tookDamageWithCargo=true;if(this.sarState){this.sarState.cleanChainStreak=0;this.sarState.chainMultiplier=1.0;}}}onDamageExpansion(this,value);p.invulnerable=.65;p.hitFlash=.3;this.combo=0;
     if(!isP2&&this.rookieGraceReady&&p.hp>0&&p.hp<p.maxHp*.22){
       this.rookieGraceReady=false;
       p.shield=Math.max(p.shield,2.2);p.invulnerable=Math.max(p.invulnerable,1.2);p.flareActive=Math.max(p.flareActive,.65);
@@ -1299,7 +1305,7 @@ export class FlightGame {
       return res;
     }
     if(this.assist?.infiniteLives){
-      p.hp=p.maxHp;p.energy=100;p.invulnerable=3.5;p.shield=Math.max(p.shield,1.8);
+      p.hp=p.maxHp;if(this.coop?.enabled&&this.coop.mode==='gunner'&&this.player2)this.player2.hp=p.hp;p.energy=100;p.invulnerable=3.5;p.shield=Math.max(p.shield,1.8);
       p.rotorStress=0;p.avionicsGlitch=0;p.winchStrain=0;p.icing=0;
       for(const s of this.shots)if(s.enemy&&airDistance(s,p)<36)s.dead=true;
       this.emit('assistRecovery',{x:p.x,y:p.y,z:p.z,text:'CO-PILOT ASSIST · HULL RESTORED'});
@@ -1309,6 +1315,7 @@ export class FlightGame {
     if(this.lives<=0){finishContract(this.contract);this.state='defeat';this.emit('lose');return;}
     this.rookieGraceReady=this.difficulty==='rookie';
     Object.assign(p,{...this.mission.base,y:18,vy:0,pitch:0,vx:0,vz:this.aircraft==='airplane'?-this.speed:0,windX:0,windZ:0,angle:0,bank:0,throttle:1,hp:p.maxHp,energy:100,rockets:this.maxRockets,flareCd:0,flareActive:0,suppressCd:0,winchBoost:0,wingmateCmdCd:0,invulnerable:5,shield:0,lowCover:false,groundEffect:false,groundEffectFactor:0,etl:0,vrs:0,venturiShear:false,cableAngleX:0,cableAngleZ:0,cableVelX:0,cableVelZ:0,cableSway:0,cableTension:0,rotorStress:0,avionicsGlitch:0,winchStrain:0,icing:0,jammedByDrone:false});
+    if(this.coop?.enabled&&this.coop.mode==='gunner'&&this.player2){this.player2.hp=p.hp;this.player2.maxHp=p.maxHp;this.player2.downed=false;}
     // Replacement aircraft appear on the pad with the stock cargo intact.
     // An automatic handoff there is not a flown return.
     if(this.contract.type==='critical-evacuation'&&this.contract.status==='active'&&this.contract.progress===1){

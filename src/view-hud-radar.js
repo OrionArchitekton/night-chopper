@@ -217,6 +217,10 @@ export function updateViewLabels(view, forwardVessel = null) {
         p2Ptr.firstElementChild.style.transform = `rotate(${ang}rad)`;
         p2Ptr.dataset.downed = String(Boolean(track.downed));
         p2Ptr.dataset.player = String(who);
+        if (p2Ptr.style) {
+          const trackPilot = who === 1 ? g.pilot : (p2.pilot || g.coop?.p2Pilot || 'kyrie');
+          p2Ptr.style.color = track.downed ? '#68ffba' : (PILOTS[trackPilot]?.color || '#6ee8ff');
+        }
         const horiz = Math.round(dist(other, track));
         const rev = track.downed ? getDownedReviveInfo(g) : null;
         if (rev) {

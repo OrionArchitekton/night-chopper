@@ -221,7 +221,7 @@ export function sampleCoopInputs(input, coopState, dt = 1 / 60) {
     if (p2HasLiveInput) {
       coopState.p2IdleSec = 0;
       coopState.p2HumanActive = true;
-    } else {
+    } else if (!coopState.enabled) {
       coopState.p2IdleSec = (coopState.p2IdleSec || 0) + dt;
     }
   }
@@ -306,7 +306,7 @@ export function attachCoopToGame(game, opts = {}) {
     angle: 0,
     bank: 0,
     pitch: 0,
-    hp: maxHp,
+    hp: mode === 'gunner' ? (p1.hp ?? maxHp) : maxHp,
     maxHp,
     energy: 100,
     rockets: game.maxRockets || 6,
@@ -319,7 +319,7 @@ export function attachCoopToGame(game, opts = {}) {
     invulnerable: 3.5,
     hitFlash: 0,
     boosting: false,
-    downed: false,
+    downed: mode === 'gunner' ? Boolean(p1.downed) : false,
     reviveProgress: 0,
     aiEscort: false,
     pilot: p2Pilot,
@@ -344,17 +344,22 @@ export function attachCoopToGame(game, opts = {}) {
     droppedIn: Boolean(opts.droppedIn),
     camYaw: null,
     _camYawTime: -1,
+    _twinSalvoConsumedInWeapons: false,
+    _twinSalvoSuppressP1Hold: false,
+    _twinSalvoSuppressP2Hold: false,
   };
   game.coopLink = { active: false, distance: 99, seconds: 0, syncCharge: 0, highFiveCd: 0 };
   game.coopStats = {
     p1: { kills: 0, rescues: 0, revives: 0, highFives: 0 },
-    p2: { kills: 0, rescues: 0, revives: 0, highFives: 0 },
+    p2: { kills: 0, rescues: 0, revives: 0, highFives: 0, humanKills: 0, humanRescues: 0, humanRevives: 0, humanHighFives: 0 },
     linkSeconds: 0,
     highFives: 0,
     twinSalvos: 0,
+    humanTwinSalvos: 0,
   };
   game.coopEngine = {
     stepCoopTick,
+    tryConsumeTwinSalvo,
     handlePlayerDamage,
     handleZeroHull,
     computeCoopMvpAwards,
@@ -395,6 +400,7 @@ function triggerWingmanHighFive(game, p1, p2) {
   game.coopStats.highFives++;
   game.coopStats.p1.highFives++;
   game.coopStats.p2.highFives++;
+  if (!p2.aiEscort) game.coopStats.p2.humanHighFives = (game.coopStats.p2.humanHighFives || 0) + 1;
   const healed = (p1.hp - p1Before) + (p2.hp - p2Before);
   const inCombat = Boolean(findNearestThreat(game, p1, 65) || findNearestThreat(game, p2, 65));
   const scoredCount = game.coopStats.scoredHighFives || 0;
@@ -421,7 +427,10 @@ export function handleZeroHull(game, target, source = null) {
     target.hp = target.maxHp;
     target.invulnerable = 3.2;
     target.shield = Math.max(target.shield || 0, 2.0);
-    game.emit('assistRecovery', { x: target.x, y: target.y, z: target.z, text: `${isP2 ? (target.callsign || 'BLUEJAY') : 'SUNBIRD'} AUTO-RECOVERED!` });
+    const call = isP2
+      ? (target.callsign || PILOTS[game.coop.p2Pilot]?.callsign || 'BLUEJAY')
+      : (PILOTS[game.pilot]?.callsign || 'SUNBIRD');
+    game.emit('assistRecovery', { x: target.x, y: target.y, z: target.z, text: `${call} AUTO-RECOVERED!` });
     return true;
   }
 
@@ -521,7 +530,10 @@ function stepReviveCheck(game, downed, rescuer, dt) {
       downed.shield = 2.0;
       const isP2Revived = downed === game.player2;
       if (isP2Revived) game.coopStats.p1.revives++;
-      else game.coopStats.p2.revives++;
+      else {
+        game.coopStats.p2.revives++;
+        if (!rescuer.aiEscort) game.coopStats.p2.humanRevives = (game.coopStats.p2.humanRevives || 0) + 1;
+      }
       const pts = game._addScore ? game._addScore(200) : 200;
       const call = isP2Revived ? (downed.callsign || 'BLUEJAY') : (PILOTS[game.pilot]?.callsign || 'SUNBIRD');
       game.emit('playerRevived', {
@@ -540,8 +552,9 @@ function triggerTwinSalvo(game, p1, p2, link) {
   if (!link?.active || (link.syncCharge || 0) < 1 || p1.downed || p2.downed) return false;
   link.syncCharge = 0;
   game.coopStats.twinSalvos = (game.coopStats.twinSalvos || 0) + 1;
+  if (!p2.aiEscort) game.coopStats.humanTwinSalvos = (game.coopStats.humanTwinSalvos || 0) + 1;
   const target = findNearestThreat(game, p1, 95) || findNearestThreat(game, p2, 95);
-  const salvoToken = { rewarded: false, bonus: 500 };
+  const salvoToken = { rewarded: false, bonus: 500, bossCalloutShown: false };
   const spread = [-0.14, 0.14];
   for (const off of spread) {
     const a1 = (target ? angleTo(p1, target) : p1.angle) + off;
@@ -551,11 +564,52 @@ function triggerTwinSalvo(game, p1, p2, link) {
     const pit2 = target ? elevationTo(p2, target) : 0;
     game.shoot(p2, a2, { pitch: pit2, damage: 72, speed: 118, rocket: true, shooter: 'p2', twinSalvoToken: salvoToken });
   }
+  const p1Call = PILOTS[game.pilot]?.callsign || 'SUNBIRD';
+  const p2Call = p2.callsign || PILOTS[game.coop?.p2Pilot]?.callsign || 'BLUEJAY';
   const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5, mz = (p1.z + p2.z) * 0.5;
   game.emit('salvoFire', {
     x: mx, y: my, z: mz, twin: true, points: 0,
-    text: 'TWIN SALVO! SUNBIRD & BLUEJAY BARRAGE!',
+    p1Pilot: game.pilot, p2Pilot: game.coop?.p2Pilot,
+    text: `TWIN SALVO! ${p1Call} & ${p2Call} BARRAGE!`,
   });
+  return true;
+}
+
+export function tryConsumeTwinSalvo(game, input = {}) {
+  const coop = game?.coop;
+  if (!coop?.enabled || coop.mode !== 'dual' || game.state !== 'playing') return false;
+  const p1 = game.player;
+  const p2 = game.player2;
+  const link = game.coopLink;
+  if (!p1 || !p2 || !link) return false;
+
+  const p2Input = input.p2 || {};
+  const p1Hold = Boolean(input.rocketHold);
+  if (coop._twinSalvoSuppressP1Hold) {
+    game.salvoHold = false;
+    game.salvoHoldTime = 0;
+    game.salvoLocks = [];
+    if (p1Hold) return true;
+    coop._twinSalvoSuppressP1Hold = false;
+    return true;
+  }
+
+  const ready = Boolean(link.active && (link.syncCharge || 0) >= 1 && !p1.downed && !p2.downed && (p2.rocketCd || 0) <= 0);
+  if (!ready) return false;
+
+  const p1Triggered = Boolean(input.rocket) || Boolean(p1Hold && !game.salvoHold);
+  const p2Triggered = Boolean(p2Input.rocket);
+  if (!p1Triggered && !p2Triggered) return false;
+
+  if (!triggerTwinSalvo(game, p1, p2, link)) return false;
+  p2.rocketCd = 0.85;
+  p1.rocketCd = Math.max(p1.rocketCd || 0, 0.45);
+  coop._twinSalvoConsumedInWeapons = true;
+  game.salvoHold = false;
+  game.salvoHoldTime = 0;
+  game.salvoLocks = [];
+  if (p1Hold) coop._twinSalvoSuppressP1Hold = true;
+  if (p2Input.rocket) coop._twinSalvoSuppressP2Hold = true;
   return true;
 }
 
@@ -587,6 +641,11 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
 
   // MODE 1: Pilot + Gunner (P1 flies, P2 operates 360-degree heavy chin turret + salvo ordnance)
   if (coop.mode === 'gunner') {
+    if (p2) {
+      p2.hp = p1.hp;
+      p2.maxHp = p1.maxHp;
+      p2.downed = Boolean(p1.downed);
+    }
     if (runPre && p2) {
       p2.fireCd = Math.max(0, (p2.fireCd || 0) - dt);
       p2.rocketCd = Math.max(0, (p2.rocketCd || 0) - dt);
@@ -640,7 +699,13 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
       p1.vx = 0; p1.vz = 0; p1.vy = 0;
     }
 
-    // Snack-break AI fallback: if P2 hasn't pressed a key for 20s, glide in helpful escort mode
+    // Active simulation-time idle escort timer (frame-rate independent, pauses cleanly with game.tick)
+    if (p2Input.hasLiveInput) {
+      coop.p2IdleSec = 0;
+      coop.p2HumanActive = true;
+    } else {
+      coop.p2IdleSec = (coop.p2IdleSec || 0) + dt;
+    }
     p2.aiEscort = !p2.downed && (coop.p2IdleSec || 0) >= 20 && !p2Input.hasLiveInput;
 
     if (!p2.downed) {
@@ -730,11 +795,15 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         p2.fireCd = link.active ? 0.14 : 0.18;
         game.emit('fire', { x: p2.x, y: p2.y, z: p2.z, rail: true });
       }
-      if ((p2Input.rocket || p1Input.rocket) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
+      if (!p2Input.rocket) coop._twinSalvoSuppressP2Hold = false;
+      const twinConsumedInWeapons = Boolean(coop._twinSalvoConsumedInWeapons);
+      coop._twinSalvoConsumedInWeapons = false;
+      if (!twinConsumedInWeapons && (p2Input.rocket || p1Input.rocket) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
         if (triggerTwinSalvo(game, p1, p2, link)) {
           p2.rocketCd = 0.85;
+          if (p2Input.rocket) coop._twinSalvoSuppressP2Hold = true;
         }
-      } else if (p2Input.rocket && p2.rocketCd <= 0 && p2.rockets > 0) {
+      } else if (!twinConsumedInWeapons && p2Input.rocket && !coop._twinSalvoSuppressP2Hold && p2.rocketCd <= 0 && p2.rockets > 0) {
         const ang = threat ? angleTo(p2, threat) : p2.angle;
         const pit = threat ? elevationTo(p2, threat) : 0;
         p2.rockets--;
@@ -806,6 +875,7 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
             game.cargo = (game.cargo || 0) + boarded;
             game.totalRescued = (game.totalRescued || 0) + boarded;
             game.coopStats.p2.rescues += boarded;
+            if (!p2.aiEscort) game.coopStats.p2.humanRescues = (game.coopStats.p2.humanRescues || 0) + boarded;
             const pts = game._addScore ? game._addScore(boarded * (link.active ? 800 : 700)) : 700;
             if (perfect) {
               game._addScore?.(250);
@@ -973,8 +1043,10 @@ export function computeCoopMvpAwards(game) {
       : { title: 'WINGMAN ACE', detail: 'Co-Op Fire Support' };
   };
 
+  const p1Color = PILOTS[game.coop.p1Pilot]?.color || '#ff8856';
+  const p2Color = PILOTS[game.coop.p2Pilot]?.color || '#7cd9e9';
   return [
-    { player: 1, name: p1Name, callsign: p1Call, color: '#ff9b54', ...pickBadge(s.p1, s.p2, 1) },
-    { player: 2, name: p2Name, callsign: p2Call, color: '#6ee8ff', ...pickBadge(s.p2, s.p1, 2) },
+    { player: 1, name: p1Name, callsign: p1Call, color: p1Color, ...pickBadge(s.p1, s.p2, 1) },
+    { player: 2, name: p2Name, callsign: p2Call, color: p2Color, ...pickBadge(s.p2, s.p1, 2) },
   ];
 }
