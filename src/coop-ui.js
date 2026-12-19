@@ -71,6 +71,28 @@ const COOP_UI_CSS = `
   display: inline-flex; align-items: center; gap: 6px;
   color: #d3f2fc; font: 600 11px/1.25 var(--ui); cursor: pointer;
 }
+#menu .coop-seat-prompt {
+  margin: 0; font: 600 11px/1.25 var(--ui); color: #9ee8ff; letter-spacing: .15px;
+}
+.coop-harbor-banner {
+  display: grid; gap: 6px; padding: 9px 11px; margin: 6px 0 8px;
+  border: 1px solid #68d6ff88; border-radius: 7px;
+  background: linear-gradient(135deg, rgb(12 36 52 / 90%), rgb(28 24 44 / 88%));
+}
+.coop-harbor-banner[data-reduced="true"] { background: rgb(14 34 48 / 92%); }
+.coop-harbor-banner > span { font: 700 10px/1.2 var(--mono); color: #ffe294; letter-spacing: .8px; }
+.coop-harbor-banner > strong { font: 700 15px/1.2 var(--display); color: #fff8ea; }
+.coop-harbor-crafts { display: flex; flex-wrap: wrap; gap: 6px; }
+.coop-harbor-craft {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px;
+  border-radius: 5px; border: 1px solid rgb(255 255 255 / 22%);
+  border-left: 3px solid var(--craft-swatch, #ff8856);
+  background: rgb(8 20 32 / 80%); font: 700 11px/1.2 var(--mono); color: #e8f8ff;
+}
+.coop-harbor-craft i {
+  width: 9px; height: 9px; border-radius: 50%; display: inline-block;
+  background: var(--craft-swatch, #ff8856); border: 1px solid #fff;
+}
 @media (prefers-reduced-motion: reduce) {
   #menu .coop-seat-card, #menu .coop-seat-keys kbd { transition: none; transform: none; }
 }
@@ -179,6 +201,7 @@ export function buildCoopSeatPanelHtml({
 
   return `<div class="coop-seat-grid">
     ${touchNote}
+    <p class="coop-seat-prompt">Press any key or move your stick to light up your seat!</p>
     <div class="coop-seat-card" data-seat="1" style="--seat-color:${p1.color}">
       <div class="coop-seat-head">
         <span class="coop-seat-badge">▲ P1 ${p1.name.toUpperCase()} · ${p1.callsign} (${p1Role})</span>
@@ -318,6 +341,34 @@ export function syncCoopHud(game, { $, setText, clamp }) {
               ? 'AI ESCORT'
               : (game.coop.autoFire ? 'AUTO-FIRE · ↑↓←→' : 'ARROWS · ENT/.');
   setText('p2-status', p2Note);
+}
+
+export function buildCoopHarborCelebrationHtml({
+  stage = 0,
+  p1Pilot = 'niko',
+  p2Pilot = p1Pilot === 'niko' ? 'kyrie' : 'niko',
+  p1Livery = 'stock',
+  p2Livery = 'stock',
+  bossSalvoHit = false,
+  reduceMotion = false,
+} = {}) {
+  ensureCoopUiStyles();
+  const p1 = PILOTS[p1Pilot] || PILOTS.niko;
+  const p2 = PILOTS[p2Pilot] || PILOTS.kyrie;
+  const p1Paint = resolveSeatPaint(p1Pilot, p1Livery);
+  const p2Paint = resolveSeatPaint(p2Pilot, p2Livery);
+  const kicker = stage === 0 ? 'HARBOR LIGHTS TEAM VICTORY' : 'SQUADRON SORTIE COMPLETE';
+  const headline = bossSalvoHit
+    ? `${p1.name} & ${p2.name} landed a Twin Salvo strike and brought everyone home!`
+    : `${p1.name} & ${p2.name} brought every survivor home safe!`;
+  return `<section class="coop-harbor-banner" data-reduced="${Boolean(reduceMotion)}" aria-label="Squadron paint celebration">
+    <span>${kicker}</span>
+    <strong>${headline}</strong>
+    <div class="coop-harbor-crafts">
+      <span class="coop-harbor-craft" style="--craft-swatch:${p1Paint.swatch}"><i></i>▲ P1 ${p1.name.toUpperCase()} (${p1.callsign}) · ${p1Paint.label}</span>
+      <span class="coop-harbor-craft" style="--craft-swatch:${p2Paint.swatch}"><i></i>◆ P2 ${p2.name.toUpperCase()} (${p2.callsign}) · ${p2Paint.label}</span>
+    </div>
+  </section>`;
 }
 
 export function buildFlightSchoolHtml({

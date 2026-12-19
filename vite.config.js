@@ -1,5 +1,15 @@
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { createDistKtx2DedupPlugin } from './src/engine/dist-asset-dedup.js';
+
+function resolveBuildCommit() {
+  if (process.env.NC_BUILD_COMMIT) return process.env.NC_BUILD_COMMIT.trim();
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8').trim() || 'local';
+  } catch {
+    return 'local';
+  }
+}
 
 function createGlslTemplateMinifyPlugin() {
   const GLSL_HINT_RE = /gl_Position|gl_FragColor|diffuseColor|#include\s*<|uniform\s+(?:float|vec[234]|sampler2D)/;
@@ -71,6 +81,9 @@ const WORLD_CHUNK_PATTERNS = [
 ];
 
 export default defineConfig({
+  define: {
+    __NC_BUILD_COMMIT__: JSON.stringify(resolveBuildCommit()),
+  },
   plugins: [
     createGlslTemplateMinifyPlugin(),
     createDistKtx2DedupPlugin({ dedupeSubdirs: ['atlas/tex', 'atlas/props/tex', 'gp01/tex'] }),

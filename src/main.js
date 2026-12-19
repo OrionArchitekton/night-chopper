@@ -10,7 +10,7 @@ import { biomeBossCue, computeStageAltitudeEnvelope, syncBossEncounterTelegraph 
 import { laneContains } from './nc27-boss-encounters.js';
 import { FlightInput, consumeEdgeControls, DEFAULT_KEY_BINDINGS, DEFAULT_GAMEPAD_BINDINGS } from './input.js';
 import { AudioEngine, dispatchGameAudioEvent } from './audio.js';
-import { VERSION, MISSIONS, PILOTS, AIRCRAFT, DIFFICULTIES, DIFFICULTY_PROFILES, TACTICAL_MODS, RISK_MODIFIERS, UPGRADES, UPGRADE_TRACK_IDS, TRACK_MAX_RANK, SAVE_SCHEMA_VERSION, SPECIALIST_KEYSTONES, STORM_SURGE_CONFIG, getSpecialistChoices, getSpecialistKeystone, cleanSpecializations, resolveLoadoutEffects, isStormSurgeUnlocked, WINGMATE_DOCTRINES, ENDLESS_PERKS, DAILY_MUTATORS, dailyMutatorForDate, CHALLENGE_RIBBONS, clamp, dist } from './config.js';
+import { VERSION, BUILD_ID, MISSIONS, PILOTS, AIRCRAFT, DIFFICULTIES, DIFFICULTY_PROFILES, TACTICAL_MODS, RISK_MODIFIERS, UPGRADES, UPGRADE_TRACK_IDS, TRACK_MAX_RANK, SAVE_SCHEMA_VERSION, SPECIALIST_KEYSTONES, STORM_SURGE_CONFIG, getSpecialistChoices, getSpecialistKeystone, cleanSpecializations, resolveLoadoutEffects, isStormSurgeUnlocked, WINGMATE_DOCTRINES, ENDLESS_PERKS, DAILY_MUTATORS, dailyMutatorForDate, CHALLENGE_RIBBONS, clamp, dist } from './config.js';
 import { readProgress, campaignFor, recordMission, recordEndless, recordStormSurge, loadoutForStage, resumeStageFor, markMissionStarted, savePreset, ribbonsForStage } from './progress.js';
 import { normalizeLivery } from './hangar-paint-shop.js';
 import { createSaveStore, encodeBackup, decodeBackup } from './save-store.js';
@@ -496,7 +496,21 @@ function renderCoopMvpCards(flightGame){
   if(!flightGame?.coop?.enabled||!flightGame.coopEngine?.computeCoopMvpAwards)return '';
   const awards=flightGame.coopEngine.computeCoopMvpAwards(flightGame);
   if(!awards?.length)return '';
-  return `<section class="coop-mvp-grid" aria-label="Co-Op Squad Awards">${awards.map(a=>`<article class="coop-mvp-card" style="--mvp-accent:${a.color}"><span>P${a.player} · ${a.name.toUpperCase()} (${a.callsign})</span><strong>${a.title}</strong><small>${a.detail}</small></article>`).join('')}</section>`;
+  const celeb=coopUiMod?.buildCoopHarborCelebrationHtml?coopUiMod.buildCoopHarborCelebrationHtml({
+    stage:flightGame.stage,p1Pilot:flightGame.coop.p1Pilot,p2Pilot:flightGame.coop.p2Pilot,
+    p1Livery:progress.livery||'stock',p2Livery:progress.p2Livery||'stock',
+    bossSalvoHit:Boolean(flightGame.coop.bossSalvoHit),reduceMotion:Boolean(settings.reduceMotion)
+  }):'';
+  return `${celeb}<section class="coop-mvp-grid" aria-label="Co-Op Squad Awards">${awards.map(a=>`<article class="coop-mvp-card" style="--mvp-accent:${a.color}"><span>P${a.player} · ${a.name.toUpperCase()} (${a.callsign})</span><strong>${a.title}</strong><small>${a.detail}</small></article>`).join('')}</section>`;
+}
+function swapSeatsAndReplay(stageIdx){
+  const prevP1=progress.livery||'stock';
+  progress.livery=progress.p2Livery||'stock';
+  progress.p2Livery=prevP1;
+  pilot=pilot==='niko'?'kyrie':'niko';
+  selectedMission=stageIdx;
+  persist();
+  startMission();
 }
 function swapCoopSeats(){
   const prevP1=progress.livery||'stock';
@@ -1179,7 +1193,8 @@ function missionComplete(){
         <i aria-hidden="true">${index===0?'✓':'+'}</i><strong>${upgrade.name}</strong>
         <small>${upgrade.description}</small></button>`;}).join('')}
     </div></fieldset>`:'<div class="loadout-complete"><strong>Loadout complete</strong><p>All four systems are at maximum Rank 3.</p></div>';
-  transition={source:game,upgrade:available[0]?.id,remaining:7000,deadline:performance.now()+7000,held:false};
+  const isCoopFinish=Boolean(game.coop?.enabled);
+  transition={source:game,upgrade:available[0]?.id,remaining:7000,deadline:isCoopFinish?null:performance.now()+7000,held:isCoopFinish};
   prepareNextFlight(transition.upgrade);
   dialog(`${game.stormSurge?'Storm Surge · ':''}Level ${game.stage+1} / ${MISSIONS.length} · Mission complete`,game.mission.name,
     `${missionBoss(game.mission)} is down. All ${game.totalRescues} survivors are home.`);
@@ -1194,15 +1209,20 @@ function missionComplete(){
     ${medalBreakdownHtml}
     ${tacticalDebrief(stats,`${game.totalRescues} / ${game.totalRescues}`)}
     ${contractResult(game.contract)}
-    <div class="next-flight"><div><span id="takeoff-label">AUTO TAKEOFF · LEVEL ${game.stage+2}</span><strong>${nextMap.name}</strong>
+    <div class="next-flight"><div><span id="takeoff-label">${isCoopFinish?'TAKEOFF ON HOLD':'AUTO TAKEOFF'} · LEVEL ${game.stage+2}</span><strong>${nextMap.name}</strong>
     <small>${missionEvacCount(nextMap)} survivors · ${nextMap.terrain.toLowerCase()}</small></div>
     <div class="takeoff-clock"><b id="next-countdown" aria-live="off">7</b><small>SEC</small></div></div>
     ${relayBriefing(transition.next)}
     ${contractOffer(transition.next)}${upgradeChoices}<div id="transition-keystone-picker" hidden></div>`;
   $('dialog-content').querySelector('.medals small').textContent+=perfectResult(stats.perfectRescues)+aceNotice;
   if(recordMessage)$('dialog-content').querySelector('.medals small').textContent+=' · '+recordMessage;
-  action(`FLY LEVEL ${game.stage+2} NOW ↗`,beginNextMission,true);
-  const hold=action('HOLD COUNTDOWN',()=>{
+  const nextBtn=action(isCoopFinish?`NEXT FLIGHT · LEVEL ${game.stage+2} ↗`:`FLY LEVEL ${game.stage+2} NOW ↗`,beginNextMission,true);
+  if(isCoopFinish){
+    const replayStage=game.stage;
+    const swapBtn=action('⇄ SWAP SEATS & REPLAY',()=>swapSeatsAndReplay(replayStage));
+    swapBtn.id='swap-replay';
+  }
+  const hold=action(isCoopFinish?'RESUME COUNTDOWN':'HOLD COUNTDOWN',()=>{
     if(!transition)return;
     transition.held=!transition.held;
     if(transition.held){
@@ -1222,7 +1242,7 @@ function missionComplete(){
   bindContractChoice(transition.next,holdForContract);
   $('accept-contract').addEventListener('focus',holdForContract);
   $('accept-contract').addEventListener('change',holdForContract);
-  action('HANGAR',goMenu);focusDialog(hold);updateHUD();
+  action('HANGAR',goMenu);focusDialog(isCoopFinish?nextBtn:hold);updateHUD();
 }
 function syncTakeoffState(){
   $('hold-countdown').textContent=transition.held?'RESUME COUNTDOWN':'HOLD COUNTDOWN';
@@ -1284,6 +1304,7 @@ function showVictory(recordMessage=''){
   if(recordMessage)$('dialog-content').querySelector('.medals small').textContent+=' · '+recordMessage;
   if(game.perfectRescues)$('dialog-content').querySelector('.medals small').textContent+=` · ${game.perfectRescues} PERFECT RESCUES THIS RUN`;
   action('BACK TO HANGAR ↗',goMenu,true);
+  if(game.coop?.enabled)action('⇄ SWAP SEATS & REPLAY',()=>swapSeatsAndReplay(0));
   action('FLY STORM SURGE ↗',()=>{patrolMode='storm_surge';selectedMission=0;startMission();});
   action('REPLAY FROM LEVEL 1',()=>{patrolMode='campaign';selectedMission=0;startMission();});
   focusDialog();
@@ -2427,7 +2448,7 @@ function init(){
     window.addEventListener('pageshow',()=>{lastFrame=performance.now();accumulator=0;});
     $('overlay').addEventListener('keydown',e=>{if(typeof trapDialogFocus==='function'){trapDialogFocus($('overlay'),e);return;}if(e.key!=='Tab')return;const focusable=[...$('overlay').querySelectorAll('#sortie-scroll[tabindex="0"],button:not(:disabled),input:not([hidden]),select')],first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}});
     installGraphicsRecovery();
-    $('edition-version').textContent='V'+VERSION;
+    $('edition-version').textContent='V'+(typeof BUILD_ID!=='undefined'?BUILD_ID:VERSION);
     const rawSearch=globalThis.location?.search||'';
     const params=typeof URLSearchParams==='function'?new URLSearchParams(rawSearch):new Map();
     const stageParam=params.has('stage')?Number(params.get('stage')):NaN;

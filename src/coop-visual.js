@@ -133,14 +133,32 @@ export function createCoopVisualRig(view, game) {
       if (!isDual) return;
 
       const reduced = Boolean(view.settings?.reduceMotion);
+      const celebrating = gameState.state === 'complete' || gameState.state === 'victory';
       craft.visible = true;
-      craft.position.set(p2.x, p2.y + (p2.downed && !reduced ? Math.sin(time * 5) * 0.35 : 0), p2.z);
-      const vis = craft.userData?.visual;
-      if (vis) {
-        craft.rotation.set(0, -p2.angle, 0);
-        vis.rotation.set(p2.downed ? 0.14 : clamp(-Math.hypot(p2.vx, p2.vz) * 0.004, -0.22, 0.22), 0, p2.bank || 0, 'YXZ');
+      if (celebrating && p1) {
+        // Bring both painted aircraft side-by-side into celebratory wing formation for the post-landing fireworks shot
+        const cosA = Math.cos(p1.angle || 0), sinA = Math.sin(p1.angle || 0);
+        const formX = p1.x + cosA * 7.5;
+        const formY = (p1.y ?? 18) + 0.8 + (reduced ? 0 : Math.sin(time * 2.4) * 0.25);
+        const formZ = p1.z + sinA * 7.5;
+        const blend = reduced ? 1 : clamp(dt * 3.5, 0.08, 1);
+        craft.position.set(
+          lerp(craft.position.x || p2.x, formX, blend),
+          lerp(craft.position.y || p2.y, formY, blend),
+          lerp(craft.position.z || p2.z, formZ, blend),
+        );
+        const vis = craft.userData?.visual;
+        if (vis) { craft.rotation.set(0, -(p1.angle || 0), 0); vis.rotation.set(0, 0, 0, 'YXZ'); }
+        else craft.rotation.set(0, -(p1.angle || 0), 0, 'YXZ');
       } else {
-        craft.rotation.set(0, -p2.angle, p2.bank || 0, 'YXZ');
+        craft.position.set(p2.x, p2.y + (p2.downed && !reduced ? Math.sin(time * 5) * 0.35 : 0), p2.z);
+        const vis = craft.userData?.visual;
+        if (vis) {
+          craft.rotation.set(0, -p2.angle, 0);
+          vis.rotation.set(p2.downed ? 0.14 : clamp(-Math.hypot(p2.vx, p2.vz) * 0.004, -0.22, 0.22), 0, p2.bank || 0, 'YXZ');
+        } else {
+          craft.rotation.set(0, -p2.angle, p2.bank || 0, 'YXZ');
+        }
       }
       craft.userData.animate?.(time, reduced, p2.hitFlash || 0, Boolean(p2.boosting));
       if (craft.userData.rotor) craft.userData.rotor.rotation.y = time * (p2.boosting ? 72 : 54);

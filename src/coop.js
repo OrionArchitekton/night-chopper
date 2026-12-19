@@ -351,11 +351,11 @@ export function attachCoopToGame(game, opts = {}) {
   game.coopLink = { active: false, distance: 99, seconds: 0, syncCharge: 0, highFiveCd: 0 };
   game.coopStats = {
     p1: { kills: 0, rescues: 0, revives: 0, highFives: 0 },
-    p2: { kills: 0, rescues: 0, revives: 0, highFives: 0, humanKills: 0, humanRescues: 0, humanRevives: 0, humanHighFives: 0 },
+    p2: { kills: 0, rescues: 0, revives: 0, highFives: 0, aiKills: 0, aiRescues: 0, aiRevives: 0, aiHighFives: 0 },
     linkSeconds: 0,
     highFives: 0,
     twinSalvos: 0,
-    humanTwinSalvos: 0,
+    aiTwinSalvos: 0,
   };
   game.coopEngine = {
     stepCoopTick,
@@ -364,6 +364,8 @@ export function attachCoopToGame(game, opts = {}) {
     handleZeroHull,
     computeCoopMvpAwards,
     resolveCoopCameraYaw,
+    getCoopFlightGuideCue,
+    onBossTwinSalvoHit,
   };
   game.emit?.('coopJoined', { pilot: p2Pilot, callsign: p2.callsign, mode });
   return game.coop;
@@ -400,7 +402,7 @@ function triggerWingmanHighFive(game, p1, p2) {
   game.coopStats.highFives++;
   game.coopStats.p1.highFives++;
   game.coopStats.p2.highFives++;
-  if (!p2.aiEscort) game.coopStats.p2.humanHighFives = (game.coopStats.p2.humanHighFives || 0) + 1;
+  if (p2.aiEscort) game.coopStats.p2.aiHighFives = (game.coopStats.p2.aiHighFives || 0) + 1;
   const healed = (p1.hp - p1Before) + (p2.hp - p2Before);
   const inCombat = Boolean(findNearestThreat(game, p1, 65) || findNearestThreat(game, p2, 65));
   const scoredCount = game.coopStats.scoredHighFives || 0;
@@ -532,7 +534,7 @@ function stepReviveCheck(game, downed, rescuer, dt) {
       if (isP2Revived) game.coopStats.p1.revives++;
       else {
         game.coopStats.p2.revives++;
-        if (!rescuer.aiEscort) game.coopStats.p2.humanRevives = (game.coopStats.p2.humanRevives || 0) + 1;
+        if (rescuer.aiEscort) game.coopStats.p2.aiRevives = (game.coopStats.p2.aiRevives || 0) + 1;
       }
       const pts = game._addScore ? game._addScore(200) : 200;
       const call = isP2Revived ? (downed.callsign || 'BLUEJAY') : (PILOTS[game.pilot]?.callsign || 'SUNBIRD');
@@ -552,7 +554,7 @@ function triggerTwinSalvo(game, p1, p2, link) {
   if (!link?.active || (link.syncCharge || 0) < 1 || p1.downed || p2.downed) return false;
   link.syncCharge = 0;
   game.coopStats.twinSalvos = (game.coopStats.twinSalvos || 0) + 1;
-  if (!p2.aiEscort) game.coopStats.humanTwinSalvos = (game.coopStats.humanTwinSalvos || 0) + 1;
+  if (p2.aiEscort) game.coopStats.aiTwinSalvos = (game.coopStats.aiTwinSalvos || 0) + 1;
   const target = findNearestThreat(game, p1, 95) || findNearestThreat(game, p2, 95);
   const salvoToken = { rewarded: false, bonus: 500, bossCalloutShown: false };
   const spread = [-0.14, 0.14];
@@ -875,7 +877,7 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
             game.cargo = (game.cargo || 0) + boarded;
             game.totalRescued = (game.totalRescued || 0) + boarded;
             game.coopStats.p2.rescues += boarded;
-            if (!p2.aiEscort) game.coopStats.p2.humanRescues = (game.coopStats.p2.humanRescues || 0) + boarded;
+            if (p2.aiEscort) game.coopStats.p2.aiRescues = (game.coopStats.p2.aiRescues || 0) + boarded;
             const pts = game._addScore ? game._addScore(boarded * (link.active ? 800 : 700)) : 700;
             if (perfect) {
               game._addScore?.(250);
@@ -1024,6 +1026,69 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
   stepReviveCheck(game, p1, p2, dt);
 }
 
+export function onBossTwinSalvoHit(game, boss, bonus = 500) {
+  if (!game?.coop?.enabled || !boss) return;
+  const p1Name = PILOTS[game.pilot]?.name || 'Niko';
+  const p2Name = PILOTS[game.coop.p2Pilot]?.name || 'Kyrie';
+  const bossTitle = (game.bossName || game.mission?.bossName || 'Harbor Warden').toUpperCase();
+  const text = `TWIN SALVO HIT! ${p1Name.toUpperCase()} & ${p2Name.toUpperCase()} ROCKED ${bossTitle}! (+${bonus})`;
+  game.emit('siblingCallout', {
+    speaker: game.coop.p2Pilot || 'kyrie',
+    x: boss.x,
+    y: boss.y ?? 18,
+    z: boss.z,
+    points: bonus,
+    bossHit: true,
+    text,
+  });
+  game.emit('rescueCelebration', { x: boss.x, y: boss.y ?? 18, z: boss.z, radius: 26, count: 3 });
+}
+
+export function getCoopFlightGuideCue(game) {
+  if (!game?.coop?.enabled || game.coop.mode !== 'dual' || game.stage !== 0) return null;
+  const p1 = game.player;
+  const p2 = game.player2;
+  if (!p1 || !p2 || p1.downed || p2.downed || game.bossDefeated) return null;
+  const link = game.coopLink || {};
+  const sep = Math.round(Number.isFinite(link.distance) ? link.distance : dist(p1, p2));
+  const charge = link.syncCharge || 0;
+  if (link.active && charge >= 1) {
+    return {
+      kind: 'rescue',
+      icon: '✦',
+      title: 'TWIN SALVO ARMED!',
+      text: 'Either pilot tap Rocket (E or . / Right Shift) for a 4-rocket team barrage!',
+    };
+  }
+  if (game.hoverTarget && (game.rescuedCount || 0) > 0) return null;
+  if ((game.rescuedCount || 0) === 0) {
+    return {
+      kind: 'controls',
+      icon: '↗',
+      title: `TEAM RESCUE · ${sep} M APART`,
+      text: 'One pilot hover on the roof while your partner covers! Fly within 16.5 m for Wingman Link.',
+    };
+  }
+  if ((game.coopStats?.twinSalvos || 0) === 0) {
+    if (link.active) {
+      const rem = Math.max(1, Math.ceil((1 - charge) * 4));
+      return {
+        kind: 'rescue',
+        icon: '◇',
+        title: `WINGMAN LINK · ${rem}S TO CHARGE`,
+        text: `Stay close for 4 seconds (${sep} m apart) to charge Twin Salvo, then tap Rocket (E or .).`,
+      };
+    }
+    return {
+      kind: 'controls',
+      icon: '↗',
+      title: `REGROUP FOR TWIN SALVO · ${sep} M`,
+      text: 'Fly within 16.5 m and stay close for 4 seconds to charge your joint rocket barrage.',
+    };
+  }
+  return null;
+}
+
 export function computeCoopMvpAwards(game) {
   if (!game?.coop?.enabled) return [];
   const s = game.coopStats || { p1: {}, p2: {}, highFives: 0, linkSeconds: 0 };
@@ -1032,21 +1097,46 @@ export function computeCoopMvpAwards(game) {
   const p1Call = PILOTS[game.coop.p1Pilot]?.callsign || 'SUNBIRD';
   const p2Call = PILOTS[game.coop.p2Pilot]?.callsign || 'BLUEJAY';
 
+  const p1Earned = {
+    revives: s.p1?.revives || 0,
+    rescues: s.p1?.rescues || 0,
+    kills: s.p1?.kills || 0,
+    highFives: s.p1?.highFives || 0,
+  };
+  const p2Earned = {
+    revives: Math.max(0, (s.p2?.revives || 0) - (s.p2?.aiRevives || 0)),
+    rescues: Math.max(0, (s.p2?.rescues || 0) - (s.p2?.aiRescues || 0)),
+    kills: Math.max(0, (s.p2?.kills || 0) - (s.p2?.aiKills || 0)),
+    highFives: Math.max(0, (s.p2?.highFives || 0) - (s.p2?.aiHighFives || 0)),
+  };
+  const humanTwinSalvos = Math.max(0, (s.twinSalvos || 0) - (s.aiTwinSalvos || 0));
+  const p2AiTotal = (s.p2?.aiRevives || 0) + (s.p2?.aiRescues || 0) + (s.p2?.aiKills || 0) + (s.p2?.aiHighFives || 0);
+  const p2HumanTotal = p2Earned.revives + p2Earned.rescues + p2Earned.kills + p2Earned.highFives + humanTwinSalvos;
+  const p2AiOnly = p2HumanTotal === 0 && p2AiTotal > 0;
+
   const pickBadge = (mine, other, who) => {
-    if ((mine.revives || 0) >= 1) return { title: 'WINGMAN SAVIOR', detail: `${mine.revives} Sibling Revive${mine.revives > 1 ? 's' : ''}` };
-    if ((s.twinSalvos || 0) >= 1 && who === 2) return { title: 'TWIN BARRAGE ACE', detail: `${s.twinSalvos} Synchronized Salvo${s.twinSalvos > 1 ? 's' : ''}` };
-    if ((mine.rescues || 0) >= (other.rescues || 0) && (mine.rescues || 0) > 0) return { title: 'ACE RESCUER', detail: `${mine.rescues} Crew Saved` };
-    if ((mine.kills || 0) >= (other.kills || 0) && (mine.kills || 0) > 0) return { title: 'SKY GUARDIAN', detail: `${mine.kills} Threats Cleared` };
-    if ((s.highFives || 0) > 0) return { title: 'HIGH-FIVE HERO', detail: `${s.highFives} Wingman Boost${s.highFives > 1 ? 's' : ''}` };
+    if (who === 2 && p2AiOnly) {
+      return { title: 'CO-PILOT ESCORT', detail: 'AI held formation · Ready to take the stick!', aiAssistedOnly: true };
+    }
+    if (mine.revives >= 1) return { title: 'WINGMAN SAVIOR', detail: `${mine.revives} Sibling Revive${mine.revives > 1 ? 's' : ''}`, aiAssistedOnly: false };
+    if (humanTwinSalvos >= 1 && who === 2) return { title: 'TWIN BARRAGE ACE', detail: `${humanTwinSalvos} Synchronized Salvo${humanTwinSalvos > 1 ? 's' : ''}`, aiAssistedOnly: false };
+    if (mine.rescues >= other.rescues && mine.rescues > 0) return { title: 'ACE RESCUER', detail: `${mine.rescues} Crew Saved`, aiAssistedOnly: false };
+    if (mine.kills >= other.kills && mine.kills > 0) return { title: 'SKY GUARDIAN', detail: `${mine.kills} Threat${mine.kills > 1 ? 's' : ''} Cleared`, aiAssistedOnly: false };
+    if (mine.rescues > 0) return { title: 'RESCUE WINGMAN', detail: `${mine.rescues} Crew Saved`, aiAssistedOnly: false };
+    if (mine.kills > 0) return { title: 'COVER PILOT', detail: `${mine.kills} Threat${mine.kills > 1 ? 's' : ''} Cleared`, aiAssistedOnly: false };
+    if (mine.highFives > 0 || (who === 1 && (s.highFives || 0) > 0)) {
+      const hf = who === 2 ? mine.highFives : (s.highFives || 0);
+      return { title: 'HIGH-FIVE HERO', detail: `${hf} Wingman Boost${hf > 1 ? 's' : ''}`, aiAssistedOnly: false };
+    }
     return who === 1
-      ? { title: 'FLIGHT LEAD', detail: 'Mission Escort Hero' }
-      : { title: 'WINGMAN ACE', detail: 'Co-Op Fire Support' };
+      ? { title: 'FLIGHT LEAD', detail: 'Mission Escort Hero', aiAssistedOnly: false }
+      : { title: 'WINGMAN ACE', detail: 'Co-Op Fire Support', aiAssistedOnly: false };
   };
 
   const p1Color = PILOTS[game.coop.p1Pilot]?.color || '#ff8856';
   const p2Color = PILOTS[game.coop.p2Pilot]?.color || '#7cd9e9';
   return [
-    { player: 1, name: p1Name, callsign: p1Call, color: p1Color, ...pickBadge(s.p1, s.p2, 1) },
-    { player: 2, name: p2Name, callsign: p2Call, color: p2Color, ...pickBadge(s.p2, s.p1, 2) },
+    { player: 1, name: p1Name, callsign: p1Call, color: p1Color, ...pickBadge(p1Earned, p2Earned, 1) },
+    { player: 2, name: p2Name, callsign: p2Call, color: p2Color, ...pickBadge(p2Earned, p1Earned, 2) },
   ];
 }

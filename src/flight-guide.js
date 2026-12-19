@@ -77,6 +77,8 @@ export function flightGuide(game, { touch = false, enabled = true, warning = fal
   if (game.boss && game.enemies?.some(e => !e.dead && e.type === 'pylon' && e.bossId === game.boss.id)) {
     return { kind: 'boss', icon: '◇', title: 'SHATTER RELAY PYLONS FIRST', text: 'Linked pylons halve boss hull damage. Break both cyan crystals!' };
   }
+  const coopCue = game.coopEngine?.getCoopFlightGuideCue?.(game);
+  if (coopCue) return coopCue;
   if (game.finalRescueLocked && game.boss) {
     return { kind: 'boss', icon: '◇', title: 'BOSS FIRST · FINAL RESCUE LOCKED', text: touch ? 'Use ROCKET. Tap SHIELD when a volley closes in.' : 'E launches rockets. Q shields incoming volleys.' };
   }

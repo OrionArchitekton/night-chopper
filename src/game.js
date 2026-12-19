@@ -1189,13 +1189,15 @@ export class FlightGame {
     if(source?.twinSalvoToken&&!source.twinSalvoToken.rewarded){
       source.twinSalvoToken.rewarded=true;
       const bonus=this._addScore(source.twinSalvoToken.bonus||500);
-      this.emit('salvoFire',{x:e.x,y:e.y,z:e.z,twin:true,impact:true,points:bonus});
+      const bossHit=e.type==='boss';
+      if(bossHit&&this.coop?.enabled){this.coop.bossSalvoHit=true;this.coopEngine?.onBossTwinSalvoHit?.(this,e,bonus);}
+      this.emit('salvoFire',{x:e.x,y:e.y,z:e.z,twin:true,impact:true,bossHit,points:bonus});
     }
     if(e.hp>0)return;e.dead=true;this.kills++;this.totalKills++;this.combo++;this.comboTime=5;
     if(this.coopStats){
       if(source?.shooter==='p2'){
         this.coopStats.p2.kills++;
-        if(!this.player2?.aiEscort)this.coopStats.p2.humanKills=(this.coopStats.p2.humanKills||0)+1;
+        if(this.player2?.aiEscort)this.coopStats.p2.aiKills=(this.coopStats.p2.aiKills||0)+1;
       }else this.coopStats.p1.kills++;
     }
     if(this.combo>=6&&this.combo%3===0&&this.player.rockets<this.maxRockets){

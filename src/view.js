@@ -785,11 +785,15 @@ export class FlightView {
       if (celebrating && !this.settings.reduceMotion) {
         this._victoryTime = (this._victoryTime || 0) + dt;
         const orbit = this._victoryTime * .46;
-        this.cameraTarget.set(p.x + Math.sin(orbit) * 26, p.y + 9.5, p.z + Math.cos(orbit) * 26);
-        this.lookTarget.set(p.x, p.y + 1.4, p.z);
+        const dualCeleb = Boolean(this.game?.coop?.enabled && this.game.coop.mode === 'dual' && this.coopRig?.craft);
+        const midX = dualCeleb ? (p.x + this.coopRig.craft.position.x) * 0.5 : p.x;
+        const midZ = dualCeleb ? (p.z + this.coopRig.craft.position.z) * 0.5 : p.z;
+        const radius = dualCeleb ? 30 : 26;
+        this.cameraTarget.set(midX + Math.sin(orbit) * radius, p.y + 9.5, midZ + Math.cos(orbit) * radius);
+        this.lookTarget.set(midX, p.y + 1.4, midZ);
         this._fireworkTimer = (this._fireworkTimer ?? 0) - dt;
         if (this._fireworkTimer <= 0 && this.vfx?.spawnFirework) {
-          const isGrand = this.game?.state === 'victory';
+          const isGrand = this.game?.state === 'victory' || (dualCeleb && this.game?.stage === 0);
           this._fireworkTimer = isGrand ? .48 : .76;
           this._fireworkIdx = ((this._fireworkIdx ?? -1) + 1) % 3;
           const basePos = this.mission?.base ?? p;

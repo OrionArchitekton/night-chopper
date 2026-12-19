@@ -13,7 +13,9 @@ import {
   isStormSurgeUnlocked,
   getUpgradeVisualProfile
 } from './progression-tree.js';
-export const VERSION = '8.0.0';
+export const VERSION = '9.0.0-rc';
+export const BUILD_COMMIT = typeof __NC_BUILD_COMMIT__ !== 'undefined' ? __NC_BUILD_COMMIT__ : 'local';
+export const BUILD_ID = `${VERSION}+${BUILD_COMMIT}`;
 export {
   UPGRADE_TRACK_IDS,
   TRACK_MAX_RANK,
