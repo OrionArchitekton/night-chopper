@@ -13,13 +13,15 @@ function resolveBuildCommit() {
 
 function createGlslTemplateMinifyPlugin() {
   const GLSL_HINT_RE = /gl_Position|gl_FragColor|diffuseColor|#include\s*<|uniform\s+(?:float|vec[234]|sampler2D)/;
+  const GLSL_EXTRA_RE = /varying\s+(?:float|vec[234])|#ifdef\s+USE_|roughnessFactor\s*=|metalnessFactor\s*=/;
   return {
     name: 'nc-minify-glsl-templates',
     apply: 'build',
     transform(code, id) {
-      if (!id.endsWith('.js') || id.includes('/node_modules/') || !GLSL_HINT_RE.test(code)) return null;
+      if (!id.endsWith('.js') || id.includes('/node_modules/') || (!GLSL_HINT_RE.test(code) && !GLSL_EXTRA_RE.test(code))) return null;
       const out = code.replace(/`([^`\\]*(?:\\.[^`\\]*)*)`/g, (full, body) => {
-        if (!body.includes('\n') || !GLSL_HINT_RE.test(body)) return full;
+        const isGlsl = GLSL_HINT_RE.test(body) || (!body.includes('${') && GLSL_EXTRA_RE.test(body));
+        if (!body.includes('\n') || !isGlsl) return full;
         const lead = /^\s*\n/.test(body) ? '\n' : '';
         const trail = /\n\s*$/.test(body) ? '\n' : '';
         const lines = body.split('\n').map((line) => {
@@ -80,12 +82,23 @@ const WORLD_CHUNK_PATTERNS = [
   '/src/gpu-atlas'
 ];
 
+function createHtmlMinifyPlugin() {
+  return {
+    name: 'nc-minify-dist-html',
+    apply: 'build',
+    transformIndexHtml(html) {
+      return html.replace(/>\r?\n[ \t]*</g, '><').replace(/^[ \t]+/gm, '');
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __NC_BUILD_COMMIT__: JSON.stringify(resolveBuildCommit()),
   },
   plugins: [
     createGlslTemplateMinifyPlugin(),
+    createHtmlMinifyPlugin(),
     createDistKtx2DedupPlugin({ dedupeSubdirs: ['atlas/tex', 'atlas/props/tex', 'gp01/tex'] }),
   ],
   build: {
