@@ -1186,10 +1186,12 @@ export class FlightGame {
         this.emit('chainArc',{x1:e.x,y1:e.y,z1:e.z,x2:alt.x,y2:alt.y,z2:alt.z});
       }
     }
-    if(source?.twinSalvoToken&&!source.twinSalvoToken.rewarded){
-      source.twinSalvoToken.rewarded=true;
-      const bonus=this._addScore(source.twinSalvoToken.bonus||500);
-      const bossHit=e.type==='boss';
+    // The barrage pays its bonus once and calls out its first boss hit once, in either order.
+    const salvo=source?.twinSalvoToken,bossHit=e.type==='boss';
+    if(salvo&&(!salvo.rewarded||bossHit&&!salvo.bossCalloutShown)){
+      const bonus=salvo.rewarded?0:this._addScore(salvo.bonus||500);
+      salvo.rewarded=true;
+      if(bossHit)salvo.bossCalloutShown=true;
       if(bossHit&&this.coop?.enabled){this.coop.bossSalvoHit=true;this.coopEngine?.onBossTwinSalvoHit?.(this,e,bonus);}
       this.emit('salvoFire',{x:e.x,y:e.y,z:e.z,twin:true,impact:true,bossHit,points:bonus});
     }

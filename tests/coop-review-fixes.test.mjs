@@ -172,3 +172,37 @@ test('both P2 rockets of a Twin Salvo keep the pilot who flew P2 when it was fir
     assert.equal(game.coopStats.p2.aiKills || 0, escort ? 2 : 0);
   }
 });
+
+test('a boss hit counts even when an earlier rocket of the barrage hit something else first', () => {
+  for (const firstTarget of ['drone', 'destructible', 'boss']) {
+    const game = launchDual();
+    const events = [];
+    const emit = game.emit.bind(game);
+    game.emit = (type, data) => { events.push({ type, ...data }); return emit(type, data); };
+    holdFormation(game, 1);
+    game.coopEngine.tryConsumeTwinSalvo(game, { rocket: true, rocketHold: true });
+    const rockets = game.shots.filter((shot) => shot.twinSalvoToken);
+    assert.equal(rockets.length, 4);
+    const boss = game.spawnEnemy(0, -25, 'boss');
+    Object.assign(boss, { hp: 5000, maxHp: 5000 });
+
+    const scoreBefore = game.score;
+    if (firstTarget === 'drone') game.hitEnemy(droneAheadOf(game, game.player, 500), 10, rockets[0]);
+    if (firstTarget === 'destructible') game.detonateDestructible({ x: 0, y: 2, z: -20, kind: 'barricade', dead: false }, rockets[0]);
+    const scoreAfterFirst = game.score;
+    if (firstTarget !== 'boss') assert.ok(!game.coop.bossSalvoHit);
+
+    for (const rocket of rockets.slice(1)) game.hitEnemy(boss, 10, rocket);
+    assert.equal(game.coop.bossSalvoHit, true, `${firstTarget} first`);
+    const callouts = events.filter((event) => event.type === 'siblingCallout' && event.bossHit);
+    assert.equal(callouts.length, 1, 'one callout per barrage');
+    assert.equal(events.filter((event) => event.type === 'salvoFire' && event.impact && event.bossHit).length, 1);
+    if (firstTarget === 'boss') {
+      assert.equal(game.score - scoreBefore, 500);
+      assert.match(callouts[0].text, /\(\+500\)/);
+    } else {
+      assert.equal(game.score, scoreAfterFirst, 'the bonus is paid once per barrage');
+      assert.doesNotMatch(callouts[0].text, /\+/, 'no second bonus is announced');
+    }
+  }
+});

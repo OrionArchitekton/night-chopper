@@ -1038,7 +1038,7 @@ export function onBossTwinSalvoHit(game, boss, bonus = 500) {
   const p1Name = PILOTS[game.pilot]?.name || 'Niko';
   const p2Name = PILOTS[game.coop.p2Pilot]?.name || 'Kyrie';
   const bossTitle = (game.bossName || game.mission?.bossName || 'Harbor Warden').toUpperCase();
-  const text = `TWIN SALVO HIT! ${p1Name.toUpperCase()} & ${p2Name.toUpperCase()} ROCKED ${bossTitle}! (+${bonus})`;
+  const text = `TWIN SALVO HIT! ${p1Name.toUpperCase()} & ${p2Name.toUpperCase()} ROCKED ${bossTitle}!${bonus ? ` (+${bonus})` : ''}`;
   game.emit('siblingCallout', {
     speaker: game.coop.p2Pilot || 'kyrie',
     x: boss.x,
