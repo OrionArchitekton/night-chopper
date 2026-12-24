@@ -138,7 +138,13 @@ export function updateViewLabels(view, forwardVessel = null) {
   const targetY = signal && target.index === signal.siteIndex ? signal.height : target.status === 'waiting' && g.aircraft === 'airplane' ? g.pickupAltitude(target) : target.y;
   const pos = view.project(target.x, targetY, target.z), pointer = document.querySelector('#target-pointer');
   const minimapClearance = view.width > 760 ? 278 : (isPortrait ? 394 : 214);
-  const outside = pos.x < 80 || pos.x > view.width - 100 || pos.y < safeTop + 5 || pos.y > view.height - (isNarrow ? minimapClearance : 185);
+  // Behind the camera the projection is mirrored through the centre: turn it back, and push it out to the edge if it lies inside.
+  const cameraInverse = view.camera?.matrixWorldInverse, behind = Boolean(cameraInverse) && v.set(target.x, targetY, target.z).applyMatrix4(cameraInverse).z > 0;
+  if (behind) {
+    const dx = view.width / 2 - pos.x, dy = view.height / 2 - pos.y || 1, reach = Math.max(1, 1 / Math.hypot(dx / (view.width * .42), dy / (view.height * .38)));
+    pos.x = view.width / 2 + dx * reach; pos.y = view.height / 2 + dy * reach;
+  }
+  const outside = behind || pos.x < 80 || pos.x > view.width - 100 || pos.y < safeTop + 5 || pos.y > view.height - (isNarrow ? minimapClearance : 185);
   pointer.classList.toggle('boss-target', target.type === 'boss');
   pointer.classList.toggle('rescue-locked', g.isRescueLocked(target));
   pointer.hidden = !outside;
