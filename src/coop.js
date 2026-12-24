@@ -601,6 +601,9 @@ export function tryConsumeTwinSalvo(game, input = {}) {
   if (!p1 || !p2 || !link) return false;
 
   const p2Input = input.p2 || {};
+  // stepCoopTick runs after this weapon phase. A player who takes P2 back with this very
+  // press must already count as the pilot, or the barrage would be credited to the escort.
+  if (p2Input.hasLiveInput) p2.aiEscort = false;
   const p1Hold = Boolean(input.rocketHold);
   const p1Press = isNewRocketPress(input, coop._p1RocketHeld);
   if (coop._twinSalvoSuppressP1Hold) {

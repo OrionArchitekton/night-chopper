@@ -263,6 +263,42 @@ test('both P2 rockets of a Twin Salvo keep the pilot who flew P2 when it was fir
   }
 });
 
+test('a player who takes P2 back with the rocket button fires that barrage, not the escort', () => {
+  withKeyboard(({ input, hold }) => {
+    const game = launchDual({ autoFire: true });
+    game.coop.p2IdleSec = 25;
+    holdFormation(game, 1);
+    game.player2.fireCd = 0;
+    droneAheadOf(game, game.player2, 500);
+    game.tick(DT, {});
+    assert.equal(game.player2.aiEscort, true);
+    const escortRounds = game.shots.filter((shot) => shot.shooter === 'p2');
+    assert.ok(escortRounds.length > 0, 'the escort must have fired');
+
+    hold('Period');
+    runFrame(game, input, 1);
+    const barrage = game.shots.filter((shot) => shot.twinSalvoToken && shot.shooter === 'p2');
+    assert.equal(barrage.length, 2);
+    assert.deepEqual(barrage.map((shot) => shot.aiFired), [false, false]);
+    assert.equal(game.coopStats.twinSalvos, 1);
+    assert.equal(game.coopStats.aiTwinSalvos, 0);
+    assert.ok(escortRounds.every((shot) => shot.aiFired === true), 'an escort shot in the air stays an escort shot');
+  });
+
+  // P1 fires the barrage while the escort still flies P2.
+  withKeyboard(({ input, hold }) => {
+    const game = launchDual();
+    game.coop.p2IdleSec = 25;
+    holdFormation(game, 1);
+    game.tick(DT, {});
+    hold('KeyE');
+    runFrame(game, input, 1);
+    const barrage = game.shots.filter((shot) => shot.twinSalvoToken && shot.shooter === 'p2');
+    assert.deepEqual(barrage.map((shot) => shot.aiFired), [true, true]);
+    assert.equal(game.coopStats.aiTwinSalvos, 1);
+  });
+});
+
 test('a boss hit counts even when an earlier rocket of the barrage hit something else first', () => {
   for (const firstTarget of ['drone', 'destructible', 'boss']) {
     const game = launchDual();
