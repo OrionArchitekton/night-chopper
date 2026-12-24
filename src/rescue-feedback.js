@@ -1,5 +1,6 @@
 import { dist } from './config.js';
 import { activeUrgentRescue } from './mission-overhaul.js';
+import { getDownedReviveInfo, getBlockedHandoffHint } from './mission-expansion.js';
 
 // A completion cue follows the simulation clock, so a pause cannot consume it.
 export function pickupNotice(game, event) {
@@ -11,6 +12,18 @@ export function pickupNotice(game, event) {
 
 export function rescueCue(game, pickup, touch, waypoint = game.target) {
   if (game.state !== 'playing') return null;
+  const rev = getDownedReviveInfo(game);
+  if (rev) {
+    const alt = rev.altDir ? ` · ${rev.altDir} ${rev.altDelta} m` : '';
+    return {
+      kind: 'lifting',
+      title: `REVIVE ${rev.downedCallsign}`,
+      detail: rev.inRange ? 'Hold steady 1.8 s over beacon' : `${rev.horiz} m away${alt}`,
+      value: rev.progress,
+    };
+  }
+  const blocked = getBlockedHandoffHint(game);
+  if (blocked) return blocked;
   const { player, rescueRadius, mission } = game;
   const plane = game.aircraft === 'airplane';
   const waiting = game.rescues.filter(r => r.status === 'waiting');
@@ -81,7 +94,7 @@ export function rescueCue(game, pickup, touch, waypoint = game.target) {
   const farp = game.farpPad;
   const atFarp = farp?.captured && dist(player, farp) < (plane ? 12 : 9);
   if (atFarp) {
-    if (player.y > 26) return { kind: 'base', title: 'Above FARP height', detail: touch ? 'Hold DOWN to reach Forward FARP' : 'Hold F to reach Forward FARP' };
+    if (player.y > 22) return { kind: 'base', title: 'Above FARP height', detail: touch ? 'Hold DOWN to 22 m or lower' : 'Hold F to 22 m or lower' };
     if (game.hotExtractionActive) return { kind: 'locked', title: 'FARP Exfil Locked', detail: 'Fly to Home Base blue H to finish extraction' };
     if (game.cargo > 0 && !plane) return { kind: 'base', title: 'FARP Disembark', detail: `Offloading ${game.cargo} crew + hull repair`, value: game.baseProgress };
     if (game.cargo > 0 && plane) return { kind: 'base', title: 'FARP Offloaded', detail: `Delivered ${game.cargo} crew · hull repaired`, value: 1 };

@@ -1,6 +1,6 @@
 {
   "name": "night-chopper-afterlight-3d",
-  "version": "8.0.0",
+  "version": "9.0.0-rc",
   "private": true,
   "type": "module",
   "engines": {

@@ -97,7 +97,40 @@ export function interpolateAngle(prevAngle, currAngle, alpha) {
  */
 export function createRenderInterpolator({ teleportDistSq = 36 * 36 } = {}) {
   let prevPlayer = null;
+  let prevPlayer2 = null;
   let entityPoses = new WeakMap();
+
+  function captureActorPose(actor, prevSlot) {
+    if (!actor) return null;
+    if (!prevSlot) {
+      return { x: actor.x, y: actor.y ?? 0, z: actor.z, angle: actor.angle ?? 0, bank: actor.bank ?? 0, pitch: actor.pitch ?? 0 };
+    }
+    prevSlot.x = actor.x;
+    prevSlot.y = actor.y ?? 0;
+    prevSlot.z = actor.z;
+    prevSlot.angle = actor.angle ?? 0;
+    prevSlot.bank = actor.bank ?? 0;
+    prevSlot.pitch = actor.pitch ?? 0;
+    return prevSlot;
+  }
+
+  function sampleActorPose(actor, prevSlot, game, accumulator, stepSec, out) {
+    if (!actor) return out;
+    const snap = game.state !== 'playing' || (game.hitstopTimer ?? 0) > 0 || !prevSlot;
+    const alpha = computeRenderAlpha(accumulator, stepSec, snap);
+    interpolatePose(prevSlot, actor, alpha, out, teleportDistSq);
+    const snappedByDist = out.x === actor.x && out.z === actor.z && alpha < 0.9999 && prevSlot && (prevSlot.x !== actor.x || prevSlot.z !== actor.z);
+    if (snap || snappedByDist) {
+      out.angle = actor.angle ?? 0;
+      out.bank = actor.bank ?? 0;
+      out.pitch = actor.pitch ?? 0;
+    } else {
+      out.angle = interpolateAngle(prevSlot.angle, actor.angle ?? 0, alpha);
+      out.bank = prevSlot.bank + ((actor.bank ?? 0) - prevSlot.bank) * alpha;
+      out.pitch = prevSlot.pitch + ((actor.pitch ?? 0) - prevSlot.pitch) * alpha;
+    }
+    return out;
+  }
 
   function captureEntity(entity) {
     if (!entity || typeof entity !== 'object') return;
@@ -115,43 +148,23 @@ export function createRenderInterpolator({ teleportDistSq = 36 * 36 } = {}) {
   return {
     reset() {
       prevPlayer = null;
+      prevPlayer2 = null;
       entityPoses = new WeakMap();
     },
     captureBeforeStep(game) {
       if (!game?.player) return;
-      const p = game.player;
-      if (!prevPlayer) {
-        prevPlayer = { x: p.x, y: p.y ?? 0, z: p.z, angle: p.angle ?? 0, bank: p.bank ?? 0, pitch: p.pitch ?? 0 };
-      } else {
-        prevPlayer.x = p.x;
-        prevPlayer.y = p.y ?? 0;
-        prevPlayer.z = p.z;
-        prevPlayer.angle = p.angle ?? 0;
-        prevPlayer.bank = p.bank ?? 0;
-        prevPlayer.pitch = p.pitch ?? 0;
-      }
+      prevPlayer = captureActorPose(game.player, prevPlayer);
+      prevPlayer2 = game.player2 ? captureActorPose(game.player2, prevPlayer2) : null;
       const enemies = game.enemies || [];
       for (let i = 0; i < enemies.length; i++) captureEntity(enemies[i]);
       const shots = game.shots || [];
       for (let i = 0; i < shots.length; i++) captureEntity(shots[i]);
     },
     samplePlayer(game, accumulator, stepSec = FIXED_STEP_SEC, out = { x: 0, y: 0, z: 0, angle: 0, bank: 0, pitch: 0 }) {
-      const p = game?.player;
-      if (!p) return out;
-      const snap = game.state !== 'playing' || (game.hitstopTimer ?? 0) > 0 || !prevPlayer;
-      const alpha = computeRenderAlpha(accumulator, stepSec, snap);
-      interpolatePose(prevPlayer, p, alpha, out, teleportDistSq);
-      const snappedByDist = out.x === p.x && out.z === p.z && alpha < 0.9999 && prevPlayer && (prevPlayer.x !== p.x || prevPlayer.z !== p.z);
-      if (snap || snappedByDist) {
-        out.angle = p.angle ?? 0;
-        out.bank = p.bank ?? 0;
-        out.pitch = p.pitch ?? 0;
-      } else {
-        out.angle = interpolateAngle(prevPlayer.angle, p.angle ?? 0, alpha);
-        out.bank = prevPlayer.bank + ((p.bank ?? 0) - prevPlayer.bank) * alpha;
-        out.pitch = prevPlayer.pitch + ((p.pitch ?? 0) - prevPlayer.pitch) * alpha;
-      }
-      return out;
+      return sampleActorPose(game?.player, prevPlayer, game, accumulator, stepSec, out);
+    },
+    samplePlayer2(game, accumulator, stepSec = FIXED_STEP_SEC, out = { x: 0, y: 0, z: 0, angle: 0, bank: 0, pitch: 0 }) {
+      return sampleActorPose(game?.player2, prevPlayer2, game, accumulator, stepSec, out);
     },
     sampleEntity(entity, game, accumulator, stepSec = FIXED_STEP_SEC, out = { x: 0, y: 0, z: 0, angle: 0 }) {
       if (!entity) return out;

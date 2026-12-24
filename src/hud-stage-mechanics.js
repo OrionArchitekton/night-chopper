@@ -23,10 +23,23 @@ export function resolveMissionMechanicHudState(game) {
 
   // Stage 1 (index 0): Harbor Lights - Quay Jammer & Coast Guard Cutter SAR
   if (stage === 0) {
-    const jammerAlive = (game.destructibles || []).some(d => !d.dead && (d.kind === 'jammer' || d.kind === 'radar'));
-    const cutterReached = Boolean(earlySlice?.cutterReached);
     const total = Math.max(1, game.totalRescues || 5);
     const rescued = clamp((game.rescuedCount || 0) / total, 0, 1);
+    if (game.hotExtractionActive) {
+      return {
+        active: true,
+        stage: 0,
+        id: 'harbor-sar',
+        badge: clean('HOT EXFIL', 22),
+        label: clean(`HOME H · ${Math.max(0, Math.ceil(game.hotExtractionTimer || 0))}S`, 24),
+        detail: clean('Fly to Home H at 22 m or lower to finish', 48),
+        progress: rescued,
+        alertLevel: 'critical',
+        shapeHint: 'square',
+      };
+    }
+    const jammerAlive = (game.destructibles || []).some(d => !d.dead && (d.kind === 'jammer' || d.kind === 'radar'));
+    const cutterReached = Boolean(earlySlice?.cutterReached);
     return {
       active: true,
       stage: 0,

@@ -436,7 +436,7 @@ export class FlightView {
       this.camera.lookAt(this.look);
     }
     this.helicopter.scale.setScalar(1); this.helicopter.visible = true;
-    this.shake = 0; this.camRecoil = 0; this.hitStopTimer = 0; this._empPulseTimer = 0; this.frozenTime = null;
+    this.shake = 0; this.camRecoil = 0; this.hitStopTimer = 0; this._empPulseTimer = 0; this.frozenTime = null; this._coopCamYaw = null;
   }
   setMenu(pilot, stage = 0, aircraft = this.selectedAircraft) { this.clearCoopVisual?.(); return setViewMenu(this, pilot, stage, aircraft); }
   async warmMissionShaders(game = this.game) {
@@ -636,7 +636,7 @@ export class FlightView {
       if (e.type === 'rescue' || e.type === 'pickup') this._recentSkyhookTime = this.time;
     }
   }
-  update(dt, time, alpha = 1, interpolatedPlayer = null) {
+  update(dt, time, alpha = 1, interpolatedPlayer = null, interpolatedPlayer2 = null) {
     if (this.disposed) return;
     dt = Math.max(0, Number.isFinite(dt) ? dt : 0);
     this.renderAlpha = Number.isFinite(alpha) ? alpha : 1;
@@ -681,6 +681,10 @@ export class FlightView {
     const p = (simPlayer && interpolatedPlayer && !this.menu && this.game?.state === 'playing')
       ? Object.assign(this._interpPlayerProxy ??= {}, simPlayer, interpolatedPlayer)
       : simPlayer;
+    const simPlayer2 = this.game?.player2;
+    const p2 = (simPlayer2 && interpolatedPlayer2 && !this.menu && this.game?.state === 'playing')
+      ? Object.assign(this._interpPlayer2Proxy ??= {}, simPlayer2, interpolatedPlayer2)
+      : simPlayer2;
     this.studioRemaster?.update?.(time, this.settings);
     this.helicopter.userData.animate?.(time, this.settings.reduceMotion, p?.hitFlash || 0, Boolean(p?.boosting));
     for (const bm of this.helicopter.userData.bladeMaterials || []) bm.opacity = this.settings.reduceMotion ? 1 : (p?.boosting ? .06 : .085);
@@ -749,8 +753,11 @@ export class FlightView {
       const winchTarget = this.game.hoverTarget;
       const aspect = this.width / Math.max(1, this.height);
       const liveBaseFov = this.settings.reduceMotion ? 44 : (close ? 46.5 : 43.5);
-      const coopCam = (!celebrating && this.game?.coop?.enabled && this.game.coop.mode === 'dual' && this.game.player2 && this._computeCoopCamera)
-        ? this._computeCoopCamera(p, this.game.player2, aspect, liveBaseFov, Boolean(this.settings.reduceMotion)) : null;
+      const coopNorthUp = this.settings.camera === 'overview'
+        || (this.settings.camera === 'mission' && this.game?.coop?.mode === 'dual' && this.game?.aircraft === 'helicopter' && this.game?.difficulty === 'rookie');
+      const coopCam = (!celebrating && this.game?.coop?.enabled && this.game.coop.mode === 'dual' && p2 && this._computeCoopCamera)
+        ? this._computeCoopCamera(p, p2, aspect, liveBaseFov, Boolean(this.settings.reduceMotion), { northUp: coopNorthUp, prevYaw: this._coopCamYaw, dt: cameraDt }) : null;
+      if (coopCam && Number.isFinite(coopCam.yaw)) this._coopCamYaw = coopCam.yaw;
       this._coopFovBoost = coopCam?.fovBoost || 0;
       if (coopCam) {
         this.cameraTarget.set(coopCam.camX, coopCam.camY, coopCam.camZ);
@@ -778,11 +785,15 @@ export class FlightView {
       if (celebrating && !this.settings.reduceMotion) {
         this._victoryTime = (this._victoryTime || 0) + dt;
         const orbit = this._victoryTime * .46;
-        this.cameraTarget.set(p.x + Math.sin(orbit) * 26, p.y + 9.5, p.z + Math.cos(orbit) * 26);
-        this.lookTarget.set(p.x, p.y + 1.4, p.z);
+        const dualCeleb = Boolean(this.game?.coop?.enabled && this.game.coop.mode === 'dual' && this.coopRig?.craft);
+        const midX = dualCeleb ? (p.x + this.coopRig.craft.position.x) * 0.5 : p.x;
+        const midZ = dualCeleb ? (p.z + this.coopRig.craft.position.z) * 0.5 : p.z;
+        const radius = dualCeleb ? 30 : 26;
+        this.cameraTarget.set(midX + Math.sin(orbit) * radius, p.y + 9.5, midZ + Math.cos(orbit) * radius);
+        this.lookTarget.set(midX, p.y + 1.4, midZ);
         this._fireworkTimer = (this._fireworkTimer ?? 0) - dt;
         if (this._fireworkTimer <= 0 && this.vfx?.spawnFirework) {
-          const isGrand = this.game?.state === 'victory';
+          const isGrand = this.game?.state === 'victory' || (dualCeleb && this.game?.stage === 0);
           this._fireworkTimer = isGrand ? .48 : .76;
           this._fireworkIdx = ((this._fireworkIdx ?? -1) + 1) % 3;
           const basePos = this.mission?.base ?? p;
@@ -905,7 +916,7 @@ export class FlightView {
       }
       updateViewWinchAndLaser(this, p, winchTarget, plane, wf, simDt, time);
       this.updateWingmate(time);
-      this.coopRig?.update(this.game, simDt, time);
+      this.coopRig?.update(this.game, simDt, time, p2, p);
       this.updateRescueModels(p, time);
       syncViewSlingAndSetPieces(this, this.game, this.game.slingMission ?? this.game.slingLoad ?? null, simDt, time);
       this.baseBeacon.visible = true;
@@ -1116,11 +1127,19 @@ export class FlightView {
     this.coopRig = coopVisualMod.createCoopVisualRig?.(this, this.game) || null;
     return this.coopRig;
   }
+  getCoopCameraYaw() {
+    if (!this.camera || !this.look) return Number.isFinite(this._coopCamYaw) ? this._coopCamYaw : 0;
+    const dx = this.look.x - this.camera.position.x;
+    const dz = this.camera.position.z - this.look.z;
+    if (Math.hypot(dx, dz) > 0.05) return Math.atan2(dx, dz);
+    return Number.isFinite(this._coopCamYaw) ? this._coopCamYaw : 0;
+  }
   clearCoopVisual() {
     this.coopRig?.dispose?.();
     this.coopRig = null;
     this._computeCoopCamera = null;
     this._coopFovBoost = 0;
+    this._coopCamYaw = null;
   }
   setHangarCoopPreview(active, p2Pilot = 'kyrie', p2Livery = this.activeP2Livery || 'stock') {
     this._hangarCoopActive = Boolean(active);

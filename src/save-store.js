@@ -22,33 +22,60 @@ function parseStored(text){
   try{const data=JSON.parse(text);return gameShaped(data)?data:null;}catch{return null;}
 }
 
+let writerSeq=0;
+const readable=s=>typeof s?.getItem==='function',writable=s=>readable(s)&&typeof s.setItem==='function';
+
 export function createSaveStore(storageAccessor=()=>globalThis.localStorage,key=DEFAULT_KEY){
-  const backupKey=`${key}-backup`;
+  const backupKey=`${key}-backup`,writerKey=`${key}-writer`;
+  const guard=globalThis.__ncSaveGuard?.key===key?globalThis.__ncSaveGuard:null;
+  const writerId=guard?.tabId||`${Date.now()}-${++writerSeq}-${Math.random()}`;
+  let seen,seenWriter,claimed,stale;
+  const check=s=>{
+    if(stale||guard?.isStale?.())return stale=true;
+    if(!readable(s))return false;
+    const w=s.getItem(writerKey);
+    if((claimed?w!==writerId:seen!==undefined&&w!==null&&w!==seenWriter)||(seen!==undefined&&s.getItem(key)!==seen))return stale=true;
+    return false;
+  };
   return {
+    key,writerKey,writerId,
     load(){
       try{
-        const storage=storageAccessor();
-        if(typeof storage?.getItem!=='function')return {data:{},status:'unavailable'};
-        const primary=storage.getItem(key),data=parseStored(primary);
+        const s=storageAccessor();
+        if(!readable(s))return {data:{},status:'unavailable'};
+        const primary=s.getItem(key),data=parseStored(primary);
+        seen=primary;seenWriter=s.getItem(writerKey);
         if(data)return {data,status:'ready'};
-        const backup=storage.getItem(backupKey),recovered=parseStored(backup);
+        const backup=s.getItem(backupKey),recovered=parseStored(backup);
         if(recovered)return {data:recovered,status:'recovered'};
         return {data:{},status:primary===null&&backup===null?'ready':'unavailable'};
       }catch{return {data:{},status:'unavailable'};}
     },
+    claim(){
+      try{
+        const s=storageAccessor();
+        if(stale||guard?.isStale?.()||!writable(s))return false;
+        seen=s.getItem(key);s.setItem(writerKey,writerId);
+        const w=s.getItem(writerKey);
+        return w===writerId?(claimed=true,seenWriter=writerId,true):(seenWriter=w,false);
+      }catch{return false;}
+    },
+    isStale(){try{return check(storageAccessor());}catch{return Boolean(stale);}},
+    markStale(){stale=true;},
     save(data){
       try{
         const serialized=JSON.stringify(data);
         if(!parseStored(serialized))return false;
-        const storage=storageAccessor();
-        if(typeof storage?.getItem!=='function'||typeof storage?.setItem!=='function')return false;
-        const primary=storage.getItem(key);
+        const s=storageAccessor();
+        if(!writable(s)||check(s))return false;
+        const primary=s.getItem(key);
         let previous=parseStored(primary)?primary:null;
-        if(!previous){const backup=storage.getItem(backupKey);if(parseStored(backup))previous=backup;}
+        if(!previous){const backup=s.getItem(backupKey);if(parseStored(backup))previous=backup;}
         // Write the previous good value first. If either write fails, an
         // existing good save remains available; corrupt JSON never replaces it.
-        storage.setItem(backupKey,previous??serialized);
-        storage.setItem(key,serialized);
+        s.setItem(backupKey,previous??serialized);
+        s.setItem(key,serialized);
+        seen=serialized;
         return true;
       }catch{return false;}
     }

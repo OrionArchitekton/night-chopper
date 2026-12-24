@@ -1,6 +1,6 @@
 # Night Chopper: Afterlight 3D
 
-A browser 3D arcade search-and-rescue action game built for Niko and Kyrie. **Version 8.0.0** delivers the **Complete Studio Transformation** across ten distinct biome missions, tactical multi-seat SAR extraction, humanized rooftop survivor staging, 3D terrain-projected boss encounters, a linear AgX HDR + depth-isolated rendering pipeline, `271` Basis Universal KTX2 textures + `85` quantized Cycles GLBs, a hybrid `CC0-1.0` Opus + procedural adaptive score with optional VHF radio dispatch, streamlined desktop/mobile HUD ergonomics, Family Co-Pilot Assist Mode, and sub-tick high-Hz frame pacing.
+A browser 3D arcade search-and-rescue action game built for Niko and Kyrie. **Version 9.0.0-rc** builds a hardened local two-player co-op experience (Dual Wingman & Pilot/Gunner, aligned camera-relative steering, shared 22 m cutter/Home rescues, symmetric sibling revive, dynamic seat setup with live input highlight & seat swap, exact-once Twin Salvo, sim-time idle escort, and an optional Harbor Lights paired team rescue) atop **Version 8.0.0**'s ten distinct biome missions, tactical multi-seat SAR extraction, linear AgX HDR + depth-isolated rendering pipeline, `271` Basis Universal KTX2 textures + `85` quantized Cycles GLBs, hybrid `CC0-1.0` Opus + procedural adaptive score, and `SAVE_SCHEMA_VERSION = 7` local-save compatibility.
 
 ## What Changed in Version 8.0.0 (Complete Studio Transformation)
 

@@ -1,8 +1,102 @@
 import { WORLD, PILOTS, clamp, dist } from './config.js';
 import { airDistance, elevationTo } from './air-combat.js';
 import { applyRadialDeadZone } from './input.js';
+import { resolveServiceZoneForCraft } from './mission-expansion.js';
 
 const angleTo = (a, b) => Math.atan2((b.x ?? 0) - (a.x ?? 0), -((b.z ?? 0) - (a.z ?? 0)));
+const normalizeAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const smoothstep01 = (t) => t * t * (3 - 2 * t);
+
+export function isCoopNorthUpCamera(game, cameraSetting = 'mission') {
+  if (!game?.coop?.enabled) return cameraSetting === 'overview';
+  if (cameraSetting === 'overview') return true;
+  if (cameraSetting === 'close') return false;
+  return game.coop.mode === 'dual' && game.aircraft === 'helicopter' && game.difficulty === 'rookie';
+}
+
+export function resolveCoopCloseCamera(game, cameraSetting = 'mission') {
+  return !isCoopNorthUpCamera(game, cameraSetting);
+}
+
+export function computeCoopCameraYaw(p1, p2, { northUp = false, prevYaw = null, dt = null } = {}) {
+  if (northUp) return 0;
+  const p2Primary = Boolean(p1?.downed && !p2?.downed);
+  const primary = p2Primary ? p2 : p1;
+  const dx = (p2?.x ?? 0) - (p1?.x ?? 0);
+  const dy = (p2?.y ?? 0) - (p1?.y ?? 0);
+  const dz = (p2?.z ?? 0) - (p1?.z ?? 0);
+  const sep3d = Math.hypot(dx, dy * 1.4, dz);
+  const spreadT = clamp((sep3d - 12) / 68, 0, 1);
+  const yawBlend = smoothstep01(clamp(spreadT * 1.4, 0, 1));
+  const chaseYaw = normalizeAngle(primary?.angle || 0);
+
+  if (yawBlend <= 1e-4) {
+    if (Number.isFinite(prevYaw) && Number.isFinite(dt) && dt > 0) {
+      const delta = normalizeAngle(chaseYaw - prevYaw);
+      const maxStep = Math.max(0.02, dt * 3.2);
+      return Math.abs(delta) <= maxStep ? chaseYaw : normalizeAngle(prevYaw + Math.sign(delta) * maxStep);
+    }
+    return chaseYaw;
+  }
+  if (yawBlend >= 1 - 1e-4) {
+    if (Number.isFinite(prevYaw) && Number.isFinite(dt) && dt > 0) {
+      const delta = normalizeAngle(0 - prevYaw);
+      const maxStep = Math.max(0.02, dt * 3.2);
+      return Math.abs(delta) <= maxStep ? 0 : normalizeAngle(prevYaw + Math.sign(delta) * maxStep);
+    }
+    return 0;
+  }
+
+  let signedHeading = chaseYaw;
+  if (Math.abs(Math.abs(chaseYaw) - Math.PI) < 0.02) {
+    signedHeading = Number.isFinite(prevYaw) && prevYaw < -1e-4 ? -Math.PI : Math.PI;
+  }
+  let desiredYaw = signedHeading * (1 - yawBlend);
+
+  if (Number.isFinite(prevYaw)) {
+    const nearOpposing = Math.cos(chaseYaw) < -0.78;
+    const directJump = Math.abs(normalizeAngle(desiredYaw - prevYaw));
+    if (nearOpposing && directJump > Math.PI * 0.45) {
+      const sameSideHeading = prevYaw >= 0 ? Math.abs(chaseYaw) : -Math.abs(chaseYaw);
+      const sameSideYaw = sameSideHeading * (1 - yawBlend);
+      const sameSideJump = Math.abs(normalizeAngle(sameSideYaw - prevYaw));
+      desiredYaw = sameSideJump < directJump ? sameSideYaw : prevYaw;
+    }
+    if (Number.isFinite(dt) && dt > 0) {
+      const delta = normalizeAngle(desiredYaw - prevYaw);
+      const maxStep = Math.max(0.02, dt * 3.2);
+      return Math.abs(delta) <= maxStep ? desiredYaw : normalizeAngle(prevYaw + Math.sign(delta) * maxStep);
+    }
+  }
+  return desiredYaw;
+}
+
+export function resolveCoopCameraYaw(game, dt = 1 / 60, controls = {}) {
+  if (!game?.coop?.enabled) return 0;
+  if (!controls.closeCamera) {
+    game.coop.camYaw = 0;
+    game.coop._camYawTime = game.time;
+    return 0;
+  }
+  if (Number.isFinite(controls.cameraYaw)) {
+    game.coop.camYaw = normalizeAngle(controls.cameraYaw);
+    game.coop._camYawTime = game.time;
+    return game.coop.camYaw;
+  }
+  if (game.coop._camYawTime === game.time && Number.isFinite(game.coop.camYaw)) {
+    return game.coop.camYaw;
+  }
+  const yaw = game.coop.mode === 'gunner'
+    ? normalizeAngle(game.player?.angle || 0)
+    : computeCoopCameraYaw(game.player, game.player2, {
+        northUp: false,
+        prevYaw: Number.isFinite(game.coop.camYaw) ? game.coop.camYaw : null,
+        dt,
+      });
+  game.coop.camYaw = yaw;
+  game.coop._camYawTime = game.time;
+  return yaw;
+}
 
 export const COOP_MODES = Object.freeze(['solo', 'dual', 'gunner']);
 
@@ -127,7 +221,7 @@ export function sampleCoopInputs(input, coopState, dt = 1 / 60) {
     if (p2HasLiveInput) {
       coopState.p2IdleSec = 0;
       coopState.p2HumanActive = true;
-    } else {
+    } else if (!coopState.enabled) {
       coopState.p2IdleSec = (coopState.p2IdleSec || 0) + dt;
     }
   }
@@ -164,12 +258,13 @@ export function sampleCoopInputs(input, coopState, dt = 1 / 60) {
   };
 }
 
-export function mergeCoopFrameControls(baseControls = {}, pair = {}, closeCamera = true) {
+export function mergeCoopFrameControls(baseControls = {}, pair = {}, closeCamera = true, cameraYaw = null) {
   return {
     ...baseControls,
     p1: { ...baseControls },
     p2: pair?.p2 || {},
     closeCamera,
+    ...(Number.isFinite(cameraYaw) ? { cameraYaw } : {}),
   };
 }
 
@@ -211,7 +306,7 @@ export function attachCoopToGame(game, opts = {}) {
     angle: 0,
     bank: 0,
     pitch: 0,
-    hp: maxHp,
+    hp: mode === 'gunner' ? (p1.hp ?? maxHp) : maxHp,
     maxHp,
     energy: 100,
     rockets: game.maxRockets || 6,
@@ -224,7 +319,7 @@ export function attachCoopToGame(game, opts = {}) {
     invulnerable: 3.5,
     hitFlash: 0,
     boosting: false,
-    downed: false,
+    downed: mode === 'gunner' ? Boolean(p1.downed) : false,
     reviveProgress: 0,
     aiEscort: false,
     pilot: p2Pilot,
@@ -247,20 +342,30 @@ export function attachCoopToGame(game, opts = {}) {
     p2IdleSec: 0,
     p2HumanActive: !opts.dropInIdle,
     droppedIn: Boolean(opts.droppedIn),
+    camYaw: null,
+    _camYawTime: -1,
+    _twinSalvoConsumedInWeapons: false,
+    _twinSalvoSuppressP1Hold: false,
+    _twinSalvoSuppressP2Hold: false,
   };
   game.coopLink = { active: false, distance: 99, seconds: 0, syncCharge: 0, highFiveCd: 0 };
   game.coopStats = {
     p1: { kills: 0, rescues: 0, revives: 0, highFives: 0 },
-    p2: { kills: 0, rescues: 0, revives: 0, highFives: 0 },
+    p2: { kills: 0, rescues: 0, revives: 0, highFives: 0, aiKills: 0, aiRescues: 0, aiRevives: 0, aiHighFives: 0 },
     linkSeconds: 0,
     highFives: 0,
     twinSalvos: 0,
+    aiTwinSalvos: 0,
   };
   game.coopEngine = {
     stepCoopTick,
+    tryConsumeTwinSalvo,
     handlePlayerDamage,
     handleZeroHull,
     computeCoopMvpAwards,
+    resolveCoopCameraYaw,
+    getCoopFlightGuideCue,
+    onBossTwinSalvoHit,
   };
   game.emit?.('coopJoined', { pilot: p2Pilot, callsign: p2.callsign, mode });
   return game.coop;
@@ -297,6 +402,7 @@ function triggerWingmanHighFive(game, p1, p2) {
   game.coopStats.highFives++;
   game.coopStats.p1.highFives++;
   game.coopStats.p2.highFives++;
+  if (p2.aiEscort) game.coopStats.p2.aiHighFives = (game.coopStats.p2.aiHighFives || 0) + 1;
   const healed = (p1.hp - p1Before) + (p2.hp - p2Before);
   const inCombat = Boolean(findNearestThreat(game, p1, 65) || findNearestThreat(game, p2, 65));
   const scoredCount = game.coopStats.scoredHighFives || 0;
@@ -323,7 +429,10 @@ export function handleZeroHull(game, target, source = null) {
     target.hp = target.maxHp;
     target.invulnerable = 3.2;
     target.shield = Math.max(target.shield || 0, 2.0);
-    game.emit('assistRecovery', { x: target.x, y: target.y, z: target.z, text: `${isP2 ? (target.callsign || 'BLUEJAY') : 'SUNBIRD'} AUTO-RECOVERED!` });
+    const call = isP2
+      ? (target.callsign || PILOTS[game.coop.p2Pilot]?.callsign || 'BLUEJAY')
+      : (PILOTS[game.pilot]?.callsign || 'SUNBIRD');
+    game.emit('assistRecovery', { x: target.x, y: target.y, z: target.z, text: `${call} AUTO-RECOVERED!` });
     return true;
   }
 
@@ -423,7 +532,10 @@ function stepReviveCheck(game, downed, rescuer, dt) {
       downed.shield = 2.0;
       const isP2Revived = downed === game.player2;
       if (isP2Revived) game.coopStats.p1.revives++;
-      else game.coopStats.p2.revives++;
+      else {
+        game.coopStats.p2.revives++;
+        if (rescuer.aiEscort) game.coopStats.p2.aiRevives = (game.coopStats.p2.aiRevives || 0) + 1;
+      }
       const pts = game._addScore ? game._addScore(200) : 200;
       const call = isP2Revived ? (downed.callsign || 'BLUEJAY') : (PILOTS[game.pilot]?.callsign || 'SUNBIRD');
       game.emit('playerRevived', {
@@ -442,8 +554,9 @@ function triggerTwinSalvo(game, p1, p2, link) {
   if (!link?.active || (link.syncCharge || 0) < 1 || p1.downed || p2.downed) return false;
   link.syncCharge = 0;
   game.coopStats.twinSalvos = (game.coopStats.twinSalvos || 0) + 1;
+  if (p2.aiEscort) game.coopStats.aiTwinSalvos = (game.coopStats.aiTwinSalvos || 0) + 1;
   const target = findNearestThreat(game, p1, 95) || findNearestThreat(game, p2, 95);
-  const salvoToken = { rewarded: false, bonus: 500 };
+  const salvoToken = { rewarded: false, bonus: 500, bossCalloutShown: false };
   const spread = [-0.14, 0.14];
   for (const off of spread) {
     const a1 = (target ? angleTo(p1, target) : p1.angle) + off;
@@ -453,11 +566,52 @@ function triggerTwinSalvo(game, p1, p2, link) {
     const pit2 = target ? elevationTo(p2, target) : 0;
     game.shoot(p2, a2, { pitch: pit2, damage: 72, speed: 118, rocket: true, shooter: 'p2', twinSalvoToken: salvoToken });
   }
+  const p1Call = PILOTS[game.pilot]?.callsign || 'SUNBIRD';
+  const p2Call = p2.callsign || PILOTS[game.coop?.p2Pilot]?.callsign || 'BLUEJAY';
   const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5, mz = (p1.z + p2.z) * 0.5;
   game.emit('salvoFire', {
     x: mx, y: my, z: mz, twin: true, points: 0,
-    text: 'TWIN SALVO! SUNBIRD & BLUEJAY BARRAGE!',
+    p1Pilot: game.pilot, p2Pilot: game.coop?.p2Pilot,
+    text: `TWIN SALVO! ${p1Call} & ${p2Call} BARRAGE!`,
   });
+  return true;
+}
+
+export function tryConsumeTwinSalvo(game, input = {}) {
+  const coop = game?.coop;
+  if (!coop?.enabled || coop.mode !== 'dual' || game.state !== 'playing') return false;
+  const p1 = game.player;
+  const p2 = game.player2;
+  const link = game.coopLink;
+  if (!p1 || !p2 || !link) return false;
+
+  const p2Input = input.p2 || {};
+  const p1Hold = Boolean(input.rocketHold);
+  if (coop._twinSalvoSuppressP1Hold) {
+    game.salvoHold = false;
+    game.salvoHoldTime = 0;
+    game.salvoLocks = [];
+    if (p1Hold) return true;
+    coop._twinSalvoSuppressP1Hold = false;
+    return true;
+  }
+
+  const ready = Boolean(link.active && (link.syncCharge || 0) >= 1 && !p1.downed && !p2.downed && (p2.rocketCd || 0) <= 0);
+  if (!ready) return false;
+
+  const p1Triggered = Boolean(input.rocket) || Boolean(p1Hold && !game.salvoHold);
+  const p2Triggered = Boolean(p2Input.rocket);
+  if (!p1Triggered && !p2Triggered) return false;
+
+  if (!triggerTwinSalvo(game, p1, p2, link)) return false;
+  p2.rocketCd = 0.85;
+  p1.rocketCd = Math.max(p1.rocketCd || 0, 0.45);
+  coop._twinSalvoConsumedInWeapons = true;
+  game.salvoHold = false;
+  game.salvoHoldTime = 0;
+  game.salvoLocks = [];
+  if (p1Hold) coop._twinSalvoSuppressP1Hold = true;
+  if (p2Input.rocket) coop._twinSalvoSuppressP2Hold = true;
   return true;
 }
 
@@ -489,6 +643,11 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
 
   // MODE 1: Pilot + Gunner (P1 flies, P2 operates 360-degree heavy chin turret + salvo ordnance)
   if (coop.mode === 'gunner') {
+    if (p2) {
+      p2.hp = p1.hp;
+      p2.maxHp = p1.maxHp;
+      p2.downed = Boolean(p1.downed);
+    }
     if (runPre && p2) {
       p2.fireCd = Math.max(0, (p2.fireCd || 0) - dt);
       p2.rocketCd = Math.max(0, (p2.rocketCd || 0) - dt);
@@ -498,7 +657,11 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
       const ax = p2Input.aimActive ? p2Input.aimX : (p2Input.moveX || 0);
       const az = p2Input.aimActive ? p2Input.aimZ : (p2Input.moveZ || 0);
       if (Math.hypot(ax, az) > 0.15) {
-        p2.gunnerAngle = Math.atan2(ax, -az);
+        const gunnerCamYaw = resolveCoopCameraYaw(game, dt, controls);
+        const sinC = Math.sin(gunnerCamYaw), cosC = Math.cos(gunnerCamYaw);
+        const aimWorldX = ax * cosC + (-az) * sinC;
+        const aimWorldZ = ax * sinC - (-az) * cosC;
+        p2.gunnerAngle = Math.atan2(aimWorldX, -aimWorldZ);
         p1.aimAngle = p2.gunnerAngle;
       }
       const target = findNearestThreat(game, p1, 68);
@@ -538,7 +701,13 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
       p1.vx = 0; p1.vz = 0; p1.vy = 0;
     }
 
-    // Snack-break AI fallback: if P2 hasn't pressed a key for 20s, glide in helpful escort mode
+    // Active simulation-time idle escort timer (frame-rate independent, pauses cleanly with game.tick)
+    if (p2Input.hasLiveInput) {
+      coop.p2IdleSec = 0;
+      coop.p2HumanActive = true;
+    } else {
+      coop.p2IdleSec = (coop.p2IdleSec || 0) + dt;
+    }
     p2.aiEscort = !p2.downed && (coop.p2IdleSec || 0) >= 20 && !p2Input.hasLiveInput;
 
     if (!p2.downed) {
@@ -557,6 +726,12 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         const dx = targetX - p2.x, dz = targetZ - p2.z;
         const d = Math.hypot(dx, dz);
         if (d > 3) { mx = clamp(dx / 12, -1, 1); mz = clamp(dz / 12, -1, 1); }
+      } else if (controls.closeCamera) {
+        const camYaw = resolveCoopCameraYaw(game, dt, controls);
+        const sinC = Math.sin(camYaw), cosC = Math.cos(camYaw);
+        const fwd = -mz;
+        mx = (p2Input.moveX || 0) * cosC + fwd * sinC;
+        mz = (p2Input.moveX || 0) * sinC - fwd * cosC;
       }
       const mag = Math.hypot(mx, mz);
       if (mag > 1) { mx /= mag; mz /= mag; }
@@ -622,11 +797,15 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         p2.fireCd = link.active ? 0.14 : 0.18;
         game.emit('fire', { x: p2.x, y: p2.y, z: p2.z, rail: true });
       }
-      if ((p2Input.rocket || p1Input.rocket) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
+      if (!p2Input.rocket) coop._twinSalvoSuppressP2Hold = false;
+      const twinConsumedInWeapons = Boolean(coop._twinSalvoConsumedInWeapons);
+      coop._twinSalvoConsumedInWeapons = false;
+      if (!twinConsumedInWeapons && (p2Input.rocket || p1Input.rocket) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
         if (triggerTwinSalvo(game, p1, p2, link)) {
           p2.rocketCd = 0.85;
+          if (p2Input.rocket) coop._twinSalvoSuppressP2Hold = true;
         }
-      } else if (p2Input.rocket && p2.rocketCd <= 0 && p2.rockets > 0) {
+      } else if (!twinConsumedInWeapons && p2Input.rocket && !coop._twinSalvoSuppressP2Hold && p2.rocketCd <= 0 && p2.rockets > 0) {
         const ang = threat ? angleTo(p2, threat) : p2.angle;
         const pit = threat ? elevationTo(p2, threat) : 0;
         p2.rockets--;
@@ -698,6 +877,7 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
             game.cargo = (game.cargo || 0) + boarded;
             game.totalRescued = (game.totalRescued || 0) + boarded;
             game.coopStats.p2.rescues += boarded;
+            if (p2.aiEscort) game.coopStats.p2.aiRescues = (game.coopStats.p2.aiRescues || 0) + boarded;
             const pts = game._addScore ? game._addScore(boarded * (link.active ? 800 : 700)) : 700;
             if (perfect) {
               game._addScore?.(250);
@@ -735,11 +915,13 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
       ? game.contract.siteIndex : -1;
     const p2HoldsEvMedic = evContractIdx >= 0 && (game.rescues?.[evContractIdx]?.p2Aboard || 0) > 0;
     const deferP2Offload = Boolean(p2._deferContractOffload || (game.contract?.replacementAtBase && p2HoldsEvMedic));
-    if (base && dist(p2, base) <= 14) {
+    const p2Zone = resolveServiceZoneForCraft(game, p2, p2.aircraft || 'helicopter');
+    if (p2Zone.eligible) {
       const p2Cargo = Math.min(game.cargo || 0, p2.cargo || 0);
       const p2Speed = Math.hypot(p2.vx || 0, p2.vz || 0);
-      const p2InAlt = typeof game.inBaseAltitudeRange === 'function' ? game.inBaseAltitudeRange(p2.y) : (p2.y <= 22);
-      if (p2Cargo > 0 && p2InAlt && p2Speed < 10 && !deferP2Offload) {
+      const zoneKind = p2Zone.kind || 'home';
+      const deferHere = zoneKind === 'home' && deferP2Offload;
+      if (p2Cargo > 0 && p2Speed < 10 && !deferHere) {
         const count = p2Cargo;
         const squadBonus = count >= 2 ? (count - 1) * 150 : 0;
         const clean = !game.tookDamageWithCargo;
@@ -754,7 +936,7 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
             deliveredSites.push(r);
           }
         }
-        game.recordCoopOffload?.(count, deliveredSites, { zoneKind: 'home', clean });
+        game.recordCoopOffload?.(count, deliveredSites, { zoneKind, clean });
         p2.cargo = 0;
         game.cargo = Math.max(0, (game.cargo || 0) - count);
         if (game.cargo === 0) game.tookDamageWithCargo = false;
@@ -763,11 +945,12 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         p2.hp = Math.min(p2.maxHp, p2.hp + Math.min(28, count * 10));
         p1.hp = Math.min(p1.maxHp, p1.hp + Math.min(18, count * 6));
         game.syncSarState?.();
+        const zonePhrase = zoneKind === 'forwardVessel' ? 'AT CUTTER DECK' : zoneKind === 'farp' ? 'AT FORWARD FARP' : 'HOME SAFE';
         game.emit('delivery', {
-          count, squadBonus, player: 2,
-          text: `${p2.callsign || 'BLUEJAY'} DELIVERED ${count} CREW HOME SAFE!`,
+          count, squadBonus, player: 2, zoneKind,
+          text: `${p2.callsign || 'BLUEJAY'} DELIVERED ${count} CREW ${zonePhrase}!`,
         });
-        game.emit('rescueCelebration', { count, x: p2.x, y: p2.y, z: p2.z });
+        game.emit('rescueCelebration', { count, zoneKind, x: p2.x, y: p2.y, z: p2.z });
         if (game.rescuedCount === game.totalRescues && (!game.mission?.boss || game.bossDefeated)) {
           if (game.cargo === 0) {
             if (game.hotExtractionActive && !game.hotExtractionBonusAwarded && game.hotExtractionTimer > 0) {
@@ -843,6 +1026,69 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
   stepReviveCheck(game, p1, p2, dt);
 }
 
+export function onBossTwinSalvoHit(game, boss, bonus = 500) {
+  if (!game?.coop?.enabled || !boss) return;
+  const p1Name = PILOTS[game.pilot]?.name || 'Niko';
+  const p2Name = PILOTS[game.coop.p2Pilot]?.name || 'Kyrie';
+  const bossTitle = (game.bossName || game.mission?.bossName || 'Harbor Warden').toUpperCase();
+  const text = `TWIN SALVO HIT! ${p1Name.toUpperCase()} & ${p2Name.toUpperCase()} ROCKED ${bossTitle}! (+${bonus})`;
+  game.emit('siblingCallout', {
+    speaker: game.coop.p2Pilot || 'kyrie',
+    x: boss.x,
+    y: boss.y ?? 18,
+    z: boss.z,
+    points: bonus,
+    bossHit: true,
+    text,
+  });
+  game.emit('rescueCelebration', { x: boss.x, y: boss.y ?? 18, z: boss.z, radius: 26, count: 3 });
+}
+
+export function getCoopFlightGuideCue(game) {
+  if (!game?.coop?.enabled || game.coop.mode !== 'dual' || game.stage !== 0) return null;
+  const p1 = game.player;
+  const p2 = game.player2;
+  if (!p1 || !p2 || p1.downed || p2.downed || game.bossDefeated) return null;
+  const link = game.coopLink || {};
+  const sep = Math.round(Number.isFinite(link.distance) ? link.distance : dist(p1, p2));
+  const charge = link.syncCharge || 0;
+  if (link.active && charge >= 1) {
+    return {
+      kind: 'rescue',
+      icon: '✦',
+      title: 'TWIN SALVO ARMED!',
+      text: 'Either pilot tap Rocket (E or . / Right Shift) for a 4-rocket team barrage!',
+    };
+  }
+  if (game.hoverTarget && (game.rescuedCount || 0) > 0) return null;
+  if ((game.rescuedCount || 0) === 0) {
+    return {
+      kind: 'controls',
+      icon: '↗',
+      title: `TEAM RESCUE · ${sep} M APART`,
+      text: 'One pilot hover on the roof while your partner covers! Fly within 16.5 m for Wingman Link.',
+    };
+  }
+  if ((game.coopStats?.twinSalvos || 0) === 0) {
+    if (link.active) {
+      const rem = Math.max(1, Math.ceil((1 - charge) * 4));
+      return {
+        kind: 'rescue',
+        icon: '◇',
+        title: `WINGMAN LINK · ${rem}S TO CHARGE`,
+        text: `Stay close for 4 seconds (${sep} m apart) to charge Twin Salvo, then tap Rocket (E or .).`,
+      };
+    }
+    return {
+      kind: 'controls',
+      icon: '↗',
+      title: `REGROUP FOR TWIN SALVO · ${sep} M`,
+      text: 'Fly within 16.5 m and stay close for 4 seconds to charge your joint rocket barrage.',
+    };
+  }
+  return null;
+}
+
 export function computeCoopMvpAwards(game) {
   if (!game?.coop?.enabled) return [];
   const s = game.coopStats || { p1: {}, p2: {}, highFives: 0, linkSeconds: 0 };
@@ -851,19 +1097,46 @@ export function computeCoopMvpAwards(game) {
   const p1Call = PILOTS[game.coop.p1Pilot]?.callsign || 'SUNBIRD';
   const p2Call = PILOTS[game.coop.p2Pilot]?.callsign || 'BLUEJAY';
 
+  const p1Earned = {
+    revives: s.p1?.revives || 0,
+    rescues: s.p1?.rescues || 0,
+    kills: s.p1?.kills || 0,
+    highFives: s.p1?.highFives || 0,
+  };
+  const p2Earned = {
+    revives: Math.max(0, (s.p2?.revives || 0) - (s.p2?.aiRevives || 0)),
+    rescues: Math.max(0, (s.p2?.rescues || 0) - (s.p2?.aiRescues || 0)),
+    kills: Math.max(0, (s.p2?.kills || 0) - (s.p2?.aiKills || 0)),
+    highFives: Math.max(0, (s.p2?.highFives || 0) - (s.p2?.aiHighFives || 0)),
+  };
+  const humanTwinSalvos = Math.max(0, (s.twinSalvos || 0) - (s.aiTwinSalvos || 0));
+  const p2AiTotal = (s.p2?.aiRevives || 0) + (s.p2?.aiRescues || 0) + (s.p2?.aiKills || 0) + (s.p2?.aiHighFives || 0);
+  const p2HumanTotal = p2Earned.revives + p2Earned.rescues + p2Earned.kills + p2Earned.highFives + humanTwinSalvos;
+  const p2AiOnly = p2HumanTotal === 0 && p2AiTotal > 0;
+
   const pickBadge = (mine, other, who) => {
-    if ((mine.revives || 0) >= 1) return { title: 'WINGMAN SAVIOR', detail: `${mine.revives} Sibling Revive${mine.revives > 1 ? 's' : ''}` };
-    if ((s.twinSalvos || 0) >= 1 && who === 2) return { title: 'TWIN BARRAGE ACE', detail: `${s.twinSalvos} Synchronized Salvo${s.twinSalvos > 1 ? 's' : ''}` };
-    if ((mine.rescues || 0) >= (other.rescues || 0) && (mine.rescues || 0) > 0) return { title: 'ACE RESCUER', detail: `${mine.rescues} Crew Saved` };
-    if ((mine.kills || 0) >= (other.kills || 0) && (mine.kills || 0) > 0) return { title: 'SKY GUARDIAN', detail: `${mine.kills} Threats Cleared` };
-    if ((s.highFives || 0) > 0) return { title: 'HIGH-FIVE HERO', detail: `${s.highFives} Wingman Boost${s.highFives > 1 ? 's' : ''}` };
+    if (who === 2 && p2AiOnly) {
+      return { title: 'CO-PILOT ESCORT', detail: 'AI held formation · Ready to take the stick!', aiAssistedOnly: true };
+    }
+    if (mine.revives >= 1) return { title: 'WINGMAN SAVIOR', detail: `${mine.revives} Sibling Revive${mine.revives > 1 ? 's' : ''}`, aiAssistedOnly: false };
+    if (humanTwinSalvos >= 1 && who === 2) return { title: 'TWIN BARRAGE ACE', detail: `${humanTwinSalvos} Synchronized Salvo${humanTwinSalvos > 1 ? 's' : ''}`, aiAssistedOnly: false };
+    if (mine.rescues >= other.rescues && mine.rescues > 0) return { title: 'ACE RESCUER', detail: `${mine.rescues} Crew Saved`, aiAssistedOnly: false };
+    if (mine.kills >= other.kills && mine.kills > 0) return { title: 'SKY GUARDIAN', detail: `${mine.kills} Threat${mine.kills > 1 ? 's' : ''} Cleared`, aiAssistedOnly: false };
+    if (mine.rescues > 0) return { title: 'RESCUE WINGMAN', detail: `${mine.rescues} Crew Saved`, aiAssistedOnly: false };
+    if (mine.kills > 0) return { title: 'COVER PILOT', detail: `${mine.kills} Threat${mine.kills > 1 ? 's' : ''} Cleared`, aiAssistedOnly: false };
+    if (mine.highFives > 0 || (who === 1 && (s.highFives || 0) > 0)) {
+      const hf = who === 2 ? mine.highFives : (s.highFives || 0);
+      return { title: 'HIGH-FIVE HERO', detail: `${hf} Wingman Boost${hf > 1 ? 's' : ''}`, aiAssistedOnly: false };
+    }
     return who === 1
-      ? { title: 'FLIGHT LEAD', detail: 'Mission Escort Hero' }
-      : { title: 'WINGMAN ACE', detail: 'Co-Op Fire Support' };
+      ? { title: 'FLIGHT LEAD', detail: 'Mission Escort Hero', aiAssistedOnly: false }
+      : { title: 'WINGMAN ACE', detail: 'Co-Op Fire Support', aiAssistedOnly: false };
   };
 
+  const p1Color = PILOTS[game.coop.p1Pilot]?.color || '#ff8856';
+  const p2Color = PILOTS[game.coop.p2Pilot]?.color || '#7cd9e9';
   return [
-    { player: 1, name: p1Name, callsign: p1Call, color: '#ff9b54', ...pickBadge(s.p1, s.p2, 1) },
-    { player: 2, name: p2Name, callsign: p2Call, color: '#6ee8ff', ...pickBadge(s.p2, s.p1, 2) },
+    { player: 1, name: p1Name, callsign: p1Call, color: p1Color, ...pickBadge(p1Earned, p2Earned, 1) },
+    { player: 2, name: p2Name, callsign: p2Call, color: p2Color, ...pickBadge(p2Earned, p1Earned, 2) },
   ];
 }
