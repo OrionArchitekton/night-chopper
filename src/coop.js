@@ -565,7 +565,7 @@ function triggerTwinSalvo(game, p1, p2, link) {
     game.shoot(p1, a1, { pitch: pit1, damage: 72, speed: 118, rocket: true, shooter: 'p1', twinSalvoToken: salvoToken });
     const a2 = (target ? angleTo(p2, target) : p2.angle) + off;
     const pit2 = target ? elevationTo(p2, target) : 0;
-    game.shoot(p2, a2, { pitch: pit2, damage: 72, speed: 118, rocket: true, shooter: 'p2', twinSalvoToken: salvoToken });
+    game.shoot(p2, a2, { pitch: pit2, damage: 72, speed: 118, rocket: true, shooter: 'p2', aiFired: p2.aiEscort, twinSalvoToken: salvoToken });
   }
   const p1Call = PILOTS[game.pilot]?.callsign || 'SUNBIRD';
   const p2Call = p2.callsign || PILOTS[game.coop?.p2Pilot]?.callsign || 'BLUEJAY';
@@ -798,7 +798,7 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         const ang = threat ? angleTo(p2, threat) : p2.angle;
         const pit = threat ? elevationTo(p2, threat) : 0;
         const linkBonus = link.active ? 1.25 : 1.0;
-        game.shoot(p2, ang, { pitch: pit, damage: Math.round(15 * linkBonus), speed: 158, shooter: 'p2', wingmate: false });
+        game.shoot(p2, ang, { pitch: pit, damage: Math.round(15 * linkBonus), speed: 158, shooter: 'p2', aiFired: p2.aiEscort, wingmate: false });
         p2.fireCd = link.active ? 0.14 : 0.18;
         game.emit('fire', { x: p2.x, y: p2.y, z: p2.z, rail: true });
       }
@@ -816,7 +816,7 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         const ang = threat ? angleTo(p2, threat) : p2.angle;
         const pit = threat ? elevationTo(p2, threat) : 0;
         p2.rockets--;
-        game.shoot(p2, ang, { pitch: pit, damage: 62, speed: 106, rocket: true, shooter: 'p2' });
+        game.shoot(p2, ang, { pitch: pit, damage: 62, speed: 106, rocket: true, shooter: 'p2', aiFired: p2.aiEscort });
         p2.rocketCd = 0.72;
         game.emit('rocket', { x: p2.x, y: p2.y, z: p2.z });
       }

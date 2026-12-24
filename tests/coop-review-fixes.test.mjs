@@ -121,3 +121,54 @@ test('regular P2 rockets still repeat while the button is held without a Twin Sa
     input.dispose();
   }
 });
+
+function droneAheadOf(game, owner, hp = 1) {
+  const drone = game.spawnEnemy(owner.x, owner.z - 12, 'drone');
+  Object.assign(drone, { y: owner.y, hp, maxHp: hp });
+  return drone;
+}
+
+test('kill credit follows whoever flew P2 when the shot was fired, not when it lands', () => {
+  // The helper pilot fires, then the player takes the controls back before the hit.
+  const aiFired = launchDual({ autoFire: true });
+  Object.assign(aiFired.player2, { x: 60, y: 18, z: 0, fireCd: 0 });
+  aiFired.coop.p2IdleSec = 25;
+  const first = droneAheadOf(aiFired, aiFired.player2);
+  aiFired.coopEngine.stepCoopTick(aiFired, DT, { p2: { hasLiveInput: false } }, { phase: 'pre' });
+  assert.equal(aiFired.player2.aiEscort, true);
+  const aiRound = aiFired.shots.find((shot) => shot.shooter === 'p2');
+  assert.ok(aiRound, 'the escort must have fired');
+  aiFired.coopEngine.stepCoopTick(aiFired, DT, { p2: { moveX: 1, hasLiveInput: true } }, { phase: 'pre' });
+  assert.equal(aiFired.player2.aiEscort, false);
+  aiFired.hitEnemy(first, 50, aiRound);
+  assert.deepEqual([aiFired.coopStats.p2.kills, aiFired.coopStats.p2.aiKills], [1, 1]);
+  assert.equal(computeCoopMvpAwards(aiFired)[1].aiAssistedOnly, true);
+  assert.doesNotMatch(computeCoopMvpAwards(aiFired)[1].title, /SKY GUARDIAN/i);
+
+  // The player fires, then leaves the controls and the helper takes over before the hit.
+  const humanFired = launchDual();
+  Object.assign(humanFired.player2, { x: 60, y: 18, z: 0, fireCd: 0 });
+  const second = droneAheadOf(humanFired, humanFired.player2);
+  humanFired.coopEngine.stepCoopTick(humanFired, DT, { p2: { firing: true, hasLiveInput: true } }, { phase: 'pre' });
+  const humanRound = humanFired.shots.find((shot) => shot.shooter === 'p2');
+  assert.ok(humanRound);
+  humanFired.player2.aiEscort = true;
+  humanFired.hitEnemy(second, 50, humanRound);
+  assert.deepEqual([humanFired.coopStats.p2.kills, humanFired.coopStats.p2.aiKills || 0], [1, 0]);
+  assert.match(computeCoopMvpAwards(humanFired)[1].title, /SKY GUARDIAN/i);
+});
+
+test('both P2 rockets of a Twin Salvo keep the pilot who flew P2 when it was fired', () => {
+  for (const escort of [true, false]) {
+    const game = launchDual();
+    holdFormation(game, 1);
+    game.player2.aiEscort = escort;
+    game.coopEngine.tryConsumeTwinSalvo(game, { rocket: true, rocketHold: true });
+    game.player2.aiEscort = !escort;
+    const rockets = game.shots.filter((shot) => shot.twinSalvoToken && shot.shooter === 'p2');
+    assert.equal(rockets.length, 2);
+    for (const rocket of rockets) game.hitEnemy(droneAheadOf(game, game.player2), 50, rocket);
+    assert.equal(game.coopStats.p2.kills, 2);
+    assert.equal(game.coopStats.p2.aiKills || 0, escort ? 2 : 0);
+  }
+});
