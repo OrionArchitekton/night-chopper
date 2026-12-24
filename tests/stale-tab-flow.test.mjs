@@ -79,6 +79,32 @@ test('a takeover during the debrief shows the reload prompt and stops the automa
   assert.equal(tabA.app.game, finished, 'the next level must not start by itself');
 });
 
+test('a takeover while the next flight is prepared keeps the saved result, the reload prompt and the frame loop', () => {
+  const browser = new Browser();
+  const tab = browser.open({ events: false });
+  tab.fly();
+  const finished = tab.app.game;
+  // The first save of the debrief stores the result. The second one prepares the
+  // next flight, and another tab claims the save in the middle of it.
+  let saves = 0;
+  browser.values.set = function set(key, value) {
+    Map.prototype.set.call(this, key, value);
+    if (key === `${KEY}-backup` && ++saves === 2) Map.prototype.set.call(this, `${KEY}-writer`, 'another tab');
+    return this;
+  };
+  finished.state = 'complete';
+  tab.frame();
+  assert.equal(saves, 2);
+  assert.equal(browser.saved().campaigns['helicopter:rookie'].unlocked, 1, 'the result is stored');
+  assert.equal(tab.app.transition, null);
+  assertReloadPrompt(tab, 'the debrief must not replace the reload prompt');
+  assert.equal(tab.running, true, 'the frame loop goes on');
+  tab.frame(9000);
+  assert.equal(tab.running, true);
+  assert.equal(tab.app.game, finished, 'the next level must not start by itself');
+  assertReloadPrompt(tab);
+});
+
 test('a result that could not be saved says so, for another active tab and for blocked storage', () => {
   const browser = new Browser();
   const tabA = browser.open({ events: false });

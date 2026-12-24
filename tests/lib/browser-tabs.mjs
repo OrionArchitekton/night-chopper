@@ -69,6 +69,7 @@ export class Browser {
     return Object.defineProperties(tab, Object.getOwnPropertyDescriptors({
       app, node,
       get reloads() { return reloads; },
+      get running() { return frames.length > 0; },
       get title() { return node('overlay').hidden ? null : node('dialog-title').textContent; },
       get text() { return node('dialog-description').textContent; },
       actions: () => node('dialog-actions').children.map((button) => button.textContent),

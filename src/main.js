@@ -1225,6 +1225,8 @@ function missionComplete(){
   const isCoopFinish=Boolean(game.coop?.enabled);
   transition={source:game,upgrade:available[0]?.id,remaining:7000,deadline:isCoopFinish?null:performance.now()+7000,held:isCoopFinish};
   prepareNextFlight(transition.upgrade);
+  // Its save can find another active tab; the reload prompt is open then.
+  if(!transition)return;
   dialog(`${game.stormSurge?'Storm Surge · ':''}Level ${game.stage+1} / ${MISSIONS.length} · Mission complete`,game.mission.name,
     `${unsaved}${missionBoss(game.mission)} is down. All ${game.totalRescues} survivors are home.`);
   const earnedRibbons=ribbonsForStage(progress,game.aircraft,game.difficulty,game.stage);
