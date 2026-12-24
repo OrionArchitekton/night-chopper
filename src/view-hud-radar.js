@@ -138,21 +138,20 @@ export function updateViewLabels(view, forwardVessel = null) {
   const targetY = signal && target.index === signal.siteIndex ? signal.height : target.status === 'waiting' && g.aircraft === 'airplane' ? g.pickupAltitude(target) : target.y;
   const pos = view.project(target.x, targetY, target.z), pointer = document.querySelector('#target-pointer');
   const minimapClearance = view.width > 760 ? 278 : (isPortrait ? 394 : 214);
-  // Behind the camera the projection is mirrored, so the direction comes from camera space there, as for the two pointers below.
-  const cameraInverse = view.camera?.matrixWorldInverse;
-  const behindAngle = cameraInverse && v.set(target.x, targetY, target.z).applyMatrix4(cameraInverse).z >= 0 ? Math.atan2(-v.y, v.x) : null;
-  if (behindAngle !== null) {
-    pos.x = view.width * .5 + Math.cos(behindAngle) * (view.width * .42);
-    pos.y = view.height * .5 + Math.sin(behindAngle) * (view.height * .38);
+  // Behind the camera the projection is mirrored through the centre: turn it back, and push it out to the edge if it lies inside.
+  const cameraInverse = view.camera?.matrixWorldInverse, behind = Boolean(cameraInverse) && v.set(target.x, targetY, target.z).applyMatrix4(cameraInverse).z > 0;
+  if (behind) {
+    const dx = view.width / 2 - pos.x, dy = view.height / 2 - pos.y || 1, reach = Math.max(1, 1 / Math.hypot(dx / (view.width * .42), dy / (view.height * .38)));
+    pos.x = view.width / 2 + dx * reach; pos.y = view.height / 2 + dy * reach;
   }
-  const outside = behindAngle !== null || pos.x < 80 || pos.x > view.width - 100 || pos.y < safeTop + 5 || pos.y > view.height - (isNarrow ? minimapClearance : 185);
+  const outside = behind || pos.x < 80 || pos.x > view.width - 100 || pos.y < safeTop + 5 || pos.y > view.height - (isNarrow ? minimapClearance : 185);
   pointer.classList.toggle('boss-target', target.type === 'boss');
   pointer.classList.toggle('rescue-locked', g.isRescueLocked(target));
   pointer.hidden = !outside;
   if (outside) {
     const x = clamp(pos.x, 55, view.width - 140), maxY = isNarrow ? view.height - minimapClearance : (x > view.width - 330 ? view.height - minimapClearance : view.height - 185), y = clamp(pos.y, safeTop, Math.max(safeTop, maxY));
     pointer.style.left = `${x}px`; pointer.style.top = `${y}px`;
-    const angle = (behindAngle ?? Math.atan2(pos.y - view.height / 2, pos.x - view.width / 2)) + Math.PI / 2;
+    const angle = Math.atan2(pos.y - view.height / 2, pos.x - view.width / 2) + Math.PI / 2;
     pointer.firstElementChild.style.transform = `rotate(${angle}rad)`;
     pointer.lastElementChild.textContent = `${target.type === 'boss' ? (g.mission.bossName || 'BOSS').toUpperCase() : target === g.mission.base ? 'HOME' : g.finalRescueLocked ? 'RESCUE LOCKED' : signal && target.index === signal.siteIndex ? 'SIGNAL ' + signal.number : target.type === 'approach-gate' ? 'GATE ' + (g.contract.progress + 1) : g.aircraft === 'airplane' ? 'SKYHOOK' : 'RESCUE'} · ${Math.round(dist(g.player, target))} M`;
   }

@@ -62,6 +62,16 @@ test('a target straight behind the player still has an arrow, and it points back
   assert.ok(p.down > 0.99, `got ${p.down}`);
 });
 
+test('the arrow does not jump when the player flies past a target', () => {
+  // The camera looks along (0, -12, -26) from (0, 30, 26): a point 28 m lower leaves its view plane at this z.
+  const z = 26 + (12 * 28) / 26;
+  for (const x of [90, 12, 3, -3, -12, -90]) {
+    const before = pointerFor({ x, y: 2, z: z - 0.01 }), after = pointerFor({ x, y: 2, z: z + 0.01 });
+    assert.ok(Math.hypot(after.x - before.x, after.y - before.y) < 2, `x ${x}: from (${before.x}, ${before.y}) to (${after.x}, ${after.y})`);
+    assert.ok(Math.hypot(after.right - before.right, after.down - before.down) < 0.01);
+  }
+});
+
 test('a target ahead is unchanged: no arrow while it is in view, an arrow to its side when it is not', () => {
   assert.equal(pointerFor({ x: 0, z: -30 }).hidden, true);
   for (const side of [1, -1]) {
