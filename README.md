@@ -86,6 +86,10 @@ node dev/validate-acceptance-matrix.mjs                 # 124/124 acceptance mat
 - Asset & Audio Provenance: [`public/licenses/ASSET-PROVENANCE.md`](./public/licenses/ASSET-PROVENANCE.md) & [`public/licenses/AUDIO-PROVENANCE.md`](./public/licenses/AUDIO-PROVENANCE.md)
 - Changelog: [`CHANGELOG.md`](./CHANGELOG.md)
 
+## License
+
+The code is released under the [MIT License](./LICENSE). The art and audio made for this game are `CC0-1.0` or MIT, listed file group by file group in the two provenance documents linked above. The third-party parts below keep their own licenses.
+
 ## Third-Party Notices
 
 Three.js (`three` MIT License), Basis Universal WASM transcoder (`Apache 2.0`), and Open Sans fonts (`Apache 2.0`) carry notices under `public/licenses/`. All gameplay code, 3D procedural/Cycles-baked geometry, KTX2/HDR textures, adaptive music stems, and Opus/VHF audio assets are original first-party or `CC0-1.0` / MIT-generated assets bundled inside `dist/` with zero external runtime network calls.
