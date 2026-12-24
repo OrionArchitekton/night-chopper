@@ -138,6 +138,8 @@ export class FlightInput {
 
     this.canvas = canvas;
     this.keys = new Set();
+    // Keys that went down since the second seat was last sampled.
+    this.newKeys = new Set();
     this.queued = emptyQueue();
     this.mouseQueued = emptyQueue();
     this.mouse = { x: width * 0.65, y: height * 0.45, active: false, fire: false, rocket: false };
@@ -273,6 +275,7 @@ export class FlightInput {
         if (e.code === 'Digit1') this.queuedRadioChoice = 0;
         if (e.code === 'Digit2') this.queuedRadioChoice = 1;
         this.keys.add(e.code);
+        this.newKeys.add(e.code);
       }
     });
     listen(win, 'keyup', e => this.keys.delete(e.code));
@@ -480,6 +483,7 @@ export class FlightInput {
     for (const pointers of this.touchQueued.values()) pointers.clear();
     this.stickId = this.mousePointerId = null;
     this.keys.clear();
+    this.newKeys.clear();
     this.mouse.fire = this.mouse.rocket = false;
     this._gpPrevButtons.clear();
     this._gpSelectHoldSec = 0;
@@ -893,6 +897,7 @@ export class FlightInput {
       firing: q.fire || this.mouse.fire || hasBoundKey('fire') || this.touch.fire || gp.firing,
       rocket: q.rocket || this.mouse.rocket || hasBoundKey('rocket') || this.touch.rocket || gp.rocket,
       rocketHold: Boolean(this.mouse.rocket || hasBoundKey('rocket') || this.touch.rocket || gp.rocketHold),
+      rocketPress: q.rocket,
       shield: q.shield || hasBoundKey('shield') || this.touch.shield || gp.shield,
       flare: q.flare || hasBoundKey('flare') || this.touch.flare || gp.flare,
       suppress: q.suppress || hasBoundKey('suppress') || this.touch.suppress || gp.suppress,

@@ -28,7 +28,7 @@ import { renderMissionSliceHud, isBrandNewProgress, shouldHotLaunchFirstSortie, 
 const $=id=>document.getElementById(id);
 const saveStore=createSaveStore(),initialSave=saveStore.load(),stored=initialSave.data;
 saveStore.claim?.();
-let progress=readProgress(stored),saveStatus=initialSave.status,qualityController;
+let progress=readProgress(stored),saveStatus=saveStore.isStale?.()?'stale':initialSave.status,qualityController,unsaved='';
 const settings=readSettings(stored.settings);
 let pilot=savedChoice(PILOTS,stored.pilot,'niko'),difficulty=savedChoice(DIFFICULTIES,stored.difficulty,'rookie'),aircraft=savedChoice(AIRCRAFT,stored.aircraft,'helicopter'),tacticalMod=savedChoice(TACTICAL_MODS,stored.tacticalMod,'standard'),riskMod=savedChoice(RISK_MODIFIERS,stored.riskMod,'none'),patrolMode='campaign',selectedMission=0,selectedPreset=0,game=null,view=null,input,audio,screen='menu',audioStarted=false,toastUntil=0,lastFrame=0,accumulator=0,uiClock=0;
 let coopMode='solo',coopAutoFire=true,coopMod=null,coopVisualMod=null,coopUiMod=null,coopLoading=false,coopModulesPromise=null,coopAttachPromise=null,prevDropInDown=false,paintTarget='p1';
@@ -179,6 +179,8 @@ function applyAccessibilityAndBindings(){
 }
 const STALE_NOTE='Another tab is active. Saving paused; reload for latest save.';
 const reloadPage=()=>globalThis.location?.reload?.(),isStale=()=>saveStore.isStale?.();
+// Nothing starts or resumes in a tab that can no longer save.
+const staleBlocked=()=>isStale()&&(handleStaleTab(1),true);
 function syncStorageNote(){
   const note=$('storage-note');if(!note)return;
   note.hidden=saveStatus==='ready';note.dataset.state=saveStatus;
@@ -187,9 +189,10 @@ function syncStorageNote(){
 }
 function handleStaleTab(prompt){
   saveStore.markStale?.();
-  if(saveStatus!=='stale'){saveStatus='stale';syncStorageNote();}
+  if(saveStatus!=='stale'){saveStatus='stale';syncStorageNote();prompt||=game;}
   if(game?.state==='playing'){game.pause();screen='paused';audio?.setPaused?.(true);clearInputs();suspendTransition();prompt=1;}
   if(prompt&&graphicsRecovery==='ready'&&typeof dialog==='function'){
+    transition=null;
     dialog('ANOTHER TAB ACTIVE','Saving paused',STALE_NOTE);
     action('RELOAD LATEST SAVE',reloadPage,true);focusDialog();
   }
@@ -236,7 +239,7 @@ function exportProgress(){
 }
 async function importProgress(file){
   if(!file||screen!=='settings-menu')return;
-  if(isStale()){handleStaleTab(1);return;}
+  if(staleBlocked())return;
   try{
     if(file.size>262144)throw new Error('Choose a Night Chopper progress backup smaller than 256 KB.');
     const data=decodeBackup(await file.text());if(screen!=='settings-menu')return;
@@ -245,7 +248,7 @@ async function importProgress(file){
     const count=Object.values(restored.campaigns).reduce((n,c)=>n+Object.keys(c.records).length,0);
     screen='restore-menu';dialog('YOUR SAVED FLIGHTS','Restore this backup?',count+' completed map records. This replaces the campaign progress and preferences on this browser.');
     action('RESTORE PROGRESS',()=>{
-      if(isStale()){handleStaleTab(1);return;}
+      if(staleBlocked())return;
       progress=restored;
       pilot=restoredPilot;difficulty=restoredDifficulty;aircraft=restoredAircraft;tacticalMod=restoredMod;riskMod=restoredRisk;
       Object.assign(settings,restoredSettings);
@@ -273,7 +276,9 @@ function resumeTransition(){
 }
 function formatTime(seconds){const s=Math.floor(seconds);return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
 function scoreText(score){return String(Math.floor(score)).padStart(6,'0');}
-function saveScore(){if(game){progress.best=Math.max(progress.best,game.score);persist();}}
+// Persist a finished flight. `unsaved` opens its debrief text when that failed.
+function saveResult(){unsaved=persist()?'':'Result not saved. ';}
+function saveScore(){if(game){progress.best=Math.max(progress.best,game.score);saveResult();}}
 function clearInputs(){input?.setEnabled(false);document.body.classList.remove('playing');if($('flight-objective'))$('flight-objective').hidden=true;}
 function audioUnlock(){if(graphicsRecovery!=='ready')return;audioStarted=true;const result=audio.unlock();result?.catch?.(()=>{});audio.setMuted(settings.muted);audio.setMusicEnabled(settings.music);applyBusVolumes();applyAudioPreferences();return result;}
 function toggleSound(){if(graphicsRecovery!=='ready')return;if(!audioStarted){settings.muted=false;audioUnlock();}else{settings.muted=!settings.muted;audio.setMuted(settings.muted);if(!settings.muted)audioUnlock();}persist();updateSoundButtons();}
@@ -748,7 +753,7 @@ function contractResult(contract){
   </p>`;
 }
 function beginFlying(){
-  if(graphicsRecovery!=='ready'||game?.state!=='briefing')return;
+  if(graphicsRecovery!=='ready'||game?.state!=='briefing'||staleBlocked())return;
   if(coopMode!=='solo'&&!game.coop?.enabled){
     const targetGame=game;
     (coopAttachPromise||ensureCoopAttached(targetGame,coopMode,false)).then(ok=>{
@@ -833,7 +838,7 @@ function initFlightView(){
   return viewInitPromise;
 }
 function enterMission(next,autoStart=false){
-  if(graphicsRecovery!=='ready')return;
+  if(graphicsRecovery!=='ready'||staleBlocked())return;
   if(!view){
     pendingLaunch=()=>enterMission(next,autoStart);
     initFlightView();
@@ -931,7 +936,7 @@ function startMission(){
   enterMission(nextGame,hotLaunch);
 }
 function goMenu(){transition=null;pendingLaunch=null;hitstopElapsed=0;prevDropInDown=false;renderInterpolator?.reset();hudNotifications?.clear(nowMs(),$('toast'));toastUntil=0;saveScore();clearInputs();if(input)input.coopActive=false;audio?.setCoopActive?.(false);screen='menu';game=null;selectedMission=resumeStageFor(campaign());closeDialog();$('hud').hidden=true;$('menu').hidden=false;view?.setVisor?.(false);view?.setMenu?.(pilot,selectedMission,aircraft);audio.setAircraft(aircraft);audio.setMissionAudioProfile?.({mode:'hangar'});audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();resumeAudio();audio.setWeather(null,false);audio.setRotor({active:false,speed:0,boost:false});audio.setIntensity(.05);syncMenu();updateDeckReadiness(view?'ready':'preparing');$('launch').focus({preventScroll:true});}
-function resume(){if(graphicsRecovery!=='ready'||!game||game.state!=='paused')return;closeDialog();screen='playing';game.resume();input.reset();input.setEnabled(true);audioUnlock();resumeAudio();audio.setWeather(game.mission.weather,true);document.body.classList.add('playing');$('game-canvas').focus({preventScroll:true});}
+function resume(){if(graphicsRecovery!=='ready'||!game||game.state!=='paused'||staleBlocked())return;closeDialog();screen='playing';game.resume();input.reset();input.setEnabled(true);audioUnlock();resumeAudio();audio.setWeather(game.mission.weather,true);document.body.classList.add('playing');$('game-canvas').focus({preventScroll:true});}
 function pause(){if(!game||game.state!=='playing')return;game.pause();screen='paused';audio.setPaused(true);showPause();}
 function showEndlessDraft(){
   const options=Array.isArray(game?.pendingDraft)?game.pendingDraft:game?.pendingDraft?.options;
@@ -1206,7 +1211,7 @@ function missionComplete(){
   if(!game||handledResults.has(game))return;handledResults.add(game);
   const stats=game.stats,previousRecord=campaign().records[game.stage],hadAce=progress.aceUnlocked;
   const recordMessage=!previousRecord?'FIRST CLEAR':!previousRecord.bestTime?'FLIGHT TIME RECORDED':stats.time<previousRecord.bestTime?'NEW PERSONAL BEST · '+formatTime(stats.time):'';
-  recordMission(progress,game);persist();audio.setIntensity(.1);audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();audio.triggerShutdownCoastdown?.();audio.setRotor({active:false,speed:0,boost:false});audio.setWeather(null,false);audio.play('win');clearInputs();screen='complete';
+  recordMission(progress,game);saveResult();audio.setIntensity(.1);audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();audio.triggerShutdownCoastdown?.();audio.setRotor({active:false,speed:0,boost:false});audio.setWeather(null,false);audio.play('win');clearInputs();screen='complete';
   const aceNotice=!hadAce&&progress.aceUnlocked?' · ACE GOLD FINISH UNLOCKED':'';
   if(game.state==='victory'||game.stage===MISSIONS.length-1){showVictory(recordMessage+aceNotice);return;}
   const available=UPGRADES.filter(u=>game.upgrades[u.id]<u.max),nextMap=MISSIONS[game.stage+1];
@@ -1220,8 +1225,10 @@ function missionComplete(){
   const isCoopFinish=Boolean(game.coop?.enabled);
   transition={source:game,upgrade:available[0]?.id,remaining:7000,deadline:isCoopFinish?null:performance.now()+7000,held:isCoopFinish};
   prepareNextFlight(transition.upgrade);
+  // Its save can find another active tab; the reload prompt is open then.
+  if(!transition)return;
   dialog(`${game.stormSurge?'Storm Surge · ':''}Level ${game.stage+1} / ${MISSIONS.length} · Mission complete`,game.mission.name,
-    `${missionBoss(game.mission)} is down. All ${game.totalRescues} survivors are home.`);
+    `${unsaved}${missionBoss(game.mission)} is down. All ${game.totalRescues} survivors are home.`);
   const earnedRibbons=ribbonsForStage(progress,game.aircraft,game.difficulty,game.stage);
   const currentTotalRanks=UPGRADE_TRACK_IDS.reduce((s,k)=>s+(game.upgrades?.[k]||0),0);
   const medalBreakdownHtml=typeof renderMedalTargetBreakdown==='function'?renderMedalTargetBreakdown(stats,game,{totalRanks:currentTotalRanks,maxRanks:UPGRADE_TRACK_IDS.length*TRACK_MAX_RANK}):'';
@@ -1301,7 +1308,7 @@ function showVictory(recordMessage=''){
   const activeSpecs=UPGRADE_TRACK_IDS.map(track=>effects.activeKeystones[track]?getSpecialistKeystone(track,effects.activeKeystones[track])?.name:null).filter(Boolean);
   const stormClears=progress.stormSurge?.clears||0;
   dialog(`${game.stormSurge?'Storm Surge Finale':'Campaign complete'} · ${DIFFICULTIES[game.difficulty].name}`,'Everyone home.',
-    `${missionBoss(game.mission)} is down. All ${MISSIONS.length} sectors and ${CAMPAIGN_RESCUES} campaign evacuations are secured.`);
+    `${unsaved}${missionBoss(game.mission)} is down. All ${MISSIONS.length} sectors and ${CAMPAIGN_RESCUES} campaign evacuations are secured.`);
   $('dialog-content').innerHTML=`
     <div class="campaign-finish"><svg class="rescue-wings" viewBox="0 0 100 64" aria-hidden="true">
       <g fill="none" stroke="currentColor" stroke-width="2"><path d="M32 19 3 11l8 12 19 6m-1 4-16-5 7 9 14 4m34-22 29-8-8 12-19 6m1 4 16-5-7 9-14 4"/>
@@ -1341,7 +1348,7 @@ function showDefeat(){
   if(game.stormSurge)recordStormSurge(progress,game);
   saveScore();clearInputs();screen='defeat';audio.play('lose');audio.setBossActive?.(false);audio.setHotExfil?.(false);audio.setThreat?.();audio.triggerShutdownCoastdown?.();audio.setRotor({active:false,speed:0,boost:false});audio.setWeather(null,false);
   const endlessNote=game.endless?`Night-Shift Patrol reached Wave ${game.wave} · Best Wave ${progress.endless.bestWave}.${!hadAce&&progress.aceUnlocked?' Ace Gold Finish unlocked in Hangar!':''}`:game.stormSurge?`Storm Surge failed on ${game.mission.name}. Best Surge score ${scoreText(progress.stormSurge?.bestScore||0)}.`:`Restart ${game.mission.name} with a fresh aircraft and the upgrades you brought into this level.`;
-  dialog(game.endless?`Night-Shift Endless · Wave ${game.wave}`:game.stormSurge?`Storm Surge · Level ${game.stage+1} / ${MISSIONS.length}`:`Level ${game.stage+1} / ${MISSIONS.length} · Flight ended`,game.endless?'Patrol complete':'One more flight?',endlessNote);
+  dialog(game.endless?`Night-Shift Endless · Wave ${game.wave}`:game.stormSurge?`Storm Surge · Level ${game.stage+1} / ${MISSIONS.length}`:`Level ${game.stage+1} / ${MISSIONS.length} · Flight ended`,game.endless?'Patrol complete':'One more flight?',unsaved+endlessNote);
   const defeatRanks=UPGRADE_TRACK_IDS.reduce((s,k)=>s+(game.upgrades?.[k]||0),0);
   const defeatMedalHtml=!game.endless&&typeof renderMedalTargetBreakdown==='function'?renderMedalTargetBreakdown(stats,game,{totalRanks:defeatRanks,maxRanks:UPGRADE_TRACK_IDS.length*TRACK_MAX_RANK}):'';
   $('dialog-content').innerHTML=defeatMedalHtml+tacticalDebrief(stats,`${game.rescuedCount} / ${game.totalRescues}`)+contractResult(game.contract);

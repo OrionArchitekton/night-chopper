@@ -832,10 +832,10 @@ export class FlightGame {
   }
   altitudeLimits(x,z,y=this.player.y,r=2.4){return altitudeLimits(this,x,z,y,r);}
   isBlocked(x,z,r=2.4,y=this.player.y){return isBlocked(this,x,z,r,y);}
-  shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null,pitch=0,overdrive=false,rail=false,crit=false,wingmate=false,shooter=null,twinSalvoToken=null}={}){
+  shoot(owner,angle,{enemy=false,rocket=false,damage=14,speed=125,homing=null,pitch=0,overdrive=false,rail=false,crit=false,wingmate=false,shooter=null,aiFired=null,twinSalvoToken=null}={}){
     const lead=owner.type==='boss'?7:3.2;
     const shot={id:this.nextId++,x:owner.x,y:owner.y,z:owner.z,angle,pitch,speed,
-      life:rocket?3.3:enemy?4:1,enemy,rocket,damage,homing,overdrive,rail,crit,wingmate,shooter,twinSalvoToken,dead:false};
+      life:rocket?3.3:enemy?4:1,enemy,rocket,damage,homing,overdrive,rail,crit,wingmate,shooter,aiFired,twinSalvoToken,dead:false};
     setShotVelocity(shot);
     shot.x+=shot.vx*lead/speed;shot.y+=shot.vy*lead/speed;shot.z+=shot.vz*lead/speed;
     // A muzzle extending into a wall still has to clear that wall.
@@ -1186,10 +1186,12 @@ export class FlightGame {
         this.emit('chainArc',{x1:e.x,y1:e.y,z1:e.z,x2:alt.x,y2:alt.y,z2:alt.z});
       }
     }
-    if(source?.twinSalvoToken&&!source.twinSalvoToken.rewarded){
-      source.twinSalvoToken.rewarded=true;
-      const bonus=this._addScore(source.twinSalvoToken.bonus||500);
-      const bossHit=e.type==='boss';
+    // The barrage pays its bonus once and calls out its first boss hit once, in either order.
+    const salvo=source?.twinSalvoToken,bossHit=e.type==='boss';
+    if(salvo&&(!salvo.rewarded||bossHit&&!salvo.bossCalloutShown)){
+      const bonus=salvo.rewarded?0:this._addScore(salvo.bonus||500);
+      salvo.rewarded=true;
+      if(bossHit)salvo.bossCalloutShown=true;
       if(bossHit&&this.coop?.enabled){this.coop.bossSalvoHit=true;this.coopEngine?.onBossTwinSalvoHit?.(this,e,bonus);}
       this.emit('salvoFire',{x:e.x,y:e.y,z:e.z,twin:true,impact:true,bossHit,points:bonus});
     }
@@ -1197,7 +1199,8 @@ export class FlightGame {
     if(this.coopStats){
       if(source?.shooter==='p2'){
         this.coopStats.p2.kills++;
-        if(this.player2?.aiEscort)this.coopStats.p2.aiKills=(this.coopStats.p2.aiKills||0)+1;
+        // Credit follows who flew P2 when the round was fired, not when it lands.
+        if(source.aiFired??this.player2?.aiEscort)this.coopStats.p2.aiKills=(this.coopStats.p2.aiKills||0)+1;
       }else this.coopStats.p1.kills++;
     }
     if(this.combo>=6&&this.combo%3===0&&this.player.rockets<this.maxRockets){

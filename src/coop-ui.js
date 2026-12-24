@@ -93,6 +93,37 @@ const COOP_UI_CSS = `
   width: 9px; height: 9px; border-radius: 50%; display: inline-block;
   background: var(--craft-swatch, #ff8856); border: 1px solid #fff;
 }
+#hud[data-coop="true"] .hull-panel { width: 164px; flex: 0 0 164px; border-left: 4px solid var(--p1-color, #ff8856); }
+#hud[data-coop="true"] .hull-panel > .field-label::before { content: "▲ "; color: var(--p1-color, #ff8856); font-size: 11px; }
+#hud .p2-hud-panel {
+  width: 184px; flex: 0 0 184px; padding: 6px 9px;
+  border: 1px solid #4ca6c4; border-left: 4px solid var(--p2-color, #6ee8ff); border-radius: 5px;
+  background: rgb(8 24 38 / 90%); color: #dff8ff;
+}
+#hud .p2-hud-panel[hidden] { display: none; }
+#hud .p2-hud-panel .field-label b { font-size: 12px; color: inherit; }
+#hud .p2-hud-panel[data-linked="true"] { border-color: #79ffce; box-shadow: 0 0 12px #5ef6ff44; }
+#hud .p2-hud-panel[data-downed="true"] { border-color: #ffcf6b; background: rgb(42 26 14 / 92%); }
+#hud .p2-hull-row { display: flex; align-items: baseline; gap: 5px; margin: 2px 0; }
+#hud .p2-hull-row strong { font: 700 20px/1 var(--display); color: #f5fcff; }
+#hud .p2-hull-row small { font: 700 11px/1 var(--mono); color: #9ad8ea; }
+#hud .seat-cargo { font: 700 12px/1.1 var(--mono); color: #a8ffe2; padding: 1px 5px; border: 1px solid #59d6ad88; border-radius: 3px; background: #10332b; white-space: nowrap; }
+#hud .seat-cargo[hidden] { display: none; }
+#hud .p2-turret { font: 700 12px/1.15 var(--mono); color: #a7f4ff; letter-spacing: .3px; }
+#hud .p2-turret[hidden] { display: none; }
+#hud #p2-hull-fill { background: var(--p2-color, #6ee8ff); }
+@media (max-width: 760px), (max-height: 500px) {
+  #hud[data-coop="true"] .hull-panel { width: auto; min-width: 0; max-width: 164px; flex: 1 1 0; padding: 4px 6px; }
+  #hud .p2-hud-panel { width: auto; min-width: 0; max-width: 184px; flex: 1.3 1 0; padding: 4px 6px; }
+  #hud .p2-hull-row { flex-wrap: wrap; gap: 2px 4px; }
+}
+@media (max-width: 560px) {
+  body:not(.touch) #hud[data-coop="true"] .hud-bottom { flex-wrap: wrap; }
+  body:not(.touch) #hud[data-coop="true"] .weapon-readouts { flex: 1 0 100%; }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  .touch #hud[data-coop="true"] #rescue-progress { bottom: calc(270px + var(--safe-bottom)); }
+}
 @media (prefers-reduced-motion: reduce) {
   #menu .coop-seat-card, #menu .coop-seat-keys kbd { transition: none; transform: none; }
 }
@@ -113,10 +144,21 @@ export function resolveSeatPaint(pilotId = 'niko', liveryId = 'stock') {
   return { id: spec.id, label: spec.label, swatch };
 }
 
+// In the hangar the controls still run in solo mode, where the first controller
+// belongs to P1. Ask for the seats that the co-op flight itself will use.
+function previewCoopGamepadSlots(input) {
+  if (typeof input?.resolveCoopGamepadSlots !== 'function') return { p1Pad: null, p2Pad: null, connected: [] };
+  if (input.coopActive !== false) return input.resolveCoopGamepadSlots();
+  input.coopActive = true;
+  try {
+    return input.resolveCoopGamepadSlots();
+  } finally {
+    input.coopActive = false;
+  }
+}
+
 export function resolveCoopDeviceSummary(input, touch = false) {
-  const slots = typeof input?.resolveCoopGamepadSlots === 'function'
-    ? input.resolveCoopGamepadSlots()
-    : { p1Pad: null, p2Pad: null, connected: [] };
+  const slots = previewCoopGamepadSlots(input);
   const p1HasPad = Boolean(slots?.p1Pad?.connected);
   const p2HasPad = Boolean(slots?.p2Pad?.connected);
   const p1PadNum = p1HasPad ? (Number.isInteger(slots.p1Pad.index) ? slots.p1Pad.index + 1 : 1) : 0;
@@ -262,7 +304,7 @@ export function highlightCoopSeatKey(host, code, pressed) {
 
 export function pollCoopSeatGamepads(host, input) {
   if (!host || !input || typeof input.resolveCoopGamepadSlots !== 'function') return;
-  const slots = input.resolveCoopGamepadSlots();
+  const slots = previewCoopGamepadSlots(input);
   const padActive = (pad) => {
     if (!pad?.connected) return false;
     const axes = pad.axes || [];
@@ -290,6 +332,7 @@ export function syncCoopHud(game, { $, setText, clamp }) {
   }
   if (!p2Hud) return;
   const hasCoop = Boolean(game?.coop?.enabled && game.player2);
+  if (hasCoop) ensureCoopUiStyles();
   p2Hud.hidden = !hasCoop;
   if (!hasCoop) return;
   const p2 = game.player2;

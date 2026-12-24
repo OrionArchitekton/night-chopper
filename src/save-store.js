@@ -51,13 +51,15 @@ export function createSaveStore(storageAccessor=()=>globalThis.localStorage,key=
         return {data:{},status:primary===null&&backup===null?'ready':'unavailable'};
       }catch{return {data:{},status:'unavailable'};}
     },
+    // Ownership belongs to the revision load() returned. If another tab saved or
+    // claimed since, this tab turns stale instead of adopting a save it never read.
     claim(){
       try{
         const s=storageAccessor();
-        if(stale||guard?.isStale?.()||!writable(s))return false;
-        seen=s.getItem(key);s.setItem(writerKey,writerId);
-        const w=s.getItem(writerKey);
-        return w===writerId?(claimed=true,seenWriter=writerId,true):(seenWriter=w,false);
+        if(!writable(s)||check(s))return false;
+        s.setItem(writerKey,writerId);
+        claimed=s.getItem(writerKey)===writerId;
+        return claimed&&!check(s);
       }catch{return false;}
     },
     isStale(){try{return check(storageAccessor());}catch{return Boolean(stale);}},
@@ -67,16 +69,24 @@ export function createSaveStore(storageAccessor=()=>globalThis.localStorage,key=
         const serialized=JSON.stringify(data);
         if(!parseStored(serialized))return false;
         const s=storageAccessor();
-        if(!writable(s)||check(s))return false;
+        if(!writable(s))return false;
         const primary=s.getItem(key);
         let previous=parseStored(primary)?primary:null;
         if(!previous){const backup=s.getItem(backupKey);if(parseStored(backup))previous=backup;}
         // Write the previous good value first. If either write fails, an
         // existing good save remains available; corrupt JSON never replaces it.
+        // Ownership is checked again right before each write, and once after,
+        // so a tab that lost it in between stops and reports the failure.
+        // The window that remains is the time between two storage calls in this one
+        // synchronous step: a save that another tab writes right there can still be
+        // replaced, and the tab that lost the ownership reports the failure.
+        if(check(s))return false;
         s.setItem(backupKey,previous??serialized);
+        if(check(s))return false;
         s.setItem(key,serialized);
+        if(s.getItem(key)!==serialized)return false;
         seen=serialized;
-        return true;
+        return !check(s);
       }catch{return false;}
     }
   };

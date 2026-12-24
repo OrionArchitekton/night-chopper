@@ -212,6 +212,8 @@ export function sampleCoopInputs(input, coopState, dt = 1 / 60) {
   const p1ManualFire = anyKey(keys, P1_SHARED_KEYS.fire) || Boolean(p1Pad?.firing);
   const p2ManualFire = anyKey(keys, P2_SHARED_KEYS.fire, p1Owned) || Boolean(p2Pad?.firing);
   const p2Rocket = anyKey(keys, P2_SHARED_KEYS.rocket, p1Owned) || Boolean(p2Pad?.rocket);
+  const p2RocketPress = anyKey(input?.newKeys, P2_SHARED_KEYS.rocket, p1Owned);
+  input?.newKeys?.clear();
   const p2Shield = anyKey(keys, P2_SHARED_KEYS.shield, p1Owned) || Boolean(p2Pad?.shield);
   const p2Flare = anyKey(keys, P2_SHARED_KEYS.flare, p1Owned) || Boolean(p2Pad?.flare);
   const p2Boost = anyKey(keys, P2_SHARED_KEYS.boost, p1Owned) || Boolean(p2Pad?.boost);
@@ -247,6 +249,8 @@ export function sampleCoopInputs(input, coopState, dt = 1 / 60) {
       vertical: p2Vert,
       firing: p2ManualFire,
       rocket: p2Rocket,
+      rocketHold: p2Rocket,
+      rocketPress: p2RocketPress,
       shield: p2Shield,
       flare: p2Flare,
       boost: p2Boost,
@@ -347,6 +351,9 @@ export function attachCoopToGame(game, opts = {}) {
     _twinSalvoConsumedInWeapons: false,
     _twinSalvoSuppressP1Hold: false,
     _twinSalvoSuppressP2Hold: false,
+    _p1RocketHeld: false,
+    _p2RocketHeld: false,
+    _p1PressUsed: false,
   };
   game.coopLink = { active: false, distance: 99, seconds: 0, syncCharge: 0, highFiveCd: 0 };
   game.coopStats = {
@@ -564,7 +571,7 @@ function triggerTwinSalvo(game, p1, p2, link) {
     game.shoot(p1, a1, { pitch: pit1, damage: 72, speed: 118, rocket: true, shooter: 'p1', twinSalvoToken: salvoToken });
     const a2 = (target ? angleTo(p2, target) : p2.angle) + off;
     const pit2 = target ? elevationTo(p2, target) : 0;
-    game.shoot(p2, a2, { pitch: pit2, damage: 72, speed: 118, rocket: true, shooter: 'p2', twinSalvoToken: salvoToken });
+    game.shoot(p2, a2, { pitch: pit2, damage: 72, speed: 118, rocket: true, shooter: 'p2', aiFired: p2.aiEscort, twinSalvoToken: salvoToken });
   }
   const p1Call = PILOTS[game.pilot]?.callsign || 'SUNBIRD';
   const p2Call = p2.callsign || PILOTS[game.coop?.p2Pilot]?.callsign || 'BLUEJAY';
@@ -577,6 +584,14 @@ function triggerTwinSalvo(game, p1, p2, link) {
   return true;
 }
 
+// The frame loop uses up `rocket` after the first of several ticks. `rocketHold`
+// keeps the sampled button state, so only a real release ends the suppression.
+const isRocketHeld = (seat) => Boolean(seat.rocketHold ?? seat.rocket);
+// A Twin Salvo needs a press that begins while it is ready. A button that was already
+// down on the tick before stays an ordinary hold, unless `rocketPress` reports that it
+// was released and pressed again between two samples.
+const isNewRocketPress = (seat, wasHeld) => Boolean(seat.rocket && (seat.rocketPress || !wasHeld));
+
 export function tryConsumeTwinSalvo(game, input = {}) {
   const coop = game?.coop;
   if (!coop?.enabled || coop.mode !== 'dual' || game.state !== 'playing') return false;
@@ -586,22 +601,26 @@ export function tryConsumeTwinSalvo(game, input = {}) {
   if (!p1 || !p2 || !link) return false;
 
   const p2Input = input.p2 || {};
+  // stepCoopTick runs after this weapon phase. A player who takes P2 back with this very
+  // press must already count as the pilot, or the barrage would be credited to the escort.
+  if (p2Input.hasLiveInput) p2.aiEscort = false;
   const p1Hold = Boolean(input.rocketHold);
+  const p1Press = isNewRocketPress(input, coop._p1RocketHeld);
   if (coop._twinSalvoSuppressP1Hold) {
     game.salvoHold = false;
     game.salvoHoldTime = 0;
     game.salvoLocks = [];
-    if (p1Hold) return true;
+    if (p1Hold && !p1Press) return true;
     coop._twinSalvoSuppressP1Hold = false;
-    return true;
+    if (!p1Press) return true;
   }
+  // Used here either way: as a Twin Salvo now, or as an ordinary rocket by the caller.
+  coop._p1PressUsed = p1Press;
 
   const ready = Boolean(link.active && (link.syncCharge || 0) >= 1 && !p1.downed && !p2.downed && (p2.rocketCd || 0) <= 0);
   if (!ready) return false;
 
-  const p1Triggered = Boolean(input.rocket) || Boolean(p1Hold && !game.salvoHold);
-  const p2Triggered = Boolean(p2Input.rocket);
-  if (!p1Triggered && !p2Triggered) return false;
+  if (!p1Press && !isNewRocketPress(p2Input, coop._p2RocketHeld)) return false;
 
   if (!triggerTwinSalvo(game, p1, p2, link)) return false;
   p2.rocketCd = 0.85;
@@ -611,7 +630,7 @@ export function tryConsumeTwinSalvo(game, input = {}) {
   game.salvoHoldTime = 0;
   game.salvoLocks = [];
   if (p1Hold) coop._twinSalvoSuppressP1Hold = true;
-  if (p2Input.rocket) coop._twinSalvoSuppressP2Hold = true;
+  if (isRocketHeld(p2Input)) coop._twinSalvoSuppressP2Hold = true;
   return true;
 }
 
@@ -710,6 +729,12 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
     }
     p2.aiEscort = !p2.downed && (coop.p2IdleSec || 0) >= 20 && !p2Input.hasLiveInput;
 
+    const p1Press = !coop._p1PressUsed && isNewRocketPress(p1Input, coop._p1RocketHeld);
+    const p2Press = isNewRocketPress(p2Input, coop._p2RocketHeld);
+    coop._p1PressUsed = false;
+    coop._p1RocketHeld = isRocketHeld(p1Input);
+    coop._p2RocketHeld = isRocketHeld(p2Input);
+
     if (!p2.downed) {
       const prevP2 = { x: p2.x, y: p2.y, z: p2.z };
       p2._prevPos = prevP2;
@@ -793,23 +818,23 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         const ang = threat ? angleTo(p2, threat) : p2.angle;
         const pit = threat ? elevationTo(p2, threat) : 0;
         const linkBonus = link.active ? 1.25 : 1.0;
-        game.shoot(p2, ang, { pitch: pit, damage: Math.round(15 * linkBonus), speed: 158, shooter: 'p2', wingmate: false });
+        game.shoot(p2, ang, { pitch: pit, damage: Math.round(15 * linkBonus), speed: 158, shooter: 'p2', aiFired: p2.aiEscort, wingmate: false });
         p2.fireCd = link.active ? 0.14 : 0.18;
         game.emit('fire', { x: p2.x, y: p2.y, z: p2.z, rail: true });
       }
-      if (!p2Input.rocket) coop._twinSalvoSuppressP2Hold = false;
       const twinConsumedInWeapons = Boolean(coop._twinSalvoConsumedInWeapons);
       coop._twinSalvoConsumedInWeapons = false;
-      if (!twinConsumedInWeapons && (p2Input.rocket || p1Input.rocket) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
+      if (!coop._p2RocketHeld || (p2Press && !twinConsumedInWeapons)) coop._twinSalvoSuppressP2Hold = false;
+      if (!twinConsumedInWeapons && (p2Press || p1Press) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
         if (triggerTwinSalvo(game, p1, p2, link)) {
           p2.rocketCd = 0.85;
-          if (p2Input.rocket) coop._twinSalvoSuppressP2Hold = true;
+          if (coop._p2RocketHeld) coop._twinSalvoSuppressP2Hold = true;
         }
       } else if (!twinConsumedInWeapons && p2Input.rocket && !coop._twinSalvoSuppressP2Hold && p2.rocketCd <= 0 && p2.rockets > 0) {
         const ang = threat ? angleTo(p2, threat) : p2.angle;
         const pit = threat ? elevationTo(p2, threat) : 0;
         p2.rockets--;
-        game.shoot(p2, ang, { pitch: pit, damage: 62, speed: 106, rocket: true, shooter: 'p2' });
+        game.shoot(p2, ang, { pitch: pit, damage: 62, speed: 106, rocket: true, shooter: 'p2', aiFired: p2.aiEscort });
         p2.rocketCd = 0.72;
         game.emit('rocket', { x: p2.x, y: p2.y, z: p2.z });
       }
@@ -1031,7 +1056,7 @@ export function onBossTwinSalvoHit(game, boss, bonus = 500) {
   const p1Name = PILOTS[game.pilot]?.name || 'Niko';
   const p2Name = PILOTS[game.coop.p2Pilot]?.name || 'Kyrie';
   const bossTitle = (game.bossName || game.mission?.bossName || 'Harbor Warden').toUpperCase();
-  const text = `TWIN SALVO HIT! ${p1Name.toUpperCase()} & ${p2Name.toUpperCase()} ROCKED ${bossTitle}! (+${bonus})`;
+  const text = `TWIN SALVO HIT! ${p1Name.toUpperCase()} & ${p2Name.toUpperCase()} ROCKED ${bossTitle}!${bonus ? ` (+${bonus})` : ''}`;
   game.emit('siblingCallout', {
     speaker: game.coop.p2Pilot || 'kyrie',
     x: boss.x,
