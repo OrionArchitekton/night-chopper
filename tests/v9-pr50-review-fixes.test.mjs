@@ -1030,12 +1030,15 @@ test('PR50-C4-6: Twin Salvo awards zero score in empty air and awards +500 once 
   game.player2.y = game.player.y;
   game.player2.z = game.player.z;
 
+  const release = () => stepCoopTick(game, 1 / 60, { p1: {}, p2: { rocket: false, hasLiveInput: true } });
   const scoreBefore = game.score;
   for (let s = 0; s < 3; s++) {
     game.coopLink.active = true;
     game.coopLink.syncCharge = 1;
     game.player2.rocketCd = 0;
     stepCoopTick(game, 1 / 60, { p1: {}, p2: { rocket: true, hasLiveInput: true } });
+    assert.equal(game.coopStats.twinSalvos, s + 1);
+    release();
   }
   assert.equal(game.score, scoreBefore, 'Repeated Twin Salvos into empty air must award 0 points');
 

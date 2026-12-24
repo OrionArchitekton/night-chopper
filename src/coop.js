@@ -247,6 +247,7 @@ export function sampleCoopInputs(input, coopState, dt = 1 / 60) {
       vertical: p2Vert,
       firing: p2ManualFire,
       rocket: p2Rocket,
+      rocketHold: p2Rocket,
       shield: p2Shield,
       flare: p2Flare,
       boost: p2Boost,
@@ -577,6 +578,10 @@ function triggerTwinSalvo(game, p1, p2, link) {
   return true;
 }
 
+// The frame loop uses up `rocket` after the first of several ticks. `rocketHold`
+// keeps the sampled button state, so only a real release ends the suppression.
+const isP2RocketHeld = (p2Input) => Boolean(p2Input.rocketHold ?? p2Input.rocket);
+
 export function tryConsumeTwinSalvo(game, input = {}) {
   const coop = game?.coop;
   if (!coop?.enabled || coop.mode !== 'dual' || game.state !== 'playing') return false;
@@ -600,7 +605,7 @@ export function tryConsumeTwinSalvo(game, input = {}) {
   if (!ready) return false;
 
   const p1Triggered = Boolean(input.rocket) || Boolean(p1Hold && !game.salvoHold);
-  const p2Triggered = Boolean(p2Input.rocket);
+  const p2Triggered = Boolean(p2Input.rocket) && !coop._twinSalvoSuppressP2Hold;
   if (!p1Triggered && !p2Triggered) return false;
 
   if (!triggerTwinSalvo(game, p1, p2, link)) return false;
@@ -611,7 +616,7 @@ export function tryConsumeTwinSalvo(game, input = {}) {
   game.salvoHoldTime = 0;
   game.salvoLocks = [];
   if (p1Hold) coop._twinSalvoSuppressP1Hold = true;
-  if (p2Input.rocket) coop._twinSalvoSuppressP2Hold = true;
+  if (isP2RocketHeld(p2Input)) coop._twinSalvoSuppressP2Hold = true;
   return true;
 }
 
@@ -797,15 +802,17 @@ export function stepCoopTick(game, dt, controls = {}, { phase = 'all' } = {}) {
         p2.fireCd = link.active ? 0.14 : 0.18;
         game.emit('fire', { x: p2.x, y: p2.y, z: p2.z, rail: true });
       }
-      if (!p2Input.rocket) coop._twinSalvoSuppressP2Hold = false;
+      if (!isP2RocketHeld(p2Input)) coop._twinSalvoSuppressP2Hold = false;
+      const p1Press = p1Input.rocket && !coop._twinSalvoSuppressP1Hold;
+      const p2Press = p2Input.rocket && !coop._twinSalvoSuppressP2Hold;
       const twinConsumedInWeapons = Boolean(coop._twinSalvoConsumedInWeapons);
       coop._twinSalvoConsumedInWeapons = false;
-      if (!twinConsumedInWeapons && (p2Input.rocket || p1Input.rocket) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
+      if (!twinConsumedInWeapons && (p2Press || p1Press) && link.active && (link.syncCharge || 0) >= 1 && p2.rocketCd <= 0) {
         if (triggerTwinSalvo(game, p1, p2, link)) {
           p2.rocketCd = 0.85;
-          if (p2Input.rocket) coop._twinSalvoSuppressP2Hold = true;
+          if (isP2RocketHeld(p2Input)) coop._twinSalvoSuppressP2Hold = true;
         }
-      } else if (!twinConsumedInWeapons && p2Input.rocket && !coop._twinSalvoSuppressP2Hold && p2.rocketCd <= 0 && p2.rockets > 0) {
+      } else if (!twinConsumedInWeapons && p2Press && p2.rocketCd <= 0 && p2.rockets > 0) {
         const ang = threat ? angleTo(p2, threat) : p2.angle;
         const pit = threat ? elevationTo(p2, threat) : 0;
         p2.rockets--;
