@@ -77,6 +77,9 @@ export function createSaveStore(storageAccessor=()=>globalThis.localStorage,key=
         // existing good save remains available; corrupt JSON never replaces it.
         // Ownership is checked again right before each write, and once after,
         // so a tab that lost it in between stops and reports the failure.
+        // The window that remains is the time between two storage calls in this one
+        // synchronous step: a save that another tab writes right there can still be
+        // replaced, and the tab that lost the ownership reports the failure.
         if(check(s))return false;
         s.setItem(backupKey,previous??serialized);
         if(check(s))return false;
