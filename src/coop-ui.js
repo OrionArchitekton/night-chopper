@@ -113,10 +113,21 @@ export function resolveSeatPaint(pilotId = 'niko', liveryId = 'stock') {
   return { id: spec.id, label: spec.label, swatch };
 }
 
+// In the hangar the controls still run in solo mode, where the first controller
+// belongs to P1. Ask for the seats that the co-op flight itself will use.
+function previewCoopGamepadSlots(input) {
+  if (typeof input?.resolveCoopGamepadSlots !== 'function') return { p1Pad: null, p2Pad: null, connected: [] };
+  if (input.coopActive !== false) return input.resolveCoopGamepadSlots();
+  input.coopActive = true;
+  try {
+    return input.resolveCoopGamepadSlots();
+  } finally {
+    input.coopActive = false;
+  }
+}
+
 export function resolveCoopDeviceSummary(input, touch = false) {
-  const slots = typeof input?.resolveCoopGamepadSlots === 'function'
-    ? input.resolveCoopGamepadSlots()
-    : { p1Pad: null, p2Pad: null, connected: [] };
+  const slots = previewCoopGamepadSlots(input);
   const p1HasPad = Boolean(slots?.p1Pad?.connected);
   const p2HasPad = Boolean(slots?.p2Pad?.connected);
   const p1PadNum = p1HasPad ? (Number.isInteger(slots.p1Pad.index) ? slots.p1Pad.index + 1 : 1) : 0;
@@ -262,7 +273,7 @@ export function highlightCoopSeatKey(host, code, pressed) {
 
 export function pollCoopSeatGamepads(host, input) {
   if (!host || !input || typeof input.resolveCoopGamepadSlots !== 'function') return;
-  const slots = input.resolveCoopGamepadSlots();
+  const slots = previewCoopGamepadSlots(input);
   const padActive = (pad) => {
     if (!pad?.connected) return false;
     const axes = pad.axes || [];
