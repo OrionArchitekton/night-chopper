@@ -122,6 +122,96 @@ test('regular P2 rockets still repeat while the button is held without a Twin Sa
   }
 });
 
+// Real key events: `hold` and `release` reach the game the way the browser delivers them.
+function withKeyboard(run) {
+  const before = globalThis.window;
+  const win = globalThis.window = new EventTarget();
+  const input = new FlightInput(null);
+  const send = (type, code, repeat = false) => win.dispatchEvent(Object.assign(new Event(type), { code, repeat }));
+  input.setEnabled(true);
+  input.coopActive = true;
+  try {
+    return run({ input, hold: (code, repeat) => send('keydown', code, repeat), release: (code) => send('keyup', code) });
+  } finally {
+    input.dispose();
+    if (before === undefined) delete globalThis.window;
+    else globalThis.window = before;
+  }
+}
+
+// Nothing to lock on to, so a released P1 hold is one single rocket.
+const launchOverOpenWater = () => Object.assign(launchDual(), { destructibles: [] });
+
+for (const [seat, code] of [['P1', 'KeyE'], ['P2', 'Period']]) {
+  for (const ticks of [1, 2]) {
+    test(`a rocket button held since before the link was charged never fires a Twin Salvo: ${seat}, ${ticks} tick(s) per frame`, () => {
+      const holdFor3Seconds = (charged) => withKeyboard(({ input, hold, release }) => {
+        const game = launchOverOpenWater();
+        const fired = countRockets(game);
+        const frames = (count, charge) => {
+          for (let i = 0; i < count; i++) { holdFormation(game, charge); runFrame(game, input, ticks); }
+        };
+        hold(code);
+        frames(60 / ticks, 0);
+        for (let i = 0; i < 120 / ticks; i++) { hold(code, true); frames(1, charged ? 1 : 0); }
+        const held = { ...fired };
+        release(code);
+        frames(1, charged ? 1 : 0);
+        const released = { ...fired };
+        frames(60 / ticks, charged ? 1 : 0);
+        if (charged) {
+          hold(code);
+          frames(3, 1);
+          assert.equal(fired.twin, 4, 'a new press while it is ready fires it');
+        }
+        return { held, released };
+      });
+      const charged = holdFor3Seconds(true);
+      assert.equal(charged.released.twin, 0);
+      assert.deepEqual(charged, holdFor3Seconds(false), 'the hold keeps doing what it does without a charged link');
+      assert.equal(charged.released.regular, seat === 'P1' ? 1 : 5);
+    });
+
+    test(`one press gives one action on the tick that ends the P2 rocket cooldown: ${seat}, ${ticks} tick(s) per frame`, () => {
+      for (const heldFrames of [0, 1, 30]) {
+        withKeyboard(({ input, hold, release }) => {
+          const game = launchOverOpenWater();
+          const fired = countRockets(game);
+          holdFormation(game, 1);
+          game.player2.rocketCd = DT / 2;
+          hold(code);
+          for (let i = 0; i < heldFrames; i++) runFrame(game, input, ticks);
+          release(code);
+          for (let i = 0; i < 30; i++) runFrame(game, input, ticks);
+          // P2 keys are polled, so a tap between two samples stays unseen there, as before.
+          const expected = seat === 'P1' ? { twin: 0, regular: 1 } : { twin: heldFrames ? 4 : 0, regular: 0 };
+          assert.deepEqual(fired, expected, `held for ${heldFrames} frame(s)`);
+        });
+      }
+    });
+
+    test(`letting go and pressing again between two samples is a new press: ${seat}, ${ticks} tick(s) per frame`, () => {
+      withKeyboard(({ input, hold, release }) => {
+        const game = launchOverOpenWater();
+        const fired = countRockets(game);
+        holdFormation(game, 1);
+        hold(code);
+        for (let i = 0; i < 90; i++) runFrame(game, input, ticks);
+        assert.deepEqual(fired, { twin: 4, regular: 0 });
+        holdFormation(game, 1);
+        for (let i = 0; i < 90; i++) { hold(code, true); runFrame(game, input, ticks); }
+        assert.equal(fired.twin, 4, 'key repeat is not a new press');
+        release(code);
+        hold(code);
+        runFrame(game, input, ticks);
+        assert.deepEqual(fired, { twin: 8, regular: 0 });
+        for (let i = 0; i < 90; i++) runFrame(game, input, ticks);
+        assert.deepEqual(fired, { twin: 8, regular: 0 }, 'and it is used up by that Twin Salvo');
+      });
+    });
+  }
+}
+
 function droneAheadOf(game, owner, hp = 1) {
   const drone = game.spawnEnemy(owner.x, owner.z - 12, 'drone');
   Object.assign(drone, { y: owner.y, hp, maxHp: hp });
